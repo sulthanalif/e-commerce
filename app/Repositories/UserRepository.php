@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Models\User;
+use App\Dto\User\StoreUserDto;
+use App\Dto\User\UpdateUserDto;
+use Illuminate\Support\Facades\DB;
+use App\Interfaces\UserRepositoryInterface;
+
+class UserRepository implements UserRepositoryInterface
+{
+    public function getUsers(string $search = null, int $perPage)
+    {
+        $query = User::with('roles');
+
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%");
+        }
+
+        return $query->paginate($perPage);
+    }
+
+    public function storeUser(StoreUserDto $dto)
+    {
+        return DB::transaction(function () use ($dto) {
+            $user = User::create([
+                'name' => $dto->name,
+                'email' => $dto->email,
+                'password' => bcrypt($dto->password),
+            ]);
+
+            $user->assignRole($dto->role);
+        });
+    }
+
+    public function updateUser(UpdateUserDto $dto, int $id)
+    {
+        return DB::transaction(function () use ($dto, $id) {
+            $user = User::findOrFail($id);
+
+            $user->update([
+                'name' => $dto->name,
+                'email' => $dto->email,
+                'password' => $dto->password ? bcrypt($dto->password) : $user->password,
+            ]);
+
+            $user->syncRoles([$dto->role]);
+        });
+    }
+
+    public function deleteUser(int $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $user = User::findOrFail($id);
+            $user->delete();
+        });
+    }
+}

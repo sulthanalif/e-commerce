@@ -1,0 +1,10 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Interfaces\{{class}}RepositoryInterface;
+
+class {{class}}Repository implements {{class}}RepositoryInterface
+{
+    // 
+}

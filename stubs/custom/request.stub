@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Http\Requests\{{class}};
+
+use Illuminate\Foundation\Http\FormRequest;
+use App\Dto\{{class}}\{{full}}Dto;
+
+class {{full}}Request extends FormRequest
+{
+    public function authorize(): bool 
+    { 
+        return true; 
+    }
+    
+    public function rules(): array 
+    { 
+        return [
+            // Rules 
+        ]; 
+    }
+
+    public function toDto(): {{full}}Dto
+    {
+        return new {{full}}Dto($this->validated());
+    }
+}

@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Services;
+
+use App\Interfaces\{{class}}RepositoryInterface;
+
+class {{class}}Service
+{
+    public function __construct(
+        private {{class}}RepositoryInterface $repository
+    ){}
+
+    // Logika bisnis utama 
+}

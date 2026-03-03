@@ -1,11 +1,12 @@
 <?php
 
-use Inertia\Inertia;
-use Laravel\Fortify\Features;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\PermissionController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Laravel\Fortify\Features;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -19,6 +20,10 @@ Route::middleware(['auth'])->group(function (){
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
     Route::resource('permissions', PermissionController::class);
+    
+    Route::prefix('master')->name('master.')->group(function () {
+        Route::resource('categories', CategoryController::class);
+    });
 
 });
 

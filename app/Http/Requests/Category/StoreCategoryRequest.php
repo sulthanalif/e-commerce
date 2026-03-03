@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Requests\Category;
+
+use Illuminate\Foundation\Http\FormRequest;
+use App\Dto\Category\StoreCategoryDto;
+
+class StoreCategoryRequest extends FormRequest
+{
+    public function authorize(): bool 
+    { 
+        return true; 
+    }
+    
+    public function rules(): array 
+    { 
+        return [
+            'parent_id' => 'nullable|exists:categories,id',
+            'name' => 'required|string|max:255',
+            'image' => 'nullable|image|mimes:png,jpeg|max:2048',
+        ]; 
+    }
+
+    public function toDto(): StoreCategoryDto
+    {
+        return new StoreCategoryDto($this->validated());
+    }
+}

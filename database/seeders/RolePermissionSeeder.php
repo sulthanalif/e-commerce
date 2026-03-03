@@ -35,6 +35,16 @@ class RolePermissionSeeder extends Seeder
             'permission-delete',
 
             'appearance-edit',
+
+            'category-page',
+            'category-create',
+            'category-edit',
+            'category-delete',
+            'product-page',
+            'product-create',
+            'product-edit',
+            'product-delete',
+
         ];
         
         $aPermissions = [

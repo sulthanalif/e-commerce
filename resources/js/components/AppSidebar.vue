@@ -44,7 +44,21 @@ const rawMainNavItems: NavItemWithPermission[] = [
         isActive: route().current('dashboard'),
         permission: 'dashboard',
     },
-    
+    {
+        title: 'Master',
+        href: '#', 
+        icon: Folder,
+        isActive: route().current('master.categories.*'),
+        permission: ['category-page'],
+        items: [
+            {
+                title: 'Categories',
+                href: route('master.categories.index'),
+                isActive: route().current('master.categories.*'),
+                permission: 'category-page',
+            }
+        ]
+    },
     {
         title: 'Authentication',
         href: '#', 

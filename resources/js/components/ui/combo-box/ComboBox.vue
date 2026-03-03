@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { CheckIcon, ChevronsUpDownIcon } from 'lucide-vue-next'
-import { cn } from '@/lib/utils' // Pastikan path ini benar
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -17,32 +17,40 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 
-// Mendifinisikan tipe data untuk opsi
+// --- 1. Tipe Data Terpusat ---
+type AcceptableValue = string | number
+
 interface Option {
-  value: string
+  value: AcceptableValue
   label: string
 }
 
-// 1. Menerima Data dari Luar (Props)
 const props = defineProps<{
-  options: Option[]            // Data array (frameworks, users, dll)
-  modelValue: string           // Nilai yang dipilih (v-model)
-  placeholder?: string         // Teks placeholder (opsional)
-  searchPlaceholder?: string   // Teks pencarian (opsional)
-  emptyText?: string           // Teks jika data tidak ada (opsional)
+  options: Option[]
+  modelValue: AcceptableValue | null | undefined
+  placeholder?: string
+  searchPlaceholder?: string
+  emptyText?: string
 }>()
 
-// 2. Mengirim Event ke Luar (Emits)
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: AcceptableValue | null): void
+}>()
 
 const open = ref(false)
 
-// Fungsi untuk menangani seleksi
-function handleSelect(currentValue: string) {
-  // Jika diklik lagi, hapus seleksi (toggle), atau set nilai baru
-  const newValue = currentValue === props.modelValue ? '' : currentValue
+// --- 2. Computed untuk Label ---
+const selectedLabel = computed((): string => {
+  if (props.modelValue === undefined || props.modelValue === null || props.modelValue === '') {
+    return props.placeholder || 'Select item...'
+  }
+  return props.options.find((opt: Option) => opt.value === props.modelValue)?.label || props.placeholder || 'Select item...'
+})
+
+// --- 3. Handler Seleksi ---
+function handleSelect(currentValue: AcceptableValue): void {
+  const newValue: AcceptableValue | null = currentValue === props.modelValue ? null : currentValue
   
-  // Kirim nilai baru ke parent
   emit('update:modelValue', newValue) 
   open.value = false
 }
@@ -55,37 +63,36 @@ function handleSelect(currentValue: string) {
         variant="outline"
         role="combobox"
         :aria-expanded="open"
-        class="w-full justify-between"
+        class="w-full justify-between bg-white"
       >
-        {{
-          modelValue
-            ? options.find((opt) => opt.value === modelValue)?.label
-            : placeholder || 'Select item...'
-        }}
+        <span class="truncate">{{ selectedLabel }}</span>
         <ChevronsUpDownIcon class="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
     <PopoverContent class="w-full p-0">
-      <Command>
+      <Command 
+        :filter-function="(list: Option[], search: string) => 
+          list.filter((i: Option) => i.label.toLowerCase().includes(search.toLowerCase()))"
+      >
         <CommandInput :placeholder="searchPlaceholder || 'Search...'" />
         <CommandList>
-            <CommandEmpty>{{ emptyText || 'No item found.' }}</CommandEmpty>
-            <CommandGroup>
+          <CommandEmpty>{{ emptyText || 'No item found.' }}</CommandEmpty>
+          <CommandGroup>
             <CommandItem
-                v-for="option in options"
-                :key="option.value"
-                :value="option.value"
-                @select="() => handleSelect(option.value)"
+              v-for="option in options"
+              :key="String(option.value)"
+              :value="option.label" 
+              @select="handleSelect(option.value)"
             >
-                <CheckIcon
+              <CheckIcon
                 :class="cn(
-                    'mr-2 h-4 w-4',
-                    modelValue === option.value ? 'opacity-100' : 'opacity-0'
+                  'mr-2 h-4 w-4 text-primary',
+                  modelValue === option.value ? 'opacity-100' : 'opacity-0'
                 )"
-                />
-                {{ option.label }}
+              />
+              {{ option.label }}
             </CommandItem>
-            </CommandGroup>
+          </CommandGroup>
         </CommandList>
       </Command>
     </PopoverContent>

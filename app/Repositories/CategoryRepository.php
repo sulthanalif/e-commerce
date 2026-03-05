@@ -12,23 +12,19 @@ class CategoryRepository implements CategoryRepositoryInterface
 {
     public function getCategories(?string $search, int $perPage)
     {
-        $query = Category::when($search, function ($query) use ($search) {
-            $query->where('name', 'like', "%{$search}%")
-                ->orWhere('slug', 'like', "%{$search}%");
-        });
+        $query = Category::with('parent')
+            ->when($search, function ($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%");
+            });
 
         return $query->paginate($perPage);
     }
 
     public function getParents()
     {
-        return Category::pluck('name', 'id')
-            ->map(fn ($name, $id) => [
-                'value' => $id,
-                'label' => $name,
-            ])
-            ->values()
-            ->toArray();
+        return Category::with('parent')
+            ->get();
     }
 
     public function findById(int $id)

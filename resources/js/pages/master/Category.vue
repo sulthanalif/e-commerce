@@ -45,7 +45,7 @@ const {
     handlePerPageChange, 
     handleSearchChange 
 } = useDataTable({ 
-    routeName: 'categories.index', 
+    routeName: 'master.categories.index', 
     componentKey: 'categories' 
 });
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,7 @@ Route::middleware(['auth'])->group(function (){
     
     Route::prefix('master')->name('master.')->group(function () {
         Route::resource('categories', CategoryController::class);
+        Route::resource('products', ProductController::class);
     });
 
 });

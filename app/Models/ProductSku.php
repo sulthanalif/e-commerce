@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ProductSku extends Model
+{
+    protected $table = 'product_skus';
+
+    protected $fillable = [
+        'product_id',
+        'sku_code',
+        'price',
+        'stock',
+        'weight',
+    ];
+
+    protected $casts = [
+        'price' => 'decimal:2',
+        'weight' => 'decimal:2',
+    ];
+        
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function attributeValues()
+    {
+        return $this->hasMany(ProductAttributeValue::class, 'product_sku_id');
+    }
+}

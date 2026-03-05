@@ -3,7 +3,7 @@ import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItemType } from '@/types';
 import 'vue-sonner/style.css'
 import { Toaster } from '@/components/ui/sonner'  
-import { watch } from 'vue';
+import { watch, onMounted, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';  
 
@@ -18,13 +18,27 @@ withDefaults(defineProps<Props>(), {
 
 const page = usePage();
 
-watch(() => (page.props as any).flash, (flash) => {
-    if (flash.success) {
+const showToast = (flash: any) => {
+    if (flash?.success) {
         toast.success(flash.success);
     }
-    if (flash.error) {
+    if (flash?.error) {
         toast.error(flash.error);
     }
+};
+
+onMounted(() => {
+    if ((page.props as any).flash) {
+        nextTick(() => {
+            showToast((page.props as any).flash);
+        });
+    }
+});
+
+watch(() => (page.props as any).flash, (flash) => {
+    nextTick(() => {
+        showToast(flash);
+    });
 }, { deep: true });
 </script>
 

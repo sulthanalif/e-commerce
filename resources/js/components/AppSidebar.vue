@@ -48,14 +48,20 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Master',
         href: '#', 
         icon: Folder,
-        isActive: route().current('master.categories.*'),
-        permission: ['category-page'],
+        isActive: route().current('master.*'),
+        permission: ['category-page', 'product-page'],
         items: [
             {
                 title: 'Categories',
                 href: route('master.categories.index'),
                 isActive: route().current('master.categories.*'),
                 permission: 'category-page',
+            },
+            {
+                title: 'Products',
+                href: route('master.products.index'),
+                isActive: route().current('master.products.*'),
+                permission: 'product-page',
             }
         ]
     },

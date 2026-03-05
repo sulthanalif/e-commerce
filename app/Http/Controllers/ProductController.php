@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Product\StoreProductRequest;
+use App\Services\CategoryService;
+use App\Services\ProductService;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+
+class ProductController extends Controller implements HasMiddleware
+{
+    public function __construct(
+        private ProductService $service,
+        private CategoryService $categoryService,
+    ){}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:product-page', only: ['index']),
+            new Middleware('can:product-create', only: ['store']),
+            new Middleware('can:product-create', only: ['create']),
+            new Middleware('can:product-edit', only: ['update']),
+            new Middleware('can:product-delete', only: ['destroy']),
+        ];
+    }
+
+    public function index(Request $request)
+    {
+        $search = $request->input('search', null);
+        $perPage = $request->input('perPage', 10);
+
+        $products = $this->service->getProducts($search, $perPage);
+
+        return Inertia::render('master/product/Index', [
+            'products' => $products,
+        ]);
+    }
+
+    public function create()
+    {
+        $categories = $this->categoryService->getParents();
+
+        return Inertia::render('master/product/Form', [
+            'categories' => $categories,
+        ]);
+    }
+
+    public function store(StoreProductRequest $request)
+    {
+        try {
+            $this->service->storeProduct($request->toDto());
+
+            return redirect()->route('master.products.index')->with('success', 'Produk berhasil ditambahkan');
+        } catch (\Throwable $th) {
+            Log::error('Error when create product: ' . $th->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menambahkan produk');
+        }
+    }
+
+    public function show(int $id)
+    {
+        try {
+            $product = $this->service->findById($id);
+
+            return Inertia::render('master/product/Show', [
+                'product' => $product,
+            ]);
+        } catch (\Throwable $th) {
+            Log::error('Error when show product: ' . $th->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menampilkan produk');
+        }
+    }
+
+    public function edit(int $id)
+    {
+        try {
+            $product = $this->service->editProduct($id);
+            $categories = $this->categoryService->getParents();
+
+            return Inertia::render('master/product/Form', [
+                'categories' => $categories,
+                'product' => $product,
+            ]);
+        } catch (\Throwable $th) {
+            Log::error('Error when edit product: ' . $th->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menampilkan produk');
+        }
+    }
+
+    public function update(StoreProductRequest $request, int $id)
+    {
+        try {
+            $this->service->updateProduct($request->toDto(), $id);
+            
+            return redirect()->route('master.products.index')->with('success', 'Produk berhasil diperbarui');
+        } catch (\Throwable $th) {
+            Log::error('Error when update product: ' . $th->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui produk');
+        }
+    }
+
+    public function destroy(int $id)
+    {
+        try {
+            $this->service->deleteProduct($id);
+            
+            return redirect()->route('master.products.index')->with('success', 'Produk berhasil dihapus');
+        } catch (\Throwable $th) {
+            Log::error('Error when delete product: ' . $th->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus produk');
+        }
+    }
+}

@@ -13,4 +13,6 @@ interface CategoryRepositoryInterface
     public function storeCategory(StoreCategoryDto $dto, string $slug, ?string $imagePath);
     public function updateCategory(UpdateCategoryDto $dto, int $id, string $slug, ?string $imagePath);
     public function deleteCategory(int $id);
+
+    public function getAllCategories();
 }

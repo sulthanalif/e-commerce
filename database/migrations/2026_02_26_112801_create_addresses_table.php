@@ -18,7 +18,9 @@ return new class extends Migration
             $table->string('label');
             $table->string('receiver_name');
             $table->string('phone_number');
-            $table->foreignId('city_id')->constrained()->onDelete('cascade');
+            $table->string('province');
+            $table->string('city');
+            $table->string('district');
             $table->string('postal_code');
             $table->text('full_address');
             $table->boolean('is_default')->default(false);

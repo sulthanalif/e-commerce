@@ -161,4 +161,26 @@ class ProductRepository implements ProductRepositoryInterface
 
         return $product->delete();
     }
+
+    public function getLatestActiveProducts(int $limit)
+    {
+        return $this->model->query()
+            ->where('is_active', true)
+            ->with(['images', 'skus'])
+            ->latest()
+            ->limit($limit)
+            ->get()
+            ->map(fn ($product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'brand' => $product->brand,
+                'image' => $product->images->first()?->image_path 
+                        ? "/storage/" . $product->images->first()->image_path 
+                        : '/images/default-product.jpg',
+                'min_price' => $product->skus->min('price'),
+                'total_stock' => $product->skus->sum('stock'),
+                'category' => $product->category->name ?? 'Umum',
+            ]);
+    }
 }

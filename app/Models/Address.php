@@ -14,7 +14,9 @@ class Address extends Model
         'label',
         'receiver_name',
         'phone_number',
-        'city_id',
+        'province',
+        'city',
+        'district',
         'postal_code',
         'full_address',
         'is_default'

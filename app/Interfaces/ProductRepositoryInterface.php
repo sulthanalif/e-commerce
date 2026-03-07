@@ -12,4 +12,6 @@ interface ProductRepositoryInterface
     public function storeProduct(StoreProductDto $dto, string $slug, array $uploadedImages);
     public function updateProduct(int $id, StoreProductDto $dto, string $slug, array $uploadedImages);
     public function deleteProduct(int $id);
+
+    public function getLatestActiveProducts(int $limit);
 }

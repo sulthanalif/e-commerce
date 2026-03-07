@@ -64,4 +64,9 @@ class CategoryRepository implements CategoryRepositoryInterface
 
         return $category->delete();
     }
+
+    public function getAllCategories()
+    {
+        return Category::with('parent')->get();
+    }
 }

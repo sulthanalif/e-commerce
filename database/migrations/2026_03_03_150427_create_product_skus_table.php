@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('product_id')->constrained('products')->onDelete('cascade');
             $table->string('sku_code')->unique();
-            $table->decimal('price', 8, 2);
+            $table->decimal('price', 15, 2);
             $table->integer('stock');
             $table->decimal('weight', 8, 2);
             $table->timestamps();

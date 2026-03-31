@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Header extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'headers';
+
+    protected $fillable = [
+        'number',
+        'email',
+        'day_open',
+        'hot_sale',
+        'navbar',
+        'jumbotron',
+        'footer'
+    ];
+
+    protected $casts = [
+        'navbar' => 'array',
+        'jumbotron' => 'array',
+        'footer' => 'array',
+    ];
+
+}

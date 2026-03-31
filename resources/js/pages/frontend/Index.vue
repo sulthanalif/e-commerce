@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { 
-    Search, 
-    ShoppingCart, 
-    User, 
-    ChevronRight, 
-    Star, 
+import {
+    Search,
+    ShoppingCart,
+    User,
+    ChevronRight,
+    Star,
     Filter,
     ArrowRight
 } from 'lucide-vue-next';
@@ -15,28 +15,33 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { route } from 'ziggy-js';
 
-interface Category {
+interface Header {
     id: number;
-    name: string;
-    slug: string;
-    image?: string;
+    number: string;
+    day_open: string;
+    hot_sale: string;
+    navbar: [
+        title: string,
+        link: string,
+        route: string
+    ],
+    jumbotron: [
+        title: string,
+        sub_title: string,
+        description: string,
+        link: string,
+        image: string,
+    ],
+    footer: [
+        title: string,
+        sub_title: string,
+        icon: string
+    ]
 }
 
-interface Product {
-    id: number;
-    name: string;
-    slug: string;
-    brand: string;
-    min_price: number;
-    total_stock: number;
-    image: string;
-    category: string;
-}
 
 const props = defineProps<{
-    categories: Category[];
-    latestProducts: Product[];
-    featuredProducts: Product[];
+    header: Header[];
 }>();
 
 const formatRupiah = (value: number) => {
@@ -57,15 +62,15 @@ const searchQuery = ref('');
         <nav class="sticky top-0 z-50 w-full border-b bg-white/80 backdrop-blur-md">
             <div class="container mx-auto flex h-16 items-center justify-between px-4">
                 <Link href="/" class="text-2xl font-black tracking-tighter text-primary">
-                    MAHKOTA<span class="text-slate-400">STORE</span> 
+                    MAHKOTA<span class="text-slate-400">STORE</span>
                 </Link>
 
                 <div class="hidden flex-1 px-8 md:block">
                     <div class="relative max-w-md">
                         <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input 
+                        <Input
                             v-model="searchQuery"
-                            placeholder="Cari produk impian Yang Mulia..." 
+                            placeholder="Cari produk impian Yang Mulia..."
                             class="w-full rounded-full bg-slate-100 pl-10 border-none focus-visible:ring-primary"
                         />
                     </div>
@@ -114,7 +119,7 @@ const searchQuery = ref('');
                 </Link>
             </div>
             <div class="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
-                <div 
+                <div
                     v-for="cat in categories" :key="cat.id"
                     class="group cursor-pointer rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200 transition-all hover:shadow-md hover:ring-primary/50"
                 >
@@ -133,13 +138,13 @@ const searchQuery = ref('');
             </div>
 
             <div class="grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                <div 
+                <div
                     v-for="product in latestProducts" :key="product.id"
                     class="group flex flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-sm ring-1 ring-slate-200 transition-all hover:-translate-y-1 hover:shadow-xl"
                 >
                     <div class="relative aspect-[4/5] overflow-hidden bg-slate-100">
-                        <img 
-                            :src="product.image" 
+                        <img
+                            :src="product.image"
                             class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                         <div class="absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">

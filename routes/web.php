@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -20,10 +21,14 @@ Route::middleware(['auth'])->group(function (){
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
     Route::resource('permissions', PermissionController::class);
-    
+
     Route::prefix('master')->name('master.')->group(function () {
         Route::resource('categories', CategoryController::class);
         Route::resource('products', ProductController::class);
+    });
+
+    Route::prefix('landingpage')->name('landingpage.')->group(function () {
+        Route::resource('header', HeaderController::class);
     });
 
 });

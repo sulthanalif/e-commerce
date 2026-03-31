@@ -17,7 +17,8 @@ class RepositoryServiceProvider extends ServiceProvider
             'Permission',
             'Category',
             'Product',
-            'Order'
+            'Order',
+            'Header',
         ];
 
         foreach ($models as $model) {

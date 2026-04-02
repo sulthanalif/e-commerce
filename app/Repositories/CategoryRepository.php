@@ -73,6 +73,11 @@ class CategoryRepository implements CategoryRepositoryInterface
 
     public function getAllCategories()
     {
-        return Category::with('parent')->get();
+        return Category::with('parent')->where('is_active', true)->get();
+    }
+
+    public function getCategoriesWhereNullParent()
+    {
+        return Category::whereNull('parent_id')->where('is_active', true)->get();
     }
 }

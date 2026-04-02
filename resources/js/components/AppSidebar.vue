@@ -90,6 +90,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('landingpage.searching-category.index'),
                 permission: 'landingpage-page',
             },
+            {
+                title: 'Produk Unggulan',
+                href: route('landingpage.featured-section.index'),
+                isActive: route().current('landingpage.featured-section.index'),
+                permission: 'landingpage-page',
+            },
         ],
     },
     {

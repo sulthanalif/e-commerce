@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\Landingpage\FeaturedSectionController;
 use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\Landingpage\SearchingCategoryController;
@@ -30,9 +31,10 @@ Route::middleware(['auth'])->group(function (){
     });
 
     Route::prefix('landingpage')->name('landingpage.')->group(function () {
-        Route::resource('header', HeaderController::class);
-        Route::resource('gaming-pc', GamingPcController::class);
-        Route::resource('searching-category', SearchingCategoryController::class);
+        Route::resource('header', HeaderController::class)->only(['index', 'update']);
+        Route::resource('gaming-pc', GamingPcController::class)->only(['index', 'update']);
+        Route::resource('searching-category', SearchingCategoryController::class)->only(['index', 'update']);
+        Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
     })->middleware('can:landingpage-page');
 
 });

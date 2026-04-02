@@ -15,4 +15,6 @@ interface CategoryRepositoryInterface
     public function deleteCategory(int $id);
 
     public function getAllCategories();
+    public function getCategoriesWhereNullParent();
+
 }

@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
+use App\Models\FeaturedSection;
 use App\Models\GamingPc;
 use App\Models\Header;
+use App\Models\Product;
 use App\Models\SearchingCategory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,7 @@ class LandingpageSeeder extends Seeder
         Header::truncate();
         GamingPc::truncate();
         SearchingCategory::truncate();
+        FeaturedSection::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         // --- 1. SEED DATA HEADER ---
@@ -88,6 +92,24 @@ class LandingpageSeeder extends Seeder
             'max_display' => 16,
         ]);
 
+        // Ambil beberapa ID kategori untuk dijadikan Tab Filter
+        $tabCategories = Category::whereNull('parent_id')
+                                ->where('is_active', true)
+                                 ->pluck('id')
+                                 ->toArray();
+
+        FeaturedSection::create([
+            'subtitle'     => 'PENAWARAN TERBAIK',
+            'title'        => 'PRODUK UNGGULAN',
+            'button_text'  => 'LIHAT SEMUA PRODUK',
+            'button_link'  => '/products',
+            'category_ids' => $tabCategories, // Kategori yang muncul sebagai Tab
+            'max_display'  => 8,
+            'is_active'    => true,
+        ]);
+
+        // Tandai 4 produk pertama sebagai "Unggulan" agar etalase terisi
+        Product::limit(4)->update(['is_featured' => true]);
 
     }
 }

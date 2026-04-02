@@ -17,6 +17,17 @@ class CategoryService
         private ImageHandler $imageHandler,
     ){}
 
+    public function getAllCategories()
+    {
+        return $this->repository->getAllCategories();
+    }
+
+    public function getCategoriesWhereNullParent()
+    {
+        return $this->repository->getCategoriesWhereNullParent();
+    }
+
+
     public function getCategories(Request $request)
     {
         $search = $request->input('search', null);
@@ -62,7 +73,7 @@ class CategoryService
             $imagePath = $this->imageHandler->upload(
                 file: $dto->image,
                 directory: 'categories',
-                oldPath: $category->image 
+                oldPath: $category->image
             );
         }
 

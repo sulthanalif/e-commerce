@@ -83,7 +83,13 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.gaming-pc.index'),
                 isActive: route().current('landingpage.gaming-pc.index'),
                 permission: 'landingpage-page',
-            }
+            },
+            {
+                title: 'Telusuri Kategori',
+                href: route('landingpage.searching-category.index'),
+                isActive: route().current('landingpage.searching-category.index'),
+                permission: 'landingpage-page',
+            },
         ],
     },
     {

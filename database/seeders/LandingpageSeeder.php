@@ -2,8 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\Header;
 use App\Models\GamingPc;
+use App\Models\Header;
+use App\Models\SearchingCategory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ class LandingpageSeeder extends Seeder
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         Header::truncate();
         GamingPc::truncate();
+        SearchingCategory::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         // --- 1. SEED DATA HEADER ---
@@ -75,6 +77,15 @@ class LandingpageSeeder extends Seeder
             ],
             'background_image' => 'landing/gaming-pc/default-bg.webp',
             'pc_image' => 'landing/gaming-pc/default-pc.webp',
+        ]);
+
+        SearchingCategory::create([
+            'subtitle'    => 'JELAJAHI PRODUK',
+            'title'       => 'KATEGORI UTAMA',
+            'button_text' => 'SEMUA PRODUK',
+            'button_link' => '/products',
+            'is_active'   => true,
+            'max_display' => 16,
         ]);
 
 

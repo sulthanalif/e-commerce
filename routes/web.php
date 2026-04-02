@@ -3,6 +3,7 @@
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
+use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -31,6 +32,7 @@ Route::middleware(['auth'])->group(function (){
     Route::prefix('landingpage')->name('landingpage.')->group(function () {
         Route::resource('header', HeaderController::class);
         Route::resource('gaming-pc', GamingPcController::class);
+        Route::resource('searching-category', SearchingCategoryController::class);
     })->middleware('can:landingpage-page');
 
 });

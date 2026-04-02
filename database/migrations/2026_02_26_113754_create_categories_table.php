@@ -15,6 +15,9 @@ return new class extends Migration
             $table->id();
             $table->string('slug')->unique();
             $table->unsignedBigInteger('parent_id')->nullable();
+            $table->string('icon')->nullable();
+            $table->string('description')->nullable();
+            $table->boolean('is_active')->default(true);
             $table->string('name');
             $table->string('image')->nullable();
             $table->timestamps();

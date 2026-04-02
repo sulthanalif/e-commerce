@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash, Save, Phone, Mail, Clock, Megaphone, Globe, Layout, Info } from 'lucide-vue-next';
+// Tambahkan Icon Upload & X (Close)
+import { Plus, Trash, Save, Phone, Mail, Clock, Megaphone, Globe, Layout, Info, Upload, X } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 interface HeaderData {
@@ -18,7 +19,8 @@ interface HeaderData {
     day_open: string;
     hot_sale: string;
     navbar: Array<{ title: string; link: string; route: string }>;
-    jumbotron: Array<{ title: string; sub_title: string; description: string; image: string }>;
+    // Update interface untuk menampung File dan Preview
+    jumbotron: Array<{ title: string; sub_title: string; description: string; image: any; preview_url?: string | null; button: { text: string; link: string } }>;
     footer: Array<{ icon: string; title: string; sub_title: string }>;
 }
 
@@ -33,7 +35,11 @@ const form = useForm({
     day_open: props.header?.day_open ?? '',
     hot_sale: props.header?.hot_sale ?? '',
     navbar: props.header?.navbar ?? [{ title: '', link: '', route: '' }],
-    jumbotron: props.header?.jumbotron ?? [{ title: '', sub_title: '', description: '', image: '' }],
+    // Map data awal untuk menyertakan preview URL dari storage
+    jumbotron: props.header?.jumbotron?.map(j => ({
+        ...j,
+        preview_url: j.image ? `/storage/${j.image}` : null
+    })) ?? [{ title: '', sub_title: '', description: '', image: null, preview_url: null, button: { text: '', link: '' } }],
     footer: props.header?.footer ?? [{ icon: '', title: '', sub_title: '' }],
 });
 
@@ -41,22 +47,33 @@ const form = useForm({
 const addNavbar = () => form.navbar.push({ title: '', link: '', route: '' });
 const removeNavbar = (index: number) => form.navbar.splice(index, 1);
 
-const addJumbotron = () => form.jumbotron.push({ title: '', sub_title: '', description: '', image: '' });
+const addJumbotron = () => form.jumbotron.push({ title: '', sub_title: '', description: '', image: null, preview_url: null, button: { text: '', link: '' } });
 const removeJumbotron = (index: number) => form.jumbotron.splice(index, 1);
 
-// const addFooter = () => form.footer.push({ icon: '', title: '', sub_title: '' });
-// const removeFooter = (index: number) => form.footer.splice(index, 1);
+// --- LOGIKA UPLOAD GAMBAR SLIDER ---
+const handleImageUpload = (event: Event, index: number) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (file) {
+        form.jumbotron[index].image = file;
+        form.jumbotron[index].preview_url = URL.createObjectURL(file);
+    }
+};
+
+const removeImage = (index: number) => {
+    form.jumbotron[index].image = null;
+    form.jumbotron[index].preview_url = null;
+};
 
 const submit = () => {
-    form.post(route('master.appearance.update', props.header.id), {
+    // Pastikan ID dikirim agar route tidak error
+    form.post(route('landingpage.header.update', props.header.id), {
         preserveScroll: true,
-        onSuccess: () => toast.success('Pengaturan tampilan berhasil diperbarui! 👑'),
+        onSuccess: () => toast.success('Berhasil memperbarui tampilan slider! 👑')
     });
 };
 
 const breadcrumbs = [
-    { title: 'Appearance', href: '#' },
-    { title: 'Header & Footer Settings', href: '#' }
+    { title: 'Header Settings', href: '#' }
 ];
 </script>
 
@@ -157,26 +174,52 @@ const breadcrumbs = [
                             </Button>
                         </CardHeader>
                         <CardContent class="space-y-6">
-                            <div v-for="(jum, index) in form.jumbotron" :key="index" class="p-6 rounded-xl border-2 border-dashed space-y-4 relative bg-muted/10">
-                                <Button type="button" variant="destructive" size="icon" class="absolute -top-3 -right-3 h-8 w-8 rounded-full" @click="removeJumbotron(index)">
+                            <div v-for="(jum, index) in form.jumbotron" :key="index" class="p-6 rounded-xl border-2 border-dashed space-y-6 relative bg-muted/5">
+                                <Button type="button" variant="destructive" size="icon" class="absolute -top-3 -right-3 h-8 w-8 rounded-full shadow-md" @click="removeJumbotron(index)">
                                     <Trash class="w-3 h-3" />
                                 </Button>
-                                <div class="grid grid-cols-2 gap-4">
+
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <div class="space-y-2">
-                                        <Label>Judul Utama</Label>
-                                        <Input v-model="jum.title" />
+                                        <Label>Gambar Banner</Label>
+                                        <div class="relative group aspect-video rounded-lg border-2 border-dashed bg-white overflow-hidden flex items-center justify-center">
+                                            <template v-if="jum.preview_url">
+                                                <img :src="jum.preview_url" class="h-full w-full object-cover" />
+                                                <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                                    <Button type="button" variant="secondary" size="sm" @click="removeImage(index)">Ganti Gambar</Button>
+                                                </div>
+                                            </template>
+                                            <template v-else>
+                                                <label :for="'slider-upload-' + index" class="flex flex-col items-center justify-center cursor-pointer w-full h-full hover:bg-muted/50 transition-colors">
+                                                    <Upload class="h-8 w-8 text-muted-foreground mb-2" />
+                                                    <span class="text-xs font-medium text-muted-foreground">Upload Image</span>
+                                                    <input :id="'slider-upload-' + index" type="file" class="hidden" @change="handleImageUpload($event, index)" accept="image/*" />
+                                                </label>
+                                            </template>
+                                        </div>
                                     </div>
-                                    <div class="space-y-2">
-                                        <Label>Sub Judul</Label>
-                                        <Input v-model="jum.sub_title" />
-                                    </div>
-                                    <div class="col-span-2 space-y-2">
-                                        <Label>Deskripsi Singkat</Label>
-                                        <Input v-model="jum.description" />
-                                    </div>
-                                    <div class="col-span-2 space-y-2">
-                                        <Label>Path Gambar (Asset)</Label>
-                                        <Input v-model="jum.image" placeholder="images/hero.webp" />
+
+                                    <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div class="space-y-2">
+                                            <Label>Judul Utama</Label>
+                                            <Input v-model="jum.title" placeholder="Contoh: Rakit PC Impian" />
+                                        </div>
+                                        <div class="space-y-2">
+                                            <Label>Sub Judul</Label>
+                                            <Input v-model="jum.sub_title" placeholder="Contoh: Custom Build" />
+                                        </div>
+                                        <div class="md:col-span-2 space-y-2">
+                                            <Label>Deskripsi Singkat</Label>
+                                            <Input v-model="jum.description" placeholder="Masukkan penjelasan singkat promo..." />
+                                        </div>
+                                        <div class="space-y-2">
+                                            <Label>Text Tombol</Label>
+                                            <Input v-model="jum.button.text" placeholder="Contoh: Rakit Sekarang" />
+                                        </div>
+                                        <div class="space-y-2">
+                                            <Label>Link Tombol</Label>
+                                            <Input v-model="jum.button.link" placeholder="Contoh: /gaming-pc" />
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -189,9 +232,6 @@ const breadcrumbs = [
                                 <CardTitle class="flex items-center gap-2 text-lg"><Info class="w-4 h-4 text-primary" /> Fitur Footer (USP)</CardTitle>
                                 <CardDescription>Unique Selling Points di bagian bawah jumbotron.</CardDescription>
                             </div>
-                            <!-- <Button type="button" variant="outline" size="sm" @click="addFooter">
-                                <Plus class="w-4 h-4 mr-1" /> Tambah Fitur
-                            </Button> -->
                         </CardHeader>
                         <CardContent class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div v-for="(foot, index) in form.footer" :key="index" class="p-4 rounded-lg border flex gap-4 items-start relative bg-white">
@@ -211,9 +251,6 @@ const breadcrumbs = [
                                         <Input v-model="foot.sub_title" />
                                     </div>
                                 </div>
-                                <!-- <Button type="button" variant="ghost" size="icon" class="text-red-500" @click="removeFooter(index)">
-                                    <Trash class="w-4 h-4" />
-                                </Button> -->
                             </div>
                         </CardContent>
                     </Card>

@@ -45,8 +45,11 @@ class RolePermissionSeeder extends Seeder
             'product-edit',
             'product-delete',
 
+            //landingpage
+            'landingpage-page',
+
         ];
-        
+
         $aPermissions = [
             'dashboard',
             'user-page',

@@ -7,18 +7,21 @@ use App\Dto\Category\UpdateCategoryDto;
 
 class UpdateCategoryRequest extends FormRequest
 {
-    public function authorize(): bool 
-    { 
-        return true; 
+    public function authorize(): bool
+    {
+        return true;
     }
-    
-    public function rules(): array 
-    { 
+
+    public function rules(): array
+    {
         return [
             'parent_id' => 'nullable|exists:categories,id',
             'name' => 'required|string|max:255',
             'image' => 'nullable|image|mimes:png,jpeg|max:2048',
-        ]; 
+            'description' => 'nullable|string',
+            'is_active' => 'boolean',
+            'icon' => 'nullable|string|max:255',
+        ];
     }
 
     public function toDto(): UpdateCategoryDto

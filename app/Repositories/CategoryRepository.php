@@ -40,6 +40,9 @@ class CategoryRepository implements CategoryRepositoryInterface
                 'parent_id' => $dto->parent_id,
                 'name' => $dto->name,
                 'image' => $imagePath,
+                'description' => $dto->description,
+                'is_active' => $dto->is_active,
+                'icon' => $dto->icon,
             ]);
         });
     }
@@ -54,6 +57,9 @@ class CategoryRepository implements CategoryRepositoryInterface
                 'parent_id' => $dto->parent_id,
                 'name' => $dto->name,
                 'image' => $imagePath,
+                'description' => $dto->description,
+                'is_active' => $dto->is_active,
+                'icon' => $dto->icon,
             ]);
         });
     }

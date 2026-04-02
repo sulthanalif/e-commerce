@@ -6,24 +6,24 @@ use Illuminate\Support\Collection;
 
 readonly class HeaderDto
 {
-    public readonly string $number;
-    public readonly string $email;
-    public readonly string $day_open;
-    public readonly string $hot_sale;
-    public readonly Collection $navbar;
-    public readonly Collection $jumbotron;
-    public readonly Collection $footer;
+    public string $number;
+    public string $email;
+    public string $day_open;
+    public string $hot_sale;
+    public Collection $navbar;
+    public Collection $jumbotron;
+    public Collection $footer;
 
-    public function __construct(
-        public array $data
-    ) {
+    public function __construct(array $data)
+    {
         $this->number = $data['number'];
         $this->email = $data['email'];
         $this->day_open = $data['day_open'];
-        $this->hot_sale = $data['not_sale'];
-        $this->navbar = $data['navbar'];
-        $this->jumbotron = $data['jumbotron'];
-        $this->footer = $data['footer'];
 
+        $this->hot_sale = $data['hot_sale'];
+
+        $this->navbar = collect($data['navbar']);
+        $this->jumbotron = collect($data['jumbotron']);
+        $this->footer = collect($data['footer']);
     }
 }

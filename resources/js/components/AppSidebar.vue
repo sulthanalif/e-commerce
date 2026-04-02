@@ -75,7 +75,13 @@ const rawMainNavItems: NavItemWithPermission[] = [
             {
                 title: 'Header',
                 href: route('landingpage.header.index'),
-                isActive: route().current('landingpage.header'),
+                isActive: route().current('landingpage.header.index'),
+                permission: 'landingpage-page',
+            },
+            {
+                title: 'Gaming PC Indonesia',
+                href: route('landingpage.gaming-pc.index'),
+                isActive: route().current('landingpage.gaming-pc.index'),
                 permission: 'landingpage-page',
             }
         ],

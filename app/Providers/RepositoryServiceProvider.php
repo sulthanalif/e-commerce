@@ -19,6 +19,7 @@ class RepositoryServiceProvider extends ServiceProvider
             'Product',
             'Order',
             'Header',
+            'GamingPc',
         ];
 
         foreach ($models as $model) {

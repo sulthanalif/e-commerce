@@ -3,16 +3,25 @@
 namespace Database\Seeders;
 
 use App\Models\Header;
+use App\Models\GamingPc;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class LandingpageSeeder extends Seeder
 {
+    /**
+     * Run the database seeds.
+     */
     public function run(): void
     {
-        // Bersihkan data lama agar selalu fresh
+        // Gunakan DB::statement untuk menonaktifkan foreign key check sementara agar truncate mulus
+        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         Header::truncate();
+        GamingPc::truncate();
+        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
-        $header = [
+        // --- 1. SEED DATA HEADER ---
+        Header::create([
             'number' => '0812-8897-7479',
             'email' => 'info@jayapc.com',
             'day_open' => 'Senin–Sabtu 09.00–18.00 WIB',
@@ -29,33 +38,45 @@ class LandingpageSeeder extends Seeder
                     'title' => 'Rakit PC Impianmu',
                     'sub_title' => 'Custom Build',
                     'description' => 'Sesuaikan budget dan game favoritmu',
-                    'image' => 'images/hero.webp' // Hamba tambahkan path contoh
+                    'image' => 'landing/header/hero.webp',
+                    'button' => [
+                        'text' => 'Rakit Sekarang',
+                        'link' => '/gaming-pc',
+                    ],
                 ],
             ],
             'footer' => [
-                [
-                    'title' => 'Garansi Resmi',
-                    'sub_title' => 'Distributor Terpercaya',
-                    'icon' => 'ShieldCheck',
-                ],
-                [
-                    'title' => 'Pengiriman Cepat',
-                    'sub_title' => 'Same-day Tersedia',
-                    'icon' => 'Truck',
-                ],
-                [
-                    'title' => 'Konsultasi Gratis',
-                    'sub_title' => 'Expert via WA',
-                    'icon' => 'MessageSquare',
-                ],
-                [
-                    'title' => 'Cicilan 0%',
-                    'sub_title' => 'Via Kartu Kredit',
-                    'icon' => 'CreditCard',
-                ]
+                ['title' => 'Garansi Resmi', 'sub_title' => 'Distributor Terpercaya', 'icon' => 'ShieldCheck'],
+                ['title' => 'Pengiriman Cepat', 'sub_title' => 'Same-day Tersedia', 'icon' => 'Truck'],
+                ['title' => 'Konsultasi Gratis', 'sub_title' => 'Expert via WA', 'icon' => 'MessageSquare'],
+                ['title' => 'Cicilan 0%', 'sub_title' => 'Via Kartu Kredit', 'icon' => 'CreditCard'],
             ],
-        ];
+        ]);
 
-        Header::create($header);
+        // --- 2. SEED DATA GAMING PC (Sesuai Gambar Referensi) ---
+        GamingPc::create([
+            'hero_title' => 'BUILD YOUR PERFECT GAMING PC',
+            'hero_description' => 'Rakit PC impianmu dengan komponen pilihan. Sesuaikan budget dan game favoritmu — dari entry-level hingga enthusiast rig.',
+            'stats' => [
+                ['label' => 'Pelanggan', 'value' => '5K+'],
+                ['label' => 'Produk', 'value' => '500+'],
+                ['label' => 'Rating', 'value' => '4.9★'],
+            ],
+            'configurator_title' => 'PC CONFIGURATOR',
+            'budgets' => [
+                ['label' => '3-5 JT', 'min' => 3000000, 'max' => 5000000],
+                ['label' => '5-10 JT', 'min' => 5000000, 'max' => 10000000],
+                ['label' => '10 JT+', 'min' => 10000000, 'max' => 100000000],
+            ],
+            'usages' => [
+                ['name' => 'GAMING', 'icon' => 'Gamepad2'],
+                ['name' => 'CREATOR', 'icon' => 'Palette'],
+                ['name' => 'OFFICE', 'icon' => 'Monitor'],
+            ],
+            'background_image' => 'landing/gaming-pc/default-bg.webp',
+            'pc_image' => 'landing/gaming-pc/default-pc.webp',
+        ]);
+
+
     }
 }

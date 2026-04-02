@@ -13,4 +13,12 @@ class HeaderRepository implements HeaderRepositoryInterface
 
         return $header;
     }
+
+    public function update(array $data): Header
+    {
+        return Header::updateOrCreate(
+            ['id' => 1], // Mengunci pada ID 1 agar data tidak beranak pinak
+            $data
+        );
+    }
 }

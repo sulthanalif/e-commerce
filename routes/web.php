@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PermissionController;
@@ -29,7 +30,8 @@ Route::middleware(['auth'])->group(function (){
 
     Route::prefix('landingpage')->name('landingpage.')->group(function () {
         Route::resource('header', HeaderController::class);
-    });
+        Route::resource('gaming-pc', GamingPcController::class);
+    })->middleware('can:landingpage-page');
 
 });
 

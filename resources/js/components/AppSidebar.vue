@@ -107,6 +107,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.testimonial.index'),
                 isActive: route().current('landingpage.testimonial.index'),
                 permission: 'landingpage-page',
+            },
+            {
+                title: 'Footer',
+                href: route('landingpage.footer.index'),
+                isActive: route().current('landingpage.footer.index'),
+                permission: 'landingpage-page',
             }
         ],
     },

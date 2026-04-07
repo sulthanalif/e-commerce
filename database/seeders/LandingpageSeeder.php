@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use App\Models\FeaturedSection;
+use App\Models\Footer;
 use App\Models\GamingPc;
 use App\Models\Header;
 use App\Models\Product;
@@ -29,6 +30,7 @@ class LandingpageSeeder extends Seeder
         FeaturedSection::truncate();
         WhyChooseUs::truncate();
         Testimonial::truncate();
+        Footer::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         // --- 1. SEED DATA HEADER ---
@@ -204,6 +206,74 @@ class LandingpageSeeder extends Seeder
                 ['label' => 'TAHUN', 'value' => '10+'],
                 ['label' => 'PRODUK', 'value' => '500+'],
             ]
+        ]);
+
+        $brands = collect([
+            ['id' => 1, 'name' => 'Brand A'],
+            ['id' => 2, 'name' => 'Brand B'],
+            ['id' => 3, 'name' => 'Brand C'],
+        ]);
+
+        $brandIds = $brands->pluck('id')->toArray();
+
+        Footer::create([
+            'logo'           => 'landing/footer/default-logo.webp',
+            'description'    => 'Partner teknologi terpercaya — gaming PC, office solution, CCTV, networking. Komponen original, garansi resmi.',
+
+            'social_links'   => [
+                ['icon' => 'facebook', 'link' => 'https://facebook.com/jayapc'],
+                ['icon' => 'instagram', 'link' => 'https://instagram.com/jayapc'],
+                ['icon' => 'whatsapp', 'link' => 'https://wa.me/6281288977479'],
+            ],
+
+            'phone'          => '0812-8897-7479',
+            'email'          => 'info@jayapc.com',
+            'opening_hours'  => 'Senin–Sabtu 09.00–18.00 WIB',
+            'address'        => 'Jakarta, Indonesia',
+
+            'menu_columns'   => [
+                [
+                    'title' => 'GAMING PC',
+                    'links' => [
+                        ['label' => 'Graphics Card', 'url' => '/category/gpu', 'is_highlighted' => false],
+                        ['label' => 'Processor', 'url' => '/category/cpu', 'is_highlighted' => false],
+                        ['label' => 'RAM DDR4 / DDR5', 'url' => '/category/ram', 'is_highlighted' => false],
+                        ['label' => 'Storage SSD / HDD', 'url' => '/category/storage', 'is_highlighted' => false],
+                        ['label' => 'Motherboard', 'url' => '/category/motherboard', 'is_highlighted' => false],
+                        ['label' => 'PC Rakitan', 'url' => '/products?type=build', 'is_highlighted' => false],
+                        ['label' => 'PC Configurator ⟶', 'url' => '/gaming-pc', 'is_highlighted' => true],
+                    ]
+                ],
+                [
+                    'title' => 'OFFICE & BISNIS',
+                    'links' => [
+                        ['label' => 'PC All-in-One', 'url' => '/category/aio', 'is_highlighted' => false],
+                        ['label' => 'Mini PC', 'url' => '/category/mini-pc', 'is_highlighted' => false],
+                        ['label' => 'Monitor Kerja', 'url' => '/category/monitor', 'is_highlighted' => false],
+                        ['label' => 'Networking', 'url' => '/category/network', 'is_highlighted' => false],
+                        ['label' => 'CCTV Camera', 'url' => '/category/cctv', 'is_highlighted' => false],
+                        ['label' => 'Software & Lisensi', 'url' => '/category/software', 'is_highlighted' => false],
+                        ['label' => 'Office Configurator ⟶', 'url' => '/office-config', 'is_highlighted' => true],
+                    ]
+                ],
+                [
+                    'title' => 'INFORMASI',
+                    'links' => [
+                        ['label' => 'Tentang Jaya PC', 'url' => '/about', 'is_highlighted' => false],
+                        ['label' => 'Blog & Tips', 'url' => '/blog', 'is_highlighted' => false],
+                        ['label' => 'Promo Terkini', 'url' => '/promos', 'is_highlighted' => false],
+                        ['label' => 'Kontak', 'url' => '/contact', 'is_highlighted' => false],
+                        ['label' => 'On Sale 🔥', 'url' => '/sale', 'is_highlighted' => true],
+                    ]
+                ],
+            ],
+
+            'brand_ids'      => $brandIds,
+            'copyright'      => '© 2025 Jaya PC. All rights reserved. Jakarta, Indonesia.',
+            'policy_links'   => [
+                ['label' => 'Kebijakan Privasi', 'url' => '/privacy-policy'],
+                ['label' => 'Syarat & Ketentuan', 'url' => '/terms'],
+            ],
         ]);
 
     }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
+use App\Http\Controllers\Landingpage\FooterController;
 use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\Landingpage\SearchingCategoryController;
@@ -39,6 +40,7 @@ Route::middleware(['auth'])->group(function (){
         Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
         Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
         Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
+        Route::resource('footer', FooterController::class)->only(['index', 'update']);
     })->middleware('can:landingpage-page');
 
 });

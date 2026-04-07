@@ -24,6 +24,7 @@ class RepositoryServiceProvider extends ServiceProvider
             'FeaturedSection',
             'WhyChooseUs',
             'Testimonial',
+            'Footer',
         ];
 
         foreach ($models as $model) {

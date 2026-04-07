@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Product\StoreProductRequest;
+use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\ProductService;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class ProductController extends Controller implements HasMiddleware
     public function __construct(
         private ProductService $service,
         private CategoryService $categoryService,
+        private BrandService $brandService
     ){}
 
     public static function middleware(): array
@@ -44,9 +46,11 @@ class ProductController extends Controller implements HasMiddleware
     public function create()
     {
         $categories = $this->categoryService->getParents();
+        $brands = $this->brandService->getAllBrands();
 
         return Inertia::render('master/product/Form', [
             'categories' => $categories,
+            'brands' => $brands,
         ]);
     }
 
@@ -81,9 +85,11 @@ class ProductController extends Controller implements HasMiddleware
         try {
             $product = $this->service->editProduct($id);
             $categories = $this->categoryService->getParents();
+            $brands = $this->brandService->getAllBrands();
 
             return Inertia::render('master/product/Form', [
                 'categories' => $categories,
+                'brands' => $brands,
                 'product' => $product,
             ]);
         } catch (\Throwable $th) {
@@ -96,7 +102,7 @@ class ProductController extends Controller implements HasMiddleware
     {
         try {
             $this->service->updateProduct($request->toDto(), $id);
-            
+
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil diperbarui');
         } catch (\Throwable $th) {
             Log::error('Error when update product: ' . $th->getMessage());
@@ -108,7 +114,7 @@ class ProductController extends Controller implements HasMiddleware
     {
         try {
             $this->service->deleteProduct($id);
-            
+
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil dihapus');
         } catch (\Throwable $th) {
             Log::error('Error when delete product: ' . $th->getMessage());

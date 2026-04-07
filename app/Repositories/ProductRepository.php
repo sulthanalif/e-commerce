@@ -18,11 +18,13 @@ class ProductRepository implements ProductRepositoryInterface
     public function getProducts(?string $search, int $perPage)
     {
         $query = $this->model->query()
-            ->with(['category', 'images', 'skus'])
+            ->with(['category', 'images', 'skus', 'brand'])
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('brand', 'like', "%{$search}%")
+                    ->orWhereHas('brand', function ($brand) use ($search) {
+                        $brand->where('name', 'like', "%{$search}%");
+                    })
                     ->orWhereHas('category', function ($cat) use ($search) {
                         $cat->where('name', 'like', "%{$search}%");
                     });
@@ -41,14 +43,14 @@ class ProductRepository implements ProductRepositoryInterface
                 'max_price' => $product->skus->max('price'),
                 'total_stock' => $product->skus->sum('stock'),
                 'total_variant' => $product->skus->count(),
-                'brand' => $product->brand,
+                'brand' => $product->brand->name ?? 'No Brand',
                 'is_active' => $product->is_active,
             ]);
     }
 
     public function findById(int $id)
     {
-        return $this->model->with(['category', 'images', 'skus.attributeValues.attribute'])->findOrFail($id);
+        return $this->model->with(['category', 'images', 'skus.attributeValues.attribute', 'brand'])->findOrFail($id);
     }
 
     public function findByIdForEdit(int $id)
@@ -63,7 +65,7 @@ class ProductRepository implements ProductRepositoryInterface
                     'values' => $values->pluck('value')->unique()->values()->toArray(),
                 ];
             })->values()->toArray();
-        
+
         $productData = $product->toArray();
         $productData['attributes'] = $attributes;
 
@@ -77,7 +79,7 @@ class ProductRepository implements ProductRepositoryInterface
             'category_id' => $dto->category_id,
             'name'        => $dto->name,
             'slug'        => $slug,
-            'brand'       => $dto->brand,
+            'brand_id'       => $dto->brand_id,
             'description' => $dto->description,
             'is_active'   => true,
         ]);
@@ -126,7 +128,7 @@ class ProductRepository implements ProductRepositoryInterface
             'category_id' => $dto->category_id,
             'name'        => $dto->name,
             'slug'        => $slug,
-            'brand'       => $dto->brand,
+            'brand_id'       => $dto->brand_id,
             'description' => $dto->description,
         ]);
 
@@ -143,7 +145,7 @@ class ProductRepository implements ProductRepositoryInterface
             $product->skus()->updateOrCreate(
                 [
                     'sku_code' => $skuData['sku_code']
-                ], 
+                ],
                 [
                     'price'    => $skuData['price'],
                     'stock'    => $skuData['stock'],
@@ -174,9 +176,9 @@ class ProductRepository implements ProductRepositoryInterface
                 'id' => $product->id,
                 'name' => $product->name,
                 'slug' => $product->slug,
-                'brand' => $product->brand,
-                'image' => $product->images->first()?->image_path 
-                        ? "/storage/" . $product->images->first()->image_path 
+                'brand_id' => $product->brand_id,
+                'image' => $product->images->first()?->image_path
+                        ? "/storage/" . $product->images->first()->image_path
                         : '/images/default-product.jpg',
                 'min_price' => $product->skus->min('price'),
                 'total_stock' => $product->skus->sum('stock'),

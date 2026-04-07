@@ -13,7 +13,7 @@ class Product extends Model
         'name',
         'slug',
         'description',
-        'brand',
+        'brand_id',
         'is_active',
     ];
 
@@ -38,6 +38,11 @@ class Product extends Model
 
     public function primaryImage()
     {
-        return $this->hasOne(ProductImage::class)->latest(); 
+        return $this->hasOne(ProductImage::class)->latest();
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class);
     }
 }

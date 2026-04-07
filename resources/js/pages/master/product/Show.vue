@@ -5,10 +5,10 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-    Pencil, ArrowLeft, Box, Tag, 
-    AlertTriangle, CheckCircle2, 
-    Layers, Package, Info 
+import {
+    Pencil, ArrowLeft, Box, Tag,
+    AlertTriangle, CheckCircle2,
+    Layers, Package, Info
 } from 'lucide-vue-next';
 import { route } from 'ziggy-js';
 
@@ -16,7 +16,7 @@ import { route } from 'ziggy-js';
 interface Product {
     id: number;
     name: string;
-    brand: string;
+    brand: { name: string };
     description: string;
     category: { name: string };
     images: { image_path: string }[];
@@ -56,7 +56,7 @@ const breadcrumbs = [
     <Head :title="`Detail Admin: ${product.name}`" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="p-6 space-y-6">
-            
+
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div class="flex items-center gap-4">
                     <Button variant="outline" size="icon" @click="router.get(route('master.products.index'))">
@@ -69,7 +69,7 @@ const breadcrumbs = [
                                 {{ product.is_active ? 'Aktif' : 'Draft' }}
                             </Badge>
                         </div>
-                        <p class="text-muted-foreground text-sm">{{ product.category.name }} • ID: #PROD-{{ product.id }}</p>
+                        <p class="text-muted-foreground text-sm">{{ product.brand.name }} • {{ product.category.name }} • ID: #PROD-{{ product.id }}</p>
                     </div>
                 </div>
                 <Button @click="router.get(route('master.products.edit', product.id))" class="gap-2">

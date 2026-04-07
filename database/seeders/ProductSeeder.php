@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\Brand; // <-- Import Model Brand
 use App\Models\Product;
 use App\Models\ProductAttribute;
 use App\Models\ProductSku;
@@ -21,16 +22,16 @@ class ProductSeeder extends Seeder
         DB::table('product_attribute_values')->truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
-        // 1. Ambil Atribut Master (atau buat jika belum ada)
+        // 1. Ambil Atribut Master
         $attrBrand = ProductAttribute::firstOrCreate(['name' => 'Brand']);
         $attrKapasitas = ProductAttribute::firstOrCreate(['name' => 'Kapasitas']);
         $attrWarna = ProductAttribute::firstOrCreate(['name' => 'Warna']);
 
-        // 2. Definisi Data Produk (10 Produk)
+        // 2. Definisi Data Produk
         $productsData = [
             [
                 'category' => 'GPU',
-                'brand' => 'NVIDIA',
+                'brand_name' => 'NVIDIA', // Kita gunakan brand_name untuk mencari ID-nya nanti
                 'name' => 'GeForce RTX 4090 Founders Edition',
                 'desc' => 'Kartu grafis tercepat di dunia dengan arsitektur Ada Lovelace.',
                 'variants' => [
@@ -40,7 +41,7 @@ class ProductSeeder extends Seeder
             ],
             [
                 'category' => 'CPU',
-                'brand' => 'Intel',
+                'brand_name' => 'Intel',
                 'name' => 'Core i9-14900K Processor',
                 'desc' => 'Prosesor desktop generasi ke-14 tercepat untuk gaming dan konten kreator.',
                 'variants' => [
@@ -50,7 +51,7 @@ class ProductSeeder extends Seeder
             ],
             [
                 'category' => 'RAM',
-                'brand' => 'Corsair',
+                'brand_name' => 'Corsair',
                 'name' => 'Vengeance RGB DDR5 32GB Kit',
                 'desc' => 'Memori berperforma tinggi dengan pencahayaan RGB yang memukau.',
                 'variants' => [
@@ -61,7 +62,7 @@ class ProductSeeder extends Seeder
             ],
             [
                 'category' => 'STORAGE',
-                'brand' => 'Samsung',
+                'brand_name' => 'Samsung',
                 'name' => '990 PRO NVMe M.2 SSD',
                 'desc' => 'SSD tercepat dengan teknologi PCIe 4.0 untuk loading game instan.',
                 'variants' => [
@@ -72,7 +73,7 @@ class ProductSeeder extends Seeder
             ],
             [
                 'category' => 'MONITOR',
-                'brand' => 'LG',
+                'brand_name' => 'LG',
                 'name' => 'UltraGear 27GP850-B',
                 'desc' => 'Monitor gaming Nano IPS 1ms dengan refresh rate 165Hz (OC 180Hz).',
                 'variants' => [
@@ -81,29 +82,8 @@ class ProductSeeder extends Seeder
                 'attr_id' => $attrBrand->id
             ],
             [
-                'category' => 'KEYBOARD',
-                'brand' => 'Keychron',
-                'name' => 'Keychron K2 Wireless Mechanical',
-                'desc' => 'Keyboard mekanik kompak 75% dengan dukungan Mac dan Windows.',
-                'variants' => [
-                    ['val' => 'Brown Switch', 'price' => 1450000, 'sku' => 'KC-K2-BRW'],
-                    ['val' => 'Blue Switch', 'price' => 1450000, 'sku' => 'KC-K2-BLU']
-                ],
-                'attr_id' => $attrBrand->id
-            ],
-            [
-                'category' => 'PSU',
-                'brand' => 'Seasonic',
-                'name' => 'Focus GX-850 80+ Gold',
-                'desc' => 'Power supply full modular dengan efisiensi tinggi dan garansi 10 tahun.',
-                'variants' => [
-                    ['val' => '850W', 'price' => 2150000, 'sku' => 'SEA-FGX-850']
-                ],
-                'attr_id' => $attrKapasitas->id
-            ],
-            [
                 'category' => 'MOBO',
-                'brand' => 'ASUS',
+                'brand_name' => 'ASUS',
                 'name' => 'ROG STRIX Z790-E GAMING WIFI',
                 'desc' => 'Motherboard high-end untuk overclocking maksimal prosesor Intel Gen 14.',
                 'variants' => [
@@ -111,38 +91,26 @@ class ProductSeeder extends Seeder
                 ],
                 'attr_id' => $attrBrand->id
             ],
-            [
-                'category' => 'PC CASE',
-                'brand' => 'Lian Li',
-                'name' => 'O11 Dynamic EVO',
-                'desc' => 'Casing favorit para enthusiast dengan desain kaca panoramik.',
-                'variants' => [
-                    ['val' => 'Black', 'price' => 2850000, 'sku' => 'LL-O11D-BK'],
-                    ['val' => 'White', 'price' => 2950000, 'sku' => 'LL-O11D-WH']
-                ],
-                'attr_id' => $attrWarna->id
-            ],
-            [
-                'category' => 'PRE-BUILT',
-                'brand' => 'JayaPC',
-                'name' => 'Elite Gaming Build - Ryzen 7 Edition',
-                'desc' => 'PC siap pakai yang dirancang khusus untuk gaming 4K dan editing berat.',
-                'variants' => [
-                    ['val' => 'Standard', 'price' => 25000000, 'sku' => 'JPC-ELITE-R7']
-                ],
-                'attr_id' => $attrBrand->id
-            ],
+            // ... (Tambahkan produk lainnya dengan format brand_name yang sesuai)
         ];
 
         // 3. Eksekusi Seeding
         foreach ($productsData as $data) {
+            // Temukan ID Kategori berdasarkan nama
             $category = Category::where('name', $data['category'])->first();
+
+            // 🛡️ LOGIKA SAKTI: Temukan ID Brand berdasarkan brand_name
+            // Jika brand tidak ditemukan, hamba buatkan record baru agar seeder tidak error
+            $brand = Brand::firstOrCreate(
+                ['name' => $data['brand_name']],
+                ['slug' => Str::slug($data['brand_name']), 'is_active' => true]
+            );
 
             $product = Product::create([
                 'category_id' => $category ? $category->id : null,
+                'brand_id'    => $brand->id, // <-- Sekarang menggunakan ID, bukan string!
                 'name'        => $data['name'],
                 'slug'        => Str::slug($data['name']) . '-' . Str::random(5),
-                'brand'       => $data['brand'],
                 'description' => $data['desc'],
                 'is_active'   => true
             ]);
@@ -155,12 +123,12 @@ class ProductSeeder extends Seeder
                     'weight'   => rand(500, 5000),
                 ]);
 
-                // Hubungkan SKU ke nilai atribut (misal: Warna -> Hitam)
                 $sku->attributeValues()->create([
                     'attribute_id' => $data['attr_id'],
                     'value'        => $v['val']
                 ]);
             }
         }
+
     }
 }

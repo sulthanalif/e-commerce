@@ -20,10 +20,15 @@ interface Category {
     parent?: { id: number; name: string } | null;
 }
 
+interface Brand {
+    id: number;
+    name: string;
+}
+
 interface Product {
     id: number;
     name: string;
-    brand: string | null;
+    brand_id: number | null; // Diubah menjadi brand_id
     category_id: number;
     description: string;
     images: { id: number, image_path: string }[];
@@ -33,22 +38,21 @@ interface Product {
 
 const props = defineProps<{
     categories: Category[];
-    product?: Product; // Jika dikirim dari controller, maka mode EDIT aktif
+    brands: Brand[]; // Tambahkan props brands
+    product?: Product;
 }>();
 
-// Menentukan mode aktif
 const isEdit = computed(() => !!props.product);
 const STORAGE_KEY = 'product_draft_ecommerce';
 
 // --- STATE FORM ---
 const form = useForm({
-    // Laravel butuh spoofing _method 'PUT' jika ada upload file via POST
-    _method: isEdit.value ? 'PUT' : 'POST', 
+    _method: isEdit.value ? 'PUT' : 'POST',
     name: props.product?.name ?? '',
-    brand: props.product?.brand ?? '',
+    brand_id: props.product?.brand_id?.toString() ?? '', // Diubah dari brand menjadi brand_id
     category_id: props.product?.category_id?.toString() ?? '',
     description: props.product?.description ?? '',
-    images: [] as File[], // Untuk menampung file baru
+    images: [] as File[],
     attributes: props.product?.attributes ?? [{ name: 'Warna', values: [] }],
     skus: props.product?.skus?.map(sku => ({
         ...sku,
@@ -57,15 +61,14 @@ const form = useForm({
 });
 
 const imagePreviews = ref<string[]>([]);
-// Untuk menampilkan gambar yang sudah ada di database saat mode Edit
 const existingImages = ref(props.product?.images ?? []);
 
-// --- LOGIKA ANTI-REFRESH (Hanya untuk Create) ---
+// --- LOGIKA ANTI-REFRESH ---
 const saveToDraft = () => {
-    if (isEdit.value) return; // Matikan draft jika sedang edit
+    if (isEdit.value) return;
     const draft = {
         name: form.name,
-        brand: form.brand,
+        brand_id: form.brand_id, // Update key draft
         category_id: form.category_id,
         description: form.description,
         attributes: form.attributes,
@@ -75,7 +78,7 @@ const saveToDraft = () => {
 };
 
 const loadFromDraft = () => {
-    if (isEdit.value) return; 
+    if (isEdit.value) return;
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
         try {
@@ -89,7 +92,7 @@ const clearDraft = () => localStorage.removeItem(STORAGE_KEY);
 
 // --- LOGIKA ATRIBUT & SKU ---
 const addAttribute = () => {
-    if (isEdit.value) return; // Opsional: biasanya struktur varian dikunci saat edit
+    if (isEdit.value) return;
     form.attributes.push({ name: '', values: [] });
 };
 
@@ -99,8 +102,7 @@ const removeAttribute = (index: number) => {
 };
 
 const generateSkus = () => {
-    // Jangan re-generate jika sedang edit untuk menjaga integritas data lama
-    if (isEdit.value) return; 
+    if (isEdit.value) return;
 
     const activeAttributes = form.attributes.filter(attr => attr.values.length > 0 && attr.name !== '');
     if (activeAttributes.length === 0) {
@@ -146,7 +148,7 @@ const removeImage = (index: number) => {
 
 // --- WATCHERS & LIFECYCLE ---
 watch(() => form.attributes, () => generateSkus(), { deep: true });
-watch(() => [form.name, form.brand, form.category_id, form.description, form.attributes, form.skus], 
+watch(() => [form.name, form.brand_id, form.category_id, form.description, form.attributes, form.skus],
     () => saveToDraft(), { deep: true }
 );
 
@@ -156,8 +158,16 @@ onMounted(() => {
 
 const categoryOptions = computed(() => {
     return props.categories.map(cat => ({
-        value: cat.id.toString(), 
+        value: cat.id.toString(),
         label: cat.parent ? `${cat.parent.name} > ${cat.name}` : cat.name,
+    }));
+});
+
+// --- COMPUTED OPTIONS UNTUK BRAND ---
+const brandOptions = computed(() => {
+    return props.brands.map(brand => ({
+        value: brand.id.toString(),
+        label: brand.name,
     }));
 });
 
@@ -166,11 +176,10 @@ const getError = (key: string): string | undefined => {
 };
 
 const submit = () => {
-    const actionUrl = isEdit.value 
-        ? route('master.products.update', props.product!.id) 
+    const actionUrl = isEdit.value
+        ? route('master.products.update', props.product!.id)
         : route('master.products.store');
 
-    // Gunakan POST bahkan untuk Edit karena Laravel butuh POST untuk memproses File Upload
     form.post(actionUrl, {
         onSuccess: () => {
             if (!isEdit.value) clearDraft();
@@ -178,7 +187,6 @@ const submit = () => {
         onError: (error) => {
             const errorElement = document.querySelector('.text-red-500');
             errorElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            // console.log(error)
         }
     });
 };
@@ -193,11 +201,11 @@ const breadcrumbs = [
     <Head :title="isEdit ? `Edit: ${product?.name}` : 'Tambah Produk Baru'" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <form @submit.prevent="submit" class="p-6 w-full space-y-6">
-            
+
             <div class="flex justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl border shadow-sm sticky top-0 z-10">
                 <div>
                     <h2 class="text-2xl font-bold tracking-tight">
-                        {{ isEdit ? 'Perbarui Produk' : 'Buat Produk Baru' }} 
+                        {{ isEdit ? 'Perbarui Produk' : 'Buat Produk Baru' }}
                     </h2>
                     <p class="text-sm text-muted-foreground">
                         {{ isEdit ? 'Sesuaikan detail katalog dan stok varian produk Anda.' : 'Isi detail katalog dan kelola inventaris SKU baru.' }}
@@ -218,7 +226,7 @@ const breadcrumbs = [
 
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 <div class="xl:col-span-2 space-y-6">
-                    
+
                     <Card class="border-none shadow-sm ring-1 ring-muted">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2">
@@ -269,7 +277,8 @@ const breadcrumbs = [
                             </div>
                             <div class="space-y-2">
                                 <Label>Brand (Opsional)</Label>
-                                <Input v-model="form.brand" placeholder="Misal: Apple" />
+                                <ComboBox v-model="form.brand_id" :options="brandOptions" placeholder="Pilih Brand..." />
+                                <InputError :message="form.errors.brand_id" />
                             </div>
                             <div class="space-y-2 col-span-2">
                                 <Label>Deskripsi Lengkap <span class="text-red-500 font-bold">*</span></Label>
@@ -339,10 +348,10 @@ const breadcrumbs = [
                         </CardHeader>
                         <CardContent class="space-y-6 pt-6">
                             <div v-for="(attr, index) in form.attributes" :key="index" class="p-4 rounded-xl border bg-muted/20 relative">
-                                <Button 
-                                    v-if="form.attributes.length > 1 && !isEdit" 
-                                    variant="ghost" size="icon" 
-                                    class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white shadow-md hover:bg-red-600" 
+                                <Button
+                                    v-if="form.attributes.length > 1 && !isEdit"
+                                    variant="ghost" size="icon"
+                                    class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white shadow-md hover:bg-red-600"
                                     @click="removeAttribute(index)"
                                 >
                                     <Trash class="w-3 h-3" />
@@ -351,37 +360,37 @@ const breadcrumbs = [
                                 <div class="space-y-4">
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nama Atribut</Label>
-                                        <Input 
-                                            v-model="attr.name" 
-                                            placeholder="Misal: Warna" 
-                                            :disabled="isEdit" 
-                                            class="bg-white disabled:opacity-70" 
+                                        <Input
+                                            v-model="attr.name"
+                                            placeholder="Misal: Warna"
+                                            :disabled="isEdit"
+                                            class="bg-white disabled:opacity-70"
                                         />
                                         <InputError :message="form.errors[`attributes.${index}.name`]" />
                                     </div>
 
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nilai (Pisahkan Koma)</Label>
-                                        
-                                        <Textarea 
+
+                                        <Textarea
                                             v-if="!isEdit"
-                                            placeholder="Merah, Hitam, Putih" 
+                                            placeholder="Merah, Hitam, Putih"
                                             class="min-h-[80px] resize-none bg-white"
-                                            @input="(e: any) => attr.values = e.target.value.split(',').filter((v: string) => v.trim() !== '').map((v: string) => v.trim())" 
+                                            @input="(e: any) => attr.values = e.target.value.split(',').filter((v: string) => v.trim() !== '').map((v: string) => v.trim())"
                                         />
 
-                                        <Textarea 
+                                        <Textarea
                                             v-else
-                                            :model-value="attr.values.join(', ')" 
-                                            disabled 
+                                            :model-value="attr.values.join(', ')"
+                                            disabled
                                             class="min-h-[80px] resize-none bg-white opacity-70 cursor-not-allowed"
                                         />
-                                        
+
                                         <InputError :message="form.errors[`attributes.${index}.values`]" />
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div v-if="isEdit" class="p-3 bg-amber-50 border border-amber-100 rounded-lg flex gap-3">
                                 <div class="text-amber-500">⚠️</div>
                                 <p class="text-[11px] text-amber-800 leading-tight italic">

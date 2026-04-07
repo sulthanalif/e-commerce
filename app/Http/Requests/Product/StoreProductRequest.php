@@ -8,21 +8,21 @@ use Illuminate\Validation\Rule;
 
 class StoreProductRequest extends FormRequest
 {
-    public function authorize(): bool 
-    { 
-        return true; 
+    public function authorize(): bool
+    {
+        return true;
     }
-    
-    public function rules(): array 
-    { 
-        $product = $this->route('product'); 
-        
+
+    public function rules(): array
+    {
+        $product = $this->route('product');
+
         $productId = is_object($product) ? $product->id : $product;
-        
+
         return [
             // Informasi Umum
             'name'        => ['required', 'string', 'max:255'],
-            'brand'       => ['nullable', 'string', 'max:100'],
+            'brand_id'       => ['nullable', 'exists:brands,id'],
             'category_id' => ['required', 'exists:categories,id'],
             'description' => ['required', 'string'],
 
@@ -39,7 +39,7 @@ class StoreProductRequest extends FormRequest
             // Validasi Daftar SKU (Stok & Harga)
             'skus'                  => ['required', 'array', 'min:1'],
             'skus.*.sku_code' => [
-                'required', 
+                'required',
                 'string',
                 // Logika Unique: Abaikan SKU yang milik produk ini sendiri
                 Rule::unique('product_skus', 'sku_code')->ignore($productId, 'product_id')

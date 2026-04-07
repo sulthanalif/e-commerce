@@ -13,6 +13,17 @@
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
+    --color-dark-bg: #0b0c10;
+    --color-dark-card: #1f2833;
+    --color-primary-blue: #2563eb;
+    --tracking-ultra: 0.5em;
+    --animate-float: float 3s ease-in-out infinite;
+
+    @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
@@ -69,6 +80,9 @@
     ::file-selector-button {
         border-color: var(--color-blue-100, currentColor);
     }
+    html {
+        scroll-behavior: smooth;
+    }
 }
 
 @layer utilities {
@@ -79,21 +93,38 @@
             'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
             'Noto Color Emoji';
     }
+    /* --- UTILITIES KHUSUS LANDING PAGE --- */
+    .text-heading {
+        @apply font-black italic uppercase tracking-tighter;
+    }
+
+    .glass {
+        @apply bg-white/[0.03] backdrop-blur-md border border-white/5;
+    }
+
+    /* Kustomisasi Swiper Pagination (Titik-titik Slider) */
+    .swiper-pagination-bullet {
+        @apply !bg-white !opacity-20 !h-1 !w-6 !rounded-none !transition-all !duration-300;
+    }
+
+    .swiper-pagination-bullet-active {
+        @apply !bg-blue-600 !opacity-100 !w-12;
+    }
 }
 
 :root {
   --radius: 0.65rem;
 
   /* LATAR BELAKANG: Soft White (Tidak menusuk mata) */
-  --background: oklch(0.99 0.002 250); 
-  
+  --background: oklch(0.99 0.002 250);
+
   /* TEKS: Navy Gelap (Kontras tinggi tapi lembut) */
   --foreground: oklch(0.25 0.04 250);
 
   /* CARD & POPOVER: Tetap Putih Bersih agar terlihat 'mengapung' di atas background */
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.25 0.04 250);
-  
+
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.25 0.04 250);
 

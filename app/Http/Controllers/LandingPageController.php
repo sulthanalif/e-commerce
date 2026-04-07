@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\GamingPc;
+use App\Models\Product;
+use App\Models\SearchingCategory;
 use App\Services\FeaturedSectionService;
 use App\Services\FooterService;
 use App\Services\HeaderService;
@@ -25,14 +28,42 @@ class LandingPageController extends Controller
 
     public function index()
     {
-        return Inertia::render('Frontend/Home', [
-            'header'     => $this->headerService->getLatest(),
-            'featured'   => $this->featuredService->getLatest(),
-            'whyChoose'  => $this->whyChooseService->getLatest(),
-            'testimonial'=> $this->testimonialService->getLatest(),
-            'footer'     => $this->footerService->getLatest(),
-            'brands'     => Brand::all(), // Kirim semua brand untuk Footer mapping
-            'categories' => Category::whereNull('parent_id')->get(), // Untuk kategori grid
+        return Inertia::render('frontend/Home', [ // Gunakan 'Frontend' (F Kapital) agar aman di Linux
+            'header'      => $this->headerService->dataHeader(),
+            'footer'      => $this->footerService->getLatest(),
+            'brands'      => Brand::all(),
+
+            // 1. Seksi Searching Category (Grid)
+            'searchingCategory' => SearchingCategory::first(), // Butuh judul/subtitle grid
+            'categories'        => Category::whereNull('parent_id')->where('is_active', true)->get(),
+
+            // 2. Seksi Featured Products
+            'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
+            'featured_products' => Product::where('is_featured', true)
+                                    ->with(['images', 'category', 'skus'])
+                                    ->limit(8)
+                                    ->get()
+                                    ->map(fn ($p) => [
+                                        'id'        => $p->id,
+                                        'name'      => $p->name,
+                                        'slug'      => $p->slug,
+                                        'category'  => $p->category->name ?? 'Uncategorized',
+                                        'image'     => $p->images->first() ? "/storage/" . $p->images->first()->image_path : '/images/default.jpg',
+                                        'min_price' => $p->skus->min('price'),
+                                    ]),
+
+            // 3. Kategori untuk Tab Filter di Featured Section
+            'tab_categories'    => Category::whereNull('parent_id')
+                                    ->where('is_active', true)
+                                    ->limit(5)
+                                    ->get(['id', 'name']),
+
+            // 4. Seksi Gaming PC (Configurator Teaser)
+            'gamingPC'          => GamingPc::first(), // SANGAT PENTING: Jangan sampai terlewat!
+
+            // 5. Seksi Kredibilitas
+            'whyChoose'         => $this->whyChooseService->getLatest(),
+            'testimonial'       => $this->testimonialService->getLatest(),
         ]);
     }
 }

@@ -96,6 +96,18 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('landingpage.featured-section.index'),
                 permission: 'landingpage-page',
             },
+            {
+                title: 'Keunggulan Kami',
+                href: route('landingpage.why-choose-us.index'),
+                isActive: route().current('landingpage.why-choose-us.index'),
+                permission: 'landingpage-page',
+            },
+            {
+                title: 'Testimonial',
+                href: route('landingpage.testimonial.index'),
+                isActive: route().current('landingpage.testimonial.index'),
+                permission: 'landingpage-page',
+            }
         ],
     },
     {

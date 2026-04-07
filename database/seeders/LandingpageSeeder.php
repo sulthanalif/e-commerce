@@ -8,8 +8,11 @@ use App\Models\GamingPc;
 use App\Models\Header;
 use App\Models\Product;
 use App\Models\SearchingCategory;
+use App\Models\Testimonial;
+use App\Models\WhyChooseUs;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Metadata\Test;
 
 class LandingpageSeeder extends Seeder
 {
@@ -24,6 +27,8 @@ class LandingpageSeeder extends Seeder
         GamingPc::truncate();
         SearchingCategory::truncate();
         FeaturedSection::truncate();
+        WhyChooseUs::truncate();
+        Testimonial::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         // --- 1. SEED DATA HEADER ---
@@ -110,6 +115,96 @@ class LandingpageSeeder extends Seeder
 
         // Tandai 4 produk pertama sebagai "Unggulan" agar etalase terisi
         Product::limit(4)->update(['is_featured' => true]);
+
+        WhyChooseUs::create([
+            'subtitle'    => 'KEUNGGULAN KAMI',
+            'title'       => 'KENAPA PILIH JAYA PC?',
+            'description' => 'Partner teknologi terpercaya — gaming PC hingga solusi office & networking, hadir end-to-end.',
+            'image'       => 'landing/why-choose-us/default.webp', // Folder siap untuk ImageHandler
+            'features'    => [
+                [
+                    'icon'        => 'ShieldCheck',
+                    'title'       => '100% ORIGINAL & BERGARANSI RESMI',
+                    'description' => 'Garansi resmi distributor Indonesia, bukan grey market.'
+                ],
+                [
+                    'icon'        => 'MonitorSmartphone',
+                    'title'       => 'PERAKITAN + STRESS TEST SEBELUM KIRIM',
+                    'description' => 'PC rakitan diuji penuh sebelum sampai ke tanganmu.'
+                ],
+                [
+                    'icon'        => 'Store',
+                    'title'       => 'GAMING & OFFICE — SATU TOKO LENGKAP',
+                    'description' => 'GPU, CPU, RAM, CCTV, networking, software — semua ada.'
+                ],
+            ],
+            'consultation_title'       => 'KONSULTASI GRATIS VIA WHATSAPP',
+            'consultation_description' => 'Tim expert siap bantu — respon cepat',
+            'consultation_button_text' => 'CHAT',
+            'consultation_button_link' => 'https://wa.me/6281288977479',
+        ]);
+
+        Testimonial::create([
+            'subtitle'          => 'DARI PELANGGAN KAMI',
+            'title'             => 'APA KATA MEREKA',
+            'rating_score'      => '4.9',
+            'rating_count_text' => 'dari 500+ ulasan',
+            'list' => [
+                [
+                    'stars'    => 5,
+                    'content'  => 'Rakit PC gaming pertama di Jaya PC — komponen original semua. RTX 4070 Super langsung mulus. Sangat direkomendasikan!',
+                    'name'     => 'RIZKY HAMDANI',
+                    'role'     => 'Gamer — Jakarta Selatan',
+                    'initials' => 'RH',
+                    'color'    => 'bg-blue-600'
+                ],
+                [
+                    'stars'    => 5,
+                    'content'  => 'Beli PC AIO 10 unit untuk kantor. Pelayanan profesional, harga nego bisa, pengiriman tepat waktu. Sudah 2 tahun langganan.',
+                    'name'     => 'ANDI SETIAWAN',
+                    'role'     => 'IT Manager — Bekasi',
+                    'initials' => 'AS',
+                    'color'    => 'bg-blue-600'
+                ],
+                [
+                    'stars'    => 5,
+                    'content'  => 'Budget Rp5 juta bisa main game AAA smooth. Konsultasinya sabar, bantu pilih komponen yang paling pas.',
+                    'name'     => 'DINA NURLITA',
+                    'role'     => 'Content Creator — Depok',
+                    'initials' => 'DN',
+                    'color'    => 'bg-green-600'
+                ],
+                [
+                    'stars'    => 5,
+                    'content'  => 'RAM DDR5 dan SSD NVMe harganya paling murah. Garansi resmi, packaging aman. Sudah order 3x.',
+                    'name'     => 'FAJAR PRATAMA',
+                    'role'     => 'Programmer — Tangerang',
+                    'initials' => 'FP',
+                    'color'    => 'bg-purple-600'
+                ],
+                [
+                    'stars'    => 5,
+                    'content'  => 'Pasang CCTV 8 kamera — instalasi dibantu teknisi, selesai 1 hari. Gambar jernih, harga terjangkau.',
+                    'name'     => 'SINTA TRIYANA',
+                    'role'     => 'Pemilik Toko — Bogor',
+                    'initials' => 'ST',
+                    'color'    => 'bg-green-600'
+                ],
+                [
+                    'stars'    => 5,
+                    'content'  => 'Workstation editing 1 tahun — render 4K lancar. Support WhatsApp selalu cepat kalau ada pertanyaan teknis.',
+                    'name'     => 'MUHAMMAD WAHYU',
+                    'role'     => 'Video Editor — Bandung',
+                    'initials' => 'MW',
+                    'color'    => 'bg-orange-600'
+                ],
+            ],
+            'stats' => [
+                ['label' => 'PC TERJUAL', 'value' => '5K+'],
+                ['label' => 'TAHUN', 'value' => '10+'],
+                ['label' => 'PRODUK', 'value' => '500+'],
+            ]
+        ]);
 
     }
 }

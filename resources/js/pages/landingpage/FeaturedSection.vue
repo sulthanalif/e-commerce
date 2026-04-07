@@ -143,7 +143,7 @@ const breadcrumbs = [
                                     @click="toggleCategory(cat.id)"
                                 >
                                     <Checkbox
-                                        :checked="form.category_ids.map(Number).includes(Number(cat.id))"
+                                         :checked="form.category_ids.map(Number).includes(Number(cat.id))"
                                         @update:checked="() => toggleCategory(cat.id)"
                                         @click.stop
                                         class="mt-0.5 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"

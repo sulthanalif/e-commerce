@@ -22,6 +22,8 @@ class RepositoryServiceProvider extends ServiceProvider
             'GamingPc',
             'SearchingCategory',
             'FeaturedSection',
+            'WhyChooseUs',
+            'Testimonial',
         ];
 
         foreach ($models as $model) {

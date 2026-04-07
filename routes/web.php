@@ -5,6 +5,8 @@ use App\Http\Controllers\Landingpage\FeaturedSectionController;
 use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\Landingpage\SearchingCategoryController;
+use App\Http\Controllers\Landingpage\TestimonialController;
+use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -35,6 +37,8 @@ Route::middleware(['auth'])->group(function (){
         Route::resource('gaming-pc', GamingPcController::class)->only(['index', 'update']);
         Route::resource('searching-category', SearchingCategoryController::class)->only(['index', 'update']);
         Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
+        Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
+        Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
     })->middleware('can:landingpage-page');
 
 });

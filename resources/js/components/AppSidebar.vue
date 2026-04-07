@@ -62,6 +62,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('master.products.index'),
                 isActive: route().current('master.products.*'),
                 permission: 'product-page',
+            },
+            {
+                title: 'Brands',
+                href: route('master.brands.index'),
+                isActive: route().current('master.brands.*'),
+                permission: 'brand-page',
             }
         ]
     },

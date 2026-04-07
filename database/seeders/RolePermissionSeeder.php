@@ -44,6 +44,12 @@ class RolePermissionSeeder extends Seeder
             'product-create',
             'product-edit',
             'product-delete',
+            'brand-page',
+            'brand-create',
+            'brand-edit',
+            'brand-delete',
+
+            'order-page',
 
             //landingpage
             'landingpage-page',

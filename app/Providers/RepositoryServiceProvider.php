@@ -12,12 +12,18 @@ class RepositoryServiceProvider extends ServiceProvider
     public function register(): void
     {
         $models = [
+            //master
             'User',
             'Role',
             'Permission',
             'Category',
             'Product',
+            'Brand',
+
+            //transaction
             'Order',
+
+            //landingpage
             'Header',
             'GamingPc',
             'SearchingCategory',

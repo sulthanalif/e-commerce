@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Footer\FooterRequest;
+use App\Services\BrandService;
 use App\Services\FooterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -12,20 +13,15 @@ use Inertia\Inertia;
 class FooterController extends Controller
 {
     public function  __construct(
-        private FooterService $footerService
+        private FooterService $footerService,
+        private BrandService $brandService
     ){}
 
     public function index()
     {
-        $brands = [
-            ['id' => 1, 'name' => 'Brand A'],
-            ['id' => 2, 'name' => 'Brand B'],
-            ['id' => 3, 'name' => 'Brand C'],
-        ];
-
         return Inertia::render('landingpage/Footer', [
             'footer' => $this->footerService->getLatest(),
-            'brands' => $brands,
+            'brands' => $this->brandService->getAllBrands(),
         ]);
     }
 

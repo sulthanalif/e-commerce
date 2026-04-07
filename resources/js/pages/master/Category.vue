@@ -15,7 +15,7 @@ import { PaginatedResponse } from '@/types';
 // Import Child Form
 import CategoryForm from '../../components/forms/CategoryForm.vue';
 import { Card } from '@/components/ui/card';
-import { useDataTable } from '@/composables/useDataTable'; 
+import { useDataTable } from '@/composables/useDataTable';
 // Interfaces
 interface Category {
     id: number;
@@ -23,6 +23,9 @@ interface Category {
     slug: string;
     parent: { id: number; name: string };
     image: string;
+    icon: string;
+    description: string;
+    is_active: boolean;
 }
 
 interface Parent {
@@ -40,13 +43,13 @@ const canDelete = computed(() => Array.isArray(authPermissions) && authPermissio
 
 const props = defineProps<{ categories: PaginatedResponse<Category>, parents: Parent[]}>();
 
-const { 
-    handlePageChange, 
-    handlePerPageChange, 
-    handleSearchChange 
-} = useDataTable({ 
-    routeName: 'master.categories.index', 
-    componentKey: 'categories' 
+const {
+    handlePageChange,
+    handlePerPageChange,
+    handleSearchChange
+} = useDataTable({
+    routeName: 'master.categories.index',
+    componentKey: 'categories'
 });
 
 
@@ -109,8 +112,8 @@ const columns: ColumnDef<Category>[] = [
 
             // Jika tidak ada gambar, tampilkan placeholder icon yang elegan
             if (!imagePath) {
-                return h('div', { 
-                    class: 'flex h-10 w-10 items-center justify-center rounded-lg border border-dashed bg-muted/50' 
+                return h('div', {
+                    class: 'flex h-10 w-10 items-center justify-center rounded-lg border border-dashed bg-muted/50'
                 }, [
                     h(ImageIcon, { class: 'h-4 w-4 text-muted-foreground opacity-40' })
                 ]);
@@ -120,7 +123,7 @@ const columns: ColumnDef<Category>[] = [
             return h('div', { class: 'flex items-center' }, [
                 h('img', {
                     // Pastikan Yang Mulia sudah menjalankan 'php artisan storage:link'
-                    src: `/storage/${imagePath}`, 
+                    src: `/storage/${imagePath}`,
                     alt: row.original.name,
                     class: 'h-10 w-10 rounded-lg border object-cover shadow-sm hover:scale-105 transition-transform cursor-pointer'
                 })
@@ -172,7 +175,7 @@ const breadcrumbs = [{ title: 'Categories', href: '/categories' }];
 
             <Card class="w-full px-4">
                 <DataTable
-                    :data="props.categories.data" 
+                    :data="props.categories.data"
                     :columns="columns"
                     :total="props.categories.total"
                     :per-page="props.categories.per_page"
@@ -187,9 +190,9 @@ const breadcrumbs = [{ title: 'Categories', href: '/categories' }];
 
         </div>
 
-        <CategoryForm 
-            ref="categoryFormRef" 
-            :parent-options="props.parents" 
+        <CategoryForm
+            ref="categoryFormRef"
+            :parent-options="props.parents"
         />
 
         <ConfirmDialog

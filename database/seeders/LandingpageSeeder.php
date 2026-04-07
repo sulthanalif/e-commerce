@@ -208,13 +208,10 @@ class LandingpageSeeder extends Seeder
             ]
         ]);
 
-        $brands = collect([
-            ['id' => 1, 'name' => 'Brand A'],
-            ['id' => 2, 'name' => 'Brand B'],
-            ['id' => 3, 'name' => 'Brand C'],
-        ]);
-
-        $brandIds = $brands->pluck('id')->toArray();
+        $brandIds = \App\Models\Brand::where('is_active', true)
+                        ->limit(12)
+                        ->pluck('id')
+                        ->toArray();
 
         Footer::create([
             'logo'           => 'landing/footer/default-logo.webp',

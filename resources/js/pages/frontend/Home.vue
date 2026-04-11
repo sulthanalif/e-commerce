@@ -1,18 +1,28 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 
-// --- IMPORT SELURUH PASUKAN KOMPONEN ---
+/**
+ * STRATEGI OPTIMALISASI:
+ * 1. Komponen 'Above the Fold' (yang langsung terlihat) di-import secara statis.
+ * 2. Komponen 'Below the Fold' (yang di bawah) di-import secara Async (Lazy Load).
+ * Ini akan memecah file 633kB kamu menjadi potongan-potongan kecil (chunks).
+ */
+
+// Import Statis (Langsung dimuat)
 import HeroSection from '@/components/landingpage/HeroSection.vue';
 import FlashSale from '@/components/landingpage/FlashSale.vue';
-import CategoryGrid from '@/components/landingpage/CategoryGrid.vue';
-import FeaturedProducts from '@/components/landingpage/FeaturedProducts.vue';
-import GamingPCSection from '@/components/landingpage/GamingPCSection.vue';
-import WhyChooseUs from '@/components/landingpage/WhyChooseUs.vue';
-import Testimonials from '@/components/landingpage/Testimonials.vue';
 
-// --- PROPS DARI CONTROLLER ---
-const props = defineProps<{
+// Import Async (Dimuat hanya saat dibutuhkan)
+const CategoryGrid = defineAsyncComponent(() => import('@/components/landingpage/CategoryGrid.vue'));
+const FeaturedProducts = defineAsyncComponent(() => import('@/components/landingpage/FeaturedProducts.vue'));
+const GamingPCSection = defineAsyncComponent(() => import('@/components/landingpage/GamingPCSection.vue'));
+const WhyChooseUs = defineAsyncComponent(() => import('@/components/landingpage/WhyChooseUs.vue'));
+const Testimonials = defineAsyncComponent(() => import('@/components/landingpage/Testimonials.vue'));
+
+// Definisi Interface untuk Type Safety yang lebih baik
+interface Props {
     header: any;
     categories: any[];
     searchingCategory: any;
@@ -24,14 +34,15 @@ const props = defineProps<{
     testimonial: any;
     footer: any;
     brands: any[];
-}>();
+}
+
+const props = defineProps<Props>();
 </script>
 
 <template>
     <Head title="Jaya PC — Pahlawan Komponen & Rakit PC Spesialis" />
 
     <LandingLayout :header="header" :footer="footer" :brands="brands">
-
         <HeroSection :slides="header.jumbotron" />
 
         <FlashSale />
@@ -56,34 +67,5 @@ const props = defineProps<{
         <WhyChooseUs :data="whyChoose" />
 
         <Testimonials :data="testimonial" />
-
     </LandingLayout>
 </template>
-
-<style>
-/* Reset Scrollbar untuk tampilan yang lebih 'sleek' di Chrome/Safari */
-::-webkit-scrollbar {
-    width: 6px;
-}
-::-webkit-scrollbar-track {
-    background: #0b0c10;
-}
-::-webkit-scrollbar-thumb {
-    background: #1f2833;
-    border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: #2563eb;
-}
-
-/* Transisi Halaman Inertia */
-.page-enter-active,
-.page-leave-active {
-    transition: all 0.4s ease-in-out;
-}
-.page-enter-from,
-.page-leave-to {
-    opacity: 0;
-    transform: translateY(10px);
-}
-</style>

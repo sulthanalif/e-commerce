@@ -83,6 +83,20 @@
     html {
         scroll-behavior: smooth;
     }
+    /* CUSTOM SCROLLBAR */
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: #0b0c10;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #1f2833;
+        border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #2563eb; /* Menggunakan Blue-600 agar match dengan tema */
+    }
 }
 
 @layer utilities {
@@ -109,6 +123,16 @@
 
     .swiper-pagination-bullet-active {
         @apply !bg-blue-600 !opacity-100 !w-12;
+    }
+    /* TRANSISI HALAMAN INERTIA */
+    .page-enter-active,
+    .page-leave-active {
+        transition: all 0.4s ease-in-out;
+    }
+    .page-enter-from,
+    .page-leave-to {
+        opacity: 0;
+        transform: translateY(10px);
     }
 }
 

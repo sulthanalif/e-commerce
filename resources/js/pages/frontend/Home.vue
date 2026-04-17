@@ -2,15 +2,6 @@
 import { defineAsyncComponent } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import LandingLayout from '@/layouts/LandingLayout.vue';
-
-/**
- * STRATEGI OPTIMALISASI:
- * 1. Komponen 'Above the Fold' (yang langsung terlihat) di-import secara statis.
- * 2. Komponen 'Below the Fold' (yang di bawah) di-import secara Async (Lazy Load).
- * Ini akan memecah file 633kB kamu menjadi potongan-potongan kecil (chunks).
- */
-
-// Import Statis (Langsung dimuat)
 import HeroSection from '@/components/landingpage/HeroSection.vue';
 import FlashSale from '@/components/landingpage/FlashSale.vue';
 

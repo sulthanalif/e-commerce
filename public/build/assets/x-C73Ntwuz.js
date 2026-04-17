@@ -1,1 +1,0 @@
-import{c as t}from"./createLucideIcon-DFok8-s_.js";const e=t("ChevronRightIcon",[["path",{d:"m9 18 6-6-6-6",key:"mthhwq"}]]);const h=t("XIcon",[["path",{d:"M18 6 6 18",key:"1bl5f8"}],["path",{d:"m6 6 12 12",key:"d8bk6v"}]]);export{e as C,h as X};

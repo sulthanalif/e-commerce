@@ -28,7 +28,7 @@ class LandingPageController extends Controller
 
     public function index()
     {
-        return Inertia::render('frontend/Home', [ // Gunakan 'Frontend' (F Kapital) agar aman di Linux
+        return Inertia::render('frontend/Home', [
             'header'      => $this->headerService->dataHeader(),
             'footer'      => $this->footerService->getLatest(),
             'brands'      => Brand::all(),

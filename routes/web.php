@@ -19,7 +19,6 @@ use Inertia\Inertia;
 use Laravel\Fortify\Features;
 
 Route::get('/', [LandingPageController::class, 'index'])
-    ->middleware('throttle:100,1')
     ->name('home');
 
 Route::middleware(['auth'])->group(function (){

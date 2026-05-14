@@ -16,10 +16,19 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
 
 Route::get('/', [LandingPageController::class, 'index'])
     ->name('home');
+
+// Frontend public routes
+Route::get('/shop', fn() => Inertia::render('frontend/Shop'))->name('shop');
+Route::get('/product/{id}', fn($id) => Inertia::render('frontend/ProductDetail', ['productId' => $id]))->name('product.detail');
+Route::get('/cart', fn() => Inertia::render('frontend/Cart'))->name('cart');
+Route::get('/checkout', fn() => Inertia::render('frontend/Checkout'))->name('checkout');
+Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
+Route::get('/blog/{slug}', fn($slug) => Inertia::render('frontend/BlogDetail', ['slug' => $slug]))->name('blog.detail');
+Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
+Route::get('/pc-builder', fn() => Inertia::render('frontend/PcBuilder'))->name('pc-builder');
 
 Route::middleware(['auth'])->group(function (){
     Route::get('dashboard', function () {

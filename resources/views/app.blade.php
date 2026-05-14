@@ -54,6 +54,33 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
+        @php $isFrontend = isset($page['component']) && str_starts_with($page['component'], 'frontend/'); @endphp
+        @if($isFrontend)
+            {{-- Google Fonts --}}
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+            {{-- Bootstrap & Font Awesome --}}
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+            {{-- Frontend base CSS --}}
+            <link rel="stylesheet" href="/fe/assets/css/variables.css">
+            <link rel="stylesheet" href="/fe/assets/css/base.css">
+            <link rel="stylesheet" href="/fe/assets/css/components.css">
+            <link rel="stylesheet" href="/fe/assets/css/layout.css">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/desktop.css">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/tablet.css">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/mobile.css">
+            {{-- Frontend page CSS --}}
+            <link rel="stylesheet" href="/fe/assets/css/pages/home.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/shop.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/blog.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/cart.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/about.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/pc-builder.css">
+            <link rel="stylesheet" href="/fe/assets/css/product.css">
+        @endif
+
         @routes
 
         @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])

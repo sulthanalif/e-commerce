@@ -1,191 +1,450 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import {
-    Phone, Mail, Clock, Search, User,
-    Heart, ShoppingBag, Menu, X,
-    Facebook, Instagram, Twitter, Youtube, Flame,
-    MapPin, ChevronRight
-} from 'lucide-vue-next';
+import { ref, onMounted, onUnmounted } from 'vue'
+import { Head, Link } from '@inertiajs/vue3'
+import { useCart } from '@/composables/useCart'
+import { useWishlist } from '@/composables/useWishlist'
 
-interface Props {
-    header: any;
-    footer: any;
-    brands: any[];
+const { totalItems: cartCount, syncFromStorage: syncCart } = useCart()
+const { syncFromStorage: syncWishlist } = useWishlist()
+
+const isScrolled = ref(false)
+const showBackToTop = ref(false)
+
+const handleScroll = () => {
+    isScrolled.value = window.scrollY > 100
+    showBackToTop.value = window.scrollY > 500
 }
 
-const props = defineProps<Props>();
+const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 
-const isMobileMenuOpen = ref(false);
-const isHeaderSticky = ref(false);
+const onStorageUpdate = () => {
+    syncCart()
+    syncWishlist()
+}
 
-// Logic untuk Sticky Header agar tetap gagah saat di-scroll
-const handleScroll = () => {
-    isHeaderSticky.value = window.scrollY > 150;
-};
-
-onMounted(() => {
-    window.addEventListener('scroll', handleScroll);
-});
+onMounted(async () => {
+    window.addEventListener('scroll', handleScroll)
+    window.addEventListener('jp-cart-updated', onStorageUpdate)
+    window.addEventListener('jp-wishlist-updated', onStorageUpdate)
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-ignore
+    await import('bootstrap')
+})
 
 onUnmounted(() => {
-    window.removeEventListener('scroll', handleScroll);
-});
+    window.removeEventListener('scroll', handleScroll)
+    window.removeEventListener('jp-cart-updated', onStorageUpdate)
+    window.removeEventListener('jp-wishlist-updated', onStorageUpdate)
+})
 </script>
 
 <template>
-    <div class="min-h-screen bg-[#0b0c10] text-white font-sans selection:bg-blue-600 selection:text-white">
+    <!-- Skip to content -->
+    <a href="#jp-main-content" class="skip-to-content">Langsung ke Konten</a>
 
-        <header :class="['w-full z-50 transition-all duration-300', isHeaderSticky ? 'fixed top-0 bg-[#0b0c10]/95 backdrop-blur-md shadow-xl border-b border-white/5' : 'relative']">
+    <!-- Toast container -->
+    <div class="jp-toast-container" role="region" aria-label="Notifikasi" aria-live="polite"></div>
 
-            <div v-if="!isHeaderSticky" class="hidden lg:block border-b border-white/5 bg-slate-900/50 py-2">
-                <div class="container mx-auto px-4 flex justify-between items-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                    <div class="flex items-center gap-6">
-                        <div class="flex items-center gap-2">
-                            <Phone class="w-3.5 h-3.5 text-blue-500" /> {{ header.number }}
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <Mail class="w-3.5 h-3.5 text-blue-500" /> {{ header.email }}
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <Clock class="w-3.5 h-3.5 text-blue-500" /> {{ header.day_open }}
-                        </div>
-                    </div>
-                    <div class="text-blue-400 animate-pulse">
-                         🔥 {{ header.hot_sale }}
+    <!-- ═══════════════════════════════════════
+         TOPBAR
+    ═══════════════════════════════════════ -->
+    <div class="jp-topbar" role="banner" aria-label="Info promo dan kontak">
+        <div class="jp-container">
+            <div class="jp-topbar-inner">
+
+                <div class="jp-topbar-marquee" aria-label="Info promo">
+                    <div class="jp-topbar-marquee-track" aria-hidden="true">
+                        <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-microchip"></i> RTX 5090 — <strong>Stok Tersedia</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-cpu"></i> AMD Ryzen 9 9950X — <strong>Terbaru</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis via <strong>WhatsApp</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
+                        <span class="jp-topbar-sep">|</span>
+                        <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
                     </div>
                 </div>
-            </div>
 
-            <nav class="container mx-auto px-4 py-4 lg:py-6 flex justify-between items-center">
-                <Link href="/" class="flex items-center gap-2 group">
-                    <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center group-hover:rotate-12 transition-transform shadow-lg shadow-blue-600/20">
-                        <span class="text-xl font-black italic">JP</span>
-                    </div>
-                    <div class="flex flex-col">
-                        <span class="text-lg font-black tracking-tighter leading-none">JAYA PC</span>
-                        <span class="text-[8px] font-bold tracking-[0.3em] text-blue-500 uppercase">Technology</span>
-                    </div>
+                <div class="jp-topbar-right">
+                    <span class="jp-topbar-contact">
+                        <i class="fa-solid fa-phone"></i>
+                        <a href="tel:+6281280097479">0812-8009-7479</a>
+                    </span>
+                    <span class="jp-topbar-contact">
+                        <i class="fa-solid fa-envelope"></i>
+                        <a href="mailto:info@jayapc.com">info@jayapc.com</a>
+                    </span>
+                    <span class="jp-topbar-contact d-none d-lg-inline-flex">
+                        <i class="fa-regular fa-clock"></i>
+                        Senin–Sabtu 09.00–18.00 WIB
+                    </span>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         NAVBAR
+    ═══════════════════════════════════════ -->
+    <nav :class="['jp-navbar', { scrolled: isScrolled }]" role="navigation" aria-label="Navigasi utama" id="jpNavbar">
+        <div class="jp-container">
+            <div class="jp-navbar-inner">
+
+                <Link href="/" class="jp-navbar-brand" aria-label="Jaya PC — Halaman Utama">
+                    <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
+                         alt="Jaya PC Logo" width="120" height="36" loading="eager">
                 </Link>
 
-                <div class="hidden lg:flex items-center gap-8">
-                    <Link v-for="(nav, i) in header.navbar" :key="i" :href="nav.link" class="text-xs font-bold uppercase tracking-widest hover:text-blue-500 transition-colors">
-                        {{ nav.title }}
+                <ul class="jp-nav-menu" role="menubar" aria-label="Menu utama">
+
+                    <!-- Gaming PC -->
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/shop?cat=gaming" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
+                            Gaming PC <i class="fa-solid fa-chevron-down"></i>
+                        </Link>
+                        <div class="jp-mega-dropdown" role="menu">
+                            <div class="jp-mega-label">Komponen Gaming</div>
+                            <div class="jp-mega-dropdown-grid cols-3">
+                                <Link href="/shop?cat=gpu" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-microchip"></i></div>
+                                    <div><div class="jp-mega-item-title">Graphics Card</div><div class="jp-mega-item-desc">NVIDIA GeForce &amp; AMD Radeon</div></div>
+                                </Link>
+                                <Link href="/shop?cat=cpu" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-cpu"></i></div>
+                                    <div><div class="jp-mega-item-title">Processor</div><div class="jp-mega-item-desc">AMD Ryzen &amp; Intel Core</div></div>
+                                </Link>
+                                <Link href="/shop?cat=ram" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-memory"></i></div>
+                                    <div><div class="jp-mega-item-title">RAM DDR4 &amp; DDR5</div><div class="jp-mega-item-desc">G.Skill, Corsair, Kingston</div></div>
+                                </Link>
+                                <Link href="/shop?cat=storage" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-hard-drive"></i></div>
+                                    <div><div class="jp-mega-item-title">Storage</div><div class="jp-mega-item-desc">SSD NVMe &amp; HDD Internal</div></div>
+                                </Link>
+                                <Link href="/shop?cat=motherboard" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-server"></i></div>
+                                    <div><div class="jp-mega-item-title">Motherboard</div><div class="jp-mega-item-desc">AM5, LGA1700 — LGA1851</div></div>
+                                </Link>
+                                <Link href="/shop?cat=cooling" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-wind"></i></div>
+                                    <div><div class="jp-mega-item-title">CPU Cooler</div><div class="jp-mega-item-desc">Air &amp; AIO Liquid Cooling</div></div>
+                                </Link>
+                            </div>
+                            <div class="jp-mega-divider"></div>
+                            <div class="jp-mega-label">Aksesoris Gaming</div>
+                            <div class="jp-mega-dropdown-grid cols-3">
+                                <Link href="/shop?cat=psu" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-plug"></i></div>
+                                    <div><div class="jp-mega-item-title">Power Supply</div><div class="jp-mega-item-desc">80+ Bronze hingga Platinum</div></div>
+                                </Link>
+                                <Link href="/shop?cat=case" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-box"></i></div>
+                                    <div><div class="jp-mega-item-title">PC Case</div><div class="jp-mega-item-desc">ATX, mATX, ITX</div></div>
+                                </Link>
+                                <Link href="/shop?cat=monitor" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-display"></i></div>
+                                    <div><div class="jp-mega-item-title">Monitor</div><div class="jp-mega-item-desc">144Hz, 240Hz, 4K Gaming</div></div>
+                                </Link>
+                            </div>
+                        </div>
+                    </li>
+
+                    <!-- Pre-Built PC -->
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/shop?cat=prebuilt" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
+                            Pre-Built PC <i class="fa-solid fa-chevron-down"></i>
+                        </Link>
+                        <div class="jp-mega-dropdown" role="menu">
+                            <div class="jp-mega-dropdown-grid">
+                                <Link href="/shop?cat=gaming-pc" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-gamepad"></i></div>
+                                    <div><div class="jp-mega-item-title">Gaming Point (Rakitan)</div><div class="jp-mega-item-desc">PC rakitan siap pakai</div></div>
+                                </Link>
+                                <Link href="/shop?cat=fullset" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-computer"></i></div>
+                                    <div><div class="jp-mega-item-title">PC Fullset + Monitor</div><div class="jp-mega-item-desc">Paket lengkap siap kerja</div></div>
+                                </Link>
+                                <Link href="/shop?cat=aio" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-tv"></i></div>
+                                    <div><div class="jp-mega-item-title">All-in-One PC</div><div class="jp-mega-item-desc">Hemat tempat, performa tinggi</div></div>
+                                </Link>
+                                <Link href="/shop?cat=mini-aio" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-cube"></i></div>
+                                    <div><div class="jp-mega-item-title">Mini AIO PC</div><div class="jp-mega-item-desc">Compact &amp; powerful</div></div>
+                                </Link>
+                            </div>
+                        </div>
+                    </li>
+
+                    <!-- Office & Kerja -->
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/shop?cat=office" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
+                            Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i>
+                        </Link>
+                        <div class="jp-mega-dropdown" role="menu">
+                            <div class="jp-mega-dropdown-grid">
+                                <Link href="/shop?cat=networking" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-network-wired"></i></div>
+                                    <div><div class="jp-mega-item-title">Networking</div><div class="jp-mega-item-desc">Router, Switch, Access Point</div></div>
+                                </Link>
+                                <Link href="/shop?cat=cctv" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-camera"></i></div>
+                                    <div><div class="jp-mega-item-title">CCTV Camera</div><div class="jp-mega-item-desc">IP Cam, DVR, NVR System</div></div>
+                                </Link>
+                                <Link href="/shop?cat=software" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-key"></i></div>
+                                    <div><div class="jp-mega-item-title">Software &amp; Lisensi</div><div class="jp-mega-item-desc">Windows, Office, Antivirus</div></div>
+                                </Link>
+                                <Link href="/shop?cat=workstation" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-briefcase"></i></div>
+                                    <div><div class="jp-mega-item-title">PC Workstation</div><div class="jp-mega-item-desc">Rendering, CAD, 3D Design</div></div>
+                                </Link>
+                            </div>
+                        </div>
+                    </li>
+
+                    <!-- Aksesoris -->
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/shop?cat=aksesoris" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
+                            Aksesoris <i class="fa-solid fa-chevron-down"></i>
+                        </Link>
+                        <div class="jp-mega-dropdown" role="menu">
+                            <div class="jp-mega-dropdown-grid">
+                                <Link href="/shop?cat=keyboard" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-keyboard"></i></div>
+                                    <div><div class="jp-mega-item-title">Keyboard</div><div class="jp-mega-item-desc">Mechanical &amp; Membrane</div></div>
+                                </Link>
+                                <Link href="/shop?cat=mouse" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-computer-mouse"></i></div>
+                                    <div><div class="jp-mega-item-title">Mouse Gaming</div><div class="jp-mega-item-desc">Wired &amp; Wireless</div></div>
+                                </Link>
+                                <Link href="/shop?cat=headset" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-headphones"></i></div>
+                                    <div><div class="jp-mega-item-title">Headset &amp; Speaker</div><div class="jp-mega-item-desc">Gaming &amp; Studio Audio</div></div>
+                                </Link>
+                                <Link href="/shop?cat=mousepad" class="jp-mega-item" role="menuitem">
+                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-expand"></i></div>
+                                    <div><div class="jp-mega-item-title">Mousepad &amp; Desk Mat</div><div class="jp-mega-item-desc">Small, Medium, XL, XXL</div></div>
+                                </Link>
+                            </div>
+                        </div>
+                    </li>
+
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/shop?filter=sale" class="jp-nav-link sale" role="menuitem">
+                            <i class="fa-solid fa-fire"></i> On Sale
+                        </Link>
+                    </li>
+
+                    <li class="jp-nav-item" role="none">
+                        <Link href="/blog" class="jp-nav-link" role="menuitem">Blog</Link>
+                    </li>
+                </ul>
+
+                <!-- Search -->
+                <div class="jp-navbar-search" role="search" aria-label="Cari produk">
+                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"></i>
+                    <input type="search" placeholder="Cari GPU, CPU, RAM..."
+                           aria-label="Cari produk" autocomplete="off" id="jpNavSearch">
+                </div>
+
+                <!-- Actions -->
+                <div class="jp-navbar-actions" aria-label="Aksi pengguna">
+                    <Link href="/cart" class="jp-nav-icon-btn" title="Keranjang" aria-label="Keranjang belanja">
+                        <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+                        <span v-if="cartCount > 0" class="jp-nav-badge">{{ cartCount }}</span>
                     </Link>
-                    <Link href="/products" class="text-xs font-bold uppercase tracking-widest hover:text-blue-500 transition-colors">Katalog</Link>
-                    <Link href="/about" class="text-xs font-bold uppercase tracking-widest hover:text-blue-500 transition-colors">Tentang Kami</Link>
-                </div>
-
-                <div class="flex items-center gap-3 lg:gap-6">
-                    <div class="hidden md:flex items-center bg-white/5 border border-white/10 rounded-full px-4 py-1.5 focus-within:border-blue-600 transition-all">
-                        <input type="text" placeholder="Cari Part PC..." class="bg-transparent border-none focus:ring-0 text-xs w-32 xl:w-48 placeholder:text-slate-600" />
-                        <Search class="w-4 h-4 text-slate-500" />
-                    </div>
-                    <div class="flex items-center gap-4">
-                        <button class="relative group"><Heart class="w-5 h-5 text-slate-400 group-hover:text-blue-500 transition-colors" /></button>
-                        <button class="relative group"><ShoppingBag class="w-5 h-5 text-slate-400 group-hover:text-blue-500 transition-colors" /><span class="absolute -top-2 -right-2 bg-blue-600 text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">0</span></button>
-                        <button @click="isMobileMenuOpen = true" class="lg:hidden text-white"><Menu class="w-6 h-6" /></button>
-                    </div>
-                </div>
-            </nav>
-        </header>
-
-        <transition name="slide">
-            <div v-if="isMobileMenuOpen" class="fixed inset-0 z-[100] bg-[#0b0c10] p-6 flex flex-col">
-                <div class="flex justify-between items-center mb-12">
-                    <span class="text-xl font-black italic">JAYA PC</span>
-                    <button @click="isMobileMenuOpen = false" class="p-2 bg-white/5 rounded-full"><X class="w-6 h-6" /></button>
-                </div>
-                <div class="flex flex-col gap-8 text-2xl font-black tracking-tighter">
-                    <Link v-for="(nav, i) in header.navbar" :key="i" :href="nav.link" @click="isMobileMenuOpen = false">{{ nav.title }}</Link>
-                    <Link href="/products" @click="isMobileMenuOpen = false">Katalog Produk</Link>
-                    <Link href="/contact" @click="isMobileMenuOpen = false">Hubungi Kami</Link>
+                    <Link href="/pc-builder" class="jp-btn-rakit" aria-label="Rakit PC sekarang">
+                        <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                        Rakit PC
+                    </Link>
+                    <button class="jp-nav-icon-btn d-lg-none" type="button"
+                            data-bs-toggle="offcanvas" data-bs-target="#jpMobileMenu"
+                            aria-controls="jpMobileMenu" aria-label="Buka menu navigasi">
+                        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
-        </transition>
+        </div>
+    </nav>
 
-        <main>
-            <slot />
-        </main>
-
-        <footer class="bg-slate-950 border-t border-white/5 pt-20">
-            <div class="container mx-auto px-4 mb-20">
-                <div class="text-center mb-10">
-                    <span class="text-[10px] font-bold text-blue-500 tracking-[0.4em] uppercase">Brand Partner Resmi</span>
-                </div>
-                <div class="flex flex-wrap justify-center items-center gap-8 lg:gap-16 opacity-40 hover:opacity-80 transition-opacity grayscale hover:grayscale-0">
-                    <div v-for="brandId in footer.brand_ids" :key="brandId" class="h-6">
-                        <span class="text-lg font-black italic text-slate-400">{{ brands.find(b => b.id === brandId)?.name }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="container mx-auto px-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 pb-20">
-                <div class="space-y-6">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 bg-blue-600 rounded flex items-center justify-center font-black italic text-sm">JP</div>
-                        <span class="text-lg font-black tracking-tighter">JAYA PC</span>
-                    </div>
-                    <p class="text-slate-500 text-xs leading-relaxed">{{ footer.description }}</p>
-                    <div class="flex gap-4">
-                        <div v-for="(soc, i) in footer.social_links" :key="i" class="w-9 h-9 rounded-lg border border-white/10 flex items-center justify-center hover:bg-blue-600 hover:border-blue-600 transition-all cursor-pointer">
-                            <component :is="soc.icon === 'instagram' ? Instagram : soc.icon === 'facebook' ? Facebook : Twitter" class="w-4 h-4" />
-                        </div>
-                    </div>
-                </div>
-
-                <div v-for="(col, i) in footer.menu_columns" :key="i" class="space-y-6">
-                    <h4 class="text-xs font-black uppercase tracking-[0.2em] text-blue-500 border-l-2 border-blue-600 pl-4">{{ col.title }}</h4>
-                    <ul class="space-y-3">
-                        <li v-for="(link, j) in col.links" :key="j">
-                            <Link :href="link.url" class="text-xs text-slate-500 hover:text-blue-500 transition-all flex items-center gap-2">
-                                {{ link.label }}
-                                <Flame v-if="link.is_highlighted" class="w-3.5 h-3.5 text-orange-500" />
-                            </Link>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="space-y-6">
-                    <h4 class="text-xs font-black uppercase tracking-[0.2em] text-blue-500 border-l-2 border-blue-600 pl-4">HUBUNGI KAMI</h4>
-                    <div class="space-y-4 text-xs text-slate-500">
-                        <div class="flex items-start gap-4">
-                            <MapPin class="w-5 h-5 text-blue-600 shrink-0" />
-                            <span>{{ footer.address }}</span>
-                        </div>
-                        <div class="flex items-center gap-4">
-                            <Phone class="w-4 h-4 text-blue-600" />
-                            <span>{{ footer.phone }}</span>
-                        </div>
-                        <div class="flex items-center gap-4">
-                            <Mail class="w-4 h-4 text-blue-600" />
-                            <span>{{ footer.email }}</span>
-                        </div>
-                    </div>
+    <!-- ═══════════════════════════════════════
+         MOBILE OFFCANVAS
+    ═══════════════════════════════════════ -->
+    <div class="offcanvas offcanvas-start" tabindex="-1"
+         id="jpMobileMenu" aria-labelledby="jpMobileMenuLabel"
+         style="width:300px; max-width:90vw;">
+        <div class="offcanvas-header" style="border-bottom:1px solid var(--jp-border-color); padding: 1rem 1.25rem;">
+            <Link href="/" id="jpMobileMenuLabel">
+                <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png" alt="Jaya PC" height="32">
+            </Link>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button>
+        </div>
+        <div class="offcanvas-body" style="padding: 0;">
+            <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--jp-border-color);">
+                <div class="jp-search-wrap" style="position:relative;">
+                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"></i>
+                    <input type="search" class="jp-form-control" placeholder="Cari produk..."
+                           aria-label="Cari produk" style="padding-left: 2.5rem;">
                 </div>
             </div>
-
-            <div class="border-t border-white/5 py-8">
-                <div class="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] font-bold text-slate-600 uppercase tracking-[0.1em]">
-                    <p>{{ footer.copyright }}</p>
-                    <div class="flex gap-6">
-                        <Link v-for="(policy, i) in footer.policy_links" :key="i" :href="policy.url" class="hover:text-white transition-colors">{{ policy.label }}</Link>
-                    </div>
-                </div>
+            <ul class="jp-mobile-nav list-unstyled mb-0">
+                <li class="jp-mobile-nav-item"><Link href="/shop?cat=gaming" class="jp-mobile-nav-link">Gaming PC</Link></li>
+                <li class="jp-mobile-nav-item"><Link href="/shop?cat=prebuilt" class="jp-mobile-nav-link">Pre-Built PC</Link></li>
+                <li class="jp-mobile-nav-item"><Link href="/shop?cat=office" class="jp-mobile-nav-link">Office &amp; Kerja</Link></li>
+                <li class="jp-mobile-nav-item"><Link href="/shop?cat=aksesoris" class="jp-mobile-nav-link">Aksesoris</Link></li>
+                <li class="jp-mobile-nav-item">
+                    <Link href="/shop?filter=sale" class="jp-mobile-nav-link sale">
+                        <i class="fa-solid fa-fire"></i> On Sale
+                    </Link>
+                </li>
+                <li class="jp-mobile-nav-item"><Link href="/blog" class="jp-mobile-nav-link">Blog</Link></li>
+                <li class="jp-mobile-nav-item"><Link href="/contact" class="jp-mobile-nav-link">Kontak</Link></li>
+            </ul>
+            <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem;">
+                <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-block mb-3">
+                    <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
+                </Link>
+                <a href="https://wa.me/6281280097479" class="jp-btn jp-btn-wa jp-btn-block" target="_blank" rel="noopener">
+                    <i class="fa-brands fa-whatsapp"></i> Konsultasi via WhatsApp
+                </a>
             </div>
-        </footer>
-
-        <a :href="'https://wa.me/' + header.number.replace(/[^0-9]/g, '')" target="_blank" class="fixed bottom-6 right-6 z-[60] bg-green-500 p-4 rounded-full shadow-2xl shadow-green-500/20 hover:scale-110 active:scale-95 transition-transform">
-            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12.031 6.062c-3.414 0-6.188 2.774-6.188 6.189 0 1.092.284 2.152.83 3.084l-.883 3.225 3.298-.865c.903.493 1.92.753 2.943.753h.001c3.415 0 6.188-2.774 6.188-6.189 0-3.415-2.773-6.188-6.188-6.188..."/>
-            </svg>
-        </a>
-
+        </div>
     </div>
-</template>
 
-<style>
-/* Animasi Slide untuk Mobile Menu */
-.slide-enter-active, .slide-leave-active { transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1); }
-.slide-enter-from, .slide-leave-to { transform: translateX(100%); }
-</style>
+    <!-- Main Content -->
+    <slot />
+
+    <!-- ═══════════════════════════════════════
+         FOOTER
+    ═══════════════════════════════════════ -->
+    <footer class="jp-footer" role="contentinfo" aria-label="Footer Jaya PC">
+        <div class="jp-footer-top">
+            <div class="jp-container">
+                <div class="jp-footer-grid">
+
+                    <div>
+                        <Link href="/"><img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
+                             alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy"></Link>
+                        <p class="jp-footer-brand-desc">
+                            Toko PC gaming dan office terpercaya di Jakarta.
+                            Komponen original, garansi resmi, harga terbaik sejak 2020.
+                        </p>
+                        <div class="jp-footer-social" aria-label="Media sosial Jaya PC">
+                            <a href="https://wa.me/6281280097479" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+                            <a href="https://instagram.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                            <a href="https://youtube.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                            <a href="https://tiktok.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+                            <a href="https://facebook.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                        </div>
+                        <address style="font-style:normal;">
+                            <div class="jp-footer-contact-item"><i class="fa-solid fa-phone"></i><a href="tel:+6281280097479" style="color:inherit;">0812-8009-7479</a></div>
+                            <div class="jp-footer-contact-item"><i class="fa-solid fa-envelope"></i><a href="mailto:info@jayapc.com" style="color:inherit;">info@jayapc.com</a></div>
+                            <div class="jp-footer-contact-item"><i class="fa-solid fa-location-dot"></i><span>Jakarta, Indonesia</span></div>
+                            <div class="jp-footer-contact-item"><i class="fa-regular fa-clock"></i><span>Senin – Sabtu: 09.00 – 18.00 WIB</span></div>
+                        </address>
+                        <a href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm mt-4" style="width:fit-content;">
+                            <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
+                        </a>
+                    </div>
+
+                    <nav aria-label="Link komponen PC">
+                        <div class="jp-footer-col-title">Komponen PC</div>
+                        <ul class="jp-footer-links">
+                            <li><a href="/shop?cat=gpu">Graphics Card</a></li>
+                            <li><a href="/shop?cat=cpu">Processor (CPU)</a></li>
+                            <li><a href="/shop?cat=ram">RAM DDR4 &amp; DDR5</a></li>
+                            <li><a href="/shop?cat=storage">SSD &amp; HDD</a></li>
+                            <li><a href="/shop?cat=motherboard">Motherboard</a></li>
+                            <li><a href="/shop?cat=psu">Power Supply</a></li>
+                            <li><a href="/shop?cat=case">PC Case</a></li>
+                            <li><a href="/shop?cat=cooling">CPU Cooler</a></li>
+                        </ul>
+                    </nav>
+
+                    <nav aria-label="Link pre-built">
+                        <div class="jp-footer-col-title">Pre-Built &amp; Office</div>
+                        <ul class="jp-footer-links">
+                            <li><a href="/shop?cat=gaming-pc">Gaming Point (Rakitan)</a></li>
+                            <li><a href="/shop?cat=fullset">PC Fullset + Monitor</a></li>
+                            <li><a href="/shop?cat=aio">All-in-One PC</a></li>
+                            <li><a href="/shop?cat=networking">Networking</a></li>
+                            <li><a href="/shop?cat=cctv">CCTV Camera</a></li>
+                            <li><a href="/shop?cat=software">Software &amp; Lisensi</a></li>
+                        </ul>
+                    </nav>
+
+                    <nav aria-label="Link layanan">
+                        <div class="jp-footer-col-title">Layanan &amp; Info</div>
+                        <ul class="jp-footer-links">
+                            <li><a href="/contact">Help &amp; Support</a></li>
+                            <li><a href="#">Lacak Pesanan</a></li>
+                            <li><a href="#">Info Garansi</a></li>
+                            <li><a href="#">Kebijakan Retur</a></li>
+                            <li><a href="/contact">Kontak Kami</a></li>
+                            <li><a href="/blog">Blog &amp; Tips</a></li>
+                        </ul>
+                    </nav>
+
+                    <div>
+                        <div class="jp-footer-col-title">Hubungi Kami</div>
+                        <ul class="jp-footer-links mb-4">
+                            <li><a href="tel:+6281280097479"><i class="fa-solid fa-phone"></i> 0812-8009-7479</a></li>
+                            <li><a href="https://wa.me/6281280097479" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp — Senin–Sabtu 09.00–18.00</a></li>
+                            <li><a href="mailto:info@jayapc.com"><i class="fa-solid fa-envelope"></i> info@jayapc.com</a></li>
+                            <li><span style="color:rgba(255,255,255,0.55);"><i class="fa-solid fa-location-dot"></i> Jakarta, Indonesia</span></li>
+                        </ul>
+                        <a href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block">
+                            <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
+                        </a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <div class="jp-container">
+            <div class="jp-footer-bottom">
+                <p class="jp-footer-copy">
+                    &copy; 2025 Jaya PC. Semua hak dilindungi. |
+                    <a href="#">Kebijakan Privasi</a> |
+                    <a href="#">Syarat &amp; Ketentuan</a>
+                </p>
+                <div class="jp-payment-badges" aria-label="Metode pembayaran">
+                    <span class="jp-payment-badge">BCA</span>
+                    <span class="jp-payment-badge">Mandiri</span>
+                    <span class="jp-payment-badge">BNI</span>
+                    <span class="jp-payment-badge">BRI</span>
+                    <span class="jp-payment-badge">GoPay</span>
+                    <span class="jp-payment-badge">OVO</span>
+                    <span class="jp-payment-badge">DANA</span>
+                    <span class="jp-payment-badge">ShopeePay</span>
+                    <span class="jp-payment-badge">COD</span>
+                    <span class="jp-payment-badge">0% Cicilan</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- WhatsApp Float -->
+    <a href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya"
+       class="jp-wa-float" target="_blank" rel="noopener" aria-label="Chat via WhatsApp">
+        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+    </a>
+
+    <!-- Back to Top -->
+    <button v-show="showBackToTop" class="jp-back-to-top"
+            type="button" aria-label="Kembali ke atas" @click="scrollToTop">
+        <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+    </button>
+</template>

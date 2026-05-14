@@ -44,6 +44,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'siteHeader' => fn () => \App\Models\Header::first(),
+            'siteFooter' => fn () => \App\Models\Footer::first(),
             'name' => $appearance?->name_app ?? config('app.name'),
             'icon' => $appearance?->icon_app ? Storage::url($appearance->icon_app) : null,
             'logo' => $appearance?->logo_app ? Storage::url($appearance->logo_app) : null,

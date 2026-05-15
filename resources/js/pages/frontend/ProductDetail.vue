@@ -8,8 +8,48 @@ import { useWishlist } from '@/composables/useWishlist'
 const { addItem: addToCart } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
-// ─── Product Data ─────────────────────────────────────────────
-const product = {
+// ─── Prop interfaces ───────────────────────────────────────────
+interface ProductData {
+    id: number | string
+    name: string
+    brand: string
+    sku: string
+    price: number
+    originalPrice?: number | null
+    images: string[]
+    thumbs: { src: string; alt: string }[]
+    badge?: string | null
+    badgeType?: string | null
+    keySpecs: { icon: string; label: string }[]
+    specs: { section: string; rows: [string, string][] }[]
+    reviewList: { initials: string; name: string; date: string; rating: number; text: string }[]
+    ratingBars: { star: string; width: number; count: number }[]
+    rating: number
+    reviews: number
+    sold: number
+}
+
+interface RelatedProduct {
+    id: number | string
+    name: string
+    brand: string
+    price: number
+    originalPrice?: number | null
+    image: string
+    specs: string[]
+    rating: number
+    reviews: number
+    badge?: string | null
+    badgeType?: string | null
+}
+
+const props = defineProps<{
+    product?: ProductData
+    relatedProducts?: RelatedProduct[]
+}>()
+
+// ─── Default hardcoded product data ───────────────────────────
+const defaultProduct: ProductData = {
     id: 'rtx4090-24gb',
     name: 'RTX 4090 24GB GDDR6X',
     brand: 'NVIDIA GeForce',
@@ -108,12 +148,16 @@ const product = {
     ],
 }
 
-const relatedProducts = [
+const defaultRelatedProducts: RelatedProduct[] = [
     { id: 'rtx4080-super', name: 'RTX 4080 Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 14500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '10240 Cores'], rating: 5.0, reviews: 54 },
     { id: 'rtx4070ti-super', name: 'RTX 4070 Ti Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '8448 Cores'], badge: '-8%', badgeType: 'sale', rating: 5.0, reviews: 127 },
     { id: 'rx7900-xtx', name: 'Radeon RX 7900 XTX 24GB GDDR6', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6', '6144 Cores'], rating: 4.7, reviews: 62 },
     { id: 'rtx4060ti-16gb', name: 'RTX 4060 Ti 16GB GDDR6', brand: 'NVIDIA GeForce', price: 6500000, originalPrice: 7500000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6', '4352 Cores'], badge: 'Value Pick', badgeType: 'value', rating: 4.7, reviews: 59 },
 ]
+
+// ─── Use props or fallback to defaults ────────────────────────
+const product = props.product ?? defaultProduct
+const relatedProducts = props.relatedProducts ?? defaultRelatedProducts
 
 // ─── State ────────────────────────────────────────────────────
 const selectedImageIdx = ref(0)
@@ -133,6 +177,12 @@ const discountPct = computed(() => {
     return Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
 })
 
+// ─── Helpers for badge display ────────────────────────────────
+const badgeClass = (type?: string | null) => {
+    const map: Record<string, string> = { flagship: 'jp-badge-flagship', sale: 'jp-badge-sale', new: 'jp-badge-new', hot: 'jp-badge-hot', value: 'jp-badge-value' }
+    return type ? (map[type] ?? 'jp-badge-new') : ''
+}
+
 // ─── Helpers ──────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
 
@@ -140,11 +190,6 @@ const stars = (rating: number) => {
     const full = Math.floor(rating)
     const half = rating % 1 >= 0.5 ? 1 : 0
     return { full, half, empty: 5 - full - half }
-}
-
-const badgeClass = (type?: string) => {
-    const map: Record<string, string> = { flagship: 'jp-badge-flagship', sale: 'jp-badge-sale', new: 'jp-badge-new', hot: 'jp-badge-hot', value: 'jp-badge-value' }
-    return type ? (map[type] ?? 'jp-badge-new') : ''
 }
 
 // ─── Methods ──────────────────────────────────────────────────

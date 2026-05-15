@@ -22,6 +22,7 @@ class RepositoryServiceProvider extends ServiceProvider
 
             //transaction
             'Order',
+            'Discount',
 
             //landingpage
             'Header',

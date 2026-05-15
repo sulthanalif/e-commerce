@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Dto\Discount\StoreDiscountDto;
+use App\Interfaces\DiscountRepositoryInterface;
+use App\Models\Discount;
+use App\Models\DiscountItem;
+use Illuminate\Support\Facades\DB;
+
+class DiscountRepository implements DiscountRepositoryInterface
+{
+    public function getAll(?string $search, int $perPage)
+    {
+        return Discount::withCount('items')
+            ->when($search, fn ($q) => $q->where('title', 'like', "%{$search}%"))
+            ->latest()
+            ->paginate($perPage);
+    }
+
+    public function findById(int $id)
+    {
+        return Discount::with(['items.product.images', 'items.product.skus'])->findOrFail($id);
+    }
+
+    public function store(StoreDiscountDto $dto): int
+    {
+        return DB::transaction(function () use ($dto) {
+            $discount = Discount::create([
+                'title'       => $dto->title,
+                'description' => $dto->description,
+                'start_date'  => $dto->start_date,
+                'end_date'    => $dto->end_date,
+                'is_active'   => $dto->is_active,
+            ]);
+
+            foreach ($dto->items as $item) {
+                DiscountItem::create([
+                    'discount_id' => $discount->id,
+                    'product_id'  => $item['product_id'],
+                    'type'        => $item['type'],
+                    'value'       => $item['value'],
+                ]);
+            }
+
+            return $discount->id;
+        });
+    }
+
+    public function update(int $id, StoreDiscountDto $dto): void
+    {
+        DB::transaction(function () use ($id, $dto) {
+            $discount = Discount::findOrFail($id);
+            $discount->update([
+                'title'       => $dto->title,
+                'description' => $dto->description,
+                'start_date'  => $dto->start_date,
+                'end_date'    => $dto->end_date,
+                'is_active'   => $dto->is_active,
+            ]);
+
+            // Replace all items
+            $discount->items()->delete();
+            foreach ($dto->items as $item) {
+                DiscountItem::create([
+                    'discount_id' => $discount->id,
+                    'product_id'  => $item['product_id'],
+                    'type'        => $item['type'],
+                    'value'       => $item['value'],
+                ]);
+            }
+        });
+    }
+
+    public function delete(int $id): void
+    {
+        Discount::findOrFail($id)->delete();
+    }
+
+    public function getActiveDiscountForProduct(int $productId): ?array
+    {
+        $today = now()->toDateString();
+
+        $item = DiscountItem::whereHas('discount', fn ($q) =>
+                $q->where('is_active', true)
+                  ->where('start_date', '<=', $today)
+                  ->where('end_date', '>=', $today)
+            )
+            ->where('product_id', $productId)
+            ->latest()
+            ->first();
+
+        if (! $item) return null;
+
+        return [
+            'type'  => $item->type,
+            'value' => (float) $item->value,
+        ];
+    }
+}

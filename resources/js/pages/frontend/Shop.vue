@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -9,12 +9,39 @@ const { addItem: addToCart } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
 // ─── Types ────────────────────────────────────────────────────
+interface ProductProp {
+    id: number
+    name: string
+    brand: string
+    category: string
+    image: string
+    min_price: number
+    discount_type?: 'percentage' | 'fixed' | null
+    discount_value?: number | null
+    discounted_price?: number | null
+    specs: string[]
+}
+
+interface CategoryProp {
+    id: number
+    name: string
+    slug: string
+    children?: { id: number; name: string; slug: string }[]
+}
+
+interface BrandProp {
+    id: number
+    name: string
+    slug: string
+}
+
+// Internal product type used by filter/cart logic
 type Product = {
-    id: string
+    id: string | number
     name: string
     brand: string
     price: number
-    originalPrice?: number
+    originalPrice?: number | null
     image: string
     specs: string[]
     badge?: string
@@ -25,8 +52,14 @@ type Product = {
     sold: number
 }
 
-// ─── Product Data ─────────────────────────────────────────────
-const allProducts: Product[] = [
+const props = defineProps<{
+    products?: ProductProp[]
+    categories?: CategoryProp[]
+    brands?: BrandProp[]
+}>()
+
+// ─── Hardcoded fallback data ───────────────────────────────────
+const hardcodedProducts: Product[] = [
     { id: 'rtx4090-24gb', name: 'RTX 4090 24GB GDDR6X', brand: 'NVIDIA GeForce', price: 22500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6X', '16384 Cores', 'PCIe 4.0'], badge: 'Flagship', badgeType: 'flagship', rating: 4.9, reviews: 89, category: 'gpu', sold: 89 },
     { id: 'rtx4070ti-super', name: 'RTX 4070 Ti Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '8448 Cores', 'PCIe 4.0'], badge: 'DISKON 8%', badgeType: 'sale', rating: 4.8, reviews: 127, category: 'gpu', sold: 127 },
     { id: 'rx7900-xtx', name: 'Radeon RX 7900 XTX 24GB GDDR6', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6', '6144 Cores', 'PCIe 4.0'], rating: 4.7, reviews: 62, category: 'gpu', sold: 62 },
@@ -36,6 +69,44 @@ const allProducts: Product[] = [
     { id: 'gskill-ddr5-32gb', name: 'G.Skill Trident Z5 RGB 32GB DDR5 6000MHz CL30', brand: 'G.Skill', price: 1620000, originalPrice: 1800000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['32GB DDR5', '6000MHz', 'CL30'], badge: '-10%', badgeType: 'sale', rating: 4.8, reviews: 95, category: 'ram', sold: 95 },
     { id: 'samsung-990pro-2tb', name: 'Samsung 990 Pro SSD NVMe 2TB PCIe 4.0', brand: 'Samsung', price: 3200000, image: 'https://jayapc.com/wp-content/uploads/2025/02/ginee_20250217134749871_5468887168.jpeg', specs: ['2TB NVMe', 'PCIe 4.0', '7.4 GB/s'], badge: 'Best Seller', badgeType: 'hot', rating: 4.9, reviews: 112, category: 'storage', sold: 112 },
 ]
+
+// ─── Map DB products to internal Product shape ─────────────────
+const mapDbProduct = (p: ProductProp): Product => {
+    const price = p.discounted_price != null ? p.discounted_price : p.min_price
+    const originalPrice = p.discounted_price != null ? p.min_price : null
+    let badge: string | undefined
+    let badgeType: string | undefined
+    if (p.discount_type === 'percentage' && p.discount_value != null) {
+        badgeType = 'sale'
+        badge = `DISKON ${p.discount_value}%`
+    } else if (p.discount_type === 'fixed' && p.discount_value != null) {
+        badgeType = 'sale'
+        badge = 'DISKON'
+    }
+    return {
+        id: p.id,
+        name: p.name,
+        brand: p.brand,
+        price,
+        originalPrice,
+        image: p.image,
+        specs: p.specs,
+        badge,
+        badgeType,
+        rating: 0,
+        reviews: 0,
+        category: p.category,
+        sold: 0,
+    }
+}
+
+// ─── Product Data ─────────────────────────────────────────────
+const allProducts = computed<Product[]>(() => {
+    if (props.products && props.products.length > 0) {
+        return props.products.map(mapDbProduct)
+    }
+    return hardcodedProducts
+})
 
 // ─── Filter State ─────────────────────────────────────────────
 const selectedCategories = ref<string[]>([])
@@ -57,10 +128,10 @@ const catChips = [
     { key: 'cpu', icon: 'fa-solid fa-cpu', label: 'Processor' },
     { key: 'ram', icon: 'fa-solid fa-memory', label: 'RAM' },
     { key: 'storage', icon: 'fa-solid fa-hard-drive', label: 'Storage' },
-    { key: 'motherboard', icon: 'fa-solid fa-server', label: 'Motherboard' },
-    { key: 'cooling', icon: 'fa-solid fa-wind', label: 'Cooler' },
+    { key: 'mobo', icon: 'fa-solid fa-server', label: 'Motherboard' },
+    { key: 'pc-case', icon: 'fa-solid fa-wind', label: 'Cooler / Case' },
     { key: 'psu', icon: 'fa-solid fa-plug', label: 'PSU' },
-    { key: 'prebuilt', icon: 'fa-solid fa-desktop', label: 'Pre-Built' },
+    { key: 'pre-built', icon: 'fa-solid fa-desktop', label: 'Pre-Built' },
 ]
 
 const setChip = (key: string) => {
@@ -70,18 +141,34 @@ const setChip = (key: string) => {
 }
 
 // ─── Sidebar categories ───────────────────────────────────────
-const sidebarCategories = [
+const hardcodedSidebarCategories = [
     { value: 'gpu', label: 'Graphics Card', count: 48 },
     { value: 'cpu', label: 'Processor', count: 32 },
     { value: 'ram', label: 'RAM DDR4 & DDR5', count: 45 },
     { value: 'storage', label: 'Storage SSD & HDD', count: 60 },
-    { value: 'motherboard', label: 'Motherboard', count: 28 },
-    { value: 'cooling', label: 'CPU Cooler', count: 22 },
+    { value: 'mobo', label: 'Motherboard', count: 28 },
+    { value: 'pc-case', label: 'CPU Cooler / PC Case', count: 22 },
     { value: 'psu', label: 'Power Supply', count: 35 },
-    { value: 'prebuilt', label: 'Pre-Built PC', count: 30 },
+    { value: 'pre-built', label: 'Pre-Built PC', count: 30 },
 ]
 
-const sidebarBrands = [
+const sidebarCategories = computed(() => {
+    if (props.categories && props.categories.length > 0) {
+        // Flatten children into sidebar items
+        const items: { value: string; label: string; count: number }[] = []
+        for (const cat of props.categories) {
+            if (cat.children && cat.children.length > 0) {
+                for (const child of cat.children) {
+                    items.push({ value: child.slug, label: child.name, count: 0 })
+                }
+            }
+        }
+        return items
+    }
+    return hardcodedSidebarCategories
+})
+
+const hardcodedSidebarBrands = [
     { value: 'nvidia', label: 'NVIDIA GeForce', count: 24 },
     { value: 'amd', label: 'AMD Radeon / Ryzen', count: 20 },
     { value: 'intel', label: 'Intel', count: 18 },
@@ -92,9 +179,16 @@ const sidebarBrands = [
     { value: 'samsung', label: 'Samsung', count: 15 },
 ]
 
+const sidebarBrands = computed(() => {
+    if (props.brands && props.brands.length > 0) {
+        return props.brands.map(b => ({ value: b.slug, label: b.name, count: 0 }))
+    }
+    return hardcodedSidebarBrands
+})
+
 // ─── Computed ─────────────────────────────────────────────────
 const filteredProducts = computed(() => {
-    let list = [...allProducts]
+    let list = [...allProducts.value]
 
     if (selectedCategories.value.length > 0) {
         list = list.filter(p => selectedCategories.value.includes(p.category))
@@ -550,8 +644,8 @@ const badgeClass = (type?: string) => {
                                                 <span v-for="s in p.specs" :key="s" class="jp-spec-chip">{{ s }}</span>
                                             </div>
                                             <div class="jp-product-card-price">
-                                                <div :class="['jp-price', { 'jp-price-sale': p.originalPrice }]">{{ fmt(p.price) }}</div>
-                                                <div v-if="p.originalPrice" class="jp-price-original">{{ fmt(p.originalPrice) }}</div>
+                                                <div :class="['jp-price', { 'jp-price-sale': p.originalPrice != null }]">{{ fmt(p.price) }}</div>
+                                                <div v-if="p.originalPrice != null" class="jp-price-original">{{ fmt(p.originalPrice) }}</div>
                                                 <div class="jp-rating mt-2">
                                                     <div class="jp-rating-stars" aria-hidden="true">
                                                         <i v-for="n in stars(p.rating).full" :key="`f${n}`" class="fa-solid fa-star"></i>

@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, Folder, LayoutGrid, Users, ShieldCheck } from 'lucide-vue-next';
+import { BookOpen, Folder, LayoutGrid, Users, ShieldCheck, Tag } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -43,6 +43,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: LayoutGrid,
         isActive: route().current('dashboard'),
         permission: 'dashboard',
+    },
+    {
+        title: 'Diskon',
+        href: route('discounts.index'),
+        icon: Tag,
+        isActive: route().current('discounts.*'),
     },
     {
         title: 'Master',

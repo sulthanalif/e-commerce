@@ -2,133 +2,297 @@
 
 namespace Database\Seeders;
 
+use App\Models\Brand;
 use App\Models\Category;
-use App\Models\Brand; // <-- Import Model Brand
 use App\Models\Product;
 use App\Models\ProductAttribute;
 use App\Models\ProductSku;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ProductSeeder extends Seeder
 {
     public function run(): void
     {
-        // Bersihkan gudang lama
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        Product::truncate();
-        ProductSku::truncate();
-        DB::table('product_attribute_values')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        // Handle FK checks based on DB driver
+        $driver = DB::getDriverName();
+        if ($driver === 'sqlite') {
+            DB::statement('PRAGMA foreign_keys = OFF;');
+            Product::truncate();
+            ProductSku::truncate();
+            DB::table('product_attribute_values')->truncate();
+            DB::table('discount_items')->truncate();
+            DB::statement('PRAGMA foreign_keys = ON;');
+        } else {
+            DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+            Product::truncate();
+            ProductSku::truncate();
+            DB::table('product_attribute_values')->truncate();
+            DB::table('discount_items')->truncate();
+            DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        }
 
-        // 1. Ambil Atribut Master
-        $attrBrand = ProductAttribute::firstOrCreate(['name' => 'Brand']);
-        $attrKapasitas = ProductAttribute::firstOrCreate(['name' => 'Kapasitas']);
-        $attrWarna = ProductAttribute::firstOrCreate(['name' => 'Warna']);
+        // Spec attribute
+        $attrVarian = ProductAttribute::firstOrCreate(['name' => 'Varian']);
 
-        // 2. Definisi Data Produk
+        // Helper: get or create brand
+        $getBrand = function (string $name): Brand {
+            return Brand::firstOrCreate(
+                ['name' => $name],
+                ['slug' => Str::slug($name), 'is_active' => true, 'order' => 0]
+            );
+        };
+
+        // Helper: get category by name
+        $getCat = function (string $name): ?Category {
+            return Category::where('name', $name)->first();
+        };
+
+        // ─── Products data ────────────────────────────────────────
         $productsData = [
+            // GPU — NVIDIA
             [
                 'category' => 'GPU',
-                'brand_name' => 'NVIDIA', // Kita gunakan brand_name untuk mencari ID-nya nanti
-                'name' => 'GeForce RTX 4090 Founders Edition',
-                'desc' => 'Kartu grafis tercepat di dunia dengan arsitektur Ada Lovelace.',
+                'brand'    => 'NVIDIA',
+                'name'     => 'RTX 4090 24GB GDDR6X',
+                'desc'     => 'Kartu grafis flagship generasi Ada Lovelace dengan 16384 CUDA Cores dan 24GB GDDR6X.',
                 'variants' => [
-                    ['val' => '24GB VRAM', 'price' => 32500000, 'sku' => 'NV-RTX4090-24G']
+                    ['val' => '24GB GDDR6X', 'price' => 22500000, 'sku' => 'NV-RTX4090-24G'],
                 ],
-                'attr_id' => $attrKapasitas->id
+            ],
+            [
+                'category' => 'GPU',
+                'brand'    => 'NVIDIA',
+                'name'     => 'RTX 4070 Ti Super 16GB',
+                'desc'     => 'GPU gaming performa tinggi dengan 16GB GDDR6X dan dukungan DLSS 3.',
+                'variants' => [
+                    ['val' => '16GB GDDR6X', 'price' => 11500000, 'sku' => 'NV-RTX4070TIS-16G'],
+                ],
+            ],
+            [
+                'category' => 'GPU',
+                'brand'    => 'NVIDIA',
+                'name'     => 'RTX 4060 Ti 16GB GDDR6',
+                'desc'     => 'GPU mid-range terbaik dengan 16GB GDDR6 untuk gaming 1080p dan 1440p.',
+                'variants' => [
+                    ['val' => '16GB GDDR6', 'price' => 6800000, 'sku' => 'NV-RTX4060TI-16G'],
+                ],
+            ],
+            // GPU — AMD Radeon
+            [
+                'category' => 'GPU',
+                'brand'    => 'AMD',
+                'name'     => 'Radeon RX 7900 XTX 24GB',
+                'desc'     => 'GPU flagship AMD dengan 24GB GDDR6 dan performa 4K gaming kelas atas.',
+                'variants' => [
+                    ['val' => '24GB GDDR6', 'price' => 14200000, 'sku' => 'AMD-RX7900XTX-24G'],
+                ],
+            ],
+            // CPU — AMD
+            [
+                'category' => 'CPU',
+                'brand'    => 'AMD',
+                'name'     => 'Ryzen 9 9950X',
+                'desc'     => 'Prosesor AMD Zen 5 dengan 16 core dan boost clock hingga 5.7GHz untuk performa ekstrem.',
+                'variants' => [
+                    ['val' => '16 Core / 5.7GHz', 'price' => 12500000, 'sku' => 'AMD-R9-9950X'],
+                ],
             ],
             [
                 'category' => 'CPU',
-                'brand_name' => 'Intel',
-                'name' => 'Core i9-14900K Processor',
-                'desc' => 'Prosesor desktop generasi ke-14 tercepat untuk gaming dan konten kreator.',
+                'brand'    => 'AMD',
+                'name'     => 'Ryzen 7 7800X3D',
+                'desc'     => 'CPU gaming terbaik AMD dengan teknologi 3D V-Cache untuk frame rate tertinggi.',
                 'variants' => [
-                    ['val' => 'Box Version', 'price' => 10500000, 'sku' => 'INTEL-I9-14900K']
+                    ['val' => '8 Core / 5.0GHz', 'price' => 5900000, 'sku' => 'AMD-R7-7800X3D'],
                 ],
-                'attr_id' => $attrBrand->id
             ],
+            // CPU — Intel
+            [
+                'category' => 'CPU',
+                'brand'    => 'Intel',
+                'name'     => 'Core i9-14900K',
+                'desc'     => 'Prosesor Intel generasi ke-14 dengan 24 core dan boost clock 6.0GHz.',
+                'variants' => [
+                    ['val' => '24 Core / 6.0GHz', 'price' => 8200000, 'sku' => 'INTEL-I9-14900K'],
+                ],
+            ],
+            [
+                'category' => 'CPU',
+                'brand'    => 'Intel',
+                'name'     => 'Core i7-14700K',
+                'desc'     => 'Prosesor Intel 14th Gen dengan 20 core dan boost clock 5.6GHz untuk gaming dan productivity.',
+                'variants' => [
+                    ['val' => '20 Core / 5.6GHz', 'price' => 5200000, 'sku' => 'INTEL-I7-14700K'],
+                ],
+            ],
+            // RAM — G.Skill
             [
                 'category' => 'RAM',
-                'brand_name' => 'Corsair',
-                'name' => 'Vengeance RGB DDR5 32GB Kit',
-                'desc' => 'Memori berperforma tinggi dengan pencahayaan RGB yang memukau.',
+                'brand'    => 'G.Skill',
+                'name'     => 'G.Skill Trident Z5 RGB DDR5-6000 32GB',
+                'desc'     => 'RAM DDR5 overclock 6000MHz CL30 dengan heatspreader RGB premium.',
                 'variants' => [
-                    ['val' => 'Black', 'price' => 2450000, 'sku' => 'COR-VEN-32-BK'],
-                    ['val' => 'White', 'price' => 2550000, 'sku' => 'COR-VEN-32-WH']
+                    ['val' => '32GB DDR5-6000', 'price' => 1850000, 'sku' => 'GS-TRIDENTZ5-32GB'],
                 ],
-                'attr_id' => $attrWarna->id
             ],
+            // RAM — Corsair
+            [
+                'category' => 'RAM',
+                'brand'    => 'Corsair',
+                'name'     => 'Corsair Dominator Titanium DDR5-6400 64GB',
+                'desc'     => 'RAM DDR5 premium 64GB 6400MHz untuk workstation dan enthusiast.',
+                'variants' => [
+                    ['val' => '64GB DDR5-6400', 'price' => 4200000, 'sku' => 'COR-DOM-TI-64GB'],
+                ],
+            ],
+            // RAM — Kingston
+            [
+                'category' => 'RAM',
+                'brand'    => 'Kingston',
+                'name'     => 'Kingston FURY Beast DDR4-3200 16GB',
+                'desc'     => 'RAM DDR4 gaming dengan kecepatan 3200MHz, kompatibel luas untuk platform Intel dan AMD.',
+                'variants' => [
+                    ['val' => '16GB DDR4-3200', 'price' => 580000, 'sku' => 'KIN-FURY-16GB-D4'],
+                ],
+            ],
+            // RAM — G.Skill Ripjaws
+            [
+                'category' => 'RAM',
+                'brand'    => 'G.Skill',
+                'name'     => 'G.Skill Ripjaws S5 DDR5-5600 16GB',
+                'desc'     => 'RAM DDR5 budget-friendly dengan kecepatan 5600MHz untuk platform Intel dan AMD.',
+                'variants' => [
+                    ['val' => '16GB DDR5-5600', 'price' => 780000, 'sku' => 'GS-RIPJAWS-16GB'],
+                ],
+            ],
+            // Storage — Samsung
             [
                 'category' => 'STORAGE',
-                'brand_name' => 'Samsung',
-                'name' => '990 PRO NVMe M.2 SSD',
-                'desc' => 'SSD tercepat dengan teknologi PCIe 4.0 untuk loading game instan.',
+                'brand'    => 'Samsung',
+                'name'     => 'Samsung 990 Pro 2TB NVMe PCIe 4.0',
+                'desc'     => 'SSD NVMe PCIe 4.0 dengan kecepatan baca 7.4 GB/s, ideal untuk gaming dan konten kreator.',
                 'variants' => [
-                    ['val' => '1TB', 'price' => 1850000, 'sku' => 'SAM-990P-1T'],
-                    ['val' => '2TB', 'price' => 3100000, 'sku' => 'SAM-990P-2T']
+                    ['val' => '2TB PCIe 4.0', 'price' => 2100000, 'sku' => 'SAM-990P-2TB'],
                 ],
-                'attr_id' => $attrKapasitas->id
             ],
+            // Storage — Kingston
             [
-                'category' => 'MONITOR',
-                'brand_name' => 'LG',
-                'name' => 'UltraGear 27GP850-B',
-                'desc' => 'Monitor gaming Nano IPS 1ms dengan refresh rate 165Hz (OC 180Hz).',
+                'category' => 'STORAGE',
+                'brand'    => 'Kingston',
+                'name'     => 'Kingston NV3 1TB NVMe M.2',
+                'desc'     => 'SSD NVMe M.2 PCIe 4.0 terjangkau dengan performa solid untuk kebutuhan sehari-hari.',
                 'variants' => [
-                    ['val' => '27 Inch', 'price' => 6200000, 'sku' => 'LG-UG-27GP850']
+                    ['val' => '1TB PCIe 4.0', 'price' => 620000, 'sku' => 'KIN-NV3-1TB'],
                 ],
-                'attr_id' => $attrBrand->id
+            ],
+            // MOBO — ASUS
+            [
+                'category' => 'MOBO',
+                'brand'    => 'ASUS',
+                'name'     => 'ROG STRIX X670E-E Gaming WiFi',
+                'desc'     => 'Motherboard AMD X670E premium dengan WiFi 6E dan fitur overclocking lengkap untuk AM5.',
+                'variants' => [
+                    ['val' => 'Socket AM5', 'price' => 5800000, 'sku' => 'ASUS-ROG-X670E-E'],
+                ],
             ],
             [
                 'category' => 'MOBO',
-                'brand_name' => 'ASUS',
-                'name' => 'ROG STRIX Z790-E GAMING WIFI',
-                'desc' => 'Motherboard high-end untuk overclocking maksimal prosesor Intel Gen 14.',
+                'brand'    => 'ASUS',
+                'name'     => 'ROG Crosshair X670E Hero WiFi',
+                'desc'     => 'Motherboard flagship AM5 dari ASUS ROG dengan power delivery terbaik untuk Ryzen 7000.',
                 'variants' => [
-                    ['val' => 'LGA 1700', 'price' => 8450000, 'sku' => 'ASUS-ROG-Z790E']
+                    ['val' => 'Socket AM5', 'price' => 7200000, 'sku' => 'ASUS-ROG-X670E-H'],
                 ],
-                'attr_id' => $attrBrand->id
             ],
-            // ... (Tambahkan produk lainnya dengan format brand_name yang sesuai)
+            // GPU — ASUS ROG
+            [
+                'category' => 'GPU',
+                'brand'    => 'ASUS',
+                'name'     => 'ROG STRIX RTX 4080 Super 16GB OC',
+                'desc'     => 'Kartu grafis RTX 4080 Super versi OC dari ASUS ROG STRIX dengan sistem pendingin triple fan.',
+                'variants' => [
+                    ['val' => '16GB GDDR6X', 'price' => 14500000, 'sku' => 'ASUS-ROG-RTX4080S'],
+                ],
+            ],
+            // Cooling — ASUS (use PC CASE category)
+            [
+                'category' => 'PC CASE',
+                'brand'    => 'ASUS',
+                'name'     => 'ROG Ryujin III 360 ARGB AIO',
+                'desc'     => 'AIO liquid cooler 360mm dengan pompa built-in dan display OLED pada head cooler.',
+                'variants' => [
+                    ['val' => '360mm Radiator', 'price' => 2850000, 'sku' => 'ASUS-RYUJIN-360'],
+                ],
+            ],
+            // PRE-BUILT
+            [
+                'category' => 'PRE-BUILT',
+                'brand'    => 'ASUS',
+                'name'     => 'Gaming Point Ultra — RTX 4090 Build',
+                'desc'     => 'PC gaming pre-built ultimate dengan RTX 4090 + Ryzen 9 9950X, siap gaming 4K.',
+                'variants' => [
+                    ['val' => 'RTX 4090 + Ryzen 9', 'price' => 65000000, 'sku' => 'JP-GAMING-ULTRA'],
+                ],
+            ],
+            [
+                'category' => 'PRE-BUILT',
+                'brand'    => 'ASUS',
+                'name'     => 'Gaming Point Pro — RTX 4070 Ti',
+                'desc'     => 'PC gaming pre-built performa tinggi dengan RTX 4070 Ti Super + Ryzen 7 7800X3D.',
+                'variants' => [
+                    ['val' => 'RTX 4070 Ti Super + Ryzen 7', 'price' => 28500000, 'sku' => 'JP-GAMING-PRO'],
+                ],
+            ],
+            [
+                'category' => 'PRE-BUILT',
+                'brand'    => 'Intel',
+                'name'     => 'PC Office Starter — Full Set',
+                'desc'     => 'Paket PC office lengkap dengan Intel i5-12400 dan 16GB DDR4, siap kerja.',
+                'variants' => [
+                    ['val' => 'i5-12400 + 16GB DDR4', 'price' => 5800000, 'sku' => 'JP-OFFICE-START'],
+                ],
+            ],
+            [
+                'category' => 'PC AIO',
+                'brand'    => 'AMD',
+                'name'     => 'All-in-One PC Ryzen 5 — 24 Inch',
+                'desc'     => 'PC All-in-One layar 24 inch dengan Ryzen 5 5600G dan 16GB RAM, sempurna untuk kantor.',
+                'variants' => [
+                    ['val' => 'Ryzen 5 5600G + 16GB', 'price' => 9200000, 'sku' => 'JP-AIO-RYZEN5'],
+                ],
+            ],
         ];
 
-        // 3. Eksekusi Seeding
+        // ─── Execute seeding ──────────────────────────────────────
         foreach ($productsData as $data) {
-            // Temukan ID Kategori berdasarkan nama
-            $category = Category::where('name', $data['category'])->first();
-
-            // 🛡️ LOGIKA SAKTI: Temukan ID Brand berdasarkan brand_name
-            // Jika brand tidak ditemukan, hamba buatkan record baru agar seeder tidak error
-            $brand = Brand::firstOrCreate(
-                ['name' => $data['brand_name']],
-                ['slug' => Str::slug($data['brand_name']), 'is_active' => true]
-            );
+            $category = $getCat($data['category']);
+            $brand = $getBrand($data['brand']);
 
             $product = Product::create([
-                'category_id' => $category ? $category->id : null,
-                'brand_id'    => $brand->id, // <-- Sekarang menggunakan ID, bukan string!
+                'category_id' => $category?->id,
+                'brand_id'    => $brand->id,
                 'name'        => $data['name'],
-                'slug'        => Str::slug($data['name']) . '-' . Str::random(5),
+                'slug'        => Str::slug($data['name']).'-'.Str::random(5),
                 'description' => $data['desc'],
-                'is_active'   => true
+                'is_active'   => true,
+                'is_featured' => true,
             ]);
 
             foreach ($data['variants'] as $v) {
                 $sku = $product->skus()->create([
                     'sku_code' => $v['sku'],
                     'price'    => $v['price'],
-                    'stock'    => rand(5, 20),
-                    'weight'   => rand(500, 5000),
+                    'stock'    => rand(5, 50),
+                    'weight'   => rand(200, 5000),
                 ]);
 
                 $sku->attributeValues()->create([
-                    'attribute_id' => $data['attr_id'],
-                    'value'        => $v['val']
+                    'attribute_id' => $attrVarian->id,
+                    'value'        => $v['val'],
                 ]);
             }
         }
-
     }
 }

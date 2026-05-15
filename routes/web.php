@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
 use App\Http\Controllers\Landingpage\FooterController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\OrderTrackingController;
+use App\Http\Controllers\ShopController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleController;
@@ -22,8 +24,8 @@ Route::get('/', [LandingPageController::class, 'index'])
     ->name('home');
 
 // Frontend public routes
-Route::get('/shop', fn() => Inertia::render('frontend/Shop'))->name('shop');
-Route::get('/product/{id}', fn($id) => Inertia::render('frontend/ProductDetail', ['productId' => $id]))->name('product.detail');
+Route::get('/shop', [ShopController::class, 'index'])->name('shop');
+Route::get('/product/{id}', [ShopController::class, 'show'])->name('product.detail');
 Route::get('/cart', fn() => Inertia::render('frontend/Cart'))->name('cart');
 Route::get('/checkout', fn() => Inertia::render('frontend/Checkout'))->name('checkout');
 Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
@@ -49,6 +51,8 @@ Route::middleware(['auth'])->group(function (){
         Route::resource('products', ProductController::class);
         Route::resource('brands', BrandController::class);
     });
+
+    Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
 
     Route::prefix('landingpage')->name('landingpage.')->group(function () {
         Route::resource('header', HeaderController::class)->only(['index', 'update']);

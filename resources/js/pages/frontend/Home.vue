@@ -30,7 +30,13 @@ const props = defineProps<{
         stats?: { label: string; value: string }[]
     }
     featured?: { subtitle?: string; title?: string }
-    featured_products?: { id: number; name: string; slug: string; category: string; image: string; min_price: number }[]
+    featured_products?: {
+        id: number; name: string; slug: string; category: string; image: string
+        min_price: number
+        discount_type?: 'percentage' | 'fixed' | null
+        discount_value?: number | null
+        discounted_price?: number | null
+    }[]
 }>()
 
 const { addItem: addToCart } = useCart()
@@ -441,6 +447,74 @@ onUnmounted(() => stopAutoplay())
                         </div>
                     </div>
                 </template>
+            </div>
+        </section>
+
+        <!-- ══════════════════════════════════════
+             PRODUK UNGGULAN (dari Database)
+        ══════════════════════════════════════ -->
+        <section v-if="featured_products?.length" class="jp-section jp-section-sm" aria-labelledby="jpFeaturedDbTitle">
+            <div class="jp-container">
+                <div class="jp-section-header">
+                    <div class="jp-section-header-left">
+                        <div class="jp-section-label"><i class="fa-solid fa-star"></i> {{ featured?.subtitle ?? 'Pilihan Terbaik' }}</div>
+                        <h2 class="jp-section-title" id="jpFeaturedDbTitle">
+                            <span v-if="featured?.title" v-html="featured.title"></span>
+                            <template v-else>Produk <span class="accent">Unggulan</span></template>
+                        </h2>
+                    </div>
+                    <div class="jp-section-header-right">
+                        <Link href="/shop" class="jp-see-all">Lihat Semua <i class="fa-solid fa-arrow-right"></i></Link>
+                    </div>
+                </div>
+
+                <div class="jp-product-grid" role="list">
+                    <div v-for="p in featured_products" :key="p.id" class="jp-product-card-wrap" role="listitem">
+                        <article class="jp-product-card">
+                            <div class="jp-product-card-img">
+                                <Link :href="`/product/${p.id}`">
+                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                </Link>
+                                <!-- Discount badge for percentage -->
+                                <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
+                                </div>
+                                <div v-else-if="p.discount_type === 'fixed' && p.discount_value" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">DISKON</span>
+                                </div>
+                                <button
+                                    class="jp-product-card-wishlist"
+                                    :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
+                                    @click="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })"
+                                >
+                                    <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
+                                </button>
+                            </div>
+                            <div class="jp-product-card-body">
+                                <span class="jp-product-card-brand">{{ p.category }}</span>
+                                <h3 class="jp-product-card-name">
+                                    <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
+                                </h3>
+                                <div class="jp-product-card-price">
+                                    <!-- With discount -->
+                                    <template v-if="p.discounted_price != null">
+                                        <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
+                                        <div class="jp-price-original">{{ fmt(p.min_price) }}</div>
+                                    </template>
+                                    <!-- No discount -->
+                                    <template v-else>
+                                        <div class="jp-price">{{ fmt(p.min_price) }}</div>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="jp-product-card-footer">
+                                <button class="jp-btn-cart" @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })">
+                                    <i class="fa-solid fa-bag-shopping"></i> Beli
+                                </button>
+                            </div>
+                        </article>
+                    </div>
+                </div>
             </div>
         </section>
 

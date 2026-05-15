@@ -48,17 +48,41 @@ class LandingPageController extends Controller
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
             'featured_products' => Product::where('is_featured', true)
-                                    ->with(['images', 'category', 'skus'])
+                                    ->with([
+                                        'images', 'category', 'skus',
+                                        'discountItems' => fn ($q) => $q
+                                            ->whereHas('discount', fn ($dq) => $dq
+                                                ->where('is_active', true)
+                                                ->whereDate('start_date', '<=', today())
+                                                ->whereDate('end_date', '>=', today())
+                                            )->with('discount'),
+                                    ])
                                     ->limit(8)
                                     ->get()
-                                    ->map(fn ($p) => [
-                                        'id'        => $p->id,
-                                        'name'      => $p->name,
-                                        'slug'      => $p->slug,
-                                        'category'  => $p->category->name ?? 'Uncategorized',
-                                        'image'     => $p->images->first() ? "/storage/" . $p->images->first()->image_path : '/images/default.jpg',
-                                        'min_price' => $p->skus->min('price'),
-                                    ]),
+                                    ->map(function ($p) {
+                                        $minPrice   = (float) $p->skus->min('price');
+                                        $discItem   = $p->discountItems->first();
+                                        $discounted = null;
+                                        if ($discItem) {
+                                            $discounted = $discItem->type === 'percentage'
+                                                ? round($minPrice * (1 - $discItem->value / 100))
+                                                : max(0, $minPrice - (float) $discItem->value);
+                                        }
+
+                                        return [
+                                            'id'               => $p->id,
+                                            'name'             => $p->name,
+                                            'slug'             => $p->slug,
+                                            'category'         => $p->category->name ?? 'Uncategorized',
+                                            'image'            => $p->images->first()
+                                                                    ? '/storage/' . $p->images->first()->image_path
+                                                                    : '/images/default.jpg',
+                                            'min_price'        => $minPrice,
+                                            'discount_type'    => $discItem?->type,
+                                            'discount_value'   => $discItem ? (float) $discItem->value : null,
+                                            'discounted_price' => $discounted,
+                                        ];
+                                    }),
 
             // 3. Kategori untuk Tab Filter di Featured Section
             'tab_categories'    => Category::whereNull('parent_id')

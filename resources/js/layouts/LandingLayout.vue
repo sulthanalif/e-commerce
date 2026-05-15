@@ -5,7 +5,7 @@ import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
 const { totalItems: cartCount, syncFromStorage: syncCart } = useCart()
-const { syncFromStorage: syncWishlist } = useWishlist()
+const { totalItems: wishlistCount, syncFromStorage: syncWishlist } = useWishlist()
 
 const page = usePage()
 
@@ -224,7 +224,17 @@ onUnmounted(() => {
 
                 <!-- Actions -->
                 <div class="jp-navbar-actions" aria-label="Aksi pengguna">
-                    <Link href="/cart" class="jp-nav-icon-btn" title="Keranjang" aria-label="Keranjang belanja">
+                    <Link href="/track-order" class="jp-nav-icon-btn" title="Lacak Pesanan" aria-label="Lacak pesanan">
+                        <i class="fa-solid fa-truck-fast" aria-hidden="true"></i>
+                    </Link>
+                    <Link href="/wishlist" class="jp-nav-icon-btn" title="Wishlist" aria-label="Wishlist saya">
+                        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                        <span v-if="wishlistCount > 0" class="jp-nav-badge">{{ wishlistCount }}</span>
+                    </Link>
+                    <Link href="/login" class="jp-nav-icon-btn" title="Akun Saya" aria-label="Login ke akun">
+                        <i class="fa-regular fa-user" aria-hidden="true"></i>
+                    </Link>
+                    <Link href="/cart" class="jp-nav-icon-btn" title="Keranjang Belanja" aria-label="Keranjang belanja">
                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                         <span v-if="cartCount > 0" class="jp-nav-badge">{{ cartCount }}</span>
                     </Link>
@@ -283,11 +293,21 @@ onUnmounted(() => {
                 </template>
                 <li class="jp-mobile-nav-item"><Link href="/contact" class="jp-mobile-nav-link">Kontak</Link></li>
             </ul>
-            <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem;">
-                <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-block mb-3">
+            <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem; display:flex; flex-direction:column; gap:.75rem;">
+                <Link href="/login" class="jp-btn jp-btn-outline-primary jp-btn-block">
+                    <i class="fa-solid fa-user"></i> Login / Daftar
+                </Link>
+                <Link href="/wishlist" class="jp-btn jp-btn-outline-primary jp-btn-block">
+                    <i class="fa-regular fa-heart"></i> Wishlist
+                    <span v-if="wishlistCount > 0" style="background:var(--jp-accent);color:#fff;border-radius:9999px;padding:0 .45rem;font-size:.7rem;font-weight:700;margin-left:.25rem;">{{ wishlistCount }}</span>
+                </Link>
+                <Link href="/track-order" class="jp-btn jp-btn-outline-primary jp-btn-block">
+                    <i class="fa-solid fa-truck-fast"></i> Lacak Pesanan
+                </Link>
+                <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-block">
                     <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
                 </Link>
-                <a href="https://wa.me/6281280097479" class="jp-btn jp-btn-wa jp-btn-block" target="_blank" rel="noopener">
+                <a :href="`${waLink}?text=Halo%20Jaya%20PC`" class="jp-btn jp-btn-wa jp-btn-block" target="_blank" rel="noopener">
                     <i class="fa-brands fa-whatsapp"></i> Konsultasi via WhatsApp
                 </a>
             </div>
@@ -331,6 +351,7 @@ onUnmounted(() => {
                                 <a href="https://instagram.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
                                 <a href="https://youtube.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
                                 <a href="https://tiktok.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+                                <a href="https://facebook.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
                             </template>
                         </div>
                         <address style="font-style:normal;">
@@ -386,45 +407,102 @@ onUnmounted(() => {
                                 <li><a href="/shop?cat=cooling">CPU Cooler</a></li>
                             </ul>
                         </nav>
-                        <nav aria-label="Link pre-built">
+                        <nav aria-label="Link pre-built dan office">
                             <div class="jp-footer-col-title">Pre-Built &amp; Office</div>
                             <ul class="jp-footer-links">
                                 <li><a href="/shop?cat=gaming-pc">Gaming Point (Rakitan)</a></li>
                                 <li><a href="/shop?cat=fullset">PC Fullset + Monitor</a></li>
                                 <li><a href="/shop?cat=aio">All-in-One PC</a></li>
+                                <li><a href="/shop?cat=mini-aio">Mini AIO PC</a></li>
                                 <li><a href="/shop?cat=networking">Networking</a></li>
                                 <li><a href="/shop?cat=cctv">CCTV Camera</a></li>
                                 <li><a href="/shop?cat=software">Software &amp; Lisensi</a></li>
                             </ul>
                         </nav>
-                        <nav aria-label="Link layanan">
+                        <nav aria-label="Link layanan dan informasi">
                             <div class="jp-footer-col-title">Layanan &amp; Info</div>
                             <ul class="jp-footer-links">
                                 <li><a href="/contact">Help &amp; Support</a></li>
+                                <li><a href="/track-order">Lacak Pesanan</a></li>
+                                <li><a href="#">Info Garansi</a></li>
+                                <li><a href="#">Kebijakan Retur</a></li>
                                 <li><a href="/contact">Kontak Kami</a></li>
+                                <li><a href="#">Tentang Jaya PC</a></li>
                                 <li><a href="/blog">Blog &amp; Tips</a></li>
                             </ul>
                         </nav>
                     </template>
+
+                    <!-- Kolom Hubungi Kami (selalu tampil) -->
+                    <div>
+                        <div class="jp-footer-col-title">Hubungi Kami</div>
+                        <ul class="jp-footer-links mb-4">
+                            <li>
+                                <a :href="`tel:${siteFooter?.phone ?? '0812-8009-7479'}`">
+                                    <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                                    {{ siteFooter?.phone ?? '0812-8009-7479' }}
+                                </a>
+                            </li>
+                            <li>
+                                <a :href="waLink" target="_blank" rel="noopener">
+                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                    WhatsApp — Senin–Sabtu 09.00–18.00
+                                </a>
+                            </li>
+                            <li>
+                                <a :href="`mailto:${siteFooter?.email ?? 'info@jayapc.com'}`">
+                                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                                    {{ siteFooter?.email ?? 'info@jayapc.com' }}
+                                </a>
+                            </li>
+                            <li>
+                                <span style="color:rgba(255,255,255,0.55);">
+                                    <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                                    {{ siteFooter?.address ?? 'Jakarta, Indonesia' }}
+                                </span>
+                            </li>
+                            <li>
+                                <span style="color:rgba(255,255,255,0.55);">
+                                    <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                    {{ siteFooter?.opening_hours ?? 'Senin – Sabtu: 09.00 – 18.00 WIB' }}
+                                </span>
+                            </li>
+                        </ul>
+                        <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block">
+                            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                            Rakit PC Sekarang
+                        </Link>
+                    </div>
 
                 </div>
             </div>
         </div>
 
         <div class="jp-container">
-            <div class="jp-footer-bottom">
-                <p class="jp-footer-copy">
-                    <span v-html="siteFooter?.copyright ?? '&copy; 2025 Jaya PC. Semua hak dilindungi.'"></span>
-                    <template v-if="siteFooter?.policy_links?.length">
-                        <span v-for="pl in siteFooter.policy_links" :key="pl.label">
-                            | <a :href="pl.url">{{ pl.label }}</a>
-                        </span>
-                    </template>
-                    <template v-else>
-                        | <a href="#">Kebijakan Privasi</a> | <a href="#">Syarat &amp; Ketentuan</a>
-                    </template>
-                </p>
-                <div class="jp-payment-badges" aria-label="Metode pembayaran">
+            <div class="jp-footer-bottom" style="flex-direction:column; gap:.75rem; padding-block: 1.25rem;">
+                <!-- Baris 1: copyright kiri — policy links kanan -->
+                <div style="width:100%; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
+                    <p class="jp-footer-copy" style="margin:0;">
+                        <span v-html="siteFooter?.copyright ?? '&copy; 2025 Jaya PC. Semua hak dilindungi.'"></span>
+                    </p>
+                    <div style="display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;">
+                        <template v-if="siteFooter?.policy_links?.length">
+                            <a v-for="pl in siteFooter.policy_links" :key="pl.label"
+                               :href="pl.url"
+                               style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45); transition:color .2s;"
+                               onmouseover="this.style.color='rgba(255,255,255,0.8)'"
+                               onmouseout="this.style.color='rgba(255,255,255,0.45)'">
+                                {{ pl.label }}
+                            </a>
+                        </template>
+                        <template v-else>
+                            <a href="#" style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45);">Kebijakan Privasi</a>
+                            <a href="#" style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45);">Syarat &amp; Ketentuan</a>
+                        </template>
+                    </div>
+                </div>
+                <!-- Baris 2: payment badges tengah -->
+                <div class="jp-payment-badges" aria-label="Metode pembayaran" style="justify-content:center; width:100%;">
                     <span class="jp-payment-badge">BCA</span>
                     <span class="jp-payment-badge">Mandiri</span>
                     <span class="jp-payment-badge">BNI</span>

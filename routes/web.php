@@ -10,6 +10,7 @@ use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleController;
@@ -29,6 +30,8 @@ Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
 Route::get('/blog/{slug}', fn($slug) => Inertia::render('frontend/BlogDetail', ['slug' => $slug]))->name('blog.detail');
 Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
 Route::get('/pc-builder', fn() => Inertia::render('frontend/PcBuilder'))->name('pc-builder');
+Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
+Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 
 Route::middleware(['auth'])->group(function (){
     Route::get('dashboard', function () {

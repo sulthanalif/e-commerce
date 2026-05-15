@@ -16,6 +16,10 @@ const props = defineProps<{
             button2?: { text: string; link: string; icon?: string; is_wa?: boolean }
         }[]
     }
+    categories?: {
+        id: number; name: string; slug: string; icon: string
+        children?: { id: number; name: string; slug: string; icon: string; description?: string }[]
+    }[]
     whyChoose?: {
         subtitle?: string; title?: string; description?: string
         features?: { icon: string; title: string; description: string }[]
@@ -142,6 +146,47 @@ const selectedBudget = ref('5-10jt')
 const selectedKebutuhan = ref('gaming')
 const budgets = [{ id: '3-5jt', label: 'Rp 3–5 Juta' }, { id: '5-10jt', label: 'Rp 5–10 Juta' }, { id: '10-20jt', label: 'Rp 10–20 Juta' }, { id: '20jt+', label: 'Rp 20 Juta+' }]
 const kebutuhans = [{ id: 'gaming', icon: 'fa-solid fa-gamepad', label: 'Gaming' }, { id: 'kreator', icon: 'fa-solid fa-palette', label: 'Kreator' }, { id: 'office', icon: 'fa-solid fa-briefcase', label: 'Office' }, { id: 'workstation', icon: 'fa-solid fa-server', label: 'Workstation' }]
+
+// ─── Category icon mapping (Lucide → FontAwesome) ────────────
+const catIconMap: Record<string, string> = {
+    Gpu: 'fa-solid fa-microchip', Cpu: 'fa-solid fa-cpu',
+    CircuitBoard: 'fa-solid fa-memory', HardDrive: 'fa-solid fa-hard-drive',
+    Microchip: 'fa-solid fa-server', Zap: 'fa-solid fa-bolt',
+    Box: 'fa-solid fa-box', PcCase: 'fa-solid fa-desktop',
+    Monitor: 'fa-solid fa-desktop', BoxSelect: 'fa-solid fa-cube',
+    Tv: 'fa-solid fa-tv', Keyboard: 'fa-solid fa-keyboard',
+    Wifi: 'fa-solid fa-wifi', Camera: 'fa-solid fa-camera',
+    FileCode: 'fa-solid fa-file-code', Database: 'fa-solid fa-database',
+    Briefcase: 'fa-solid fa-briefcase',
+}
+const catIcon = (icon: string) => catIconMap[icon] ?? 'fa-solid fa-tag'
+
+const fallbackCategories = [
+    { id: 0, name: 'Gaming & PC Components', slug: 'gaming-pc-components', icon: 'Cpu', children: [
+        { id: 1, name: 'GPU', slug: 'gpu', icon: 'Gpu', description: 'NVIDIA & AMD' },
+        { id: 2, name: 'CPU', slug: 'cpu', icon: 'Cpu', description: 'Intel & AMD' },
+        { id: 3, name: 'RAM', slug: 'ram', icon: 'CircuitBoard', description: 'DDR4 & DDR5' },
+        { id: 4, name: 'Storage', slug: 'storage', icon: 'HardDrive', description: 'SSD & HDD' },
+        { id: 5, name: 'Mobo', slug: 'mobo', icon: 'Microchip', description: 'AM5 & LGA' },
+        { id: 6, name: 'PSU', slug: 'psu', icon: 'Zap', description: 'Gold/Plat' },
+        { id: 7, name: 'PC Case', slug: 'pc-case', icon: 'Box', description: 'ATX & ITX' },
+        { id: 8, name: 'Pre-Built', slug: 'pre-built', icon: 'PcCase', description: 'Siap pakai' },
+    ]},
+    { id: 0, name: 'Office & Produktivitas', slug: 'office-produktivitas', icon: 'Briefcase', children: [
+        { id: 9,  name: 'PC AIO',      slug: 'pc-aio',      icon: 'Monitor',   description: 'All-in-One' },
+        { id: 10, name: 'Mini PC',     slug: 'mini-pc',     icon: 'BoxSelect', description: 'Compact' },
+        { id: 11, name: 'Monitor',     slug: 'monitor',     icon: 'Tv',        description: 'IPS & VA' },
+        { id: 12, name: 'Keyboard',    slug: 'keyboard',    icon: 'Keyboard',  description: 'Office' },
+        { id: 13, name: 'Networking',  slug: 'networking',  icon: 'Wifi',      description: 'Router' },
+        { id: 14, name: 'CCTV',        slug: 'cctv',        icon: 'Camera',    description: 'Indoor & Out' },
+        { id: 15, name: 'Software',    slug: 'software',    icon: 'FileCode',  description: 'Lisensi' },
+        { id: 16, name: 'Enclosure',   slug: 'enclosure',   icon: 'Database',  description: 'HDD & SSD' },
+    ]},
+]
+const categoryGroups = computed(() =>
+    props.categories?.length ? props.categories : fallbackCategories
+)
+const catColors = ['var(--jp-primary)', '#2563EB']
 
 // ─── Why Choose Us ───────────────────────────────────────────
 const mapIcon = (icon: string) => {
@@ -364,43 +409,38 @@ onUnmounted(() => stopAutoplay())
                         <div class="jp-section-label">Jelajahi Produk</div>
                         <h2 class="jp-section-title" id="jpKategoriTitle">Kategori <span class="accent">Utama</span></h2>
                     </div>
-                    <div class="jp-section-header-right"><Link href="/shop" class="jp-see-all">Semua Produk <i class="fa-solid fa-arrow-right"></i></Link></div>
-                </div>
-
-                <!-- 3 banner besar -->
-                <div class="jp-category-grid-main mb-5" role="list">
-                    <div class="jp-cat-featured" role="listitem">
-                        <Link href="/shop?cat=gpu" class="jp-banner-card" style="min-height:340px;">
-                            <div class="jp-banner-card-bg"><img src="https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=800&q=80&auto=format&fit=crop" alt="GPU" loading="lazy"></div>
-                            <div class="jp-banner-card-overlay"></div>
-                            <div class="jp-banner-card-content"><div class="jp-banner-label">GPU NVIDIA GeForce &amp; AMD Radeon</div><div class="jp-banner-title">Graphics<br>Card</div><span class="jp-btn jp-btn-white jp-btn-sm">Lihat Produk <i class="fa-solid fa-arrow-right"></i></span></div>
-                        </Link>
-                    </div>
-                    <div role="listitem" style="display:flex;flex-direction:column;gap:1rem;">
-                        <Link href="/shop?cat=cpu" class="jp-banner-card" style="min-height:160px;">
-                            <div class="jp-banner-card-bg"><img src="https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=600&q=80&auto=format&fit=crop" alt="CPU" loading="lazy"></div>
-                            <div class="jp-banner-card-overlay"></div>
-                            <div class="jp-banner-card-content"><div class="jp-banner-label">AMD Ryzen &amp; Intel Core</div><div class="jp-banner-title" style="font-size:var(--jp-text-lg);">Processor</div></div>
-                        </Link>
-                        <Link href="/shop?cat=ram" class="jp-banner-card" style="min-height:160px;">
-                            <div class="jp-banner-card-bg"><img src="https://images.unsplash.com/photo-1562976540-1502c2145186?w=600&q=80&auto=format&fit=crop" alt="RAM" loading="lazy"></div>
-                            <div class="jp-banner-card-overlay"></div>
-                            <div class="jp-banner-card-content"><div class="jp-banner-label">DDR4 &amp; DDR5</div><div class="jp-banner-title" style="font-size:var(--jp-text-lg);">RAM</div></div>
-                        </Link>
+                    <div class="jp-section-header-right">
+                        <Link href="/shop" class="jp-see-all">Semua Produk <i class="fa-solid fa-arrow-right"></i></Link>
                     </div>
                 </div>
 
-                <!-- 8 kategori kecil -->
-                <div class="jp-category-grid" role="list">
-                    <div role="listitem"><Link href="/shop?cat=psu" class="jp-category-card"><i class="fa-solid fa-plug" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">Power Supply</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=case" class="jp-category-card"><i class="fa-solid fa-box" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">PC Case</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=cooling" class="jp-category-card"><i class="fa-solid fa-wind" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">CPU Cooler</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=monitor" class="jp-category-card"><i class="fa-solid fa-display" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">Monitor</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=aio" class="jp-category-card"><i class="fa-solid fa-tv" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">All-in-One PC</span></Link></div>
-                    <div role="listitem"><Link href="/shop?filter=sale" class="jp-category-card"><i class="fa-solid fa-fire" style="font-size:2.5rem;color:var(--jp-accent);"></i><span class="jp-category-card-name" style="color:var(--jp-accent);">On Sale 🔥</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=storage" class="jp-category-card"><i class="fa-solid fa-hard-drive" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">Storage</span></Link></div>
-                    <div role="listitem"><Link href="/shop?cat=motherboard" class="jp-category-card"><i class="fa-solid fa-server" style="font-size:2.5rem;color:var(--jp-primary);"></i><span class="jp-category-card-name">Motherboard</span></Link></div>
-                </div>
+                <template v-for="(group, gi) in categoryGroups" :key="group.id + '-' + gi">
+                    <!-- Row label -->
+                    <div :style="gi > 0 ? 'margin-top:var(--jp-space-8);' : ''"
+                         style="display:flex;align-items:center;gap:.5rem;margin-bottom:var(--jp-space-4);">
+                        <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;"
+                              :style="{ background: catColors[gi] ?? 'var(--jp-primary)' }"></span>
+                        <span style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-wider);color:var(--jp-gray-500);">{{ group.name }}</span>
+                    </div>
+
+                    <!-- 8-column card grid -->
+                    <div class="jp-category-grid" role="list">
+                        <div v-for="child in group.children" :key="child.id" role="listitem">
+                            <Link :href="`/shop?cat=${child.slug}`" class="jp-category-card"
+                                  :style="gi === 1 ? 'border-color:rgba(37,99,235,.15);' : ''">
+                                <div class="jp-category-card-img"
+                                     style="border-radius:var(--jp-radius-lg);display:flex;align-items:center;justify-content:center;"
+                                     :style="{ background: gi === 0 ? 'var(--jp-primary-subtle)' : 'rgba(37,99,235,.08)' }">
+                                    <i :class="catIcon(child.icon)"
+                                       style="font-size:1.4rem;"
+                                       :style="{ color: catColors[gi] ?? 'var(--jp-primary)' }" aria-hidden="true"></i>
+                                </div>
+                                <span class="jp-category-card-name">{{ child.name }}</span>
+                                <span v-if="child.description" class="jp-category-card-count">{{ child.description }}</span>
+                            </Link>
+                        </div>
+                    </div>
+                </template>
             </div>
         </section>
 

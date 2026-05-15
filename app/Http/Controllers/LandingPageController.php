@@ -34,8 +34,11 @@ class LandingPageController extends Controller
             'brands'      => Brand::all(),
 
             // 1. Seksi Searching Category (Grid)
-            'searchingCategory' => SearchingCategory::first(), // Butuh judul/subtitle grid
-            'categories'        => Category::whereNull('parent_id')->where('is_active', true)->get(),
+            'searchingCategory' => SearchingCategory::first(),
+            'categories'        => Category::whereNull('parent_id')
+                                    ->where('is_active', true)
+                                    ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('id')])
+                                    ->get(),
 
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)

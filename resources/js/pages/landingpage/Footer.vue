@@ -1,26 +1,21 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Save, Globe, Phone, Mail, Clock, MapPin,
-    Plus, Trash2, Facebook, Instagram, Twitter,
-    Youtube, Link as LinkIcon, Image as ImageIcon,
-    LayoutDashboard, Briefcase, Info, Flame
+    Save, Phone, Mail, Clock, MapPin,
+    Plus, Trash2, Image as ImageIcon,
+    LayoutDashboard, Briefcase, Flame, Share2,
+    Copyright, ExternalLink,
 } from 'lucide-vue-next';
 import { ref } from 'vue';
-import { toast } from 'vue-sonner';
 
-interface Brand {
-    id: number;
-    name: string;
-}
+interface Brand { id: number; name: string }
 
 interface FooterData {
     id: number;
@@ -31,74 +26,94 @@ interface FooterData {
     email: string;
     opening_hours: string;
     address: string;
-    menu_columns: {
-        title: string;
-        links: { label: string; url: string; is_highlighted: boolean }[]
-    }[];
+    menu_columns: { title: string; links: { label: string; url: string; is_highlighted: boolean }[] }[];
     brand_ids: number[];
     copyright: string;
     policy_links: { label: string; url: string }[];
 }
 
-const props = defineProps<{
-    footer: FooterData;
-    brands: Brand[];
-}>();
+const props = defineProps<{ footer: FooterData; brands: Brand[] }>();
+
+const SOCIAL_OPTIONS = [
+    { value: 'whatsapp',   label: 'WhatsApp',   icon: 'fa-brands fa-whatsapp' },
+    { value: 'instagram',  label: 'Instagram',   icon: 'fa-brands fa-instagram' },
+    { value: 'youtube',    label: 'YouTube',     icon: 'fa-brands fa-youtube' },
+    { value: 'tiktok',     label: 'TikTok',      icon: 'fa-brands fa-tiktok' },
+    { value: 'facebook',   label: 'Facebook',    icon: 'fa-brands fa-facebook-f' },
+    { value: 'twitter',    label: 'Twitter / X', icon: 'fa-brands fa-x-twitter' },
+    { value: 'linkedin',   label: 'LinkedIn',    icon: 'fa-brands fa-linkedin-in' },
+]
+
+const socialIconClass = (icon: string) => {
+    if (icon.startsWith('fa-')) return icon
+    const map: Record<string, string> = {
+        whatsapp:  'fa-brands fa-whatsapp',
+        instagram: 'fa-brands fa-instagram',
+        youtube:   'fa-brands fa-youtube',
+        tiktok:    'fa-brands fa-tiktok',
+        facebook:  'fa-brands fa-facebook-f',
+        twitter:   'fa-brands fa-x-twitter',
+        x:         'fa-brands fa-x-twitter',
+        linkedin:  'fa-brands fa-linkedin-in',
+    }
+    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`
+}
 
 const form = useForm({
     _method: 'PUT',
     logo: null as File | null,
     description: props.footer?.description ?? '',
-    social_links: props.footer?.social_links ?? [{ icon: 'instagram', link: '' }],
+    social_links: props.footer?.social_links?.length
+        ? props.footer.social_links
+        : [{ icon: 'whatsapp', link: '' }],
     phone: props.footer?.phone ?? '',
     email: props.footer?.email ?? '',
     opening_hours: props.footer?.opening_hours ?? '',
     address: props.footer?.address ?? '',
-    menu_columns: props.footer?.menu_columns ?? [
-        { title: 'MENU', links: [{ label: '', url: '', is_highlighted: false }] }
-    ],
+    menu_columns: props.footer?.menu_columns?.length
+        ? props.footer.menu_columns
+        : [{ title: 'MENU', links: [{ label: '', url: '', is_highlighted: false }] }],
     brand_ids: props.footer?.brand_ids ? props.footer.brand_ids.map(Number) : [],
-    copyright: props.footer?.copyright ?? '© 2025 Jaya PC. All rights reserved.',
-    policy_links: props.footer?.policy_links ?? [{ label: 'Kebijakan Privasi', url: '' }],
+    copyright: props.footer?.copyright ?? '© 2025 Jaya PC. Semua hak dilindungi.',
+    policy_links: props.footer?.policy_links?.length
+        ? props.footer.policy_links
+        : [{ label: 'Kebijakan Privasi', url: '#' }],
 });
 
-// --- LOGIC: LOGO PREVIEW ---
+// Logo preview
 const logoPreview = ref(props.footer?.logo ? `/storage/${props.footer.logo}` : null);
 const handleLogoChange = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) {
-        form.logo = file;
-        logoPreview.value = URL.createObjectURL(file);
-    }
+    if (file) { form.logo = file; logoPreview.value = URL.createObjectURL(file) }
 };
 
-// --- LOGIC: DYNAMIC MENU ---
+// Social links
+const addSocial = () => form.social_links.push({ icon: 'instagram', link: '' });
+const removeSocial = (i: number) => form.social_links.splice(i, 1);
+
+// Menu columns
 const addColumn = () => {
-    if (form.menu_columns.length < 4) {
+    if (form.menu_columns.length < 4)
         form.menu_columns.push({ title: 'KOLOM BARU', links: [{ label: '', url: '', is_highlighted: false }] });
-    }
 };
-const removeColumn = (index: number) => form.menu_columns.splice(index, 1);
-const addLink = (colIndex: number) => {
-    form.menu_columns[colIndex].links.push({ label: '', url: '', is_highlighted: false });
-};
-const removeLink = (colIndex: number, linkIndex: number) => {
-    form.menu_columns[colIndex].links.splice(linkIndex, 1);
+const removeColumn = (i: number) => form.menu_columns.splice(i, 1);
+const addLink = (ci: number) => form.menu_columns[ci].links.push({ label: '', url: '', is_highlighted: false });
+const removeLink = (ci: number, li: number) => form.menu_columns[ci].links.splice(li, 1);
+
+// Brand toggle
+const toggleBrand = (id: number) => {
+    const ids = [...form.brand_ids].map(Number);
+    const idx = ids.indexOf(Number(id));
+    idx === -1 ? ids.push(Number(id)) : ids.splice(idx, 1);
+    form.brand_ids = ids;
 };
 
-// --- LOGIC: BRAND TOGGLE (MEKANISME SULTHAN) ---
-const toggleBrand = (id: number) => {
-    const targetId = Number(id);
-    const currentIds = [...form.brand_ids].map(Number);
-    const index = currentIds.indexOf(targetId);
-    index === -1 ? currentIds.push(targetId) : currentIds.splice(index, 1);
-    form.brand_ids = currentIds;
-};
+// Policy links
+const addPolicy = () => form.policy_links.push({ label: '', url: '#' });
+const removePolicy = (i: number) => form.policy_links.splice(i, 1);
 
 const submit = () => {
-    form.post(route('landingpage.footer.update', props.footer.id), {
-        preserveScroll: true,
-    });
+    form.post(route('landingpage.footer.update', props.footer.id), { preserveScroll: true });
 };
 
 const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
@@ -110,167 +125,389 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
     </Teleport>
     <Head title="Footer Settings" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <form @submit.prevent="submit" class="p-6 space-y-8">
+        <form @submit.prevent="submit" class="p-6 space-y-6 max-w-7xl mx-auto">
 
+            <!-- ── Header ── -->
             <div class="flex justify-between items-center">
                 <div>
-                    <h2 class="text-3xl font-bold tracking-tight">Pengaturan Footer</h2>
-                    <p class="text-muted-foreground text-sm italic">Kelola informasi kontak, navigasi, dan partner resmi Jaya PC.</p>
+                    <h2 class="text-2xl font-bold tracking-tight">Pengaturan Footer</h2>
+                    <p class="text-muted-foreground text-sm mt-1">Kelola semua konten footer halaman publik Jaya PC.</p>
                 </div>
-                <Button type="submit" :disabled="form.processing" class="px-8 shadow-lg shadow-primary/20">
+                <Button type="submit" :disabled="form.processing" size="lg" class="px-8 shadow-lg shadow-primary/20">
                     <Save class="w-4 h-4 mr-2" /> Simpan Perubahan
                 </Button>
             </div>
 
-            <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
+            <!-- ══════════════════════════════════════════
+                 BARIS 1 — Logo & Deskripsi | Informasi Kontak
+            ══════════════════════════════════════════ -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-                <div class="space-y-6 xl:col-span-1">
-                    <Card>
-                        <CardHeader><CardTitle class="text-sm flex items-center gap-2"><ImageIcon class="w-4 h-4" /> Logo & Deskripsi</CardTitle></CardHeader>
-                        <CardContent class="space-y-4">
-                            <div class="relative h-24 w-full rounded-lg border-2 border-dashed flex items-center justify-center bg-slate-50 group">
-                                <img v-if="logoPreview" :src="logoPreview" class="max-h-20 object-contain" />
-                                <Label class="absolute inset-0 cursor-pointer flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/20 transition-all text-[10px] font-bold text-white uppercase">
-                                    Ganti Logo <input type="file" class="hidden" @change="handleLogoChange" />
+                <!-- Logo & Deskripsi -->
+                <Card>
+                    <CardHeader class="border-b pb-4">
+                        <CardTitle class="flex items-center gap-2"><ImageIcon class="w-4 h-4 text-blue-600" /> Logo & Deskripsi</CardTitle>
+                    </CardHeader>
+                    <CardContent class="pt-5 space-y-4">
+                        <!-- Logo Upload -->
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block">Logo Toko</Label>
+                            <div class="relative h-32 w-full rounded-xl border-2 border-dashed flex items-center justify-center bg-slate-50 group overflow-hidden cursor-pointer">
+                                <img v-if="logoPreview" :src="logoPreview" class="max-h-24 object-contain" />
+                                <div v-else class="text-center">
+                                    <ImageIcon class="w-8 h-8 text-slate-300 mx-auto mb-1" />
+                                    <span class="text-xs text-muted-foreground">Klik untuk upload logo</span>
+                                </div>
+                                <Label class="absolute inset-0 cursor-pointer flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/30 transition-all text-xs font-semibold text-white">
+                                    Ganti Logo
+                                    <input type="file" class="hidden" accept="image/png,image/webp,image/jpeg" @change="handleLogoChange" />
                                 </Label>
                             </div>
-                            <Textarea v-model="form.description" placeholder="Partner teknologi terpercaya..." rows="4" />
-                        </CardContent>
-                    </Card>
+                            <p class="text-xs text-muted-foreground mt-1.5">Format: PNG, WebP, JPG. Maks. 2 MB.</p>
+                        </div>
+                        <!-- Deskripsi -->
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block">Deskripsi Singkat</Label>
+                            <Textarea v-model="form.description"
+                                      placeholder="Toko PC gaming dan office terpercaya di Jakarta. Komponen original, garansi resmi, harga terbaik sejak 2020."
+                                      rows="5" />
+                        </div>
+                    </CardContent>
+                </Card>
 
-                    <Card>
-                        <CardHeader><CardTitle class="text-sm flex items-center gap-2"><Phone class="w-4 h-4" /> Informasi Kontak</CardTitle></CardHeader>
-                        <CardContent class="space-y-3">
-                            <div class="space-y-1"><Label class="text-[10px]">WhatsApp/Telp</Label><Input v-model="form.phone" /></div>
-                            <div class="space-y-1"><Label class="text-[10px]">Email Support</Label><Input v-model="form.email" /></div>
-                            <div class="space-y-1"><Label class="text-[10px]">Jam Operasional</Label><Input v-model="form.opening_hours" /></div>
-                            <div class="space-y-1"><Label class="text-[10px]">Alamat Fisik</Label><Textarea v-model="form.address" rows="2" /></div>
-                        </CardContent>
-                    </Card>
+                <!-- Informasi Kontak -->
+                <Card>
+                    <CardHeader class="border-b pb-4">
+                        <CardTitle class="flex items-center gap-2"><Phone class="w-4 h-4 text-blue-600" /> Informasi Kontak</CardTitle>
+                        <p class="text-xs text-muted-foreground mt-1">Data ini mengisi kolom <strong>"Hubungi Kami"</strong> yang selalu tampil di footer.</p>
+                    </CardHeader>
+                    <CardContent class="pt-5 space-y-4">
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                                <Phone class="w-3.5 h-3.5 text-slate-400" /> No. Telepon / WhatsApp
+                            </Label>
+                            <Input v-model="form.phone" placeholder="0812-8009-7479" class="h-10" />
+                        </div>
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                                <Mail class="w-3.5 h-3.5 text-slate-400" /> Email Support
+                            </Label>
+                            <Input v-model="form.email" placeholder="info@jayapc.com" type="email" class="h-10" />
+                        </div>
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                                <Clock class="w-3.5 h-3.5 text-slate-400" /> Jam Operasional
+                            </Label>
+                            <Input v-model="form.opening_hours" placeholder="Senin–Sabtu 09.00–18.00 WIB" class="h-10" />
+                        </div>
+                        <div>
+                            <Label class="text-sm font-medium mb-2 block flex items-center gap-1.5">
+                                <MapPin class="w-3.5 h-3.5 text-slate-400" /> Alamat
+                            </Label>
+                            <Textarea v-model="form.address" rows="2" placeholder="Jakarta, Indonesia" />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <!-- ══════════════════════════════════════════
+                 BARIS 2 — Media Sosial
+            ══════════════════════════════════════════ -->
+            <Card>
+                <CardHeader class="border-b pb-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <CardTitle class="flex items-center gap-2"><Share2 class="w-4 h-4 text-blue-600" /> Media Sosial</CardTitle>
+                            <p class="text-xs text-muted-foreground mt-1">Ikon sosial media yang tampil di kolom brand footer.</p>
+                        </div>
+                        <Button type="button" variant="outline" @click="addSocial" :disabled="form.social_links.length >= 7">
+                            <Plus class="w-4 h-4 mr-1.5" /> Tambah Platform
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent class="pt-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div v-for="(s, i) in form.social_links" :key="i"
+                             class="flex items-center gap-3 p-4 rounded-xl border bg-slate-50/50">
+                            <!-- Icon preview -->
+                            <div class="w-10 h-10 flex-shrink-0 rounded-lg bg-white border-2 flex items-center justify-center text-blue-600 shadow-sm">
+                                <i :class="socialIconClass(s.icon)" class="text-lg"></i>
+                            </div>
+                            <!-- Fields -->
+                            <div class="flex-1 grid grid-cols-2 gap-2 min-w-0">
+                                <div>
+                                    <Label class="text-xs text-muted-foreground mb-1 block">Platform</Label>
+                                    <select v-model="s.icon"
+                                            class="w-full text-sm border rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 h-10">
+                                        <option v-for="opt in SOCIAL_OPTIONS" :key="opt.value" :value="opt.value">
+                                            {{ opt.label }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <Label class="text-xs text-muted-foreground mb-1 block">URL Profil</Label>
+                                    <Input v-model="s.link" placeholder="https://..." class="h-10" />
+                                </div>
+                            </div>
+                            <!-- Remove -->
+                            <Button v-if="form.social_links.length > 1"
+                                    type="button" variant="ghost" size="icon"
+                                    class="flex-shrink-0 text-slate-400 hover:text-destructive"
+                                    @click="removeSocial(i)">
+                                <Trash2 class="w-4 h-4" />
+                            </Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <!-- ══════════════════════════════════════════
+                 BARIS 3 — Brand Partner
+            ══════════════════════════════════════════ -->
+            <Card>
+                <CardHeader class="border-b pb-4">
+                    <CardTitle class="flex items-center gap-2"><Briefcase class="w-4 h-4 text-blue-600" /> Brand Partner</CardTitle>
+                    <p class="text-xs text-muted-foreground mt-1">Pilih brand yang ditampilkan di marquee atas footer.</p>
+                </CardHeader>
+                <CardContent class="pt-5">
+                    <div class="flex flex-wrap gap-3">
+                        <div v-for="brand in brands" :key="brand.id"
+                             @click="toggleBrand(brand.id)"
+                             class="flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 cursor-pointer transition-all hover:bg-slate-50 select-none"
+                             :class="form.brand_ids.map(Number).includes(Number(brand.id))
+                                 ? 'border-blue-600 bg-blue-50/60 text-blue-700'
+                                 : 'border-slate-200 text-slate-600'">
+                            <Checkbox :checked="form.brand_ids.map(Number).includes(Number(brand.id))" class="pointer-events-none" />
+                            <span class="text-sm font-bold uppercase tracking-wide">{{ brand.name }}</span>
+                        </div>
+                        <p v-if="!brands.length" class="text-sm text-muted-foreground py-2">
+                            Belum ada brand. Tambahkan di <strong>Master → Brands</strong>.
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <!-- ══════════════════════════════════════════
+                 BARIS 4 — Kolom Navigasi Footer
+            ══════════════════════════════════════════ -->
+            <Card>
+                <CardHeader class="border-b pb-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <CardTitle class="flex items-center gap-2"><LayoutDashboard class="w-4 h-4 text-blue-600" /> Kolom Navigasi Footer</CardTitle>
+                            <p class="text-xs text-muted-foreground mt-1">
+                                Kelola link di setiap kolom menu footer. Kolom <strong>"Hubungi Kami"</strong> diisi otomatis dari data kontak di atas.
+                            </p>
+                        </div>
+                        <Button type="button" variant="outline" @click="addColumn" :disabled="form.menu_columns.length >= 4">
+                            <Plus class="w-4 h-4 mr-1.5" /> Tambah Kolom
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent class="pt-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div v-for="(col, ci) in form.menu_columns" :key="ci"
+                             class="rounded-xl border bg-slate-50/40 overflow-hidden">
+
+                            <!-- Column Header -->
+                            <div class="flex items-center gap-2 p-4 bg-slate-100/70 border-b">
+                                <Input v-model="col.title"
+                                       class="font-bold uppercase bg-white text-sm tracking-wide flex-1"
+                                       placeholder="JUDUL KOLOM" />
+                                <Button type="button" variant="ghost" size="icon"
+                                        class="flex-shrink-0 text-slate-400 hover:text-destructive hover:bg-red-50"
+                                        @click="removeColumn(ci)"
+                                        title="Hapus kolom">
+                                    <Trash2 class="w-4 h-4" />
+                                </Button>
+                            </div>
+
+                            <!-- Links -->
+                            <div class="p-4 space-y-3">
+                                <div v-for="(link, li) in col.links" :key="li"
+                                     class="rounded-lg border bg-white p-3 space-y-2.5 shadow-sm">
+                                    <div class="flex items-center gap-2">
+                                        <div class="flex-1">
+                                            <Label class="text-xs text-muted-foreground mb-1 block">Label</Label>
+                                            <Input v-model="link.label" placeholder="Contoh: Blog & Tips" class="h-9" />
+                                        </div>
+                                        <Button v-if="col.links.length > 1"
+                                                type="button" variant="ghost" size="icon"
+                                                class="flex-shrink-0 mt-5 text-slate-400 hover:text-destructive"
+                                                @click="removeLink(ci, li)">
+                                            <Trash2 class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                    <div>
+                                        <Label class="text-xs text-muted-foreground mb-1 block">URL</Label>
+                                        <Input v-model="link.url" placeholder="/blog" class="h-9" />
+                                    </div>
+                                    <div class="flex items-center gap-2 pt-0.5">
+                                        <Checkbox :id="`high-${ci}-${li}`"
+                                                  :checked="link.is_highlighted"
+                                                  @update:checked="(val: boolean) => link.is_highlighted = val" />
+                                        <Label :for="`high-${ci}-${li}`" class="text-xs cursor-pointer flex items-center gap-1 text-slate-600">
+                                            Highlight link ini <Flame class="w-3.5 h-3.5 text-orange-500" />
+                                        </Label>
+                                    </div>
+                                </div>
+
+                                <Button type="button" variant="outline"
+                                        class="w-full border-dashed text-sm text-muted-foreground hover:text-foreground"
+                                        @click="addLink(ci)">
+                                    <Plus class="w-4 h-4 mr-1.5" /> Tambah Link
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <!-- ══════════════════════════════════════════
+                 BARIS 5 — Copyright & Policy Links
+            ══════════════════════════════════════════ -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                <!-- Copyright -->
+                <Card>
+                    <CardHeader class="border-b pb-4">
+                        <CardTitle class="flex items-center gap-2"><Copyright class="w-4 h-4 text-blue-600" /> Teks Copyright</CardTitle>
+                        <p class="text-xs text-muted-foreground mt-1">Muncul di pojok kiri bawah footer.</p>
+                    </CardHeader>
+                    <CardContent class="pt-5 space-y-3">
+                        <Input v-model="form.copyright"
+                               placeholder="&copy; 2025 Jaya PC. Semua hak dilindungi."
+                               class="h-10" />
+                        <p class="text-xs text-muted-foreground">
+                            Bisa pakai HTML: <code class="bg-slate-100 px-1 py-0.5 rounded text-[11px]">&amp;copy;</code> untuk simbol ©.
+                        </p>
+                        <!-- Live preview -->
+                        <div class="rounded-lg border bg-slate-900 px-4 py-2.5">
+                            <span v-html="form.copyright || '&copy; 2025 Jaya PC.'"
+                                  class="text-xs text-slate-400 font-medium"></span>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <!-- Policy Links -->
+                <Card>
+                    <CardHeader class="border-b pb-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <CardTitle class="flex items-center gap-2"><ExternalLink class="w-4 h-4 text-blue-600" /> Link Kebijakan</CardTitle>
+                                <p class="text-xs text-muted-foreground mt-1">Tampil di sebelah copyright di baris paling bawah.</p>
+                            </div>
+                            <Button type="button" variant="outline" size="sm" @click="addPolicy" :disabled="form.policy_links.length >= 5">
+                                <Plus class="w-3.5 h-3.5 mr-1" /> Tambah
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent class="pt-5 space-y-3">
+                        <div v-for="(p, i) in form.policy_links" :key="i"
+                             class="flex items-center gap-3 p-3 rounded-lg border bg-slate-50/50">
+                            <div class="flex-1">
+                                <Label class="text-xs text-muted-foreground mb-1 block">Label</Label>
+                                <Input v-model="p.label" placeholder="Kebijakan Privasi" class="h-9" />
+                            </div>
+                            <div class="flex-1">
+                                <Label class="text-xs text-muted-foreground mb-1 block">URL</Label>
+                                <Input v-model="p.url" placeholder="/kebijakan-privasi" class="h-9" />
+                            </div>
+                            <Button v-if="form.policy_links.length > 1"
+                                    type="button" variant="ghost" size="icon"
+                                    class="flex-shrink-0 mt-5 text-slate-400 hover:text-destructive"
+                                    @click="removePolicy(i)">
+                                <Trash2 class="w-4 h-4" />
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <!-- ══════════════════════════════════════════
+                 BARIS 6 — Preview Footer
+            ══════════════════════════════════════════ -->
+            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                <div class="bg-slate-100 px-4 py-3 flex items-center gap-2 border-b border-slate-200">
+                    <div class="flex gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                        <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                        <span class="w-3 h-3 rounded-full bg-green-400"></span>
+                    </div>
+                    <span class="text-xs font-mono text-slate-400 mx-auto">preview — Footer di halaman publik</span>
                 </div>
 
-                <div class="xl:col-span-3 space-y-6">
-                    <Card>
-                        <CardHeader class="flex flex-row items-center justify-between">
-                            <CardTitle class="text-lg flex items-center gap-2"><Briefcase class="w-4 h-4 text-blue-600" /> Tampilkan Brand Partner</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div class="flex flex-wrap gap-3">
-                                <div v-for="brand in brands" :key="brand.id"
-                                    @click="toggleBrand(brand.id)"
-                                    class="flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-all hover:bg-slate-50"
-                                    :class="form.brand_ids.includes(brand.id) ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'"
-                                >
-                                    <Checkbox :checked="form.brand_ids.includes(brand.id)" class="pointer-events-none" />
-                                    <span class="text-xs font-bold uppercase">{{ brand.name }}</span>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
+                <div class="select-none pointer-events-none" style="background:#0d1117;color:#fff;">
 
-                    <Card>
-                        <CardHeader class="flex flex-row items-center justify-between border-b">
-                            <CardTitle class="text-lg flex items-center gap-2"><LayoutDashboard class="w-4 h-4 text-blue-600" /> Kolom Navigasi Footer</CardTitle>
-                            <Button type="button" variant="outline" size="sm" @click="addColumn"><Plus class="w-4 h-4 mr-1" /> Tambah Kolom</Button>
-                        </CardHeader>
-                        <CardContent class="pt-6">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div v-for="(col, colIdx) in form.menu_columns" :key="colIdx" class="p-4 rounded-xl border bg-slate-50/30 relative group">
-                                    <button @click="removeColumn(colIdx)" type="button" class="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 class="w-3 h-3" /></button>
+                    <!-- Brand Marquee -->
+                    <div v-if="form.brand_ids.length"
+                         style="border-bottom:1px solid #1e293b;padding:.5rem 1.5rem;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center;">
+                        <span v-for="id in form.brand_ids.slice(0, 10)" :key="id"
+                              style="font-size:.56rem;font-weight:900;color:#334155;text-transform:uppercase;letter-spacing:.12em;font-style:italic;">
+                            {{ brands.find(b => b.id === id)?.name }}
+                        </span>
+                    </div>
 
-                                    <Input v-model="col.title" class="font-black uppercase mb-4 bg-white" placeholder="JUDUL KOLOM" />
+                    <!-- Footer Grid: Brand + 3 menu cols + Hubungi Kami -->
+                    <div style="padding:1.5rem;display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.2fr;gap:1rem;">
 
-                                    <div class="space-y-3">
-                                        <div v-for="(link, linkIdx) in col.links" :key="linkIdx" class="flex flex-col gap-2 p-2 rounded-md border bg-white shadow-sm relative">
-                                            <div class="flex gap-2">
-                                                <Input v-model="link.label" placeholder="Label (Blog)" class="h-8 text-xs" />
-                                                <Button type="button" variant="ghost" size="icon" @click="removeLink(colIdx, linkIdx)" v-if="col.links.length > 1"><Trash2 class="w-3 h-3 text-destructive" /></Button>
-                                            </div>
-                                            <Input v-model="link.url" placeholder="URL (/blog)" class="h-8 text-xs" />
-                                            <div class="flex items-center gap-2 mt-1">
-                                                <Checkbox :id="'high-'+colIdx+'-'+linkIdx" :checked="link.is_highlighted" @update:checked="(val : boolean) => link.is_highlighted = val" />
-                                                <Label :for="'high-'+colIdx+'-'+linkIdx" class="text-[10px] flex items-center gap-1 cursor-pointer">Highlight <Flame class="w-3 h-3 text-orange-500" /></Label>
-                                            </div>
-                                        </div>
-                                        <Button type="button" variant="ghost" class="w-full h-8 text-[10px] border-dashed border-2" @click="addLink(colIdx)"><Plus class="w-3 h-3 mr-1" /> Tambah Link</Button>
-                                    </div>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <!-- Preview Publik -->
-                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
-                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
-                            <div class="flex gap-1.5">
-                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
-                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
-                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
-                            </div>
-                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Footer di halaman publik</span>
-                        </div>
-
-                        <div class="select-none pointer-events-none" style="background:#0d1117;color:#fff;">
-
-                            <!-- Brand Marquee -->
-                            <div style="border-bottom:1px solid #1e293b;padding:.6rem 1.5rem;display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;">
-                                <span v-for="id in form.brand_ids.slice(0,8)" :key="id"
-                                      style="font-size:.58rem;font-weight:900;color:#334155;text-transform:uppercase;letter-spacing:.12em;font-style:italic;">
-                                    {{ brands.find(b => b.id === id)?.name }}
+                        <!-- Kolom Brand -->
+                        <div>
+                            <div v-if="!logoPreview" style="height:1.25rem;width:4.5rem;background:#1e293b;border-radius:.25rem;margin-bottom:.6rem;"></div>
+                            <img v-else :src="logoPreview" style="height:1.25rem;object-fit:contain;opacity:.85;margin-bottom:.6rem;" />
+                            <p style="font-size:.56rem;color:#475569;line-height:1.5;margin-bottom:.6rem;">{{ form.description || 'Deskripsi toko...' }}</p>
+                            <div style="display:flex;gap:.35rem;margin-bottom:.6rem;flex-wrap:wrap;">
+                                <span v-for="s in form.social_links" :key="s.icon"
+                                      style="width:1.5rem;height:1.5rem;border-radius:.3rem;border:1px solid #1e293b;display:flex;align-items:center;justify-content:center;color:#475569;font-size:.6rem;">
+                                    <i :class="socialIconClass(s.icon)"></i>
                                 </span>
                             </div>
+                            <div style="font-size:.55rem;color:#475569;margin-bottom:.2rem;">📞 {{ form.phone || '—' }}</div>
+                            <div style="font-size:.55rem;color:#475569;margin-bottom:.2rem;">✉ {{ form.email || '—' }}</div>
+                            <div style="font-size:.55rem;color:#475569;">📍 {{ form.address || '—' }}</div>
+                        </div>
 
-                            <!-- Footer Grid -->
-                            <div style="padding:1.5rem;display:grid;grid-template-columns:1.5fr repeat(3,1fr);gap:1.5rem;">
+                        <!-- Kolom Menu -->
+                        <div v-for="(col, i) in form.menu_columns.slice(0, 3)" :key="i">
+                            <h4 style="font-size:.58rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;border-left:2px solid #2563eb;padding-left:.4rem;margin-bottom:.6rem;color:#fff;">
+                                {{ col.title || '—' }}
+                            </h4>
+                            <ul style="list-style:none;padding:0;margin:0;">
+                                <li v-for="(l, j) in col.links.slice(0, 8)" :key="j"
+                                    style="font-size:.56rem;margin-bottom:.25rem;display:flex;align-items:center;gap:.25rem;"
+                                    :style="l.is_highlighted ? 'color:#f97316;font-weight:700;' : 'color:#475569;'">
+                                    {{ l.label || '—' }}
+                                    <span v-if="l.is_highlighted" style="font-size:.5rem;">🔥</span>
+                                </li>
+                            </ul>
+                        </div>
 
-                                <!-- Brand + Kontak -->
-                                <div style="space-y:1rem;">
-                                    <div v-if="!logoPreview" style="height:1.5rem;width:5rem;background:#1e293b;border-radius:.25rem;margin-bottom:.75rem;"></div>
-                                    <img v-else :src="logoPreview" style="height:1.5rem;object-contain;opacity:.85;margin-bottom:.75rem;" />
-                                    <p style="font-size:.6rem;color:#475569;line-height:1.6;margin-bottom:.75rem;">{{ form.description || 'Deskripsi toko...' }}</p>
-                                    <!-- Social Icons -->
-                                    <div style="display:flex;gap:.5rem;margin-bottom:.75rem;">
-                                        <span v-for="s in form.social_links.slice(0,4)" :key="s.icon"
-                                              style="width:1.6rem;height:1.6rem;border-radius:.35rem;border:1px solid #1e293b;display:flex;align-items:center;justify-content:center;color:#475569;font-size:.65rem;">
-                                            <i :class="`fa-brands fa-${s.icon}`"></i>
-                                        </span>
-                                    </div>
-                                    <div style="space-y:.3rem;">
-                                        <div style="font-size:.58rem;color:#475569;display:flex;align-items:center;gap:.35rem;margin-bottom:.25rem;">
-                                            <span style="color:#3b82f6;">📞</span> {{ form.phone || '—' }}
-                                        </div>
-                                        <div style="font-size:.58rem;color:#475569;display:flex;align-items:center;gap:.35rem;">
-                                            <span style="color:#3b82f6;">🕐</span> {{ form.opening_hours || '—' }}
-                                        </div>
-                                    </div>
-                                </div>
+                        <!-- Kolom Hubungi Kami -->
+                        <div>
+                            <h4 style="font-size:.58rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;border-left:2px solid #2563eb;padding-left:.4rem;margin-bottom:.6rem;color:#fff;">Hubungi Kami</h4>
+                            <ul style="list-style:none;padding:0;margin:0;">
+                                <li style="font-size:.56rem;color:#60a5fa;margin-bottom:.25rem;">📞 {{ form.phone || '0812-8009-7479' }}</li>
+                                <li style="font-size:.56rem;color:#4ade80;margin-bottom:.25rem;">💬 WhatsApp</li>
+                                <li style="font-size:.56rem;color:#60a5fa;margin-bottom:.25rem;">✉ {{ form.email || 'info@jayapc.com' }}</li>
+                                <li style="font-size:.56rem;color:#475569;margin-bottom:.25rem;">📍 {{ form.address || 'Jakarta, Indonesia' }}</li>
+                                <li style="font-size:.56rem;color:#475569;">🕐 {{ form.opening_hours || 'Senin–Sabtu 09.00–18.00' }}</li>
+                            </ul>
+                            <div style="margin-top:.6rem;background:#f97316;color:#fff;font-size:.55rem;font-weight:700;padding:.3rem .5rem;border-radius:.3rem;text-align:center;">⚙ Rakit PC Sekarang</div>
+                        </div>
+                    </div>
 
-                                <!-- Menu Columns -->
-                                <div v-for="(col, i) in form.menu_columns.slice(0,3)" :key="i">
-                                    <h4 style="font-size:.62rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;border-left:2px solid #2563eb;padding-left:.5rem;margin-bottom:.75rem;color:#fff;">{{ col.title }}</h4>
-                                    <ul style="list-style:none;padding:0;margin:0;space-y:.4rem;">
-                                        <li v-for="(l, j) in col.links.slice(0,6)" :key="j"
-                                            style="font-size:.58rem;color:#475569;margin-bottom:.3rem;display:flex;align-items:center;gap:.3rem;">
-                                            {{ l.label }}
-                                            <span v-if="l.is_highlighted" style="color:#f97316;font-size:.55rem;">🔥</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <!-- Footer Bottom -->
-                            <div style="border-top:1px solid #1e293b;padding:.65rem 1.5rem;display:flex;justify-content:space-between;align-items:center;">
-                                <span v-html="form.copyright || '© 2025 Jaya PC. Semua hak dilindungi.'"
-                                      style="font-size:.58rem;color:#334155;font-weight:700;text-transform:uppercase;letter-spacing:.06em;"></span>
-                                <div style="display:flex;gap:.75rem;">
-                                    <span v-for="(p, i) in form.policy_links" :key="i"
-                                          style="font-size:.55rem;color:#334155;">{{ p.label }}</span>
-                                </div>
-                            </div>
+                    <!-- Footer Bottom -->
+                    <div style="border-top:1px solid #1e293b;padding:.65rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
+                        <span v-html="form.copyright || '© 2025 Jaya PC.'"
+                              style="font-size:.56rem;color:#334155;font-weight:700;letter-spacing:.05em;"></span>
+                        <div style="display:flex;gap:.5rem;">
+                            <span v-for="(p, i) in form.policy_links" :key="i"
+                                  style="font-size:.54rem;color:#334155;">| {{ p.label }}</span>
                         </div>
                     </div>
                 </div>
             </div>
+
         </form>
     </AppLayout>
 </template>

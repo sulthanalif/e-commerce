@@ -1,11 +1,55 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { Link, usePage } from '@inertiajs/vue3'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
 const { totalItems: cartCount, syncFromStorage: syncCart } = useCart()
 const { syncFromStorage: syncWishlist } = useWishlist()
+
+const page = usePage()
+
+const siteHeader = computed(() => (page.props as any).siteHeader as {
+    number?: string
+    email?: string
+    day_open?: string
+    hot_sale?: string
+} | null)
+
+const siteFooter = computed(() => (page.props as any).siteFooter as {
+    logo?: string
+    description?: string
+    phone?: string
+    email?: string
+    opening_hours?: string
+    address?: string
+    social_links?: { icon: string; link: string }[]
+    menu_columns?: { title: string; links: { label: string; url: string; is_highlighted: boolean }[] }[]
+    copyright?: string
+    policy_links?: { label: string; url: string }[]
+} | null)
+
+const siteLogo = computed(() => (page.props as any).logo as string | null)
+
+const waLink = computed(() => {
+    const num = siteHeader.value?.number?.replace(/\D/g, '') ?? '6281280097479'
+    const normalized = num.startsWith('0') ? '62' + num.slice(1) : num
+    return `https://wa.me/${normalized}`
+})
+
+const socialIconClass = (icon: string): string => {
+    if (icon.startsWith('fa-')) return icon
+    const map: Record<string, string> = {
+        instagram: 'fa-brands fa-instagram',
+        facebook: 'fa-brands fa-facebook-f',
+        youtube: 'fa-brands fa-youtube',
+        twitter: 'fa-brands fa-twitter',
+        tiktok: 'fa-brands fa-tiktok',
+        whatsapp: 'fa-brands fa-whatsapp',
+        x: 'fa-brands fa-x-twitter',
+    }
+    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`
+}
 
 const isScrolled = ref(false)
 const showBackToTop = ref(false)
@@ -54,38 +98,35 @@ onUnmounted(() => {
 
                 <div class="jp-topbar-marquee" aria-label="Info promo">
                     <div class="jp-topbar-marquee-track" aria-hidden="true">
-                        <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-microchip"></i> RTX 5090 — <strong>Stok Tersedia</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-cpu"></i> AMD Ryzen 9 9950X — <strong>Terbaru</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis via <strong>WhatsApp</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
-                        <span class="jp-topbar-sep">|</span>
-                        <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
+                        <template v-if="siteHeader?.hot_sale">
+                            <span class="jp-topbar-item" v-html="siteHeader.hot_sale"></span>
+                            <span class="jp-topbar-sep">|</span>
+                            <span class="jp-topbar-item" v-html="siteHeader.hot_sale"></span>
+                        </template>
+                        <template v-else>
+                            <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
+                            <span class="jp-topbar-sep">|</span>
+                            <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
+                            <span class="jp-topbar-sep">|</span>
+                            <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
+                            <span class="jp-topbar-sep">|</span>
+                            <span class="jp-topbar-item"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis via <strong>WhatsApp</strong></span>
+                        </template>
                     </div>
                 </div>
 
                 <div class="jp-topbar-right">
                     <span class="jp-topbar-contact">
                         <i class="fa-solid fa-phone"></i>
-                        <a href="tel:+6281280097479">0812-8009-7479</a>
+                        <a :href="`tel:${siteHeader?.number ?? '0812-8009-7479'}`">{{ siteHeader?.number ?? '0812-8009-7479' }}</a>
                     </span>
                     <span class="jp-topbar-contact">
                         <i class="fa-solid fa-envelope"></i>
-                        <a href="mailto:info@jayapc.com">info@jayapc.com</a>
+                        <a :href="`mailto:${siteHeader?.email ?? 'info@jayapc.com'}`">{{ siteHeader?.email ?? 'info@jayapc.com' }}</a>
                     </span>
                     <span class="jp-topbar-contact d-none d-lg-inline-flex">
                         <i class="fa-regular fa-clock"></i>
-                        Senin–Sabtu 09.00–18.00 WIB
+                        {{ siteHeader?.day_open ?? 'Senin–Sabtu 09.00–18.00 WIB' }}
                     </span>
                 </div>
 
@@ -101,7 +142,7 @@ onUnmounted(() => {
             <div class="jp-navbar-inner">
 
                 <Link href="/" class="jp-navbar-brand" aria-label="Jaya PC — Halaman Utama">
-                    <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
+                    <img :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'"
                          alt="Jaya PC Logo" width="120" height="36" loading="eager">
                 </Link>
 
@@ -286,7 +327,7 @@ onUnmounted(() => {
          style="width:300px; max-width:90vw;">
         <div class="offcanvas-header" style="border-bottom:1px solid var(--jp-border-color); padding: 1rem 1.25rem;">
             <Link href="/" id="jpMobileMenuLabel">
-                <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png" alt="Jaya PC" height="32">
+                <img :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'" alt="Jaya PC" height="32">
             </Link>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button>
         </div>
@@ -333,81 +374,107 @@ onUnmounted(() => {
             <div class="jp-container">
                 <div class="jp-footer-grid">
 
+                    <!-- Kolom: Brand & Kontak -->
                     <div>
-                        <Link href="/"><img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
-                             alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy"></Link>
+                        <Link href="/">
+                            <img v-if="siteFooter?.logo"
+                                 :src="`/storage/${siteFooter.logo}`"
+                                 alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy">
+                            <img v-else
+                                 :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'"
+                                 alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy">
+                        </Link>
                         <p class="jp-footer-brand-desc">
-                            Toko PC gaming dan office terpercaya di Jakarta.
-                            Komponen original, garansi resmi, harga terbaik sejak 2020.
+                            {{ siteFooter?.description ?? 'Toko PC gaming dan office terpercaya di Jakarta. Komponen original, garansi resmi, harga terbaik sejak 2020.' }}
                         </p>
                         <div class="jp-footer-social" aria-label="Media sosial Jaya PC">
-                            <a href="https://wa.me/6281280097479" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-                            <a href="https://instagram.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
-                            <a href="https://youtube.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-                            <a href="https://tiktok.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
-                            <a href="https://facebook.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                            <template v-if="siteFooter?.social_links?.length">
+                                <a v-for="s in siteFooter.social_links" :key="s.icon"
+                                   :href="s.link" class="jp-footer-social-link"
+                                   target="_blank" rel="noopener" :aria-label="s.icon">
+                                    <i :class="socialIconClass(s.icon)"></i>
+                                </a>
+                            </template>
+                            <template v-else>
+                                <a :href="waLink" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+                                <a href="https://instagram.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                                <a href="https://youtube.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                                <a href="https://tiktok.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+                            </template>
                         </div>
                         <address style="font-style:normal;">
-                            <div class="jp-footer-contact-item"><i class="fa-solid fa-phone"></i><a href="tel:+6281280097479" style="color:inherit;">0812-8009-7479</a></div>
-                            <div class="jp-footer-contact-item"><i class="fa-solid fa-envelope"></i><a href="mailto:info@jayapc.com" style="color:inherit;">info@jayapc.com</a></div>
-                            <div class="jp-footer-contact-item"><i class="fa-solid fa-location-dot"></i><span>Jakarta, Indonesia</span></div>
-                            <div class="jp-footer-contact-item"><i class="fa-regular fa-clock"></i><span>Senin – Sabtu: 09.00 – 18.00 WIB</span></div>
+                            <div v-if="siteFooter?.phone" class="jp-footer-contact-item">
+                                <i class="fa-solid fa-phone"></i>
+                                <a :href="`tel:${siteFooter.phone}`" style="color:inherit;">{{ siteFooter.phone }}</a>
+                            </div>
+                            <div v-if="siteFooter?.email" class="jp-footer-contact-item">
+                                <i class="fa-solid fa-envelope"></i>
+                                <a :href="`mailto:${siteFooter.email}`" style="color:inherit;">{{ siteFooter.email }}</a>
+                            </div>
+                            <div v-if="siteFooter?.address" class="jp-footer-contact-item">
+                                <i class="fa-solid fa-location-dot"></i>
+                                <span>{{ siteFooter.address }}</span>
+                            </div>
+                            <div v-if="siteFooter?.opening_hours" class="jp-footer-contact-item">
+                                <i class="fa-regular fa-clock"></i>
+                                <span>{{ siteFooter.opening_hours }}</span>
+                            </div>
                         </address>
-                        <a href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm mt-4" style="width:fit-content;">
+                        <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm mt-4" style="width:fit-content;">
                             <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
-                        </a>
+                        </Link>
                     </div>
 
-                    <nav aria-label="Link komponen PC">
-                        <div class="jp-footer-col-title">Komponen PC</div>
-                        <ul class="jp-footer-links">
-                            <li><a href="/shop?cat=gpu">Graphics Card</a></li>
-                            <li><a href="/shop?cat=cpu">Processor (CPU)</a></li>
-                            <li><a href="/shop?cat=ram">RAM DDR4 &amp; DDR5</a></li>
-                            <li><a href="/shop?cat=storage">SSD &amp; HDD</a></li>
-                            <li><a href="/shop?cat=motherboard">Motherboard</a></li>
-                            <li><a href="/shop?cat=psu">Power Supply</a></li>
-                            <li><a href="/shop?cat=case">PC Case</a></li>
-                            <li><a href="/shop?cat=cooling">CPU Cooler</a></li>
-                        </ul>
-                    </nav>
+                    <!-- Kolom menu dari backend -->
+                    <template v-if="siteFooter?.menu_columns?.length">
+                        <nav v-for="col in siteFooter.menu_columns" :key="col.title" :aria-label="col.title">
+                            <div class="jp-footer-col-title">{{ col.title }}</div>
+                            <ul class="jp-footer-links">
+                                <li v-for="link in col.links" :key="link.label">
+                                    <a :href="link.url"
+                                       :style="link.is_highlighted ? 'color:var(--jp-accent);font-weight:600;' : ''">
+                                        {{ link.label }}
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    </template>
 
-                    <nav aria-label="Link pre-built">
-                        <div class="jp-footer-col-title">Pre-Built &amp; Office</div>
-                        <ul class="jp-footer-links">
-                            <li><a href="/shop?cat=gaming-pc">Gaming Point (Rakitan)</a></li>
-                            <li><a href="/shop?cat=fullset">PC Fullset + Monitor</a></li>
-                            <li><a href="/shop?cat=aio">All-in-One PC</a></li>
-                            <li><a href="/shop?cat=networking">Networking</a></li>
-                            <li><a href="/shop?cat=cctv">CCTV Camera</a></li>
-                            <li><a href="/shop?cat=software">Software &amp; Lisensi</a></li>
-                        </ul>
-                    </nav>
-
-                    <nav aria-label="Link layanan">
-                        <div class="jp-footer-col-title">Layanan &amp; Info</div>
-                        <ul class="jp-footer-links">
-                            <li><a href="/contact">Help &amp; Support</a></li>
-                            <li><a href="#">Lacak Pesanan</a></li>
-                            <li><a href="#">Info Garansi</a></li>
-                            <li><a href="#">Kebijakan Retur</a></li>
-                            <li><a href="/contact">Kontak Kami</a></li>
-                            <li><a href="/blog">Blog &amp; Tips</a></li>
-                        </ul>
-                    </nav>
-
-                    <div>
-                        <div class="jp-footer-col-title">Hubungi Kami</div>
-                        <ul class="jp-footer-links mb-4">
-                            <li><a href="tel:+6281280097479"><i class="fa-solid fa-phone"></i> 0812-8009-7479</a></li>
-                            <li><a href="https://wa.me/6281280097479" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp — Senin–Sabtu 09.00–18.00</a></li>
-                            <li><a href="mailto:info@jayapc.com"><i class="fa-solid fa-envelope"></i> info@jayapc.com</a></li>
-                            <li><span style="color:rgba(255,255,255,0.55);"><i class="fa-solid fa-location-dot"></i> Jakarta, Indonesia</span></li>
-                        </ul>
-                        <a href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block">
-                            <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
-                        </a>
-                    </div>
+                    <!-- Fallback: kolom statis jika belum ada data -->
+                    <template v-else>
+                        <nav aria-label="Link komponen PC">
+                            <div class="jp-footer-col-title">Komponen PC</div>
+                            <ul class="jp-footer-links">
+                                <li><a href="/shop?cat=gpu">Graphics Card</a></li>
+                                <li><a href="/shop?cat=cpu">Processor (CPU)</a></li>
+                                <li><a href="/shop?cat=ram">RAM DDR4 &amp; DDR5</a></li>
+                                <li><a href="/shop?cat=storage">SSD &amp; HDD</a></li>
+                                <li><a href="/shop?cat=motherboard">Motherboard</a></li>
+                                <li><a href="/shop?cat=psu">Power Supply</a></li>
+                                <li><a href="/shop?cat=case">PC Case</a></li>
+                                <li><a href="/shop?cat=cooling">CPU Cooler</a></li>
+                            </ul>
+                        </nav>
+                        <nav aria-label="Link pre-built">
+                            <div class="jp-footer-col-title">Pre-Built &amp; Office</div>
+                            <ul class="jp-footer-links">
+                                <li><a href="/shop?cat=gaming-pc">Gaming Point (Rakitan)</a></li>
+                                <li><a href="/shop?cat=fullset">PC Fullset + Monitor</a></li>
+                                <li><a href="/shop?cat=aio">All-in-One PC</a></li>
+                                <li><a href="/shop?cat=networking">Networking</a></li>
+                                <li><a href="/shop?cat=cctv">CCTV Camera</a></li>
+                                <li><a href="/shop?cat=software">Software &amp; Lisensi</a></li>
+                            </ul>
+                        </nav>
+                        <nav aria-label="Link layanan">
+                            <div class="jp-footer-col-title">Layanan &amp; Info</div>
+                            <ul class="jp-footer-links">
+                                <li><a href="/contact">Help &amp; Support</a></li>
+                                <li><a href="/contact">Kontak Kami</a></li>
+                                <li><a href="/blog">Blog &amp; Tips</a></li>
+                            </ul>
+                        </nav>
+                    </template>
 
                 </div>
             </div>
@@ -416,9 +483,15 @@ onUnmounted(() => {
         <div class="jp-container">
             <div class="jp-footer-bottom">
                 <p class="jp-footer-copy">
-                    &copy; 2025 Jaya PC. Semua hak dilindungi. |
-                    <a href="#">Kebijakan Privasi</a> |
-                    <a href="#">Syarat &amp; Ketentuan</a>
+                    <span v-html="siteFooter?.copyright ?? '&copy; 2025 Jaya PC. Semua hak dilindungi.'"></span>
+                    <template v-if="siteFooter?.policy_links?.length">
+                        <span v-for="pl in siteFooter.policy_links" :key="pl.label">
+                            | <a :href="pl.url">{{ pl.label }}</a>
+                        </span>
+                    </template>
+                    <template v-else>
+                        | <a href="#">Kebijakan Privasi</a> | <a href="#">Syarat &amp; Ketentuan</a>
+                    </template>
                 </p>
                 <div class="jp-payment-badges" aria-label="Metode pembayaran">
                     <span class="jp-payment-badge">BCA</span>
@@ -437,7 +510,7 @@ onUnmounted(() => {
     </footer>
 
     <!-- WhatsApp Float -->
-    <a href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya"
+    <a :href="`${waLink}?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya`"
        class="jp-wa-float" target="_blank" rel="noopener" aria-label="Chat via WhatsApp">
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
     </a>

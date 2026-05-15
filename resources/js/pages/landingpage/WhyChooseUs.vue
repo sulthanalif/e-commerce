@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import {
-    Save, ShieldCheck, MonitorSmartphone, Store, Trash2,
+    Save, Trash2,
     Plus, Image as ImageIcon, MessageSquare, Layout,
-    ChevronRight, Info
+    Info
 } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -44,7 +44,7 @@ const form = useForm({
     title: props.data?.title ?? 'KENAPA PILIH JAYA PC?',
     description: props.data?.description ?? '',
     features: props.data?.features ?? [
-        { icon: 'ShieldCheck', title: '', description: '' }
+        { icon: 'fa-solid fa-shield-halved', title: '', description: '' }
     ],
     image: null as File | null,
     consultation_title: props.data?.consultation_title ?? 'KONSULTASI GRATIS VIA WHATSAPP',
@@ -65,10 +65,10 @@ const handleImageChange = (e: Event) => {
 
 // Features Management
 const addFeature = () => {
-    if (form.features.length < 5) {
-        form.features.push({ icon: 'ShieldCheck', title: '', description: '' });
+    if (form.features.length < 8) {
+        form.features.push({ icon: 'fa-solid fa-check', title: '', description: '' });
     } else {
-        toast.error('Maksimal 5 poin keunggulan demi keindahan layout, Yang Mulia 👑');
+        toast.error('Maksimal 8 poin keunggulan.');
     }
 };
 
@@ -83,15 +83,12 @@ const submit = () => {
 };
 
 const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
-
-const iconMap = {
-    ShieldCheck: ShieldCheck,
-    MonitorSmartphone: MonitorSmartphone,
-    Store: Store,
-};
 </script>
 
 <template>
+    <Teleport to="head">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </Teleport>
     <Head title="Why Choose Us Settings" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <form @submit.prevent="submit" class="p-6 space-y-8">
@@ -188,7 +185,7 @@ const iconMap = {
                             <div class="space-y-4">
                                 <div class="flex justify-between items-center">
                                     <Label class="text-sm font-bold flex items-center gap-2">
-                                        <Info class="w-4 h-4 text-blue-600" /> Poin Keunggulan (Max 5)
+                                        <Info class="w-4 h-4 text-blue-600" /> Poin Keunggulan (Max 8)
                                     </Label>
                                     <Button type="button" variant="outline" size="sm" @click="addFeature">
                                         <Plus class="w-3 h-3 mr-1" /> Tambah Poin
@@ -202,16 +199,13 @@ const iconMap = {
 
                                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                                         <div class="space-y-2">
-                                            <Label>Ikon</Label>
-                                            <select v-model="feature.icon" class="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                                                <option value="ShieldCheck">Perisai (Garansi)</option>
-                                                <option value="MonitorSmartphone">Layar (Perakitan)</option>
-                                                <option value="Store">Toko (Lengkap)</option>
-                                            </select>
+                                            <Label>Ikon (FA Class)</Label>
+                                            <Input v-model="feature.icon" placeholder="fa-solid fa-shield-halved" />
+                                            <p class="text-[10px] text-muted-foreground">Contoh: <code>fa-solid fa-truck-fast</code></p>
                                         </div>
                                         <div class="md:col-span-3 space-y-2">
                                             <Label>Judul Keunggulan</Label>
-                                            <Input v-model="feature.title" placeholder="100% ORIGINAL..." />
+                                            <Input v-model="feature.title" placeholder="Garansi Resmi Distributor" />
                                         </div>
                                     </div>
                                     <div class="space-y-2">
@@ -223,39 +217,55 @@ const iconMap = {
                         </CardContent>
                     </Card>
 
-                    <div class="p-10 rounded-3xl bg-[#0b0c10] text-white space-y-10 relative overflow-hidden border border-slate-800 shadow-2xl">
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center opacity-80 pointer-events-none select-none">
-                            <div class="space-y-8">
-                                <div class="space-y-4">
-                                    <span class="text-[10px] font-bold text-blue-400 tracking-[0.2em] uppercase">—— {{ form.subtitle }}</span>
-                                    <h3 class="text-3xl font-black tracking-tighter leading-none">{{ form.title }}</h3>
-                                    <p class="text-slate-500 text-xs line-clamp-2">{{ form.description }}</p>
-                                </div>
-                                <div class="space-y-6">
-                                    <div v-for="(feat, i) in form.features" :key="i" class="flex gap-4 items-start">
-                                        <div class="p-2 bg-blue-600/20 rounded-lg text-blue-500">
-                                            <component :is="iconMap[feat.icon as keyof typeof iconMap] || ShieldCheck" class="w-5 h-5" />
-                                        </div>
-                                        <div>
-                                            <h4 class="text-sm font-bold tracking-tight">{{ feat.title || 'Judul Keunggulan' }}</h4>
-                                            <p class="text-[10px] text-slate-500">{{ feat.description || 'Deskripsi singkat...' }}</p>
-                                        </div>
-                                    </div>
-                                </div>
+                    <!-- Preview Publik -->
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
                             </div>
-                            <div class="relative rounded-2xl overflow-hidden aspect-video border border-slate-700 bg-slate-800">
-                                <img v-if="imagePreview" :src="imagePreview" class="w-full h-full object-cover opacity-50" />
-                                <div class="absolute bottom-2 left-2 right-2 p-3 rounded-xl bg-slate-900/90 border border-slate-700 flex justify-between items-center">
-                                    <div class="flex items-center gap-2">
-                                        <div class="w-6 h-6 bg-blue-600 rounded flex items-center justify-center"><MessageSquare class="w-3 h-3" /></div>
-                                        <span class="text-[8px] font-bold uppercase tracking-tighter">Konsultasi</span>
-                                    </div>
-                                    <div class="px-3 py-1 bg-blue-600 rounded text-[8px] font-bold">{{ form.consultation_button_text }} ⟶</div>
-                                </div>
-                            </div>
+                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Mengapa Jaya PC di halaman publik</span>
                         </div>
-                        <div class="absolute inset-0 flex items-center justify-center">
-                             <span class="px-4 py-1 rounded-full border border-white/20 bg-white/5 text-[10px] font-bold uppercase tracking-[0.3em] backdrop-blur-sm">Live Preview</span>
+                        <div class="pointer-events-none select-none" style="background:#f4f6fa;padding:2rem 1.5rem;">
+
+                            <!-- Section header -->
+                            <div style="text-align:center;margin-bottom:1.5rem;">
+                                <div style="display:inline-flex;align-items:center;border:1px solid #dbeafe;background:#eff6ff;border-radius:999px;padding:.15rem .65rem;font-size:.58rem;font-weight:700;color:#1d4ed8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">
+                                    {{ form.subtitle || 'Keunggulan Kami' }}
+                                </div>
+                                <h3 style="font-size:1.35rem;font-weight:900;color:#111827;margin-bottom:.35rem;">
+                                    {{ form.title || 'Mengapa Jaya PC?' }}
+                                </h3>
+                                <p style="font-size:.68rem;color:#6b7280;max-width:380px;margin:0 auto;line-height:1.5;">
+                                    {{ form.description || 'Lebih dari 5 tahun melayani pelanggan gaming dan profesional.' }}
+                                </p>
+                            </div>
+
+                            <!-- Feature Grid -->
+                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin-bottom:1.25rem;">
+                                <div v-for="(feat, i) in form.features.slice(0, 8)" :key="i"
+                                     style="background:#fff;border-radius:.65rem;border:1px solid #e2e8f0;padding:.85rem .7rem;text-align:center;">
+                                    <div style="width:2.25rem;height:2.25rem;background:#eff6ff;border-radius:.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto .5rem;color:#2563eb;font-size:.85rem;">
+                                        <i :class="feat.icon || 'fa-solid fa-check'"></i>
+                                    </div>
+                                    <div style="font-size:.6rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.2rem;">{{ feat.title || 'Judul Keunggulan' }}</div>
+                                    <p style="font-size:.55rem;color:#6b7280;line-height:1.4;">{{ feat.description || 'Deskripsi singkat...' }}</p>
+                                </div>
+                            </div>
+
+                            <!-- Konsultasi CTA Bar -->
+                            <div style="background:linear-gradient(135deg,#1d4ed8,#1e40af);border-radius:.75rem;padding:.85rem 1.25rem;display:flex;justify-content:space-between;align-items:center;">
+                                <div>
+                                    <div style="font-size:.7rem;font-weight:700;color:#fff;">{{ form.consultation_title || 'Konsultasi Gratis via WhatsApp' }}</div>
+                                    <div style="font-size:.6rem;color:#93c5fd;">{{ form.consultation_description || 'Tim expert siap bantu — respon cepat' }}</div>
+                                </div>
+                                <span style="background:#25d366;color:#fff;border-radius:.4rem;padding:.3rem .8rem;font-size:.65rem;font-weight:700;white-space:nowrap;flex-shrink:0;">
+                                    <i class="fa-brands fa-whatsapp" style="margin-right:.3rem;"></i>
+                                    {{ form.consultation_button_text || 'Chat Sekarang' }}
+                                </span>
+                            </div>
+
                         </div>
                     </div>
                 </div>

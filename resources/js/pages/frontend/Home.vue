@@ -1,24 +1,59 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
+// ─── Props from LandingPageController ────────────────────────
+const props = defineProps<{
+    header?: {
+        jumbotron?: { title: string; sub_title: string; description: string; image: string | null; button: { text: string; link: string } }[]
+    }
+    whyChoose?: {
+        subtitle?: string; title?: string; description?: string
+        features?: { icon: string; title: string; description: string }[]
+    }
+    testimonial?: {
+        subtitle?: string; title?: string
+        list?: { stars: number; content: string; name: string; role: string; initials: string; color: string }[]
+        stats?: { label: string; value: string }[]
+    }
+    featured?: { subtitle?: string; title?: string }
+    featured_products?: { id: number; name: string; slug: string; category: string; image: string; min_price: number }[]
+}>()
+
 const { addItem: addToCart } = useCart()
 const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
 
 // ─── Hero Carousel ────────────────────────────────────────────
-const slides = [
+const defaultSlides = [
     { image: 'https://jayapc.com/wp-content/uploads/2025/05/gajian-sale-up-to-50.png', alt: 'Gajian Sale', label: 'Promo Eksklusif Jaya PC', labelIcon: 'fa-solid fa-bolt', title: 'Gajian', titleAccent: 'Sale 50%', desc: 'Komponen pilihan dengan diskon besar. GPU, CPU, RAM, SSD, dan pre-built PC — stok terbatas!', cta1: { href: '/shop?filter=sale', icon: 'fa-solid fa-bag-shopping', text: 'Belanja Sekarang' }, cta2: { href: '/pc-builder', text: 'Rakit PC', outline: true } },
     { image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80&auto=format&fit=crop', alt: 'Rakit PC Impianmu', label: 'PC Configurator', labelIcon: 'fa-solid fa-screwdriver-wrench', title: 'Rakit PC', titleAccent: 'Impianmu', desc: 'Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik dengan harga kompetitif.', cta1: { href: '/pc-builder', icon: 'fa-solid fa-screwdriver-wrench', text: 'Mulai Konfigurasi' }, cta2: { href: 'https://wa.me/6281280097479', icon: 'fa-brands fa-whatsapp', text: 'Tanya via WA', wa: true } },
     { image: 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=1400&q=80&auto=format&fit=crop', alt: 'PC Office Workstation', label: 'PC Office & Workstation', labelIcon: 'fa-solid fa-briefcase', title: 'Produktivitas', titleAccent: 'Tanpa Batas', desc: 'PC office dan workstation profesional untuk kerja, rendering, dan desain. Garansi resmi, rakit gratis.', cta1: { href: '/shop?cat=workstation', icon: 'fa-solid fa-desktop', text: 'Lihat Koleksi' } },
 ]
+
+const slides = computed(() => {
+    if (props.header?.jumbotron?.length) {
+        return props.header.jumbotron.map(j => ({
+            image: j.image ? `/storage/${j.image}` : 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80',
+            alt: j.title,
+            label: j.sub_title,
+            labelIcon: 'fa-solid fa-bolt',
+            title: j.title,
+            titleAccent: '',
+            desc: j.description,
+            cta1: { href: j.button?.link || '/shop', icon: 'fa-solid fa-bag-shopping', text: j.button?.text || 'Lihat Produk' },
+        }))
+    }
+    return defaultSlides
+})
+
 const currentSlide = ref(0)
 let autoplayTimer: ReturnType<typeof setInterval> | null = null
 const goToSlide = (i: number) => { currentSlide.value = i }
-const prevSlide = () => { currentSlide.value = (currentSlide.value - 1 + slides.length) % slides.length }
-const nextSlide = () => { currentSlide.value = (currentSlide.value + 1) % slides.length }
+const prevSlide = () => { currentSlide.value = (currentSlide.value - 1 + slides.value.length) % slides.value.length }
+const nextSlide = () => { currentSlide.value = (currentSlide.value + 1) % slides.value.length }
 const startAutoplay = () => { autoplayTimer = setInterval(nextSlide, 5000) }
 const stopAutoplay = () => { if (autoplayTimer) clearInterval(autoplayTimer) }
 
@@ -85,6 +120,47 @@ const selectedBudget = ref('5-10jt')
 const selectedKebutuhan = ref('gaming')
 const budgets = [{ id: '3-5jt', label: 'Rp 3–5 Juta' }, { id: '5-10jt', label: 'Rp 5–10 Juta' }, { id: '10-20jt', label: 'Rp 10–20 Juta' }, { id: '20jt+', label: 'Rp 20 Juta+' }]
 const kebutuhans = [{ id: 'gaming', icon: 'fa-solid fa-gamepad', label: 'Gaming' }, { id: 'kreator', icon: 'fa-solid fa-palette', label: 'Kreator' }, { id: 'office', icon: 'fa-solid fa-briefcase', label: 'Office' }, { id: 'workstation', icon: 'fa-solid fa-server', label: 'Workstation' }]
+
+// ─── Why Choose Us ───────────────────────────────────────────
+const mapIcon = (icon: string) => {
+    if (icon.startsWith('fa-')) return icon
+    const m: Record<string, string> = {
+        ShieldCheck: 'fa-solid fa-shield-halved', TruckFast: 'fa-solid fa-truck-fast',
+        Headset: 'fa-solid fa-headset', CreditCard: 'fa-solid fa-credit-card',
+        Certificate: 'fa-solid fa-certificate', Wrench: 'fa-solid fa-screwdriver-wrench',
+        Users: 'fa-solid fa-users', RefreshCw: 'fa-solid fa-rotate',
+        Store: 'fa-solid fa-store', Star: 'fa-solid fa-star',
+    }
+    return m[icon] ?? 'fa-solid fa-check'
+}
+const whyFeatures = computed(() => {
+    if (props.whyChoose?.features?.length) {
+        return props.whyChoose.features.map(f => ({ icon: mapIcon(f.icon), title: f.title, desc: f.description }))
+    }
+    return [
+        { icon: 'fa-solid fa-shield-halved', title: 'Garansi Resmi Distributor', desc: 'Semua produk dari distributor resmi. Garansi original yang bisa diklaim langsung ke service center.' },
+        { icon: 'fa-solid fa-truck-fast', title: 'Pengiriman Same-Day', desc: 'Order sebelum jam 14.00 WIB, produkmu tiba hari itu juga. Area Jakarta dan sekitarnya.' },
+        { icon: 'fa-solid fa-headset', title: 'Konsultasi Ahli Gratis', desc: 'Tim teknisi berpengalaman siap bantu pilih komponen yang tepat via WhatsApp.' },
+        { icon: 'fa-solid fa-credit-card', title: 'Cicilan 0% Mudah', desc: 'Rakit PC impian bayar lunak. Cicilan 0% hingga 24 bulan via kartu kredit dari bank terpilih.' },
+        { icon: 'fa-solid fa-certificate', title: 'Produk Original 100%', desc: 'Hanya menjual produk original bukan KW. Setiap produk dilengkapi kartu garansi resmi.' },
+        { icon: 'fa-solid fa-screwdriver-wrench', title: 'Rakit PC Gratis', desc: 'Beli komponen di Jaya PC, kami rakit gratis. Teknisi terlatih merakit dengan standar profesional.' },
+        { icon: 'fa-solid fa-users', title: '5.000+ Pelanggan Puas', desc: 'Rating 4.9 bintang dari ribuan pelanggan yang telah mempercayakan kebutuhan PC mereka ke Jaya PC.' },
+        { icon: 'fa-solid fa-rotate', title: 'Stok Update Harian', desc: 'Stok diperbarui setiap hari. Produk terbaru selalu tersedia di Jaya PC.' },
+    ]
+})
+
+// ─── Testimonials ─────────────────────────────────────────────
+const testimonialList = computed(() => {
+    if (props.testimonial?.list?.length) return props.testimonial.list
+    return [
+        { initials: 'AS', name: 'Andi Surya', role: 'Jakarta Selatan', content: 'Beli RTX 4070 Ti Super di Jaya PC. Harganya paling kompetitif, produk 100% original, dan dikirim same-day ke Jakarta Selatan. Sudah 3x beli di sini dan selalu memuaskan!', stars: 5, color: '' },
+        { initials: 'BR', name: 'Budi Raharjo', role: 'Depok, Jawa Barat', content: 'Konsultasi dulu via WhatsApp sebelum beli. CS-nya sabar banget njelasin perbedaan tiap CPU. Akhirnya ambil Ryzen 7 7800X3D dan hasilnya luar biasa untuk gaming!', stars: 5, color: '' },
+        { initials: 'CM', name: 'Cindy Maharani', role: 'Tangerang Selatan', content: 'Beli PC AIO untuk kantor — proses cepat, tim rakit profesional, garansi resmi. PC sampai dalam kondisi perfect. Sudah order 5 unit dan pasti balik lagi!', stars: 5, color: '' },
+        { initials: 'DP', name: 'Doni Pratama', role: 'Bekasi, Jawa Barat', content: 'Ikut Gajian Sale dan dapat RTX 3080 dengan harga sangat terjangkau. Produk original, packaging aman, garansi resmi. Jaya PC memang juara untuk urusan promo gaming!', stars: 5, color: '' },
+        { initials: 'EW', name: 'Eka Wijaya', role: 'Jakarta Barat', content: 'Gaming Point rakitan Jaya PC sudah saya pakai 8 bulan tanpa masalah. Pilihan komponen tepat, kabel management rapi, performa stabil. Worth every rupiah!', stars: 5, color: '' },
+        { initials: 'FN', name: 'Fajar Nugroho', role: 'Bogor, Jawa Barat', content: 'Mau upgrade CPU tapi bingung antara AMD atau Intel. Tanya CS Jaya PC, langsung dikasih perbandingan detail dan rekomendasi sesuai budget. Service-nya top!', stars: 5, color: '' },
+    ]
+})
 
 // ─── Newsletter ───────────────────────────────────────────────
 const newsletterEmail = ref('')
@@ -419,19 +495,16 @@ onUnmounted(() => stopAutoplay())
         <section class="jp-section-surface" aria-labelledby="jpWhyTitle">
             <div class="jp-container">
                 <div class="text-center mb-5">
-                    <div class="jp-section-label d-inline-flex">Keunggulan Kami</div>
-                    <h2 class="jp-section-title" id="jpWhyTitle">Mengapa <span class="accent">Jaya PC?</span></h2>
-                    <p class="jp-section-desc mx-auto">Lebih dari 5 tahun melayani pelanggan gaming dan profesional di seluruh Indonesia.</p>
+                    <div class="jp-section-label d-inline-flex">{{ whyChoose?.subtitle ?? 'Keunggulan Kami' }}</div>
+                    <h2 class="jp-section-title" id="jpWhyTitle" v-html="whyChoose?.title ? whyChoose.title.replace(/\?/, '<span class=\'accent\'>?</span>') : 'Mengapa <span class=\'accent\'>Jaya PC?</span>'"></h2>
+                    <p class="jp-section-desc mx-auto">{{ whyChoose?.description ?? 'Lebih dari 5 tahun melayani pelanggan gaming dan profesional di seluruh Indonesia.' }}</p>
                 </div>
                 <div class="jp-why-grid" role="list">
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-shield-halved"></i></div><div class="jp-why-title">Garansi Resmi Distributor</div><p class="jp-why-desc">Semua produk dari distributor resmi. Garansi original yang bisa diklaim langsung ke service center.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-truck-fast"></i></div><div class="jp-why-title">Pengiriman Same-Day</div><p class="jp-why-desc">Order sebelum jam 14.00 WIB, produkmu tiba hari itu juga. Area Jakarta dan sekitarnya.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-headset"></i></div><div class="jp-why-title">Konsultasi Ahli Gratis</div><p class="jp-why-desc">Tim teknisi berpengalaman siap bantu pilih komponen yang tepat via WhatsApp.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-credit-card"></i></div><div class="jp-why-title">Cicilan 0% Mudah</div><p class="jp-why-desc">Rakit PC impian bayar lunak. Cicilan 0% hingga 24 bulan via kartu kredit dari bank terpilih.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-certificate"></i></div><div class="jp-why-title">Produk Original 100%</div><p class="jp-why-desc">Hanya menjual produk original bukan KW. Setiap produk dilengkapi kartu garansi resmi.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div><div class="jp-why-title">Rakit PC Gratis</div><p class="jp-why-desc">Beli komponen di Jaya PC, kami rakit gratis. Teknisi terlatih merakit dengan standar profesional.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-users"></i></div><div class="jp-why-title">5.000+ Pelanggan Puas</div><p class="jp-why-desc">Rating 4.9 bintang dari ribuan pelanggan yang telah mempercayakan kebutuhan PC mereka ke Jaya PC.</p></div>
-                    <div class="jp-why-card" role="listitem"><div class="jp-why-icon"><i class="fa-solid fa-rotate"></i></div><div class="jp-why-title">Stok Update Harian</div><p class="jp-why-desc">Stok diperbarui setiap hari. Produk terbaru selalu tersedia di Jaya PC.</p></div>
+                    <div v-for="f in whyFeatures" :key="f.title" class="jp-why-card" role="listitem">
+                        <div class="jp-why-icon"><i :class="f.icon"></i></div>
+                        <div class="jp-why-title">{{ f.title }}</div>
+                        <p class="jp-why-desc">{{ f.desc }}</p>
+                    </div>
                 </div>
             </div>
         </section>
@@ -455,23 +528,23 @@ onUnmounted(() => stopAutoplay())
         <section class="jp-section" aria-labelledby="jpTestimoniTitle">
             <div class="jp-container">
                 <div class="text-center mb-5">
-                    <div class="jp-section-label d-inline-flex">Kata Pelanggan Kami</div>
-                    <h2 class="jp-section-title" id="jpTestimoniTitle">Review <span class="accent">Nyata</span></h2>
+                    <div class="jp-section-label d-inline-flex">{{ testimonial?.subtitle ?? 'Kata Pelanggan Kami' }}</div>
+                    <h2 class="jp-section-title" id="jpTestimoniTitle">{{ testimonial?.title ?? 'Review Nyata' }}</h2>
                 </div>
                 <div class="jp-testimonial-grid" role="list">
-                    <article v-for="t in [
-                        { initials:'AS', name:'Andi Surya', meta:'Jakarta Selatan', product:'RTX 4070 Ti Super', quote:'Beli RTX 4070 Ti Super di Jaya PC. Harganya paling kompetitif, produk 100% original, dan dikirim same-day ke Jakarta Selatan. Sudah 3x beli di sini dan selalu memuaskan!' },
-                        { initials:'BR', name:'Budi Raharjo', meta:'Depok, Jawa Barat', product:'Ryzen 7 7800X3D', quote:'Konsultasi dulu via WhatsApp sebelum beli. CS-nya sabar banget njelasin perbedaan tiap CPU. Akhirnya ambil Ryzen 7 7800X3D dan hasilnya luar biasa untuk gaming!' },
-                        { initials:'CM', name:'Cindy Maharani', meta:'Tangerang Selatan', product:'PC AIO Office — 5 Unit', quote:'Beli PC AIO untuk kantor — proses cepat, tim rakit profesional, garansi resmi. PC sampai dalam kondisi perfect. Sudah order 5 unit dan pasti balik lagi!' },
-                        { initials:'DP', name:'Doni Pratama', meta:'Bekasi, Jawa Barat', product:'RTX 3080 (Gajian Sale)', quote:'Ikut Gajian Sale dan dapat RTX 3080 dengan harga sangat terjangkau. Produk original, packaging aman, garansi resmi. Jaya PC memang juara untuk urusan promo gaming!' },
-                        { initials:'EW', name:'Eka Wijaya', meta:'Jakarta Barat', product:'Gaming Point Custom Build', quote:'Gaming Point rakitan Jaya PC sudah saya pakai 8 bulan tanpa masalah. Pilihan komponen tepat, kabel management rapi, performa stabil. Worth every rupiah!' },
-                        { initials:'FN', name:'Fajar Nugroho', meta:'Bogor, Jawa Barat', product:'Upgrade CPU Ryzen 9 9950X', quote:'Mau upgrade CPU tapi bingung antara AMD atau Intel. Tanya CS Jaya PC, langsung dikasih perbandingan detail dan rekomendasi sesuai budget. Service-nya top!' },
-                    ]" :key="t.name" class="jp-testimonial-card" role="listitem">
-                        <div class="jp-rating mb-2"><div class="jp-rating-stars"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div></div>
-                        <p class="jp-testimonial-quote">"{{ t.quote }}"</p>
+                    <article v-for="t in testimonialList" :key="t.name" class="jp-testimonial-card" role="listitem">
+                        <div class="jp-rating mb-2">
+                            <div class="jp-rating-stars">
+                                <i v-for="n in (t.stars ?? 5)" :key="n" class="fa-solid fa-star"></i>
+                            </div>
+                        </div>
+                        <p class="jp-testimonial-quote">"{{ t.content }}"</p>
                         <div class="jp-testimonial-author">
                             <div class="jp-testimonial-avatar">{{ t.initials }}</div>
-                            <div><div class="jp-testimonial-name">{{ t.name }}</div><div class="jp-testimonial-meta">{{ t.meta }}</div><div class="jp-testimonial-product">{{ t.product }}</div></div>
+                            <div>
+                                <div class="jp-testimonial-name">{{ t.name }}</div>
+                                <div class="jp-testimonial-meta">{{ t.role }}</div>
+                            </div>
                         </div>
                     </article>
                 </div>

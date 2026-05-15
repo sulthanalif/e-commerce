@@ -135,20 +135,64 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <div class="p-6 rounded-xl border-2 border-dashed bg-slate-50/50 space-y-4">
-                        <div class="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
-                            <Eye class="w-3 h-3" /> Preview Struktur
-                        </div>
-                        <div class="flex justify-between items-end border-b pb-4">
-                            <div>
-                                <span class="text-[10px] font-bold text-blue-600 block mb-1">—— {{ form.subtitle }}</span>
-                                <h3 class="text-2xl font-black">{{ form.title }}</h3>
+                    <!-- Preview Publik -->
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
                             </div>
-                            <span class="text-xs font-bold flex items-center gap-1 text-slate-500">
-                                {{ form.button_text }} <ChevronRight class="w-3 h-3" />
-                            </span>
+                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Kategori Utama di halaman publik</span>
                         </div>
-                        <p class="text-[10px] text-center text-slate-400 italic">Seksi ini akan menampilkan hingga {{ form.max_display }} kategori dari database.</p>
+                        <div class="pointer-events-none select-none" style="background:#f4f6fa;padding:1.75rem 1.5rem;">
+
+                            <!-- Section Header -->
+                            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.25rem;">
+                                <div>
+                                    <div style="display:inline-flex;align-items:center;border:1px solid #dbeafe;background:#eff6ff;border-radius:999px;padding:.15rem .65rem;font-size:.58rem;font-weight:700;color:#1d4ed8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.4rem;">
+                                        {{ form.subtitle || 'Jelajahi Produk' }}
+                                    </div>
+                                    <h3 style="font-size:1.35rem;font-weight:900;color:#111827;line-height:1.1;">
+                                        Kategori <span style="color:#2563eb;">{{ form.title?.replace('Kategori', '').trim() || 'Utama' }}</span>
+                                    </h3>
+                                </div>
+                                <span style="font-size:.68rem;font-weight:600;color:#2563eb;display:flex;align-items:center;gap:.3rem;white-space:nowrap;">
+                                    {{ form.button_text || 'Semua Produk' }}
+                                    <svg style="width:.8rem;height:.8rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                </span>
+                            </div>
+
+                            <!-- 3 Banner Besar -->
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.75rem;">
+                                <div style="background:linear-gradient(135deg,#1e3a5f,#0f172a);border-radius:.65rem;padding:1.25rem .9rem;min-height:100px;display:flex;flex-direction:column;justify-content:flex-end;">
+                                    <div style="font-size:.55rem;color:#93c5fd;font-weight:600;margin-bottom:.25rem;">GPU NVIDIA & AMD Radeon</div>
+                                    <div style="font-size:.95rem;font-weight:900;color:#fff;line-height:1.1;">Graphics<br>Card</div>
+                                </div>
+                                <div style="display:flex;flex-direction:column;gap:.6rem;">
+                                    <div style="background:linear-gradient(135deg,#1e3a5f,#0f172a);border-radius:.65rem;padding:.75rem .9rem;flex:1;display:flex;flex-direction:column;justify-content:flex-end;">
+                                        <div style="font-size:.55rem;color:#93c5fd;margin-bottom:.15rem;">AMD Ryzen & Intel Core</div>
+                                        <div style="font-size:.75rem;font-weight:900;color:#fff;">Processor</div>
+                                    </div>
+                                    <div style="background:linear-gradient(135deg,#1e3a5f,#0f172a);border-radius:.65rem;padding:.75rem .9rem;flex:1;display:flex;flex-direction:column;justify-content:flex-end;">
+                                        <div style="font-size:.55rem;color:#93c5fd;margin-bottom:.15rem;">DDR4 & DDR5</div>
+                                        <div style="font-size:.75rem;font-weight:900;color:#fff;">RAM</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Grid Kategori Kecil -->
+                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;">
+                                <div v-for="(cat, i) in ['PSU','Case','Cooler','Monitor','AIO PC','On Sale 🔥','Storage','Mobo']" :key="i"
+                                     :style="`background:#fff;border-radius:.5rem;border:1px solid #e2e8f0;padding:.6rem .4rem;text-align:center;font-size:.58rem;font-weight:700;color:${i===5?'#ef4444':'#374151'};`">
+                                    {{ cat }}
+                                </div>
+                            </div>
+
+                            <p style="text-align:center;margin-top:.75rem;font-size:.58rem;color:#94a3b8;font-style:italic;">
+                                Menampilkan hingga {{ form.max_display }} kategori dari database
+                            </p>
+                        </div>
                     </div>
                 </div>
 

@@ -200,29 +200,65 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <div class="p-8 rounded-2xl bg-slate-900 text-white space-y-6 relative overflow-hidden">
-                        <div class="absolute top-0 right-0 p-4 opacity-10">
-                            <ShoppingBag class="w-24 h-24" />
-                        </div>
-
-                        <div class="space-y-1">
-                            <span class="text-[10px] font-bold text-blue-400 tracking-[0.2em] uppercase">—— {{ form.subtitle }}</span>
-                            <h3 class="text-3xl font-black tracking-tighter">{{ form.title }}</h3>
-                        </div>
-
-                        <div class="flex flex-wrap gap-2">
-                            <div class="px-4 py-1.5 rounded-md bg-blue-600 text-[10px] font-bold uppercase">SEMUA</div>
-
-                            <div v-for="id in form.category_ids" :key="id"
-                                class="px-4 py-1.5 rounded-md bg-white/10 text-[10px] font-bold uppercase border border-white/5">
-                                {{ categories.find(c => Number(c.id) === Number(id))?.name }}
+                    <!-- Preview Publik -->
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
                             </div>
+                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Produk Unggulan di halaman publik</span>
                         </div>
+                        <div class="pointer-events-none select-none" style="background:#fff;padding:1.75rem 1.5rem;">
 
-                        <div class="pt-8 flex justify-center">
-                            <div class="px-6 py-2 border border-white/20 rounded-md text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 hover:bg-white/5 cursor-default transition-colors">
-                                {{ form.button_text }} <ChevronRight class="w-3 h-3" />
+                            <!-- Section Header -->
+                            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.25rem;">
+                                <div>
+                                    <div style="display:inline-flex;align-items:center;border:1px solid #dbeafe;background:#eff6ff;border-radius:999px;padding:.15rem .65rem;font-size:.58rem;font-weight:700;color:#1d4ed8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.4rem;">
+                                        {{ form.subtitle || 'Pilihan Editor' }}
+                                    </div>
+                                    <h3 style="font-size:1.35rem;font-weight:900;color:#111827;">
+                                        Produk <span style="color:#2563eb;">{{ form.title?.replace('Produk', '').trim() || 'Unggulan' }}</span>
+                                    </h3>
+                                </div>
+                                <span style="font-size:.68rem;font-weight:600;color:#2563eb;display:flex;align-items:center;gap:.3rem;white-space:nowrap;">
+                                    {{ form.button_text || 'Semua Produk' }}
+                                    <svg style="width:.8rem;height:.8rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                </span>
                             </div>
+
+                            <!-- Tab Filter -->
+                            <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.25rem;">
+                                <span style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:700;background:#1d4ed8;color:#fff;">Semua</span>
+                                <span v-for="id in form.category_ids.slice(0,5)" :key="id"
+                                      style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:600;border:1.5px solid #e2e8f0;color:#374151;">
+                                    {{ categories.find(c => Number(c.id) === Number(id))?.name || '—' }}
+                                </span>
+                            </div>
+
+                            <!-- Product Cards -->
+                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;">
+                                <div v-for="n in 4" :key="n" style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;overflow:hidden;">
+                                    <div style="background:linear-gradient(135deg,#e0e7ff,#dbeafe);height:80px;display:flex;align-items:center;justify-content:center;">
+                                        <svg style="width:2rem;height:2rem;color:#93c5fd;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke-width="1.5"/><path d="M8 21h8M12 17v4" stroke-width="1.5"/></svg>
+                                    </div>
+                                    <div style="padding:.5rem .6rem;">
+                                        <div style="font-size:.5rem;color:#6b7280;font-weight:600;margin-bottom:.1rem;">Brand</div>
+                                        <div style="font-size:.62rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.35rem;">Nama Produk {{ n }}</div>
+                                        <div style="font-size:.72rem;font-weight:900;color:#1d4ed8;">Rp 5.000.000</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tombol bawah -->
+                            <div style="text-align:center;margin-top:1.25rem;">
+                                <span style="display:inline-flex;align-items:center;gap:.3rem;border:1.5px solid #2563eb;color:#2563eb;border-radius:.4rem;padding:.3rem 1rem;font-size:.65rem;font-weight:700;">
+                                    {{ form.button_text || 'Lihat Semua Produk' }}
+                                    <svg style="width:.7rem;height:.7rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                </span>
+                            </div>
+
                         </div>
                     </div>
                 </div>

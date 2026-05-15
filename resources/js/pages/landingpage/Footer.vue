@@ -105,6 +105,9 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
 </script>
 
 <template>
+    <Teleport to="head">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </Teleport>
     <Head title="Footer Settings" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <form @submit.prevent="submit" class="p-6 space-y-8">
@@ -196,40 +199,73 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <div class="p-10 rounded-3xl bg-[#0b0c10] text-white space-y-12 border border-slate-800 shadow-2xl opacity-90 select-none pointer-events-none">
-                        <div class="flex flex-wrap justify-center gap-8 border-b border-slate-800 pb-8">
-                            <span v-for="id in form.brand_ids" :key="id" class="text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
-                                {{ brands.find(b => b.id === id)?.name }}
-                            </span>
+                    <!-- Preview Publik -->
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
+                            </div>
+                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Footer di halaman publik</span>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-12">
-                            <div class="space-y-6">
-                                <div class="h-8 w-24 bg-slate-800 rounded animate-pulse" v-if="!logoPreview"></div>
-                                <img v-else :src="logoPreview" class="h-8 object-contain opacity-80" />
-                                <p class="text-[10px] text-slate-400 leading-relaxed">{{ form.description || 'Deskripsi toko...' }}</p>
-                                <div class="flex gap-3">
-                                    <div v-for="i in 3" :key="i" class="w-7 h-7 rounded-md border border-slate-700 flex items-center justify-center text-slate-400"><Globe class="w-3 h-3" /></div>
-                                </div>
-                                <div class="space-y-2 text-[10px] text-slate-400">
-                                    <div class="flex items-center gap-2"><Phone class="w-3 h-3 text-blue-500" /> {{ form.phone }}</div>
-                                    <div class="flex items-center gap-2"><Clock class="w-3 h-3 text-blue-500" /> {{ form.opening_hours }}</div>
-                                </div>
-                            </div>
-                            <div v-for="(col, i) in form.menu_columns" :key="i" class="space-y-6">
-                                <h4 class="text-xs font-black tracking-widest uppercase border-l-2 border-blue-600 pl-3">{{ col.title }}</h4>
-                                <ul class="space-y-3">
-                                    <li v-for="(l, j) in col.links" :key="j" class="text-[10px] text-slate-400 flex items-center gap-2">
-                                        {{ l.label }} <Flame v-if="l.is_highlighted" class="w-3 h-3 text-orange-500" />
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
+                        <div class="select-none pointer-events-none" style="background:#0d1117;color:#fff;">
 
-                        <div class="pt-8 border-t border-slate-800 flex justify-between items-center text-[9px] text-slate-500 font-bold uppercase tracking-widest">
-                            <div>{{ form.copyright }}</div>
-                            <div class="flex gap-6">
-                                <span v-for="(p, i) in form.policy_links" :key="i">{{ p.label }}</span>
+                            <!-- Brand Marquee -->
+                            <div style="border-bottom:1px solid #1e293b;padding:.6rem 1.5rem;display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;">
+                                <span v-for="id in form.brand_ids.slice(0,8)" :key="id"
+                                      style="font-size:.58rem;font-weight:900;color:#334155;text-transform:uppercase;letter-spacing:.12em;font-style:italic;">
+                                    {{ brands.find(b => b.id === id)?.name }}
+                                </span>
+                            </div>
+
+                            <!-- Footer Grid -->
+                            <div style="padding:1.5rem;display:grid;grid-template-columns:1.5fr repeat(3,1fr);gap:1.5rem;">
+
+                                <!-- Brand + Kontak -->
+                                <div style="space-y:1rem;">
+                                    <div v-if="!logoPreview" style="height:1.5rem;width:5rem;background:#1e293b;border-radius:.25rem;margin-bottom:.75rem;"></div>
+                                    <img v-else :src="logoPreview" style="height:1.5rem;object-contain;opacity:.85;margin-bottom:.75rem;" />
+                                    <p style="font-size:.6rem;color:#475569;line-height:1.6;margin-bottom:.75rem;">{{ form.description || 'Deskripsi toko...' }}</p>
+                                    <!-- Social Icons -->
+                                    <div style="display:flex;gap:.5rem;margin-bottom:.75rem;">
+                                        <span v-for="s in form.social_links.slice(0,4)" :key="s.icon"
+                                              style="width:1.6rem;height:1.6rem;border-radius:.35rem;border:1px solid #1e293b;display:flex;align-items:center;justify-content:center;color:#475569;font-size:.65rem;">
+                                            <i :class="`fa-brands fa-${s.icon}`"></i>
+                                        </span>
+                                    </div>
+                                    <div style="space-y:.3rem;">
+                                        <div style="font-size:.58rem;color:#475569;display:flex;align-items:center;gap:.35rem;margin-bottom:.25rem;">
+                                            <span style="color:#3b82f6;">📞</span> {{ form.phone || '—' }}
+                                        </div>
+                                        <div style="font-size:.58rem;color:#475569;display:flex;align-items:center;gap:.35rem;">
+                                            <span style="color:#3b82f6;">🕐</span> {{ form.opening_hours || '—' }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Menu Columns -->
+                                <div v-for="(col, i) in form.menu_columns.slice(0,3)" :key="i">
+                                    <h4 style="font-size:.62rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;border-left:2px solid #2563eb;padding-left:.5rem;margin-bottom:.75rem;color:#fff;">{{ col.title }}</h4>
+                                    <ul style="list-style:none;padding:0;margin:0;space-y:.4rem;">
+                                        <li v-for="(l, j) in col.links.slice(0,6)" :key="j"
+                                            style="font-size:.58rem;color:#475569;margin-bottom:.3rem;display:flex;align-items:center;gap:.3rem;">
+                                            {{ l.label }}
+                                            <span v-if="l.is_highlighted" style="color:#f97316;font-size:.55rem;">🔥</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- Footer Bottom -->
+                            <div style="border-top:1px solid #1e293b;padding:.65rem 1.5rem;display:flex;justify-content:space-between;align-items:center;">
+                                <span v-html="form.copyright || '© 2025 Jaya PC. Semua hak dilindungi.'"
+                                      style="font-size:.58rem;color:#334155;font-weight:700;text-transform:uppercase;letter-spacing:.06em;"></span>
+                                <div style="display:flex;gap:.75rem;">
+                                    <span v-for="(p, i) in form.policy_links" :key="i"
+                                          style="font-size:.55rem;color:#334155;">{{ p.label }}</span>
+                                </div>
                             </div>
                         </div>
                     </div>

@@ -222,46 +222,69 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <div class="p-10 rounded-3xl bg-[#0b0c10] text-white space-y-12 relative overflow-hidden border border-slate-800 shadow-2xl">
-                        <div class="text-center space-y-2">
-                            <span class="text-[10px] font-bold text-blue-400 tracking-[0.2em] uppercase">—— {{ form.subtitle }}</span>
-                            <h3 class="text-4xl font-black tracking-tighter">{{ form.title }}</h3>
+                    <!-- Preview Publik -->
+                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                        <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full bg-red-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-400"></span>
+                            </div>
+                            <span class="text-xs font-mono text-slate-400 mx-auto">preview — Testimoni di halaman publik</span>
                         </div>
+                        <div class="pointer-events-none select-none" style="background:#fff;padding:2rem 1.5rem;">
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 opacity-70 pointer-events-none select-none">
-                            <div v-for="(testi, idx) in form.list.slice(0, 4)" :key="idx" class="p-6 rounded-2xl bg-slate-900/50 border border-slate-800 space-y-4">
-                                <div class="flex gap-1">
-                                    <Star v-for="s in 5" :key="s" :class="['w-3 h-3', s <= testi.stars ? 'fill-orange-400 text-orange-400' : 'text-slate-700']" />
+                            <!-- Section header -->
+                            <div style="text-align:center;margin-bottom:1.5rem;">
+                                <div style="display:inline-flex;align-items:center;border:1px solid #dbeafe;background:#eff6ff;border-radius:999px;padding:.15rem .65rem;font-size:.58rem;font-weight:700;color:#1d4ed8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">
+                                    {{ form.subtitle || 'Kata Pelanggan Kami' }}
                                 </div>
-                                <p class="text-[11px] italic text-slate-400 leading-relaxed">"{{ testi.content || 'Isi testimoni...' }}"</p>
-                                <div class="flex items-center gap-3 pt-2">
-                                    <div :class="['w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold', testi.color || 'bg-blue-600']">
-                                        {{ testi.initials || '??' }}
+                                <h3 style="font-size:1.35rem;font-weight:900;color:#111827;">
+                                    {{ form.title || 'Review Nyata' }}
+                                </h3>
+                            </div>
+
+                            <!-- Testimonial Cards Grid -->
+                            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem;margin-bottom:1.25rem;">
+                                <div v-for="(testi, idx) in form.list.slice(0, 6)" :key="idx"
+                                     style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;padding:.85rem .75rem;">
+                                    <!-- Stars -->
+                                    <div style="display:flex;gap:.2rem;margin-bottom:.5rem;">
+                                        <span v-for="s in 5" :key="s"
+                                              :style="`font-size:.6rem;color:${s <= testi.stars ? '#f59e0b' : '#e2e8f0'};`">★</span>
                                     </div>
-                                    <div class="space-y-0.5">
-                                        <h5 class="text-[10px] font-bold uppercase tracking-tight">{{ testi.name || 'Nama Pelanggan' }}</h5>
-                                        <p class="text-[9px] text-slate-500">{{ testi.role || 'Role — Lokasi' }}</p>
+                                    <!-- Quote -->
+                                    <p style="font-size:.58rem;color:#374151;line-height:1.55;margin-bottom:.65rem;font-style:italic;">
+                                        "{{ testi.content ? testi.content.slice(0, 90) + (testi.content.length > 90 ? '...' : '') : 'Isi ulasan pelanggan akan tampil di sini.' }}"
+                                    </p>
+                                    <!-- Author -->
+                                    <div style="display:flex;align-items:center;gap:.5rem;">
+                                        <div :style="`width:1.75rem;height:1.75rem;border-radius:50%;background:${testi.color || '#2563eb'};display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;`">
+                                            {{ testi.initials || '??' }}
+                                        </div>
+                                        <div>
+                                            <div style="font-size:.62rem;font-weight:700;color:#111827;">{{ testi.name || 'Nama Pelanggan' }}</div>
+                                            <div style="font-size:.55rem;color:#6b7280;">{{ testi.role || 'Lokasi' }}</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="flex flex-wrap items-center justify-center gap-12 pt-8 border-t border-slate-800/50">
-                            <div class="text-center">
-                                <div class="text-4xl font-black tracking-tighter">{{ form.rating_score }}</div>
-                                <div class="flex gap-0.5 justify-center my-1">
-                                    <Star v-for="s in 5" :key="s" class="w-3 h-3 fill-orange-400 text-orange-400" />
+                            <!-- Stats Bar -->
+                            <div style="background:#f4f6fa;border-radius:.65rem;padding:.85rem 1rem;display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center;align-items:center;">
+                                <div style="text-align:center;">
+                                    <div style="font-size:1.1rem;font-weight:900;color:#111827;">{{ form.rating_score }}</div>
+                                    <div style="display:flex;gap:.1rem;justify-content:center;margin:.1rem 0;">
+                                        <span v-for="s in 5" :key="s" style="font-size:.65rem;color:#f59e0b;">★</span>
+                                    </div>
+                                    <div style="font-size:.55rem;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">{{ form.rating_count_text }}</div>
                                 </div>
-                                <div class="text-[10px] text-slate-500 uppercase">{{ form.rating_count_text }}</div>
+                                <div v-for="(s, i) in form.stats" :key="i" style="text-align:center;">
+                                    <div style="font-size:1.1rem;font-weight:900;color:#111827;">{{ s.value }}</div>
+                                    <div style="font-size:.55rem;color:#6b7280;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">{{ s.label }}</div>
+                                </div>
                             </div>
-                            <div v-for="(s, i) in form.stats" :key="i" class="text-center space-y-1">
-                                <div class="text-3xl font-black tracking-tighter">{{ s.value }}</div>
-                                <div class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{{ s.label }}</div>
-                            </div>
-                        </div>
 
-                        <div class="absolute top-4 right-4 rotate-12 opacity-5">
-                            <Quote class="w-32 h-32" />
                         </div>
                     </div>
                 </div>

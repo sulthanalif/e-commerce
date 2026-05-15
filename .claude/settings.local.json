@@ -3,7 +3,9 @@
     "allow": [
       "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\\\\public\\\\fe\" -Recurse -File)",
       "Bash(Select-Object FullName, Extension)",
-      "Bash(Sort-Object FullName)"
+      "Bash(Sort-Object FullName)",
+      "Bash(php artisan *)",
+      "Bash(npm run *)"
     ]
   }
 }

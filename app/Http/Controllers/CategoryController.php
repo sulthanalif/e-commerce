@@ -31,7 +31,9 @@ class CategoryController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         $categories = $this->service->getCategories($request);
-        $parents = $this->service->getParents();
+        $parents = $this->service->getParents()
+            ->map(fn ($cat) => ['value' => $cat->id, 'label' => $cat->name])
+            ->values();
 
         return Inertia::render('master/Category', [
             'categories' => $categories,

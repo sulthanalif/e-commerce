@@ -34,10 +34,15 @@ class LandingPageController extends Controller
             'brands'      => Brand::all(),
 
             // 1. Seksi Searching Category (Grid)
-            'searchingCategory' => SearchingCategory::first(),
+            'searchingCategory' => ($sc = SearchingCategory::first()),
             'categories'        => Category::whereNull('parent_id')
                                     ->where('is_active', true)
-                                    ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('id')])
+                                    ->when($sc?->category_ids, fn ($q) => $q->whereIn('id', $sc->category_ids))
+                                    ->with(['children' => fn ($q) => $q
+                                        ->where('is_active', true)
+                                        ->when($sc?->child_category_ids, fn ($q2) => $q2->whereIn('id', $sc->child_category_ids))
+                                        ->orderBy('id')
+                                    ])
                                     ->get(),
 
             // 2. Seksi Featured Products

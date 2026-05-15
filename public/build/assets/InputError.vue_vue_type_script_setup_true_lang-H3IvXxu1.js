@@ -1,1 +1,0 @@
-import{d as s,G as t,M as a,p as r,v as o,z as n,o as c}from"./app-CWCbFrky.js";const i={class:"text-sm text-red-600 dark:text-red-500"},l=s({__name:"InputError",props:{message:{}},setup(e){return(m,p)=>t((c(),r("div",null,[o("p",i,n(e.message),1)],512)),[[a,e.message]])}});export{l as _};

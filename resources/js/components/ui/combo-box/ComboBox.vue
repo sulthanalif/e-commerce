@@ -69,7 +69,7 @@ function handleSelect(currentValue: AcceptableValue): void {
         <ChevronsUpDownIcon class="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent class="w-full p-0">
+    <PopoverContent align="start" class="p-0" style="width: var(--reka-popper-anchor-width)">
       <Command 
         :filter-function="(list: Option[], search: string) => 
           list.filter((i: Option) => i.label.toLowerCase().includes(search.toLowerCase()))"

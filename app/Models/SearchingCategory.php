@@ -16,13 +16,14 @@ class SearchingCategory extends Model
         'button_link',
         'is_active',
         'max_display',
+        'category_ids',
+        'child_category_ids',
     ];
 
-    /**
-     * Konversi tipe data otomatis.
-     */
     protected $casts = [
-        'is_active' => 'boolean',
-        'max_display' => 'integer',
+        'is_active'          => 'boolean',
+        'max_display'        => 'integer',
+        'category_ids'       => 'array',
+        'child_category_ids' => 'array',
     ];
 }

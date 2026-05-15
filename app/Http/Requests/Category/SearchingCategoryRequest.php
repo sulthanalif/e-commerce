@@ -15,12 +15,16 @@ class SearchingCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'subtitle'    => 'required|string|max:100',
-            'title'       => 'required|string|max:100',
-            'button_text' => 'required|string|max:50',
-            'button_link' => 'required|string',
-            'is_active'   => 'required|boolean',
-            'max_display' => 'required|integer|min:1|max:50',
+            'subtitle'       => 'required|string|max:100',
+            'title'          => 'required|string|max:100',
+            'button_text'    => 'required|string|max:50',
+            'button_link'    => 'required|string',
+            'is_active'      => 'required|boolean',
+            'max_display'    => 'required|integer|min:1|max:50',
+            'category_ids'        => 'nullable|array',
+            'category_ids.*'      => 'integer|exists:categories,id',
+            'child_category_ids'  => 'nullable|array',
+            'child_category_ids.*'=> 'integer|exists:categories,id',
         ];
     }
 

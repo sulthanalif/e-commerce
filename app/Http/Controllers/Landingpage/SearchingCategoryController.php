@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Category\SearchingCategoryRequest;
+use App\Models\Category;
 use App\Services\SearchingCategoryService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,8 +17,24 @@ class SearchingCategoryController extends Controller
 
     public function index()
     {
+        $parentCategories = Category::whereNull('parent_id')
+            ->where('is_active', true)
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('id')])
+            ->get()
+            ->map(fn ($cat) => [
+                'id'       => $cat->id,
+                'name'     => $cat->name,
+                'icon'     => $cat->icon,
+                'children' => $cat->children->map(fn ($ch) => [
+                    'id'   => $ch->id,
+                    'name' => $ch->name,
+                    'icon' => $ch->icon,
+                ])->toArray(),
+            ]);
+
         return Inertia::render('landingpage/SearchingCategory', [
-            'searchingCategory' => $this->service->index()
+            'searchingCategory' => $this->service->index(),
+            'parentCategories'  => $parentCategories,
         ]);
     }
 

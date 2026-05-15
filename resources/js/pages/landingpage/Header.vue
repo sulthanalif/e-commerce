@@ -8,8 +8,40 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash, Save, Phone, Mail, Clock, Megaphone, Globe, Layout, Info, Upload, X } from 'lucide-vue-next';
+import { Plus, Trash, Trash2, Flame, Save, Phone, Mail, Clock, Megaphone, Globe, Layout, Info, Upload, X, ChevronDown, ChevronRight } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
+
+interface NavSectionItem {
+    icon: string;
+    title: string;
+    desc: string;
+    link: string;
+}
+
+interface NavSection {
+    label: string;
+    cols: number;
+    items: NavSectionItem[];
+}
+
+interface NavItem {
+    title: string;
+    link: string;
+    is_sale: boolean;
+    sections: NavSection[];
+}
+
+interface JumbotronItem {
+    title: string;
+    title_accent: string;
+    sub_title: string;
+    label_icon: string;
+    description: string;
+    image: any;
+    preview_url?: string | null;
+    button: { text: string; link: string; icon: string };
+    button2: { text: string; link: string; icon: string; is_wa: boolean };
+}
 
 interface HeaderData {
     id?: number;
@@ -17,8 +49,8 @@ interface HeaderData {
     email: string;
     day_open: string;
     hot_sale: string;
-    navbar: Array<{ title: string; link: string; route: string }>;
-    jumbotron: Array<{ title: string; sub_title: string; description: string; image: any; preview_url?: string | null; button: { text: string; link: string } }>;
+    navbar: NavItem[];
+    jumbotron: JumbotronItem[];
     footer: Array<{ icon: string; title: string; sub_title: string }>;
 }
 
@@ -32,18 +64,54 @@ const form = useForm({
     email: props.header?.email ?? '',
     day_open: props.header?.day_open ?? '',
     hot_sale: props.header?.hot_sale ?? '',
-    navbar: props.header?.navbar ?? [{ title: '', link: '', route: '' }],
+    navbar: (props.header?.navbar ?? []).length > 0
+        ? (props.header.navbar as any[]).map((nav: any) => ({
+            title: nav.title ?? '',
+            link: nav.link ?? '',
+            is_sale: nav.is_sale ?? false,
+            sections: (nav.sections ?? []).map((s: any) => ({
+                label: s.label ?? '',
+                cols: s.cols ?? 2,
+                items: (s.items ?? []).map((it: any) => ({
+                    icon: it.icon ?? '',
+                    title: it.title ?? '',
+                    desc: it.desc ?? '',
+                    link: it.link ?? '',
+                })),
+            })),
+        }))
+        : [{ title: '', link: '', is_sale: false, sections: [] }],
     jumbotron: props.header?.jumbotron?.map(j => ({
-        ...j,
-        preview_url: j.image ? `/storage/${j.image}` : null
-    })) ?? [{ title: '', sub_title: '', description: '', image: null, preview_url: null, button: { text: '', link: '' } }],
+        title:        j.title ?? '',
+        title_accent: j.title_accent ?? '',
+        sub_title:    j.sub_title ?? '',
+        label_icon:   j.label_icon ?? 'fa-solid fa-bolt',
+        description:  j.description ?? '',
+        image:        j.image ?? null,
+        preview_url:  j.image ? `/storage/${j.image}` : null,
+        button:  { text: j.button?.text ?? '', link: j.button?.link ?? '', icon: j.button?.icon ?? '' },
+        button2: { text: j.button2?.text ?? '', link: j.button2?.link ?? '', icon: j.button2?.icon ?? '', is_wa: j.button2?.is_wa ?? false },
+    })) ?? [{ title: '', title_accent: '', sub_title: '', label_icon: 'fa-solid fa-bolt', description: '', image: null, preview_url: null, button: { text: '', link: '', icon: '' }, button2: { text: '', link: '', icon: '', is_wa: false } }],
     footer: props.header?.footer ?? [{ icon: '', title: '', sub_title: '' }],
 });
 
-const addNavbar = () => form.navbar.push({ title: '', link: '', route: '' });
-const removeNavbar = (index: number) => form.navbar.splice(index, 1);
+const addNavItem = () => form.navbar.push({ title: '', link: '', is_sale: false, sections: [] });
+const removeNavItem = (i: number) => form.navbar.splice(i, 1);
 
-const addJumbotron = () => form.jumbotron.push({ title: '', sub_title: '', description: '', image: null, preview_url: null, button: { text: '', link: '' } });
+const addSection = (navIdx: number) => {
+    (form.navbar[navIdx].sections as NavSection[]).push({ label: '', cols: 2, items: [] });
+};
+const removeSection = (navIdx: number, sIdx: number) => {
+    (form.navbar[navIdx].sections as NavSection[]).splice(sIdx, 1);
+};
+const addSectionItem = (navIdx: number, sIdx: number) => {
+    ((form.navbar[navIdx].sections as NavSection[])[sIdx].items as NavSectionItem[]).push({ icon: '', title: '', desc: '', link: '' });
+};
+const removeSectionItem = (navIdx: number, sIdx: number, iIdx: number) => {
+    ((form.navbar[navIdx].sections as NavSection[])[sIdx].items as NavSectionItem[]).splice(iIdx, 1);
+};
+
+const addJumbotron = () => form.jumbotron.push({ title: '', title_accent: '', sub_title: '', label_icon: 'fa-solid fa-bolt', description: '', image: null, preview_url: null, button: { text: '', link: '', icon: '' }, button2: { text: '', link: '', icon: '', is_wa: false } });
 const removeJumbotron = (index: number) => form.jumbotron.splice(index, 1);
 
 const handleImageUpload = (event: Event, index: number) => {
@@ -127,34 +195,112 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                 <div class="xl:col-span-2 space-y-6">
 
                     <Card>
-                        <CardHeader class="flex flex-row items-center justify-between border-b mb-4">
+                        <CardHeader class="flex flex-row items-center justify-between border-b mb-2">
                             <div>
                                 <CardTitle class="flex items-center gap-2 text-lg"><Globe class="w-4 h-4 text-primary" /> Menu Navigasi</CardTitle>
-                                <CardDescription>Atur link yang muncul di bagian atas website.</CardDescription>
+                                <CardDescription>Atur menu, sub-menu, dan mega dropdown navigasi website.</CardDescription>
                             </div>
-                            <Button type="button" variant="outline" size="sm" @click="addNavbar">
+                            <Button type="button" variant="outline" size="sm" @click="addNavItem">
                                 <Plus class="w-4 h-4 mr-1" /> Tambah Menu
                             </Button>
                         </CardHeader>
-                        <CardContent class="space-y-4">
-                            <div v-for="(nav, index) in form.navbar" :key="index" class="flex items-end gap-4 p-4 rounded-lg border bg-muted/20 relative group">
-                                <div class="grid grid-cols-3 gap-4 flex-1">
-                                    <div class="space-y-2">
-                                        <Label class="text-xs">Judul Menu</Label>
-                                        <Input v-model="nav.title" placeholder="Contoh: Gaming PC" />
+                        <CardContent class="space-y-3 pt-3">
+                            <div v-for="(nav, navIdx) in form.navbar" :key="navIdx" class="rounded-xl border overflow-hidden">
+
+                                <!-- Nav item header -->
+                                <div class="flex items-center gap-3 p-3 bg-slate-50/80 border-b">
+                                    <div class="grid grid-cols-2 gap-3 flex-1">
+                                        <div class="space-y-1">
+                                            <Label class="text-[10px] uppercase font-bold text-muted-foreground">Judul Menu</Label>
+                                            <Input v-model="nav.title" placeholder="Gaming PC" class="h-8" />
+                                        </div>
+                                        <div class="space-y-1">
+                                            <Label class="text-[10px] uppercase font-bold text-muted-foreground">Link (URL)</Label>
+                                            <Input v-model="nav.link" placeholder="/shop?cat=gaming" class="h-8" />
+                                        </div>
                                     </div>
-                                    <div class="space-y-2">
-                                        <Label class="text-xs">Link (URL)</Label>
-                                        <Input v-model="nav.link" placeholder="/shop?cat=gaming" />
-                                    </div>
-                                    <div class="space-y-2">
-                                        <Label class="text-xs">Route Name</Label>
-                                        <Input v-model="nav.route" placeholder="optional" />
+                                    <div class="flex items-center gap-2 flex-shrink-0 pt-4">
+                                        <Button
+                                            type="button"
+                                            :variant="(nav as any).is_sale ? 'default' : 'outline'"
+                                            size="sm"
+                                            class="gap-1 h-8 text-xs"
+                                            @click="(nav as any).is_sale = !(nav as any).is_sale"
+                                        >
+                                            <Flame class="w-3 h-3" :class="(nav as any).is_sale ? 'text-orange-300' : 'text-orange-500'" />
+                                            On Sale
+                                        </Button>
+                                        <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-red-500 hover:bg-red-50" @click="removeNavItem(navIdx)">
+                                            <Trash class="w-3 h-3" />
+                                        </Button>
                                     </div>
                                 </div>
-                                <Button type="button" variant="ghost" size="icon" class="text-red-500 hover:bg-red-50" @click="removeNavbar(index)">
-                                    <Trash class="w-4 h-4" />
-                                </Button>
+
+                                <!-- Sections panel -->
+                                <div class="p-3 space-y-2 bg-white">
+                                    <div class="flex items-center justify-between">
+                                        <p class="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide flex items-center gap-1">
+                                            <ChevronRight class="w-3 h-3" /> Mega Dropdown ({{ (nav as any).sections?.length || 0 }} seksi)
+                                        </p>
+                                        <Button type="button" variant="ghost" size="sm" class="h-7 text-xs" @click="addSection(navIdx)">
+                                            <Plus class="w-3 h-3 mr-1" /> Tambah Seksi
+                                        </Button>
+                                    </div>
+
+                                    <p v-if="!(nav as any).sections?.length" class="text-center text-[10px] text-muted-foreground py-2 border border-dashed rounded-lg">
+                                        Tidak ada dropdown — link langsung tanpa sub-menu
+                                    </p>
+
+                                    <!-- Each section -->
+                                    <div v-for="(section, sIdx) in (nav as any).sections" :key="sIdx" class="rounded-lg border bg-slate-50/50 overflow-hidden">
+
+                                        <!-- Section header -->
+                                        <div class="flex items-center gap-2 p-2 border-b bg-slate-100/80">
+                                            <Input v-model="section.label" placeholder="Label Seksi (kosongkan jika tidak perlu)" class="h-7 text-xs flex-1 bg-white" />
+                                            <select v-model="section.cols" class="h-7 px-2 text-xs rounded-md border bg-white w-28 flex-shrink-0">
+                                                <option :value="2">2 Kolom</option>
+                                                <option :value="3">3 Kolom</option>
+                                                <option :value="4">4 Kolom</option>
+                                            </select>
+                                            <Button type="button" variant="ghost" size="icon" class="h-7 w-7 flex-shrink-0" @click="removeSection(navIdx, sIdx)">
+                                                <Trash2 class="w-3 h-3 text-destructive" />
+                                            </Button>
+                                        </div>
+
+                                        <!-- Section items -->
+                                        <div class="p-2 space-y-1.5">
+                                            <div v-if="!section.items?.length" class="text-[10px] text-muted-foreground text-center py-1">
+                                                Belum ada item
+                                            </div>
+                                            <div v-for="(item, iIdx) in section.items" :key="iIdx" class="grid gap-1.5 p-2 rounded border bg-white" style="grid-template-columns:1fr 1fr 1fr 1fr auto;">
+                                                <div class="space-y-0.5">
+                                                    <Label class="text-[9px] text-muted-foreground">Ikon (FA)</Label>
+                                                    <Input v-model="item.icon" placeholder="fa-solid fa-..." class="h-7 text-xs" />
+                                                </div>
+                                                <div class="space-y-0.5">
+                                                    <Label class="text-[9px] text-muted-foreground">Judul</Label>
+                                                    <Input v-model="item.title" placeholder="Graphics Card" class="h-7 text-xs" />
+                                                </div>
+                                                <div class="space-y-0.5">
+                                                    <Label class="text-[9px] text-muted-foreground">Deskripsi</Label>
+                                                    <Input v-model="item.desc" placeholder="NVIDIA GeForce..." class="h-7 text-xs" />
+                                                </div>
+                                                <div class="space-y-0.5">
+                                                    <Label class="text-[9px] text-muted-foreground">Link URL</Label>
+                                                    <Input v-model="item.link" placeholder="/shop?cat=gpu" class="h-7 text-xs" />
+                                                </div>
+                                                <Button type="button" variant="ghost" size="icon" class="h-7 w-7 mt-4" @click="removeSectionItem(navIdx, sIdx, iIdx)">
+                                                    <Trash2 class="w-3 h-3 text-destructive" />
+                                                </Button>
+                                            </div>
+
+                                            <Button type="button" variant="ghost" class="w-full h-7 text-[10px] border border-dashed" @click="addSectionItem(navIdx, sIdx)">
+                                                <Plus class="w-3 h-3 mr-1" /> Tambah Item
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+
                             </div>
                         </CardContent>
                     </Card>
@@ -193,26 +339,81 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                             </template>
                                         </div>
                                     </div>
-                                    <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div class="space-y-2">
-                                            <Label>Judul Utama</Label>
-                                            <Input v-model="jum.title" placeholder="Gajian Sale 50%" />
+                                    <div class="md:col-span-2 space-y-4">
+                                        <!-- Judul & Label -->
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div class="space-y-1">
+                                                <Label class="text-xs">Judul Utama</Label>
+                                                <Input v-model="jum.title" placeholder="Gajian" />
+                                            </div>
+                                            <div class="space-y-1">
+                                                <Label class="text-xs">Judul Aksen <span class="text-blue-500 font-bold">(warna biru)</span></Label>
+                                                <Input v-model="jum.title_accent" placeholder="Sale 50%" />
+                                            </div>
                                         </div>
-                                        <div class="space-y-2">
-                                            <Label>Sub Judul (Label Kecil)</Label>
-                                            <Input v-model="jum.sub_title" placeholder="Promo Eksklusif Jaya PC" />
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div class="space-y-1">
+                                                <Label class="text-xs">Label Badge</Label>
+                                                <Input v-model="jum.sub_title" placeholder="Promo Eksklusif Jaya PC" />
+                                            </div>
+                                            <div class="space-y-1">
+                                                <Label class="text-xs">Ikon Badge (FA Class)</Label>
+                                                <Input v-model="jum.label_icon" placeholder="fa-solid fa-bolt" />
+                                            </div>
                                         </div>
-                                        <div class="md:col-span-2 space-y-2">
-                                            <Label>Deskripsi Singkat</Label>
+                                        <div class="space-y-1">
+                                            <Label class="text-xs">Deskripsi</Label>
                                             <Input v-model="jum.description" placeholder="Komponen pilihan dengan diskon besar..." />
                                         </div>
-                                        <div class="space-y-2">
-                                            <Label>Text Tombol CTA</Label>
-                                            <Input v-model="jum.button.text" placeholder="Belanja Sekarang" />
+
+                                        <!-- Tombol Utama (CTA1) -->
+                                        <div class="rounded-lg border p-3 space-y-2 bg-blue-50/30">
+                                            <Label class="text-[10px] font-bold uppercase text-blue-700">Tombol Utama (CTA 1)</Label>
+                                            <div class="grid grid-cols-3 gap-2">
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Ikon (FA)</Label>
+                                                    <Input v-model="jum.button.icon" placeholder="fa-solid fa-bag-shopping" class="h-8 text-xs" />
+                                                </div>
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Teks</Label>
+                                                    <Input v-model="jum.button.text" placeholder="Belanja Sekarang" class="h-8 text-xs" />
+                                                </div>
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Link URL</Label>
+                                                    <Input v-model="jum.button.link" placeholder="/shop?filter=sale" class="h-8 text-xs" />
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div class="space-y-2">
-                                            <Label>Link Tombol</Label>
-                                            <Input v-model="jum.button.link" placeholder="/shop?filter=sale" />
+
+                                        <!-- Tombol Kedua (CTA2) -->
+                                        <div class="rounded-lg border p-3 space-y-2 bg-slate-50/50">
+                                            <div class="flex items-center justify-between">
+                                                <Label class="text-[10px] font-bold uppercase text-muted-foreground">Tombol Kedua (CTA 2) — opsional</Label>
+                                                <Button
+                                                    type="button"
+                                                    :variant="jum.button2.is_wa ? 'default' : 'outline'"
+                                                    size="sm"
+                                                    class="h-7 text-[10px] gap-1"
+                                                    @click="jum.button2.is_wa = !jum.button2.is_wa"
+                                                >
+                                                    <i class="fa-brands fa-whatsapp text-xs"></i>
+                                                    {{ jum.button2.is_wa ? 'Mode WA' : 'Mode Outline' }}
+                                                </Button>
+                                            </div>
+                                            <div class="grid grid-cols-3 gap-2">
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Ikon (FA)</Label>
+                                                    <Input v-model="jum.button2.icon" placeholder="fa-brands fa-whatsapp" class="h-8 text-xs" />
+                                                </div>
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Teks</Label>
+                                                    <Input v-model="jum.button2.text" placeholder="Tanya via WA (kosongkan jika tidak ada)" class="h-8 text-xs" />
+                                                </div>
+                                                <div class="space-y-1">
+                                                    <Label class="text-[10px] text-muted-foreground">Link URL</Label>
+                                                    <Input v-model="jum.button2.link" placeholder="https://wa.me/..." class="h-8 text-xs" />
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

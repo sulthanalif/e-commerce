@@ -14,6 +14,21 @@ const siteHeader = computed(() => (page.props as any).siteHeader as {
     email?: string
     day_open?: string
     hot_sale?: string
+    navbar?: Array<{
+        title: string
+        link: string
+        is_sale?: boolean
+        sections?: Array<{
+            label: string
+            cols?: number
+            items: Array<{
+                icon: string
+                title: string
+                desc: string
+                link: string
+            }>
+        }>
+    }>
 } | null)
 
 const siteFooter = computed(() => (page.props as any).siteFooter as {
@@ -147,149 +162,57 @@ onUnmounted(() => {
                 </Link>
 
                 <ul class="jp-nav-menu" role="menubar" aria-label="Menu utama">
-
-                    <!-- Gaming PC -->
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/shop?cat=gaming" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
-                            Gaming PC <i class="fa-solid fa-chevron-down"></i>
-                        </Link>
-                        <div class="jp-mega-dropdown" role="menu">
-                            <div class="jp-mega-label">Komponen Gaming</div>
-                            <div class="jp-mega-dropdown-grid cols-3">
-                                <Link href="/shop?cat=gpu" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-microchip"></i></div>
-                                    <div><div class="jp-mega-item-title">Graphics Card</div><div class="jp-mega-item-desc">NVIDIA GeForce &amp; AMD Radeon</div></div>
+                    <template v-if="siteHeader?.navbar?.length">
+                        <li v-for="nav in siteHeader.navbar" :key="nav.title" class="jp-nav-item" role="none">
+                            <template v-if="nav.sections?.length">
+                                <Link :href="nav.link" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
+                                    {{ nav.title }} <i class="fa-solid fa-chevron-down"></i>
                                 </Link>
-                                <Link href="/shop?cat=cpu" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-cpu"></i></div>
-                                    <div><div class="jp-mega-item-title">Processor</div><div class="jp-mega-item-desc">AMD Ryzen &amp; Intel Core</div></div>
-                                </Link>
-                                <Link href="/shop?cat=ram" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-memory"></i></div>
-                                    <div><div class="jp-mega-item-title">RAM DDR4 &amp; DDR5</div><div class="jp-mega-item-desc">G.Skill, Corsair, Kingston</div></div>
-                                </Link>
-                                <Link href="/shop?cat=storage" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-hard-drive"></i></div>
-                                    <div><div class="jp-mega-item-title">Storage</div><div class="jp-mega-item-desc">SSD NVMe &amp; HDD Internal</div></div>
-                                </Link>
-                                <Link href="/shop?cat=motherboard" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-server"></i></div>
-                                    <div><div class="jp-mega-item-title">Motherboard</div><div class="jp-mega-item-desc">AM5, LGA1700 — LGA1851</div></div>
-                                </Link>
-                                <Link href="/shop?cat=cooling" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-wind"></i></div>
-                                    <div><div class="jp-mega-item-title">CPU Cooler</div><div class="jp-mega-item-desc">Air &amp; AIO Liquid Cooling</div></div>
-                                </Link>
-                            </div>
-                            <div class="jp-mega-divider"></div>
-                            <div class="jp-mega-label">Aksesoris Gaming</div>
-                            <div class="jp-mega-dropdown-grid cols-3">
-                                <Link href="/shop?cat=psu" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-plug"></i></div>
-                                    <div><div class="jp-mega-item-title">Power Supply</div><div class="jp-mega-item-desc">80+ Bronze hingga Platinum</div></div>
-                                </Link>
-                                <Link href="/shop?cat=case" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-box"></i></div>
-                                    <div><div class="jp-mega-item-title">PC Case</div><div class="jp-mega-item-desc">ATX, mATX, ITX</div></div>
-                                </Link>
-                                <Link href="/shop?cat=monitor" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-display"></i></div>
-                                    <div><div class="jp-mega-item-title">Monitor</div><div class="jp-mega-item-desc">144Hz, 240Hz, 4K Gaming</div></div>
-                                </Link>
-                            </div>
-                        </div>
-                    </li>
-
-                    <!-- Pre-Built PC -->
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/shop?cat=prebuilt" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
-                            Pre-Built PC <i class="fa-solid fa-chevron-down"></i>
-                        </Link>
-                        <div class="jp-mega-dropdown" role="menu">
-                            <div class="jp-mega-dropdown-grid">
-                                <Link href="/shop?cat=gaming-pc" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-gamepad"></i></div>
-                                    <div><div class="jp-mega-item-title">Gaming Point (Rakitan)</div><div class="jp-mega-item-desc">PC rakitan siap pakai</div></div>
-                                </Link>
-                                <Link href="/shop?cat=fullset" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-computer"></i></div>
-                                    <div><div class="jp-mega-item-title">PC Fullset + Monitor</div><div class="jp-mega-item-desc">Paket lengkap siap kerja</div></div>
-                                </Link>
-                                <Link href="/shop?cat=aio" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-tv"></i></div>
-                                    <div><div class="jp-mega-item-title">All-in-One PC</div><div class="jp-mega-item-desc">Hemat tempat, performa tinggi</div></div>
-                                </Link>
-                                <Link href="/shop?cat=mini-aio" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-cube"></i></div>
-                                    <div><div class="jp-mega-item-title">Mini AIO PC</div><div class="jp-mega-item-desc">Compact &amp; powerful</div></div>
-                                </Link>
-                            </div>
-                        </div>
-                    </li>
-
-                    <!-- Office & Kerja -->
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/shop?cat=office" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
-                            Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i>
-                        </Link>
-                        <div class="jp-mega-dropdown" role="menu">
-                            <div class="jp-mega-dropdown-grid">
-                                <Link href="/shop?cat=networking" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-network-wired"></i></div>
-                                    <div><div class="jp-mega-item-title">Networking</div><div class="jp-mega-item-desc">Router, Switch, Access Point</div></div>
-                                </Link>
-                                <Link href="/shop?cat=cctv" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-camera"></i></div>
-                                    <div><div class="jp-mega-item-title">CCTV Camera</div><div class="jp-mega-item-desc">IP Cam, DVR, NVR System</div></div>
-                                </Link>
-                                <Link href="/shop?cat=software" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-key"></i></div>
-                                    <div><div class="jp-mega-item-title">Software &amp; Lisensi</div><div class="jp-mega-item-desc">Windows, Office, Antivirus</div></div>
-                                </Link>
-                                <Link href="/shop?cat=workstation" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-briefcase"></i></div>
-                                    <div><div class="jp-mega-item-title">PC Workstation</div><div class="jp-mega-item-desc">Rendering, CAD, 3D Design</div></div>
-                                </Link>
-                            </div>
-                        </div>
-                    </li>
-
-                    <!-- Aksesoris -->
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/shop?cat=aksesoris" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
-                            Aksesoris <i class="fa-solid fa-chevron-down"></i>
-                        </Link>
-                        <div class="jp-mega-dropdown" role="menu">
-                            <div class="jp-mega-dropdown-grid">
-                                <Link href="/shop?cat=keyboard" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-keyboard"></i></div>
-                                    <div><div class="jp-mega-item-title">Keyboard</div><div class="jp-mega-item-desc">Mechanical &amp; Membrane</div></div>
-                                </Link>
-                                <Link href="/shop?cat=mouse" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-computer-mouse"></i></div>
-                                    <div><div class="jp-mega-item-title">Mouse Gaming</div><div class="jp-mega-item-desc">Wired &amp; Wireless</div></div>
-                                </Link>
-                                <Link href="/shop?cat=headset" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-headphones"></i></div>
-                                    <div><div class="jp-mega-item-title">Headset &amp; Speaker</div><div class="jp-mega-item-desc">Gaming &amp; Studio Audio</div></div>
-                                </Link>
-                                <Link href="/shop?cat=mousepad" class="jp-mega-item" role="menuitem">
-                                    <div class="jp-mega-item-icon"><i class="fa-solid fa-expand"></i></div>
-                                    <div><div class="jp-mega-item-title">Mousepad &amp; Desk Mat</div><div class="jp-mega-item-desc">Small, Medium, XL, XXL</div></div>
-                                </Link>
-                            </div>
-                        </div>
-                    </li>
-
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/shop?filter=sale" class="jp-nav-link sale" role="menuitem">
-                            <i class="fa-solid fa-fire"></i> On Sale
-                        </Link>
-                    </li>
-
-                    <li class="jp-nav-item" role="none">
-                        <Link href="/blog" class="jp-nav-link" role="menuitem">Blog</Link>
-                    </li>
+                                <div class="jp-mega-dropdown" role="menu">
+                                    <template v-for="(section, sIdx) in nav.sections" :key="sIdx">
+                                        <div v-if="sIdx > 0" class="jp-mega-divider"></div>
+                                        <div v-if="section.label" class="jp-mega-label">{{ section.label }}</div>
+                                        <div class="jp-mega-dropdown-grid" :class="{ 'cols-3': section.cols === 3 }">
+                                            <Link v-for="item in section.items" :key="item.title"
+                                                  :href="item.link" class="jp-mega-item" role="menuitem">
+                                                <div class="jp-mega-item-icon"><i :class="item.icon"></i></div>
+                                                <div>
+                                                    <div class="jp-mega-item-title">{{ item.title }}</div>
+                                                    <div class="jp-mega-item-desc">{{ item.desc }}</div>
+                                                </div>
+                                            </Link>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <Link v-else :href="nav.link"
+                                  :class="['jp-nav-link', { sale: nav.is_sale }]"
+                                  role="menuitem">
+                                <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>
+                                {{ nav.title }}
+                            </Link>
+                        </li>
+                    </template>
+                    <template v-else>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/shop?cat=gaming" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Gaming PC <i class="fa-solid fa-chevron-down"></i></Link>
+                        </li>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/shop?cat=prebuilt" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Pre-Built PC <i class="fa-solid fa-chevron-down"></i></Link>
+                        </li>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/shop?cat=office" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i></Link>
+                        </li>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/shop?cat=aksesoris" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Aksesoris <i class="fa-solid fa-chevron-down"></i></Link>
+                        </li>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/shop?filter=sale" class="jp-nav-link sale" role="menuitem"><i class="fa-solid fa-fire"></i> On Sale</Link>
+                        </li>
+                        <li class="jp-nav-item" role="none">
+                            <Link href="/blog" class="jp-nav-link" role="menuitem">Blog</Link>
+                        </li>
+                    </template>
                 </ul>
 
                 <!-- Search -->
@@ -340,16 +263,24 @@ onUnmounted(() => {
                 </div>
             </div>
             <ul class="jp-mobile-nav list-unstyled mb-0">
-                <li class="jp-mobile-nav-item"><Link href="/shop?cat=gaming" class="jp-mobile-nav-link">Gaming PC</Link></li>
-                <li class="jp-mobile-nav-item"><Link href="/shop?cat=prebuilt" class="jp-mobile-nav-link">Pre-Built PC</Link></li>
-                <li class="jp-mobile-nav-item"><Link href="/shop?cat=office" class="jp-mobile-nav-link">Office &amp; Kerja</Link></li>
-                <li class="jp-mobile-nav-item"><Link href="/shop?cat=aksesoris" class="jp-mobile-nav-link">Aksesoris</Link></li>
-                <li class="jp-mobile-nav-item">
-                    <Link href="/shop?filter=sale" class="jp-mobile-nav-link sale">
-                        <i class="fa-solid fa-fire"></i> On Sale
-                    </Link>
-                </li>
-                <li class="jp-mobile-nav-item"><Link href="/blog" class="jp-mobile-nav-link">Blog</Link></li>
+                <template v-if="siteHeader?.navbar?.length">
+                    <li v-for="nav in siteHeader.navbar" :key="nav.title" class="jp-mobile-nav-item">
+                        <Link :href="nav.link" :class="['jp-mobile-nav-link', { sale: nav.is_sale }]">
+                            <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>
+                            {{ nav.title }}
+                        </Link>
+                    </li>
+                </template>
+                <template v-else>
+                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=gaming" class="jp-mobile-nav-link">Gaming PC</Link></li>
+                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=prebuilt" class="jp-mobile-nav-link">Pre-Built PC</Link></li>
+                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=office" class="jp-mobile-nav-link">Office &amp; Kerja</Link></li>
+                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=aksesoris" class="jp-mobile-nav-link">Aksesoris</Link></li>
+                    <li class="jp-mobile-nav-item">
+                        <Link href="/shop?filter=sale" class="jp-mobile-nav-link sale"><i class="fa-solid fa-fire"></i> On Sale</Link>
+                    </li>
+                    <li class="jp-mobile-nav-item"><Link href="/blog" class="jp-mobile-nav-link">Blog</Link></li>
+                </template>
                 <li class="jp-mobile-nav-item"><Link href="/contact" class="jp-mobile-nav-link">Kontak</Link></li>
             </ul>
             <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem;">

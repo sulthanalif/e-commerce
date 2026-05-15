@@ -8,7 +8,13 @@ import { useWishlist } from '@/composables/useWishlist'
 // ─── Props from LandingPageController ────────────────────────
 const props = defineProps<{
     header?: {
-        jumbotron?: { title: string; sub_title: string; description: string; image: string | null; button: { text: string; link: string } }[]
+        jumbotron?: {
+            title: string; title_accent?: string
+            sub_title: string; label_icon?: string
+            description: string; image: string | null
+            button: { text: string; link: string; icon?: string }
+            button2?: { text: string; link: string; icon?: string; is_wa?: boolean }
+        }[]
     }
     whyChoose?: {
         subtitle?: string; title?: string; description?: string
@@ -36,24 +42,40 @@ const defaultSlides = [
 const slides = computed(() => {
     if (props.header?.jumbotron?.length) {
         return props.header.jumbotron.map(j => ({
-            image: j.image ? `/storage/${j.image}` : 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80',
-            alt: j.title,
-            label: j.sub_title,
-            labelIcon: 'fa-solid fa-bolt',
-            title: j.title,
-            titleAccent: '',
-            desc: j.description,
-            cta1: { href: j.button?.link || '/shop', icon: 'fa-solid fa-bag-shopping', text: j.button?.text || 'Lihat Produk' },
+            image:       j.image ? `/storage/${j.image}` : 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80',
+            alt:         j.title,
+            label:       j.sub_title,
+            labelIcon:   j.label_icon || 'fa-solid fa-bolt',
+            title:       j.title,
+            titleAccent: j.title_accent || '',
+            desc:        j.description,
+            cta1: {
+                href: j.button?.link || '/shop',
+                icon: j.button?.icon || 'fa-solid fa-bag-shopping',
+                text: j.button?.text || 'Lihat Produk',
+            },
+            cta2: j.button2?.text ? {
+                href:    j.button2.link || '/shop',
+                icon:    j.button2.icon || '',
+                text:    j.button2.text,
+                wa:      j.button2.is_wa || false,
+                outline: !j.button2.is_wa,
+            } : null,
         }))
     }
     return defaultSlides
 })
 
 const currentSlide = ref(0)
+const activeSlide = ref(0)
 let autoplayTimer: ReturnType<typeof setInterval> | null = null
-const goToSlide = (i: number) => { currentSlide.value = i }
-const prevSlide = () => { currentSlide.value = (currentSlide.value - 1 + slides.value.length) % slides.value.length }
-const nextSlide = () => { currentSlide.value = (currentSlide.value + 1) % slides.value.length }
+
+const activateSlide = (idx: number) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => { activeSlide.value = idx }))
+}
+const goToSlide = (i: number) => { currentSlide.value = i; activateSlide(i) }
+const prevSlide = () => { currentSlide.value = (currentSlide.value - 1 + slides.value.length) % slides.value.length; activateSlide(currentSlide.value) }
+const nextSlide = () => { currentSlide.value = (currentSlide.value + 1) % slides.value.length; activateSlide(currentSlide.value) }
 const startAutoplay = () => { autoplayTimer = setInterval(nextSlide, 5000) }
 const stopAutoplay = () => { if (autoplayTimer) clearInterval(autoplayTimer) }
 
@@ -176,7 +198,7 @@ const submitNewsletter = () => {
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
 const stars = (r: number) => ({ full: Math.floor(r), half: r % 1 >= 0.5, empty: 5 - Math.floor(r) - (r % 1 >= 0.5 ? 1 : 0) })
 
-onMounted(() => startAutoplay())
+onMounted(() => { activateSlide(0); startAutoplay() })
 onUnmounted(() => stopAutoplay())
 </script>
 
@@ -192,7 +214,7 @@ onUnmounted(() => stopAutoplay())
             <div class="jp-hero-carousel" @mouseenter="stopAutoplay" @mouseleave="startAutoplay">
 
                 <div v-for="(slide, idx) in slides" :key="idx"
-                     class="jp-hero-slide"
+                     :class="['jp-hero-slide', { active: activeSlide === idx }]"
                      :style="{ display: currentSlide === idx ? 'block' : 'none' }">
                     <div class="jp-hero-slide-bg">
                         <img :src="slide.image" :alt="slide.alt" width="1920" height="600" :loading="idx === 0 ? 'eager' : 'lazy'">

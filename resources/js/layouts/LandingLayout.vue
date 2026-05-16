@@ -31,6 +31,8 @@ const siteHeader = computed(() => (page.props as any).siteHeader as {
     }>
 } | null)
 
+const footerBrands = computed(() => (page.props as any).footerBrands as string[] ?? [])
+
 const siteFooter = computed(() => (page.props as any).siteFooter as {
     logo?: string
     description?: string
@@ -316,6 +318,21 @@ onUnmounted(() => {
 
     <!-- Main Content -->
     <slot />
+
+    <!-- ═══════════════════════════════════════
+         BRAND PARTNER MARQUEE
+    ═══════════════════════════════════════ -->
+    <div v-if="footerBrands.length" class="jp-brand-marquee" aria-label="Brand partner" role="complementary">
+        <div class="jp-brand-track" aria-hidden="true">
+            <div v-for="name in footerBrands" :key="name" class="jp-brand-item">
+                <span>{{ name }}</span>
+            </div>
+            <!-- Duplikat untuk infinite scroll -->
+            <div v-for="name in footerBrands" :key="'dup-' + name" class="jp-brand-item" aria-hidden="true">
+                <span>{{ name }}</span>
+            </div>
+        </div>
+    </div>
 
     <!-- ═══════════════════════════════════════
          FOOTER

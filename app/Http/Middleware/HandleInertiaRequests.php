@@ -44,8 +44,15 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'siteHeader' => fn () => \App\Models\Header::first(),
-            'siteFooter' => fn () => \App\Models\Footer::first(),
+            'siteHeader'    => fn () => \App\Models\Header::first(),
+            'siteFooter'    => fn () => \App\Models\Footer::first(),
+            'footerBrands'  => fn () => \App\Models\Footer::first()?->brand_ids
+                ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)
+                    ->where('is_active', true)
+                    ->orderBy('order')
+                    ->pluck('name')
+                    ->toArray()
+                : [],
             'name' => $appearance?->name_app ?? config('app.name'),
             'icon' => $appearance?->icon_app ? Storage::url($appearance->icon_app) : null,
             'logo' => $appearance?->logo_app ? Storage::url($appearance->logo_app) : null,

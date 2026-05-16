@@ -29,6 +29,21 @@ const props = defineProps<{
         list?: { stars: number; content: string; name: string; role: string; initials: string; color: string }[]
         stats?: { label: string; value: string }[]
     }
+    partnerBrand?: {
+        brand_name: string; brand_slug: string
+        products: {
+            id: number; name: string; image: string; min_price: number
+            discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
+        }[]
+        banner_badge?: string | null
+        banner_title?: string | null
+        banner_subtitle?: string | null
+        banner_cta_text?: string | null
+        banner_cta_link?: string | null
+        banner_image?: string | null
+        banner_bg_from?: string | null
+        banner_bg_to?: string | null
+    } | null
     featured?: { subtitle?: string; title?: string }
     featured_products?: {
         id: number; name: string; slug: string; category: string; image: string
@@ -339,63 +354,100 @@ onUnmounted(() => stopAutoplay())
         </section>
 
         <!-- ══════════════════════════════════════
-             ASUS ROG COLLECTION
+             PARTNER BRAND (dinamis dari DB)
         ══════════════════════════════════════ -->
-        <section class="jp-section jp-section-sm" aria-labelledby="jpBrandTitle">
+        <section v-if="partnerBrand" class="jp-section jp-section-sm" aria-labelledby="jpBrandTitle">
             <div class="jp-container">
                 <div class="jp-section-header">
                     <div class="jp-section-header-left">
                         <div class="jp-section-label"><i class="fa-solid fa-star"></i> Partner Brand</div>
-                        <h2 class="jp-section-title" id="jpBrandTitle">ASUS ROG <span class="accent">Collection</span></h2>
-                        <p class="jp-section-desc">Republic of Gamers — For Those Who Dare</p>
+                        <h2 class="jp-section-title" id="jpBrandTitle">
+                            {{ partnerBrand.brand_name }} <span class="accent">Collection</span>
+                        </h2>
+                        <p v-if="partnerBrand.banner_subtitle" class="jp-section-desc">{{ partnerBrand.banner_subtitle }}</p>
                     </div>
                     <div class="jp-section-header-right">
-                        <Link href="/shop?brand=asus-rog" class="jp-see-all">Lihat Semua Produk ASUS ROG <i class="fa-solid fa-arrow-right"></i></Link>
+                        <Link :href="`/shop?brand=${partnerBrand.brand_slug}`" class="jp-see-all">
+                            Lihat Semua Produk {{ partnerBrand.brand_name }} <i class="fa-solid fa-arrow-right"></i>
+                        </Link>
                     </div>
                 </div>
 
                 <!-- Banner brand -->
-                <div style="background:linear-gradient(135deg,#0a0a14,#1a1a2e 50%,#0d1b3e);border-radius:var(--jp-radius-2xl);padding:var(--jp-space-8) var(--jp-space-10);display:flex;align-items:center;justify-content:space-between;gap:var(--jp-space-8);overflow:hidden;position:relative;margin-bottom:var(--jp-space-8);">
+                <div v-if="partnerBrand.banner_title || partnerBrand.banner_badge || partnerBrand.banner_image"
+                     class="jp-brand-banner"
+                     :style="{
+                         background: `linear-gradient(135deg, ${partnerBrand.banner_bg_from ?? '#0a0a14'} 0%, ${partnerBrand.banner_bg_to ?? '#0d1b3e'} 100%)`,
+                         borderRadius: 'var(--jp-radius-2xl)',
+                         padding: 'var(--jp-space-8) var(--jp-space-10)',
+                         display: 'flex',
+                         alignItems: 'center',
+                         justifyContent: 'space-between',
+                         gap: 'var(--jp-space-8)',
+                         overflow: 'hidden',
+                         position: 'relative',
+                         marginBottom: 'var(--jp-space-8)',
+                     }">
                     <div style="position:relative;z-index:2;">
-                        <div class="jp-badge jp-badge-new mb-3">Koleksi Terbaru 2025</div>
-                        <h3 style="font-size:var(--jp-text-3xl);font-weight:var(--jp-fw-extrabold);color:#fff;text-transform:uppercase;line-height:1.2;margin-bottom:var(--jp-space-5);">ASUS ROG STRIX<br>Series Gaming</h3>
-                        <Link href="/shop?brand=asus-rog&series=strix" class="jp-btn jp-btn-accent">Eksplorasi Koleksi <i class="fa-solid fa-arrow-right"></i></Link>
+                        <div v-if="partnerBrand.banner_badge"
+                             class="jp-badge jp-badge-new"
+                             style="margin-bottom:var(--jp-space-3);">
+                            {{ partnerBrand.banner_badge }}
+                        </div>
+                        <h3 v-if="partnerBrand.banner_title"
+                            style="font-size:var(--jp-text-3xl);font-weight:var(--jp-fw-extrabold);color:#fff;text-transform:uppercase;line-height:1.2;margin-bottom:var(--jp-space-5);white-space:pre-line;">
+                            {{ partnerBrand.banner_title }}
+                        </h3>
+                        <Link v-if="partnerBrand.banner_cta_text"
+                              :href="partnerBrand.banner_cta_link ?? `/shop?brand=${partnerBrand.brand_slug}`"
+                              class="jp-btn jp-btn-accent">
+                            {{ partnerBrand.banner_cta_text }} <i class="fa-solid fa-arrow-right"></i>
+                        </Link>
                     </div>
-                    <div style="position:relative;z-index:2;flex-shrink:0;">
-                        <img src="https://images.unsplash.com/photo-1591488320449-011701bb6704?w=1200&q=80&auto=format&fit=crop" alt="ASUS ROG STRIX" style="height:200px;width:auto;object-fit:contain;" loading="lazy">
+                    <div v-if="partnerBrand.banner_image" style="position:relative;z-index:2;flex-shrink:0;">
+                        <img :src="partnerBrand.banner_image" :alt="partnerBrand.brand_name"
+                             style="height:200px;width:auto;object-fit:contain;" loading="lazy" />
                     </div>
                 </div>
 
                 <!-- Product cards -->
                 <div class="jp-product-grid" role="list">
-                    <div v-for="p in rogProducts" :key="p.id" class="jp-product-card-wrap" role="listitem">
+                    <div v-for="p in partnerBrand.products" :key="p.id" class="jp-product-card-wrap" role="listitem">
                         <article class="jp-product-card">
                             <div class="jp-product-card-img">
-                                <Link :href="`/product/${p.id}`"><img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225"></Link>
-                                <div v-if="p.badge" class="jp-product-card-badges"><span :class="['jp-badge', p.badge.class]">{{ p.badge.label }}</span></div>
-                                <button class="jp-product-card-wishlist" :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'" @click="toggleWishlist({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
+                                <Link :href="`/product/${p.id}`">
+                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                </Link>
+                                <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
+                                </div>
+                                <div v-else-if="p.discount_type === 'fixed' && p.discount_value" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">DISKON</span>
+                                </div>
+                                <button class="jp-product-card-wishlist"
+                                        :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
+                                        @click="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: partnerBrand.brand_name })">
                                     <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
                                 </button>
                             </div>
                             <div class="jp-product-card-body">
-                                <span class="jp-product-card-brand">{{ p.brand }}</span>
-                                <h3 class="jp-product-card-name"><Link :href="`/product/${p.id}`">{{ p.name }}</Link></h3>
-                                <div class="jp-product-card-specs"><span v-for="s in p.specs" :key="s" class="jp-spec-chip">{{ s }}</span></div>
+                                <span class="jp-product-card-brand">{{ partnerBrand.brand_name }}</span>
+                                <h3 class="jp-product-card-name">
+                                    <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
+                                </h3>
                                 <div class="jp-product-card-price">
-                                    <div :class="['jp-price', { 'jp-price-sale': p.originalPrice }]">{{ fmt(p.price) }}</div>
-                                    <div v-if="p.originalPrice" class="jp-price-original">{{ fmt(p.originalPrice) }}</div>
-                                    <div class="jp-rating mt-2">
-                                        <div class="jp-rating-stars" aria-hidden="true">
-                                            <i v-for="n in stars(p.rating).full" :key="`f${n}`" class="fa-solid fa-star"></i>
-                                            <i v-if="stars(p.rating).half" class="fa-solid fa-star-half-stroke"></i>
-                                            <i v-for="n in stars(p.rating).empty" :key="`e${n}`" class="fa-regular fa-star"></i>
-                                        </div>
-                                        <span class="jp-rating-count">({{ p.reviews }})</span>
-                                    </div>
+                                    <template v-if="p.discounted_price != null">
+                                        <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
+                                        <div class="jp-price-original">{{ fmt(p.min_price) }}</div>
+                                    </template>
+                                    <template v-else>
+                                        <div class="jp-price">{{ fmt(p.min_price) }}</div>
+                                    </template>
                                 </div>
                             </div>
                             <div class="jp-product-card-footer">
-                                <button class="jp-btn-cart" @click="addToCart({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
+                                <button class="jp-btn-cart"
+                                        @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: partnerBrand.brand_name })">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>
@@ -645,18 +697,6 @@ onUnmounted(() => stopAutoplay())
             </div>
         </section>
 
-        <!-- ══════════════════════════════════════
-             BRAND MARQUEE
-        ══════════════════════════════════════ -->
-        <div class="jp-brand-marquee" aria-label="Brand partner" role="complementary">
-            <div class="jp-brand-track" aria-hidden="true">
-                <template v-for="track in 2" :key="track">
-                    <div v-for="brand in ['NVIDIA','AMD','Intel','ASUS','MSI','Gigabyte','Corsair','G.Skill','Samsung','Kingston','Noctua','Cooler Master']" :key="`${track}-${brand}`" class="jp-brand-item">
-                        <span>{{ brand }}</span>
-                    </div>
-                </template>
-            </div>
-        </div>
 
         <!-- ══════════════════════════════════════
              TESTIMONIAL

@@ -32,6 +32,7 @@ class RepositoryServiceProvider extends ServiceProvider
             'WhyChooseUs',
             'Testimonial',
             'Footer',
+            'PartnerBrandSection',
         ];
 
         foreach ($models as $model) {

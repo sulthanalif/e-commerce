@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\GamingPc;
+use App\Models\PartnerBrandSection;
 use App\Models\Product;
 use App\Models\SearchingCategory;
 use App\Services\FeaturedSectionService;
@@ -25,6 +26,69 @@ class LandingPageController extends Controller
         protected TestimonialService $testimonialService,
         protected FooterService $footerService
     ) {}
+
+    private function resolvePartnerBrands(): ?array
+    {
+        $setting = PartnerBrandSection::with('brand')->first();
+
+        if (! $setting || ! $setting->is_active || ! $setting->brand_id || empty($setting->product_ids)) {
+            return null;
+        }
+
+        $today = today()->toDateString();
+        if ($setting->start_date && $setting->start_date->toDateString() > $today) return null;
+        if ($setting->end_date   && $setting->end_date->toDateString()   < $today) return null;
+
+        $products = Product::whereIn('id', $setting->product_ids)
+            ->where('is_active', true)
+            ->with([
+                'images', 'skus',
+                'discountItems' => fn ($q) => $q
+                    ->whereHas('discount', fn ($dq) => $dq
+                        ->where('is_active', true)
+                        ->whereDate('start_date', '<=', today())
+                        ->whereDate('end_date', '>=', today())
+                    )->with('discount'),
+            ])
+            ->get()
+            ->map(function ($p) {
+                $minPrice = (float) $p->skus->min('price');
+                $discItem = $p->discountItems->first();
+                $discounted = null;
+                if ($discItem) {
+                    $discounted = $discItem->type === 'percentage'
+                        ? round($minPrice * (1 - $discItem->value / 100))
+                        : max(0, $minPrice - (float) $discItem->value);
+                }
+                return [
+                    'id'               => $p->id,
+                    'name'             => $p->name,
+                    'image'            => $p->images->first() ? '/storage/' . $p->images->first()->image_path : '/images/default.jpg',
+                    'min_price'        => $minPrice,
+                    'discount_type'    => $discItem?->type,
+                    'discount_value'   => $discItem ? (float) $discItem->value : null,
+                    'discounted_price' => $discounted,
+                ];
+            })
+            ->values()
+            ->toArray();
+
+        if (empty($products)) return null;
+
+        return [
+            'brand_name'      => $setting->brand?->name ?? '',
+            'brand_slug'      => $setting->brand?->slug ?? '',
+            'products'        => $products,
+            'banner_badge'    => $setting->banner_badge,
+            'banner_title'    => $setting->banner_title,
+            'banner_subtitle' => $setting->banner_subtitle,
+            'banner_cta_text' => $setting->banner_cta_text,
+            'banner_cta_link' => $setting->banner_cta_link,
+            'banner_image'    => $setting->banner_image ? '/storage/' . $setting->banner_image : null,
+            'banner_bg_from'  => $setting->banner_bg_from ?? '#0a0a14',
+            'banner_bg_to'    => $setting->banner_bg_to   ?? '#0d1b3e',
+        ];
+    }
 
     public function index()
     {
@@ -96,6 +160,9 @@ class LandingPageController extends Controller
             // 5. Seksi Kredibilitas
             'whyChoose'         => $this->whyChooseService->getLatest(),
             'testimonial'       => $this->testimonialService->getLatest(),
+
+            // 6. Partner Brand Marquee
+            'partnerBrand'      => $this->resolvePartnerBrands(),
         ]);
     }
 }

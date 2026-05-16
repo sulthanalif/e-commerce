@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class PartnerBrandSection extends Model
+{
+    protected $fillable = [
+        'brand_id', 'product_ids', 'start_date', 'end_date', 'is_active',
+        'banner_badge', 'banner_title', 'banner_subtitle',
+        'banner_cta_text', 'banner_cta_link', 'banner_image',
+        'banner_bg_from', 'banner_bg_to',
+    ];
+
+    protected $casts = [
+        'product_ids' => 'array',
+        'start_date'  => 'date',
+        'end_date'    => 'date',
+        'is_active'   => 'boolean',
+    ];
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+}

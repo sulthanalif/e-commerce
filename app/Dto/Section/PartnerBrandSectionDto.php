@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Dto\Section;
+
+readonly class PartnerBrandSectionDto
+{
+    public function __construct(
+        public ?int    $brand_id,
+        public array   $product_ids,
+        public ?string $start_date,
+        public ?string $end_date,
+        public bool    $is_active,
+        public ?string $banner_badge,
+        public ?string $banner_title,
+        public ?string $banner_subtitle,
+        public ?string $banner_cta_text,
+        public ?string $banner_cta_link,
+        public mixed   $banner_image,
+        public ?string $banner_bg_from,
+        public ?string $banner_bg_to,
+    ) {}
+
+    public function toArray(): array
+    {
+        return [
+            'brand_id'        => $this->brand_id,
+            'product_ids'     => $this->product_ids,
+            'start_date'      => $this->start_date ?: null,
+            'end_date'        => $this->end_date   ?: null,
+            'is_active'       => $this->is_active,
+            'banner_badge'    => $this->banner_badge,
+            'banner_title'    => $this->banner_title,
+            'banner_subtitle' => $this->banner_subtitle,
+            'banner_cta_text' => $this->banner_cta_text,
+            'banner_cta_link' => $this->banner_cta_link,
+            'banner_image'    => $this->banner_image,
+            'banner_bg_from'  => $this->banner_bg_from ?: '#0a0a14',
+            'banner_bg_to'    => $this->banner_bg_to   ?: '#0d1b3e',
+        ];
+    }
+}

@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             DiscountSeeder::class,
             LandingpageSeeder::class,
+            PartnerBrandSectionSeeder::class,
         ]);
 
         $options = [

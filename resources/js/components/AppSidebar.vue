@@ -91,6 +91,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'landingpage-page',
             },
             {
+                title: 'Partner Brand',
+                href: route('landingpage.partner-brand.index'),
+                isActive: route().current('landingpage.partner-brand.index'),
+                permission: 'landingpage-page',
+            },
+            {
                 title: 'Gaming PC Indonesia',
                 href: route('landingpage.gaming-pc.index'),
                 isActive: route().current('landingpage.gaming-pc.index'),

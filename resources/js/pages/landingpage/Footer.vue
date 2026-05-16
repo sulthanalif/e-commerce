@@ -277,7 +277,17 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                              :class="form.brand_ids.map(Number).includes(Number(brand.id))
                                  ? 'border-blue-600 bg-blue-50/60 text-blue-700'
                                  : 'border-slate-200 text-slate-600'">
-                            <Checkbox :checked="form.brand_ids.map(Number).includes(Number(brand.id))" class="pointer-events-none" />
+                            <div class="w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center pointer-events-none transition-colors"
+                                 :class="form.brand_ids.map(Number).includes(Number(brand.id))
+                                     ? 'bg-blue-600 border-blue-600'
+                                     : 'bg-white border-slate-300'">
+                                <svg v-if="form.brand_ids.map(Number).includes(Number(brand.id))"
+                                     xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white"
+                                     viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
                             <span class="text-sm font-bold uppercase tracking-wide">{{ brand.name }}</span>
                         </div>
                         <p v-if="!brands.length" class="text-sm text-muted-foreground py-2">

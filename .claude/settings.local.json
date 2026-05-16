@@ -5,7 +5,10 @@
       "Bash(Select-Object FullName, Extension)",
       "Bash(Sort-Object FullName)",
       "Bash(php artisan *)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(git -C c:/Projects/e-commerce check-ignore -v public/fe)",
+      "Bash(cat public/fe/.git)",
+      "Bash(git -C public/fe rev-parse --git-dir)"
     ]
   }
 }

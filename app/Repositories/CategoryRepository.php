@@ -6,6 +6,7 @@ use App\Dto\Category\StoreCategoryDto;
 use App\Dto\Category\UpdateCategoryDto;
 use App\Interfaces\CategoryRepositoryInterface;
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 
 class CategoryRepository implements CategoryRepositoryInterface
@@ -79,5 +80,22 @@ class CategoryRepository implements CategoryRepositoryInterface
     public function getCategoriesWhereNullParent()
     {
         return Category::whereNull('parent_id')->where('is_active', true)->get();
+    }
+
+    public function getCategoriesWithFeaturedProducts()
+    {
+        $counts = Product::where('is_featured', true)
+            ->whereNotNull('category_id')
+            ->selectRaw('category_id, count(*) as products_count')
+            ->groupBy('category_id')
+            ->pluck('products_count', 'category_id');
+
+        return Category::whereIn('id', $counts->keys())
+            ->where('is_active', true)
+            ->get(['id', 'name'])
+            ->map(function ($cat) use ($counts) {
+                $cat->products_count = $counts[$cat->id] ?? 0;
+                return $cat;
+            });
     }
 }

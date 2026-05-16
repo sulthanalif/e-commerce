@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -44,14 +44,16 @@ const props = defineProps<{
         banner_bg_from?: string | null
         banner_bg_to?: string | null
     } | null
-    featured?: { subtitle?: string; title?: string }
+    featured?: { subtitle?: string; title?: string; max_display?: number }
     featured_products?: {
         id: number; name: string; slug: string; category: string; image: string
         min_price: number
+        category_id?: number | null
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null
     }[]
+    tab_categories?: { id: number; name: string }[]
 }>()
 
 const { addItem: addToCart } = useCart()
@@ -105,62 +107,22 @@ const startAutoplay = () => { autoplayTimer = setInterval(nextSlide, 5000) }
 const stopAutoplay = () => { if (autoplayTimer) clearInterval(autoplayTimer) }
 
 // ─── Featured Products Tabs ───────────────────────────────────
-const activeTab = ref('gpu')
-const tabs = [
-    { id: 'gpu', icon: 'fa-solid fa-microchip', label: 'GPU' },
-    { id: 'cpu', icon: 'fa-solid fa-cpu', label: 'Processor' },
-    { id: 'ram', icon: 'fa-solid fa-memory', label: 'RAM' },
-    { id: 'storage', icon: 'fa-solid fa-hard-drive', label: 'Storage' },
-    { id: 'prebuilt', icon: 'fa-solid fa-desktop', label: 'Pre-Built' },
-    { id: 'sale', icon: 'fa-solid fa-fire', label: 'On Sale', danger: true },
-]
-type Product = { id: string; name: string; brand: string; price: number; originalPrice?: number; image: string; specs: string[]; badge?: { class: string; label: string }; rating: number; reviews: number }
-const products: Record<string, Product[]> = {
-    gpu: [
-        { id: 'rtx4090', name: 'RTX 4090 24GB GDDR6X', brand: 'NVIDIA GeForce', price: 22500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80', specs: ['24GB GDDR6X', '16384 Cores', 'PCIe 4.0'], badge: { class: 'jp-badge-flagship', label: 'Flagship' }, rating: 4.9, reviews: 89 },
-        { id: 'rtx4070ti', name: 'RTX 4070 Ti Super 16GB', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80', specs: ['16GB GDDR6X', '8448 Cores', 'PCIe 4.0'], badge: { class: 'jp-badge-sale', label: 'DISKON 8%' }, rating: 4.8, reviews: 127 },
-        { id: 'rx7900xtx', name: 'Radeon RX 7900 XTX 24GB', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80', specs: ['24GB GDDR6', '6144 Cores', 'PCIe 4.0'], rating: 4.6, reviews: 62 },
-        { id: 'rtx4060ti', name: 'RTX 4060 Ti 16GB GDDR6', brand: 'NVIDIA GeForce', price: 6800000, image: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400&q=80', specs: ['16GB GDDR6', '4352 Cores', 'PCIe 4.0'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.7, reviews: 215 },
-    ],
-    cpu: [
-        { id: 'ryzen9-9950x', name: 'Ryzen 9 9950X (Zen 5)', brand: 'AMD', price: 12500000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80', specs: ['16 Core/32T', 'AM5 Socket', '5.7GHz Max'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.9, reviews: 43 },
-        { id: 'i9-14900k', name: 'Core i9-14900K', brand: 'Intel', price: 8200000, originalPrice: 9500000, image: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400&q=80', specs: ['24 Core', 'LGA1700', '6.0GHz Boost'], badge: { class: 'jp-badge-sale', label: 'DISKON 14%' }, rating: 4.8, reviews: 98 },
-        { id: 'ryzen7-7800x3d', name: 'Ryzen 7 7800X3D', brand: 'AMD', price: 5900000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80', specs: ['8 Core/16T', 'AM5', '5.0GHz Max'], badge: { class: 'jp-badge-hot', label: 'Best Seller' }, rating: 5.0, reviews: 312 },
-        { id: 'i7-14700k', name: 'Core i7-14700K', brand: 'Intel', price: 5200000, image: 'https://images.unsplash.com/photo-1593640495253-23196b27a87f?w=400&q=80', specs: ['20 Core', 'LGA1700', '5.6GHz Boost'], rating: 4.7, reviews: 156 },
-    ],
-    ram: [
-        { id: 'gskill-ddr5-32', name: 'G.Skill Trident Z5 RGB DDR5-6000 32GB', brand: 'G.Skill', price: 1850000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80', specs: ['32GB (2x16GB)', 'DDR5-6000', 'CL36'], badge: { class: 'jp-badge-hot', label: 'Best Seller' }, rating: 4.9, reviews: 234 },
-        { id: 'corsair-ddr5-64', name: 'Corsair Dominator Titanium DDR5-6400 64GB', brand: 'Corsair', price: 4200000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80', specs: ['64GB (2x32GB)', 'DDR5-6400', 'CL32'], badge: { class: 'jp-badge-flagship', label: 'Flagship' }, rating: 4.8, reviews: 87 },
-        { id: 'kingston-ddr4-16', name: 'Kingston FURY Beast DDR4-3200 16GB', brand: 'Kingston', price: 580000, originalPrice: 680000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80', specs: ['16GB (2x8GB)', 'DDR4-3200', 'CL16'], badge: { class: 'jp-badge-sale', label: 'DISKON 15%' }, rating: 4.7, reviews: 445 },
-        { id: 'gskill-ddr5-16', name: 'G.Skill Ripjaws S5 DDR5-5600 16GB', brand: 'G.Skill', price: 780000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80', specs: ['16GB (2x8GB)', 'DDR5-5600', 'CL28'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.6, reviews: 123 },
-    ],
-    storage: [
-        { id: 'samsung-990pro-2tb', name: 'Samsung 990 Pro 2TB NVMe PCIe 4.0', brand: 'Samsung', price: 2100000, image: 'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=400&q=80', specs: ['2TB', 'PCIe 4.0 NVMe', '7450MB/s Read'], badge: { class: 'jp-badge-hot', label: 'Best Seller' }, rating: 4.9, reviews: 512 },
-        { id: 'wd-sn850x-2tb', name: 'WD Black SN850X 2TB NVMe', brand: 'Western Digital', price: 1950000, image: 'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=400&q=80', specs: ['2TB', 'PCIe 4.0', '7300MB/s Read'], rating: 4.8, reviews: 289 },
-        { id: 'seagate-8tb', name: 'Seagate Barracuda Pro 8TB HDD', brand: 'Seagate', price: 2450000, originalPrice: 2800000, image: 'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=400&q=80', specs: ['8TB', 'SATA III', '7200 RPM'], badge: { class: 'jp-badge-sale', label: 'DISKON 13%' }, rating: 4.5, reviews: 178 },
-        { id: 'kingston-nv3-1tb', name: 'Kingston NV3 1TB NVMe M.2', brand: 'Kingston', price: 620000, image: 'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=400&q=80', specs: ['1TB', 'PCIe 4.0', '6000MB/s Read'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.6, reviews: 94 },
-    ],
-    prebuilt: [
-        { id: 'gaming-ultra', name: 'Gaming Point Ultra — RTX 4090 Build', brand: 'Jaya PC', price: 65000000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80', specs: ['RTX 4090', 'Ryzen 9 7950X', '64GB DDR5'], badge: { class: 'jp-badge-flagship', label: 'Flagship' }, rating: 5.0, reviews: 28 },
-        { id: 'gaming-pro', name: 'Gaming Point Pro — RTX 4070 Ti', brand: 'Jaya PC', price: 28500000, image: 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=400&q=80', specs: ['RTX 4070 Ti Super', 'Ryzen 7 7800X3D', '32GB DDR5'], badge: { class: 'jp-badge-hot', label: 'Best Seller' }, rating: 4.9, reviews: 65 },
-        { id: 'office-starter', name: 'PC Office Starter — Full Set', brand: 'Jaya PC', price: 5800000, image: 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=400&q=80', specs: ['Intel i5-12400', '16GB DDR4', '512GB SSD'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.7, reviews: 142 },
-        { id: 'aio-ryzen5', name: 'All-in-One PC Ryzen 5 — 24 Inch', brand: 'Jaya PC', price: 9200000, originalPrice: 10500000, image: 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=400&q=80', specs: ['Ryzen 5 5600G', '16GB DDR4', '512GB SSD'], badge: { class: 'jp-badge-sale', label: 'DISKON 12%' }, rating: 4.6, reviews: 89 },
-    ],
-    sale: [
-        { id: 'rtx4070ti', name: 'RTX 4070 Ti Super 16GB', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80', specs: ['16GB GDDR6X', '8448 Cores', 'PCIe 4.0'], badge: { class: 'jp-badge-sale', label: 'DISKON 8%' }, rating: 4.8, reviews: 127 },
-        { id: 'kingston-ddr4-16', name: 'Kingston FURY Beast DDR4-3200 16GB', brand: 'Kingston', price: 580000, originalPrice: 680000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80', specs: ['16GB', 'DDR4-3200', 'CL16'], badge: { class: 'jp-badge-sale', label: 'DISKON 15%' }, rating: 4.7, reviews: 445 },
-        { id: 'seagate-8tb', name: 'Seagate Barracuda Pro 8TB HDD', brand: 'Seagate', price: 2450000, originalPrice: 2800000, image: 'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=400&q=80', specs: ['8TB', 'SATA III', '7200 RPM'], badge: { class: 'jp-badge-sale', label: 'DISKON 13%' }, rating: 4.5, reviews: 178 },
-        { id: 'aio-ryzen5', name: 'All-in-One PC Ryzen 5 — 24 Inch', brand: 'Jaya PC', price: 9200000, originalPrice: 10500000, image: 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=400&q=80', specs: ['Ryzen 5 5600G', '16GB DDR4', '512GB SSD'], badge: { class: 'jp-badge-sale', label: 'DISKON 12%' }, rating: 4.6, reviews: 89 },
-    ],
-}
+const activeFeaturedTab = ref<number | 'all'>('all')
 
-// ─── ASUS ROG Products ────────────────────────────────────────
-const rogProducts: Product[] = [
-    { id: 'rog-strix-x670e', name: 'ROG STRIX X670E-E Gaming WiFi', brand: 'ASUS ROG', price: 5800000, image: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400&q=80', specs: ['Socket AM5', 'DDR5', 'PCIe 5.0', 'WiFi 6E'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.8, reviews: 20 },
-    { id: 'rog-rtx4080-super', name: 'ROG STRIX RTX 4080 Super 16GB OC', brand: 'ASUS ROG', price: 14500000, originalPrice: 15800000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80', specs: ['16GB GDDR6X', '10240 Cores', 'PCIe 4.0'], badge: { class: 'jp-badge-hot', label: 'Best Seller' }, rating: 4.9, reviews: 54 },
-    { id: 'rog-crosshair-x670e', name: 'ROG Crosshair X670E Hero WiFi', brand: 'ASUS ROG', price: 7200000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80', specs: ['Socket AM5', 'DDR5 x16', 'Thunderbolt 4'], rating: 4.7, reviews: 19 },
-    { id: 'rog-ryujin-360', name: 'ROG Ryujin III 360 ARGB AIO', brand: 'ASUS ROG', price: 2850000, image: 'https://images.unsplash.com/photo-1593640495253-23196b27a87f?w=400&q=80', specs: ['360mm Radiator', 'ARGB Fan', 'LCD Display'], badge: { class: 'jp-badge-new', label: 'Terbaru' }, rating: 4.8, reviews: 61 },
-]
+const filteredFeaturedProducts = computed(() => {
+    if (!props.featured_products?.length) return []
+    const maxDisplay = props.featured?.max_display ?? 8
+    if (activeFeaturedTab.value === 'all') return props.featured_products.slice(0, maxDisplay)
+    return props.featured_products.filter(p => p.category_id === activeFeaturedTab.value)
+})
+
+watch(() => props.tab_categories, (cats) => {
+    if (cats?.length && activeFeaturedTab.value !== 'all') {
+        if (!cats.find(c => c.id === activeFeaturedTab.value)) {
+            activeFeaturedTab.value = 'all'
+        }
+    }
+})
 
 // ─── PC Configurator ─────────────────────────────────────────
 const selectedBudget = ref('5-10jt')
@@ -262,7 +224,6 @@ const submitNewsletter = () => {
 
 // ─── Helpers ─────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
-const stars = (r: number) => ({ full: Math.floor(r), half: r % 1 >= 0.5, empty: 5 - Math.floor(r) - (r % 1 >= 0.5 ? 1 : 0) })
 
 onMounted(() => { activateSlide(0); startAutoplay() })
 onUnmounted(() => stopAutoplay())
@@ -503,42 +464,56 @@ onUnmounted(() => stopAutoplay())
         </section>
 
         <!-- ══════════════════════════════════════
-             PRODUK UNGGULAN (dari Database)
+             PRODUK UNGGULAN (Dinamis + Tabs)
         ══════════════════════════════════════ -->
-        <section v-if="featured_products?.length" class="jp-section jp-section-sm" aria-labelledby="jpFeaturedDbTitle">
+        <section v-if="featured_products?.length" class="jp-section jp-section-sm" aria-labelledby="jpFeaturedTitle">
             <div class="jp-container">
                 <div class="jp-section-header">
                     <div class="jp-section-header-left">
                         <div class="jp-section-label"><i class="fa-solid fa-star"></i> {{ featured?.subtitle ?? 'Pilihan Terbaik' }}</div>
-                        <h2 class="jp-section-title" id="jpFeaturedDbTitle">
+                        <h2 class="jp-section-title" id="jpFeaturedTitle">
                             <span v-if="featured?.title" v-html="featured.title"></span>
                             <template v-else>Produk <span class="accent">Unggulan</span></template>
                         </h2>
                     </div>
                     <div class="jp-section-header-right">
-                        <Link href="/shop" class="jp-see-all">Lihat Semua <i class="fa-solid fa-arrow-right"></i></Link>
+                        <Link href="/shop" class="jp-see-all">Semua Produk <i class="fa-solid fa-arrow-right"></i></Link>
                     </div>
                 </div>
 
+                <!-- Tab buttons (only if categories are configured) -->
+                <div v-if="tab_categories?.length" class="d-flex align-items-center gap-2 flex-wrap mb-4" role="tablist">
+                    <button
+                        :class="['jp-btn jp-btn-sm', activeFeaturedTab === 'all' ? 'jp-btn-primary' : 'jp-btn-outline-primary']"
+                        role="tab" :aria-selected="activeFeaturedTab === 'all'"
+                        @click="activeFeaturedTab = 'all'">
+                        <i class="fa-solid fa-border-all"></i> Semua
+                    </button>
+                    <button v-for="tab in tab_categories" :key="tab.id"
+                            :class="['jp-btn jp-btn-sm', activeFeaturedTab === tab.id ? 'jp-btn-primary' : 'jp-btn-outline-primary']"
+                            role="tab" :aria-selected="activeFeaturedTab === tab.id"
+                            @click="activeFeaturedTab = tab.id">
+                        {{ tab.name }}
+                    </button>
+                </div>
+
+                <!-- Product grid -->
                 <div class="jp-product-grid" role="list">
-                    <div v-for="p in featured_products" :key="p.id" class="jp-product-card-wrap" role="listitem">
+                    <div v-for="p in filteredFeaturedProducts" :key="p.id" class="jp-product-card-wrap" role="listitem">
                         <article class="jp-product-card">
                             <div class="jp-product-card-img">
                                 <Link :href="`/product/${p.id}`">
                                     <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
                                 </Link>
-                                <!-- Discount badge for percentage -->
                                 <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
                                     <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
                                 </div>
                                 <div v-else-if="p.discount_type === 'fixed' && p.discount_value" class="jp-product-card-badges">
                                     <span class="jp-badge jp-badge-sale">DISKON</span>
                                 </div>
-                                <button
-                                    class="jp-product-card-wishlist"
-                                    :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
-                                    @click="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })"
-                                >
+                                <button class="jp-product-card-wishlist"
+                                        :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
+                                        @click="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })">
                                     <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
                                 </button>
                             </div>
@@ -548,82 +523,18 @@ onUnmounted(() => stopAutoplay())
                                     <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
                                 </h3>
                                 <div class="jp-product-card-price">
-                                    <!-- With discount -->
                                     <template v-if="p.discounted_price != null">
                                         <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
                                         <div class="jp-price-original">{{ fmt(p.min_price) }}</div>
                                     </template>
-                                    <!-- No discount -->
                                     <template v-else>
                                         <div class="jp-price">{{ fmt(p.min_price) }}</div>
                                     </template>
                                 </div>
                             </div>
                             <div class="jp-product-card-footer">
-                                <button class="jp-btn-cart" @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })">
-                                    <i class="fa-solid fa-bag-shopping"></i> Beli
-                                </button>
-                            </div>
-                        </article>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ══════════════════════════════════════
-             PRODUK UNGGULAN (Tabs)
-        ══════════════════════════════════════ -->
-        <section class="jp-section" aria-labelledby="jpProdukTitle">
-            <div class="jp-container">
-                <div class="jp-section-header">
-                    <div class="jp-section-header-left">
-                        <div class="jp-section-label">Pilihan Editor</div>
-                        <h2 class="jp-section-title" id="jpProdukTitle">Produk <span class="accent">Unggulan</span></h2>
-                    </div>
-                    <div class="jp-section-header-right"><Link href="/shop" class="jp-see-all">Semua Produk <i class="fa-solid fa-arrow-right"></i></Link></div>
-                </div>
-
-                <!-- Tab buttons -->
-                <div class="d-flex align-items-center gap-2 flex-wrap mb-4" role="tablist">
-                    <button v-for="tab in tabs" :key="tab.id"
-                            :class="['jp-btn jp-btn-sm', activeTab === tab.id ? (tab.danger ? '' : 'jp-btn-primary') : (tab.danger ? '' : 'jp-btn-outline-primary')]"
-                            :style="tab.danger ? `background:var(--jp-danger);color:#fff;border-color:var(--jp-danger);${activeTab !== tab.id ? 'opacity:.7;' : ''}` : ''"
-                            role="tab" :aria-selected="activeTab === tab.id"
-                            @click="activeTab = tab.id">
-                        <i :class="tab.icon"></i> {{ tab.label }}
-                    </button>
-                </div>
-
-                <!-- Product grid -->
-                <div class="jp-product-grid" role="list">
-                    <div v-for="p in products[activeTab]" :key="p.id" class="jp-product-card-wrap" role="listitem">
-                        <article class="jp-product-card">
-                            <div class="jp-product-card-img">
-                                <Link :href="`/product/${p.id}`"><img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225"></Link>
-                                <div v-if="p.badge" class="jp-product-card-badges"><span :class="['jp-badge', p.badge.class]">{{ p.badge.label }}</span></div>
-                                <button class="jp-product-card-wishlist" @click="toggleWishlist({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
-                                    <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
-                                </button>
-                            </div>
-                            <div class="jp-product-card-body">
-                                <span class="jp-product-card-brand">{{ p.brand }}</span>
-                                <h3 class="jp-product-card-name"><Link :href="`/product/${p.id}`">{{ p.name }}</Link></h3>
-                                <div class="jp-product-card-specs"><span v-for="s in p.specs" :key="s" class="jp-spec-chip">{{ s }}</span></div>
-                                <div class="jp-product-card-price">
-                                    <div :class="['jp-price', { 'jp-price-sale': p.originalPrice }]">{{ fmt(p.price) }}</div>
-                                    <div v-if="p.originalPrice" class="jp-price-original">{{ fmt(p.originalPrice) }}</div>
-                                    <div class="jp-rating mt-2">
-                                        <div class="jp-rating-stars" aria-hidden="true">
-                                            <i v-for="n in stars(p.rating).full" :key="`f${n}`" class="fa-solid fa-star"></i>
-                                            <i v-if="stars(p.rating).half" class="fa-solid fa-star-half-stroke"></i>
-                                            <i v-for="n in stars(p.rating).empty" :key="`e${n}`" class="fa-regular fa-star"></i>
-                                        </div>
-                                        <span class="jp-rating-count">({{ p.reviews }})</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="jp-product-card-footer">
-                                <button class="jp-btn-cart" @click="addToCart({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
+                                <button class="jp-btn-cart"
+                                        @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>

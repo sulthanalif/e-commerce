@@ -1,0 +1,1 @@
+import{c as a}from"./AppLogoIcon.vue_vue_type_script_setup_true_lang-DDi3vTvh.js";import{d as t,p as r,G as l,u as n,a as c,o as p}from"./app-5yEKg2n2.js";const d=t({__name:"SheetFooter",props:{class:{}},setup(e){const s=e;return(o,m)=>(p(),r("div",{"data-slot":"sheet-footer",class:l(n(a)("mt-auto flex flex-col gap-2 p-4",s.class))},[c(o.$slots,"default")],2))}});export{d as _};

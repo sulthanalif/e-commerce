@@ -16,5 +16,6 @@ interface CategoryRepositoryInterface
 
     public function getAllCategories();
     public function getCategoriesWhereNullParent();
+    public function getCategoriesWithFeaturedProducts();
 
 }

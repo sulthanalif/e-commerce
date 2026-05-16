@@ -6,16 +6,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Save, Layout, Settings, Eye, EyeOff, ShoppingBag,
-    ListFilter, MousePointer2, ChevronRight
+    Save, Layout, Settings, Eye, EyeOff,
+    ListFilter, MousePointer2,
 } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 interface Category {
     id: number;
     name: string;
+    products_count: number;
 }
 
 interface FeaturedSectionData {
@@ -64,7 +64,7 @@ const toggleCategory = (id: number) => {
 };
 
 const submit = () => {
-    form.post(route('admin.landingpage.featured-section.update'), {
+    form.post(route('landingpage.featured-section.update', 1), {
         preserveScroll: true,
         onSuccess: () => toast.success('Pengaturan Produk Unggulan berhasil diperbarui! 👑'),
     });
@@ -142,17 +142,33 @@ const breadcrumbs = [
                                     class="flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-all hover:bg-accent/50 border-slate-200 dark:border-slate-800 bg-card group select-none"
                                     @click="toggleCategory(cat.id)"
                                 >
-                                    <Checkbox
-                                         :checked="form.category_ids.map(Number).includes(Number(cat.id))"
-                                        @update:checked="() => toggleCategory(cat.id)"
+                                    <div
+                                        class="w-4 h-4 flex-shrink-0 mt-0.5 rounded border-2 flex items-center justify-center transition-colors"
+                                        :class="form.category_ids.map(Number).includes(Number(cat.id))
+                                            ? 'bg-blue-600 border-blue-600'
+                                            : 'bg-white border-slate-300'"
                                         @click.stop
-                                        class="mt-0.5 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
-                                    />
+                                    >
+                                        <svg v-if="form.category_ids.map(Number).includes(Number(cat.id))"
+                                             xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white"
+                                             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                             stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="20 6 9 17 4 12"></polyline>
+                                        </svg>
+                                    </div>
 
-                                    <div class="grid gap-1.5 font-normal">
-                                        <p class="text-sm leading-none font-bold uppercase tracking-tighter">
-                                            {{ cat.name }}
-                                        </p>
+                                    <div class="grid gap-1.5 font-normal flex-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <p class="text-sm leading-none font-bold uppercase tracking-tighter">
+                                                {{ cat.name }}
+                                            </p>
+                                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                                                  :class="form.category_ids.map(Number).includes(Number(cat.id))
+                                                      ? 'bg-blue-100 text-blue-700'
+                                                      : 'bg-slate-100 text-slate-500'">
+                                                {{ cat.products_count }} produk
+                                            </span>
+                                        </div>
                                         <p class="text-muted-foreground text-[10px]">
                                             Tampilkan kategori ini sebagai tab filter di halaman depan.
                                         </p>
@@ -234,6 +250,9 @@ const breadcrumbs = [
                                 <span v-for="id in form.category_ids.slice(0,5)" :key="id"
                                       style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:600;border:1.5px solid #e2e8f0;color:#374151;">
                                     {{ categories.find(c => Number(c.id) === Number(id))?.name || '—' }}
+                                    <span style="font-size:.55rem;color:#9ca3af;margin-left:.2rem;">
+                                        ({{ categories.find(c => Number(c.id) === Number(id))?.products_count ?? 0 }})
+                                    </span>
                                 </span>
                             </div>
 

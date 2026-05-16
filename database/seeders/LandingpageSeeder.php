@@ -193,9 +193,12 @@ class LandingpageSeeder extends Seeder
         ]);
 
         // ── 4. FEATURED SECTION ───────────────────────────────────────────
-        $tabCategories = Category::whereNull('parent_id')
-            ->where('is_active', true)
-            ->pluck('id')
+        // Ambil category_id langsung dari produk featured agar tab filter match
+        $tabCategories = Product::where('is_featured', true)
+            ->whereNotNull('category_id')
+            ->pluck('category_id')
+            ->unique()
+            ->values()
             ->toArray();
 
         FeaturedSection::updateOrCreate(['id' => 1], [
@@ -207,8 +210,6 @@ class LandingpageSeeder extends Seeder
             'max_display'  => 8,
             'is_active'    => true,
         ]);
-
-        Product::limit(4)->update(['is_featured' => true]);
 
         // ── 5. WHY CHOOSE US ──────────────────────────────────────────────
         WhyChooseUs::updateOrCreate(['id' => 1], [

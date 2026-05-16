@@ -121,7 +121,6 @@ class LandingPageController extends Controller
                                                 ->whereDate('end_date', '>=', today())
                                             )->with('discount'),
                                     ])
-                                    ->limit(8)
                                     ->get()
                                     ->map(function ($p) {
                                         $minPrice   = (float) $p->skus->min('price');
@@ -138,6 +137,7 @@ class LandingPageController extends Controller
                                             'name'             => $p->name,
                                             'slug'             => $p->slug,
                                             'category'         => $p->category->name ?? 'Uncategorized',
+                                            'category_id'      => $p->category?->id,
                                             'image'            => $p->images->first()
                                                                     ? '/storage/' . $p->images->first()->image_path
                                                                     : '/images/default.jpg',
@@ -148,11 +148,16 @@ class LandingPageController extends Controller
                                         ];
                                     }),
 
-            // 3. Kategori untuk Tab Filter di Featured Section
-            'tab_categories'    => Category::whereNull('parent_id')
-                                    ->where('is_active', true)
-                                    ->limit(5)
-                                    ->get(['id', 'name']),
+            // 3. Kategori untuk Tab Filter di Featured Section (dari pilihan admin)
+            'tab_categories'    => function () {
+                $featured = $this->featuredService->getLatest();
+                if ($featured && ! empty($featured->category_ids)) {
+                    return Category::whereIn('id', $featured->category_ids)
+                        ->where('is_active', true)
+                        ->get(['id', 'name']);
+                }
+                return collect();
+            },
 
             // 4. Seksi Gaming PC (Configurator Teaser)
             'gamingPC'          => GamingPc::first(), // SANGAT PENTING: Jangan sampai terlewat!

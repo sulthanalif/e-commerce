@@ -8,7 +8,12 @@
       "Bash(npm run *)",
       "Bash(git -C c:/Projects/e-commerce check-ignore -v public/fe)",
       "Bash(cat public/fe/.git)",
-      "Bash(git -C public/fe rev-parse --git-dir)"
+      "Bash(git -C public/fe rev-parse --git-dir)",
+      "Bash(php -l app/Repositories/CategoryRepository.php)",
+      "Bash(php -l app/Services/CategoryService.php)",
+      "Bash(php -l app/Interfaces/CategoryRepositoryInterface.php)",
+      "Bash(php -l app/Models/Product.php)",
+      "Bash(php -l database/seeders/ProductSeeder.php)"
     ]
   }
 }

@@ -27,6 +27,11 @@ class CategoryService
         return $this->repository->getCategoriesWhereNullParent();
     }
 
+    public function getCategoriesWithFeaturedProducts()
+    {
+        return $this->repository->getCategoriesWithFeaturedProducts();
+    }
+
 
     public function getCategories(Request $request)
     {

@@ -21,7 +21,7 @@ class FeaturedSectionController extends Controller
     {
         return Inertia::render('landingpage/FeaturedSection', [
             'featuredSection' => $this->service->getLatest(),
-            'categories' => $this->categoryService->getCategoriesWhereNullParent(),
+            'categories' => $this->categoryService->getCategoriesWithFeaturedProducts(),
         ]);
     }
 

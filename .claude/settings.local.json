@@ -20,7 +20,8 @@
       "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\\\\resources\\\\js\\\\pages\" -Recurse -Directory)",
       "Bash(Select-Object FullName)",
       "Bash(php -l app/Repositories/PcPackageRepository.php app/Services/PcPackageService.php app/Interfaces/PcPackageRepositoryInterface.php app/Http/Controllers/Master/PcPackageController.php)",
-      "Bash(npx vue-tsc *)"
+      "Bash(npx vue-tsc *)",
+      "Bash(php -r ' *)"
     ]
   }
 }

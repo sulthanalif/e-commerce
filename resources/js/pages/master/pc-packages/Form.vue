@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
@@ -47,14 +47,14 @@ const props = defineProps<{
 const isEdit = computed(() => !!props.package)
 
 const SLOTS = [
-    { key: 'cpu',     label: 'Processor (CPU)',    icon: '🧠' },
-    { key: 'gpu',     label: 'Graphics Card (GPU)', icon: '🖥️' },
-    { key: 'mobo',    label: 'Motherboard',         icon: '📋' },
-    { key: 'ram',     label: 'RAM',                  icon: '💾' },
-    { key: 'ssd',     label: 'Storage (SSD/HDD)',   icon: '💿' },
-    { key: 'psu',     label: 'Power Supply (PSU)',  icon: '⚡' },
-    { key: 'case',    label: 'PC Case',              icon: '📦' },
-    { key: 'cooling', label: 'CPU Cooler',           icon: '❄️' },
+    { key: 'cpu',     label: 'Processor (CPU)',     icon: '🧠', required: true },
+    { key: 'gpu',     label: 'Graphics Card (GPU)', icon: '🖥️', required: true },
+    { key: 'mobo',    label: 'Motherboard',          icon: '📋', required: false },
+    { key: 'ram',     label: 'RAM',                  icon: '💾', required: true },
+    { key: 'ssd',     label: 'Storage (SSD/HDD)',   icon: '💿', required: true },
+    { key: 'psu',     label: 'Power Supply (PSU)',  icon: '⚡', required: false },
+    { key: 'case',    label: 'PC Case',              icon: '📦', required: false },
+    { key: 'cooling', label: 'CPU Cooler',           icon: '❄️', required: false },
 ]
 
 const buildInitialItems = (): PackageItem[] => {
@@ -80,12 +80,27 @@ const form = useForm({
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
-const productOptions = computed(() =>
-    props.products.map(p => ({
+const SLOT_CATEGORIES: Record<string, string[]> = {
+    cpu:     ['CPU'],
+    gpu:     ['GPU'],
+    mobo:    ['MOBO'],
+    ram:     ['RAM'],
+    ssd:     ['STORAGE'],
+    psu:     ['PSU'],
+    case:    ['PC CASE'],
+    cooling: ['COOLING'],
+}
+
+const productOptionsForSlot = (slotKey: string) => {
+    const cats = SLOT_CATEGORIES[slotKey] ?? []
+    const list = cats.length
+        ? props.products.filter(p => cats.some(c => p.category.toUpperCase() === c.toUpperCase()))
+        : props.products
+    return list.map(p => ({
         value: p.id,
-        label: `${p.name} — ${p.brand} · ${fmt(p.price)}`,
+        label: `${p.name}${p.brand ? ' — ' + p.brand : ''} · ${fmt(p.price)}`,
     }))
-)
+}
 
 const selectedProduct = (slot: string): ProductOption | undefined => {
     const item = form.items.find(i => i.component_slot === slot)
@@ -109,7 +124,28 @@ const filledSlots = computed(() =>
     form.items.filter(i => i.product_id).length
 )
 
+const requiredTotal  = SLOTS.filter(s => s.required).length
+const requiredFilled = computed(() =>
+    SLOTS.filter(s => s.required && form.items.find(i => i.component_slot === s.key && i.product_id)).length
+)
+
+const submitAttempted = ref(false)
+
+const slotHasError = (slotKey: string): boolean => {
+    if (!submitAttempted.value) return false
+    const slot = SLOTS.find(s => s.key === slotKey)
+    if (!slot?.required) return false
+    return !form.items.find(i => i.component_slot === slotKey && i.product_id)
+}
+
 const onSubmit = () => {
+    submitAttempted.value = true
+
+    const missingRequired = SLOTS.filter(
+        s => s.required && !form.items.find(i => i.component_slot === s.key && i.product_id)
+    )
+    if (missingRequired.length > 0) return
+
     const payload = {
         ...form.data(),
         items: form.items.filter(i => i.product_id !== null),
@@ -224,7 +260,14 @@ const onSubmit = () => {
                     <div class="rounded-xl border bg-blue-50 border-blue-200 p-4 flex flex-col gap-2">
                         <p class="text-xs font-bold uppercase tracking-wider text-blue-500">Ringkasan</p>
                         <div class="flex justify-between text-sm">
-                            <span class="text-slate-600">Komponen dipilih</span>
+                            <span class="text-slate-600">Komponen wajib</span>
+                            <span class="font-bold"
+                                  :class="requiredFilled === requiredTotal ? 'text-emerald-600' : 'text-destructive'">
+                                {{ requiredFilled }} / {{ requiredTotal }}
+                            </span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="text-slate-600">Total komponen</span>
                             <span class="font-bold text-slate-800">{{ filledSlots }} / {{ SLOTS.length }}</span>
                         </div>
                         <div class="flex justify-between text-sm">
@@ -248,27 +291,36 @@ const onSubmit = () => {
                         <div class="flex flex-col gap-4">
                             <div v-for="slot in SLOTS" :key="slot.key"
                                  class="rounded-lg border p-3 transition-colors"
-                                 :class="selectedProduct(slot.key)
-                                     ? 'border-blue-300 bg-blue-50/40'
-                                     : 'border-slate-200 bg-slate-50/30'">
+                                 :class="slotHasError(slot.key)
+                                     ? 'border-destructive bg-destructive/5'
+                                     : selectedProduct(slot.key)
+                                         ? 'border-blue-300 bg-blue-50/40'
+                                         : 'border-slate-200 bg-slate-50/30'">
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="text-base">{{ slot.icon }}</span>
-                                    <span class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                    <span class="text-xs font-bold uppercase tracking-wider"
+                                          :class="slotHasError(slot.key) ? 'text-destructive' : 'text-slate-600'">
                                         {{ slot.label }}
+                                        <span v-if="slot.required" class="text-destructive ml-0.5">*</span>
                                     </span>
-                                    <span v-if="!selectedProduct(slot.key)"
+                                    <span v-if="!selectedProduct(slot.key) && !slot.required"
                                           class="ml-auto text-[10px] text-slate-400 italic">Opsional</span>
                                 </div>
 
                                 <ComboBox
                                     :model-value="form.items.find(i => i.component_slot === slot.key)?.product_id ?? null"
-                                    :options="productOptions"
+                                    :options="productOptionsForSlot(slot.key)"
                                     placeholder="— Tidak dipilih —"
                                     search-placeholder="Cari produk..."
                                     empty-text="Produk tidak ditemukan."
                                     @update:model-value="(val) => setProduct(slot.key, val ? Number(val) : null)"
                                 />
+
+                                <p v-if="slotHasError(slot.key)"
+                                   class="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                    <span>⚠</span> Komponen ini wajib dipilih.
+                                </p>
 
                                 <!-- Selected product preview -->
                                 <div v-if="selectedProduct(slot.key)"

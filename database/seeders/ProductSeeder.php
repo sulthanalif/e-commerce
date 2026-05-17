@@ -232,15 +232,115 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── PC CASE ──────────────────────────────────────────
+            // ── CPU (budget) ──────────────────────────────────────
             [
-                'category'    => 'PC CASE',
-                'brand'       => 'ASUS',
-                'name'        => 'ROG Ryujin III 360 ARGB AIO',
-                'desc'        => 'AIO liquid cooler 360mm dengan pompa built-in dan display OLED pada head cooler.',
+                'category'    => 'CPU',
+                'brand'       => 'Intel',
+                'name'        => 'Core i5-13400F',
+                'desc'        => 'Prosesor Intel Raptor Lake 10 core 65W tanpa IGP, pilihan gaming hemat untuk platform LGA1700.',
                 'is_featured' => false,
                 'variants'    => [
-                    ['val' => '360mm Radiator', 'price' => 2850000, 'sku' => 'ASUS-RYUJIN-360'],
+                    ['val' => '10 Core / 4.6GHz', 'price' => 1950000, 'sku' => 'INTEL-I5-13400F'],
+                ],
+            ],
+
+            // ── GPU (budget) ──────────────────────────────────────
+            [
+                'category'    => 'GPU',
+                'brand'       => 'AMD',
+                'name'        => 'Radeon RX 6600 8GB GDDR6',
+                'desc'        => 'GPU gaming 1080p terjangkau dari AMD dengan 8GB GDDR6 dan arsitektur RDNA 2.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => '8GB GDDR6', 'price' => 2200000, 'sku' => 'AMD-RX6600-8G'],
+                ],
+            ],
+
+            // ── MOBO (Intel LGA1700) ──────────────────────────────
+            [
+                'category'    => 'MOBO',
+                'brand'       => 'ASUS',
+                'name'        => 'ASUS Prime B760M-K D4',
+                'desc'        => 'Motherboard mATX Intel B760 LGA1700 DDR4 dengan fitur lengkap untuk build hemat.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => 'LGA1700 mATX DDR4', 'price' => 1150000, 'sku' => 'ASUS-B760M-K-D4'],
+                ],
+            ],
+
+            // ── PSU ───────────────────────────────────────────────
+            [
+                'category'    => 'PSU',
+                'brand'       => 'Corsair',
+                'name'        => 'Corsair RM850x 850W 80+ Gold',
+                'desc'        => 'PSU fully-modular 850W sertifikasi 80+ Gold dengan zero RPM fan mode dan kabel flat.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => '850W Gold Modular', 'price' => 1450000, 'sku' => 'COR-RM850X'],
+                ],
+            ],
+            [
+                'category'    => 'PSU',
+                'brand'       => 'Seasonic',
+                'name'        => 'Seasonic Focus GX-650 650W 80+ Gold',
+                'desc'        => 'PSU fully-modular 650W kelas premium dari Seasonic dengan garansi 10 tahun.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => '650W Gold Modular', 'price' => 990000, 'sku' => 'SEA-FOCUS-GX650'],
+                ],
+            ],
+
+            // ── PC CASE ───────────────────────────────────────────
+            [
+                'category'    => 'PC CASE',
+                'brand'       => 'Lian Li',
+                'name'        => 'Lian Li O11 Dynamic EVO Mid Tower',
+                'desc'        => 'Casing mid tower ikonik dengan dukungan radiator 360mm di tiga sisi dan panel kaca tempered.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => 'Mid Tower', 'price' => 1650000, 'sku' => 'LL-O11D-EVO'],
+                ],
+            ],
+            [
+                'category'    => 'PC CASE',
+                'brand'       => 'NZXT',
+                'name'        => 'NZXT H7 Flow Mid Tower',
+                'desc'        => 'Casing airflow tinggi dengan mesh panel depan dan belakang untuk suhu sistem optimal.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => 'Mid Tower', 'price' => 1150000, 'sku' => 'NZXT-H7-FLOW'],
+                ],
+            ],
+
+            // ── COOLING ───────────────────────────────────────────
+            [
+                'category'    => 'COOLING',
+                'brand'       => 'ASUS',
+                'name'        => 'ROG Ryujin III 360 ARGB AIO',
+                'desc'        => 'AIO liquid cooler 360mm dengan pompa built-in, display OLED, dan tiga fan 120mm ARGB.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => '360mm AIO', 'price' => 2850000, 'sku' => 'ASUS-RYUJIN-360'],
+                ],
+            ],
+            [
+                'category'    => 'COOLING',
+                'brand'       => 'Noctua',
+                'name'        => 'Noctua NH-D15',
+                'desc'        => 'CPU cooler dual tower legendaris dengan dua fan NF-A15 untuk performa senyap kelas atas.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => 'Dual Tower Air Cooler', 'price' => 920000, 'sku' => 'NOC-NH-D15'],
+                ],
+            ],
+            [
+                'category'    => 'COOLING',
+                'brand'       => 'Corsair',
+                'name'        => 'Corsair iCUE H150i Elite 360mm AIO',
+                'desc'        => 'AIO cooler 360mm premium dengan tiga fan XT 120mm dan display layar LCD berwarna.',
+                'is_featured' => false,
+                'variants'    => [
+                    ['val' => '360mm AIO', 'price' => 1750000, 'sku' => 'COR-H150I-ELITE'],
                 ],
             ],
 

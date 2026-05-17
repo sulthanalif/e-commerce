@@ -8,6 +8,7 @@ use App\Models\PcPackage;
 use App\Models\Product;
 use App\Services\PcPackageService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class PcPackageController extends Controller
@@ -55,6 +56,7 @@ class PcPackageController extends Controller
             'items.*.product_id'         => 'required|exists:products,id',
         ]);
 
+        $this->validateRequiredSlots($data['items'] ?? []);
         $this->service->create($data);
 
         return redirect()->route('master.pc-packages.index')
@@ -91,6 +93,7 @@ class PcPackageController extends Controller
             'items.*.product_id'         => 'required|exists:products,id',
         ]);
 
+        $this->validateRequiredSlots($data['items'] ?? []);
         $this->service->update($pcPackage, $data);
 
         return redirect()->route('master.pc-packages.index')
@@ -103,6 +106,21 @@ class PcPackageController extends Controller
 
         return redirect()->route('master.pc-packages.index')
             ->with('success', 'Paket PC berhasil dihapus.');
+    }
+
+    private function validateRequiredSlots(array $items): void
+    {
+        $required = ['cpu', 'gpu', 'ram', 'ssd'];
+        $submitted = array_column($items, 'component_slot');
+        $missing   = array_diff($required, $submitted);
+
+        if (!empty($missing)) {
+            $labels = ['cpu' => 'CPU', 'gpu' => 'GPU', 'ram' => 'RAM', 'ssd' => 'Storage'];
+            $names  = implode(', ', array_map(fn ($s) => $labels[$s], $missing));
+            throw ValidationException::withMessages([
+                'items' => "Komponen wajib belum dipilih: {$names}.",
+            ]);
+        }
     }
 
     private function productOptions(): array

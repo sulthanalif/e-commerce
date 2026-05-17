@@ -28,6 +28,7 @@ class CategorySeeder extends Seeder
                     ['name' => 'MOBO', 'description' => 'AM5 & LGA', 'icon' => 'Microchip'],
                     ['name' => 'PSU', 'description' => 'Gold/Plat', 'icon' => 'Zap'],
                     ['name' => 'PC CASE', 'description' => 'ATX & ITX', 'icon' => 'Box'],
+                    ['name' => 'COOLING', 'description' => 'CPU Cooler & AIO', 'icon' => 'Wind'],
                     ['name' => 'PRE-BUILT', 'description' => 'Siap pakai', 'icon' => 'PcCase'],
                 ]
             ],

@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class PcPackage extends Model
+{
+    protected $fillable = [
+        'name',
+        'type',
+        'budget_tier',
+        'badge',
+        'description',
+        'is_active',
+        'order',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    public function items()
+    {
+        return $this->hasMany(PcPackageItem::class, 'package_id');
+    }
+}

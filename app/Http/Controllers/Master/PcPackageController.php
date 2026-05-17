@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Http\Controllers\Master;
+
+use App\Http\Controllers\Controller;
+use App\Models\Brand;
+use App\Models\PcPackage;
+use App\Models\Product;
+use App\Services\PcPackageService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+class PcPackageController extends Controller
+{
+    public function __construct(private PcPackageService $service) {}
+
+    // Frontend: public PC Builder page
+    public function builderIndex()
+    {
+        $raw      = $this->service->getAllForBuilder();
+        $packages = $this->service->formatForBuilder($raw);
+
+        return Inertia::render('frontend/PcBuilder', compact('packages'));
+    }
+
+    public function index(Request $request)
+    {
+        $search  = $request->query('search', '');
+        $perPage = (int) $request->query('perPage', 10);
+
+        return Inertia::render('master/pc-packages/Index', [
+            'packages' => $this->service->getAll($search, $perPage),
+            'filters'  => ['search' => $search, 'perPage' => $perPage],
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('master/pc-packages/Form', [
+            'products' => $this->productOptions(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name'                       => 'required|string|max:150',
+            'type'                       => 'required|in:gaming,kreator,office,workstation',
+            'budget_tier'                => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'badge'                      => 'nullable|string|max:50',
+            'description'                => 'nullable|string',
+            'is_active'                  => 'required|boolean',
+            'order'                      => 'required|integer|min:0',
+            'items'                      => 'array',
+            'items.*.component_slot'     => 'required|string',
+            'items.*.product_id'         => 'required|exists:products,id',
+        ]);
+
+        $this->service->create($data);
+
+        return redirect()->route('master.pc-packages.index')
+            ->with('success', 'Paket PC berhasil ditambahkan.');
+    }
+
+    public function edit(PcPackage $pcPackage)
+    {
+        $package = $this->service->findById($pcPackage->id);
+
+        $items = $package->items->map(fn ($i) => [
+            'component_slot' => $i->component_slot,
+            'product_id'     => $i->product_id,
+        ])->toArray();
+
+        return Inertia::render('master/pc-packages/Form', [
+            'package'  => array_merge($package->toArray(), ['items' => $items]),
+            'products' => $this->productOptions(),
+        ]);
+    }
+
+    public function update(Request $request, PcPackage $pcPackage)
+    {
+        $data = $request->validate([
+            'name'                       => 'required|string|max:150',
+            'type'                       => 'required|in:gaming,kreator,office,workstation',
+            'budget_tier'                => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'badge'                      => 'nullable|string|max:50',
+            'description'                => 'nullable|string',
+            'is_active'                  => 'required|boolean',
+            'order'                      => 'required|integer|min:0',
+            'items'                      => 'array',
+            'items.*.component_slot'     => 'required|string',
+            'items.*.product_id'         => 'required|exists:products,id',
+        ]);
+
+        $this->service->update($pcPackage, $data);
+
+        return redirect()->route('master.pc-packages.index')
+            ->with('success', 'Paket PC berhasil diperbarui.');
+    }
+
+    public function destroy(PcPackage $pcPackage)
+    {
+        $this->service->delete($pcPackage);
+
+        return redirect()->route('master.pc-packages.index')
+            ->with('success', 'Paket PC berhasil dihapus.');
+    }
+
+    private function productOptions(): array
+    {
+        return Product::where('is_active', true)
+            ->with(['brand', 'skus', 'category'])
+            ->get()
+            ->map(fn ($p) => [
+                'id'       => $p->id,
+                'name'     => $p->name,
+                'brand'    => $p->brand?->name ?? '',
+                'category' => $p->category?->name ?? '',
+                'price'    => (float) $p->skus->min('price'),
+            ])
+            ->toArray();
+    }
+}

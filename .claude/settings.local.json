@@ -14,7 +14,13 @@
       "Bash(php -l app/Interfaces/CategoryRepositoryInterface.php)",
       "Bash(php -l app/Models/Product.php)",
       "Bash(php -l database/seeders/ProductSeeder.php)",
-      "Bash(del \"c:\\\\Projects\\\\e-commerce\\\\database\\\\migrations\\\\2026_05_16_225024_add_website_to_brands_table.php\")"
+      "Bash(del \"c:\\\\Projects\\\\e-commerce\\\\database\\\\migrations\\\\2026_05_16_225024_add_website_to_brands_table.php\")",
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\Projects\\\\e-commerce\\\\app\\\\Http\\\\Controllers\\\\Master\")",
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\Projects\\\\e-commerce\\\\resources\\\\js\\\\pages\\\\master\\\\pc-packages\")",
+      "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\\\\resources\\\\js\\\\pages\" -Recurse -Directory)",
+      "Bash(Select-Object FullName)",
+      "Bash(php -l app/Repositories/PcPackageRepository.php app/Services/PcPackageService.php app/Interfaces/PcPackageRepositoryInterface.php app/Http/Controllers/Master/PcPackageController.php)",
+      "Bash(npx vue-tsc *)"
     ]
   }
 }

@@ -1,8 +1,31 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
+
+interface DbComponent {
+    slot: string
+    product_id: number
+    name: string
+    brand: string
+    price: number
+    orig_price: number | null
+    image: string
+}
+
+interface DbPackage {
+    id: number
+    name: string
+    type: string
+    budget_tier: string
+    badge: string | null
+    description: string | null
+    components: Record<string, DbComponent>
+    total_price: number
+}
+
+const props = defineProps<{ packages?: DbPackage[] }>()
 
 const { addItem } = useCart()
 
@@ -12,21 +35,36 @@ const selectedKebutuhan = ref<string | null>(null)
 const openFaq = ref<number | null>(null)
 const addedToCart = ref(false)
 
-type Comp = { name: string; brand: string; price: number }
-type Pkg  = { label: string; totalPrice: number; badge: string; components: Record<string, Comp> }
+const validBudgets = ['3-5jt', '5-10jt', '10-20jt', '20jt+']
+const validTypes   = ['gaming', 'kreator', 'office', 'workstation']
+
+onMounted(() => {
+    const params = new URLSearchParams(window.location.search)
+    const budget = params.get('budget')
+    const type   = params.get('type')
+    if (budget && validBudgets.includes(budget)) {
+        selectedBudget.value = budget
+        if (type && validTypes.includes(type)) {
+            selectedKebutuhan.value = type
+            currentStep.value = 3
+        } else {
+            currentStep.value = 2
+        }
+    }
+})
 
 const budgets = [
-    { key: '3-5jt',  icon: 'fa-solid fa-wallet',  title: 'Rp 3 – 5 Juta',   price: 'Entry Level',      desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',                           tag: 'Gaming 1080p · Office' },
-    { key: '5-10jt', icon: 'fa-solid fa-gamepad',  title: 'Rp 5 – 10 Juta',  price: 'Mid-Range',        desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',                  tag: 'Gaming 1080p-1440p' },
-    { key: '10-20jt',icon: 'fa-solid fa-bolt',     title: 'Rp 10 – 20 Juta', price: 'High-End',         desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',                            tag: 'Gaming 1440p-4K · Creator' },
-    { key: '20jt+',  icon: 'fa-solid fa-crown',    title: 'Rp 20 Juta+',     price: 'Flagship / Extreme',desc: 'PC gaming 4K ultra tanpa kompromi. AI workstation & rendering profesional.',                        tag: 'Gaming 4K Ultra · AI' },
+    { key: '3-5jt',   icon: 'fa-solid fa-wallet', title: 'Rp 3 – 5 Juta',   price: 'Entry Level',       desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',              tag: 'Gaming 1080p · Office' },
+    { key: '5-10jt',  icon: 'fa-solid fa-gamepad', title: 'Rp 5 – 10 Juta',  price: 'Mid-Range',         desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',    tag: 'Gaming 1080p-1440p' },
+    { key: '10-20jt', icon: 'fa-solid fa-bolt',    title: 'Rp 10 – 20 Juta', price: 'High-End',          desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',               tag: 'Gaming 1440p-4K · Creator' },
+    { key: '20jt+',   icon: 'fa-solid fa-crown',   title: 'Rp 20 Juta+',     price: 'Flagship / Extreme', desc: 'PC gaming 4K ultra tanpa kompromi. AI workstation & rendering profesional.',          tag: 'Gaming 4K Ultra · AI' },
 ]
 
 const kebutuhanList = [
-    { key: 'gaming',      icon: 'fa-solid fa-gamepad',  title: 'Gaming',          price: 'Prioritas: GPU & CPU',       desc: 'Dioptimalkan untuk frame rate tinggi. GPU dan CPU adalah komponen prioritas utama.',                                  chips: ['FPS Tinggi','Ray Tracing','DLSS'] },
-    { key: 'kreator',     icon: 'fa-solid fa-palette',  title: 'Kreator Konten',  price: 'Prioritas: CPU & RAM',       desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',                                chips: ['Video Edit 4K','3D Render','AI'] },
-    { key: 'office',      icon: 'fa-solid fa-briefcase',title: 'Office & Kerja',  price: 'Prioritas: Efisiensi & Hemat',desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',                              chips: ['Multitasking','Hemat Listrik','Handal'] },
-    { key: 'workstation', icon: 'fa-solid fa-server',   title: 'Workstation',     price: 'Prioritas: Core & VRAM',     desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',                                          chips: ['CAD / BIM','ML / AI','Simulasi'] },
+    { key: 'gaming',      icon: 'fa-solid fa-gamepad',   title: 'Gaming',         price: 'Prioritas: GPU & CPU',        desc: 'Dioptimalkan untuk frame rate tinggi. GPU dan CPU adalah komponen prioritas utama.',           chips: ['FPS Tinggi','Ray Tracing','DLSS'] },
+    { key: 'kreator',     icon: 'fa-solid fa-palette',   title: 'Kreator Konten', price: 'Prioritas: CPU & RAM',        desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',          chips: ['Video Edit 4K','3D Render','AI'] },
+    { key: 'office',      icon: 'fa-solid fa-briefcase', title: 'Office & Kerja', price: 'Prioritas: Efisiensi & Hemat',desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',         chips: ['Multitasking','Hemat Listrik','Handal'] },
+    { key: 'workstation', icon: 'fa-solid fa-server',    title: 'Workstation',    price: 'Prioritas: Core & VRAM',      desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',                    chips: ['CAD / BIM','ML / AI','Simulasi'] },
 ]
 
 const faqs = [
@@ -36,30 +74,23 @@ const faqs = [
     { q: 'Apakah ada garansi untuk PC rakitan?',              a: 'Setiap komponen mendapat garansi resmi dari distributor masing-masing brand (bukan garansi toko). Jika ada masalah dalam 3 hari pertama, klaim langsung ke kami. Kami juga memberikan garansi perakitan — jika ada masalah akibat kesalahan rakit, kami perbaiki gratis.' },
 ]
 
-const PACKAGES: Record<string, Pkg> = {
-    'gaming-3-5jt'      : { label:'Gaming Entry — Rp 3–5 Juta',          totalPrice:4200000,  badge:'BEST VALUE',     components:{ cpu:{name:'AMD Ryzen 5 5600',          brand:'AMD',        price:1350000}, gpu:{name:'RX 6600 8GB',              brand:'AMD Radeon',price:1900000}, ram:{name:'DDR4 16GB 3200MHz',      brand:'G.Skill',  price:420000},  ssd:{name:'SSD NVMe 256GB',          brand:'Samsung',  price:280000},  psu:{name:'PSU 550W Bronze',    brand:'Corsair',  price:350000} } },
-    'gaming-5-10jt'     : { label:'Gaming Mid-Range — Rp 5–10 Juta',     totalPrice:7800000,  badge:'BEST SELLER',    components:{ cpu:{name:'AMD Ryzen 5 7600X',         brand:'AMD',        price:2800000}, gpu:{name:'RTX 4060 8GB',             brand:'NVIDIA',    price:3500000}, ram:{name:'DDR5 16GB 6000MHz',      brand:'G.Skill',  price:850000},  ssd:{name:'SSD NVMe 512GB',          brand:'Samsung',  price:650000},  psu:{name:'PSU 650W Gold',      brand:'Corsair',  price:750000},  mobo:{name:'Motherboard B650M',     brand:'ASUS',     price:1200000} } },
-    'gaming-10-20jt'    : { label:'Gaming High-End — Rp 10–20 Juta',     totalPrice:14500000, badge:'FLAGSHIP',       components:{ cpu:{name:'Ryzen 7 7800X3D',           brand:'AMD',        price:4200000}, gpu:{name:'RTX 4070 12GB',            brand:'NVIDIA',    price:6500000}, ram:{name:'DDR5 32GB 6000MHz',      brand:'G.Skill',  price:1500000}, ssd:{name:'SSD NVMe 1TB Samsung',    brand:'Samsung',  price:1200000}, psu:{name:'PSU 750W Gold',      brand:'Seasonic', price:950000},  mobo:{name:'Motherboard X670E',     brand:'ASUS ROG', price:2800000} } },
-    'gaming-20jt+'      : { label:'Gaming Extreme — Rp 20 Juta+',        totalPrice:28000000, badge:'ULTRA',          components:{ cpu:{name:'Ryzen 9 9950X',             brand:'AMD',        price:11200000},gpu:{name:'RTX 4090 24GB',            brand:'NVIDIA',    price:22500000},ram:{name:'DDR5 64GB 6400MHz',      brand:'G.Skill',  price:2800000}, ssd:{name:'SSD NVMe 2TB Samsung 990P',brand:'Samsung', price:3200000}, psu:{name:'PSU 1000W Platinum', brand:'Corsair',  price:2500000}, mobo:{name:'ROG Crosshair X670E Hero',brand:'ASUS ROG',price:7200000} } },
-    'kreator-3-5jt'     : { label:'Creator Entry — Rp 3–5 Juta',         totalPrice:4500000,  badge:'BEST VALUE',     components:{ cpu:{name:'Ryzen 5 5600',              brand:'AMD',        price:1350000},                                                                               ram:{name:'DDR4 32GB 3200MHz',      brand:'Kingston', price:650000},  ssd:{name:'SSD NVMe 512GB',          brand:'Samsung',  price:480000},  psu:{name:'PSU 550W Bronze',    brand:'Corsair',  price:350000},  mobo:{name:'Motherboard B550M',     brand:'MSI',      price:900000} } },
-    'kreator-5-10jt'    : { label:'Creator Mid-Range — Rp 5–10 Juta',    totalPrice:8500000,  badge:'CREATOR',        components:{ cpu:{name:'Intel Core i7-13700K',      brand:'Intel',      price:4500000}, gpu:{name:'RTX 3060 Ti 8GB',          brand:'NVIDIA',    price:2800000}, ram:{name:'DDR4 32GB 3600MHz',      brand:'G.Skill',  price:750000},  ssd:{name:'SSD NVMe 1TB',            brand:'Samsung',  price:850000},  psu:{name:'PSU 750W Gold',      brand:'Seasonic', price:850000} } },
-    'kreator-10-20jt'   : { label:'Creator Workstation — Rp 10–20 Juta', totalPrice:16800000, badge:'CREATOR',        components:{ cpu:{name:'Intel Core i9-14900K',      brand:'Intel',      price:8900000}, gpu:{name:'RTX 4070 Ti 16GB',         brand:'NVIDIA',    price:8500000}, ram:{name:'DDR5 64GB 5600MHz',      brand:'Corsair',  price:2100000}, ssd:{name:'SSD NVMe 2TB Samsung',    brand:'Samsung',  price:3200000}, psu:{name:'PSU 850W Gold',      brand:'Seasonic', price:1200000} } },
-    'kreator-20jt+'     : { label:'Creator Extreme — Rp 20 Juta+',       totalPrice:25000000, badge:'ULTRA CREATOR',  components:{ cpu:{name:'Ryzen 9 9950X',             brand:'AMD',        price:11200000},gpu:{name:'RTX 4090 24GB',            brand:'NVIDIA',    price:22500000},ram:{name:'DDR5 128GB 6000MHz',     brand:'G.Skill',  price:4500000}, ssd:{name:'SSD NVMe 4TB Samsung 990P',brand:'Samsung', price:5000000}, psu:{name:'PSU 1000W Platinum', brand:'Corsair',  price:2500000} } },
-    'office-3-5jt'      : { label:'Office Entry — Rp 3–5 Juta',          totalPrice:3800000,  badge:'BEST VALUE',     components:{ cpu:{name:'Intel Core i3-12100',       brand:'Intel',      price:1200000},                                                                               ram:{name:'DDR4 8GB 3200MHz',       brand:'Kingston', price:220000},  ssd:{name:'SSD NVMe 256GB',          brand:'Samsung',  price:280000},  psu:{name:'PSU 450W Bronze',    brand:'CoolerMaster',price:280000},mobo:{name:'Motherboard H610M',     brand:'MSI',      price:850000} } },
-    'office-5-10jt'     : { label:'Office Mid-Range — Rp 5–10 Juta',     totalPrice:6500000,  badge:'RECOMMENDED',    components:{ cpu:{name:'Intel Core i5-13400',       brand:'Intel',      price:2500000},                                                                               ram:{name:'DDR4 16GB 3200MHz',      brand:'Kingston', price:380000},  ssd:{name:'SSD NVMe 512GB',          brand:'Samsung',  price:480000},  psu:{name:'PSU 550W Gold',      brand:'Corsair',  price:580000},  mobo:{name:'Motherboard H770M',     brand:'MSI',      price:1200000} } },
-    'office-10-20jt'    : { label:'Office High-End — Rp 10–20 Juta',     totalPrice:10500000, badge:'PREMIUM OFFICE',  components:{ cpu:{name:'Intel Core i7-13700',      brand:'Intel',      price:4200000},                                                                               ram:{name:'DDR4 32GB 4800MHz',      brand:'Corsair',  price:850000},  ssd:{name:'SSD NVMe 1TB Samsung',    brand:'Samsung',  price:950000},  psu:{name:'PSU 650W Gold',      brand:'Seasonic', price:720000},  mobo:{name:'Motherboard Z790M',     brand:'ASUS',     price:2200000} } },
-    'office-20jt+'      : { label:'Office Flagship — Rp 20 Juta+',       totalPrice:20000000, badge:'FLAGSHIP OFFICE', components:{ cpu:{name:'Intel Core i9-14900K',      brand:'Intel',      price:8900000},                                                                               ram:{name:'DDR5 64GB 6000MHz',      brand:'G.Skill',  price:2100000}, ssd:{name:'SSD NVMe 2TB Samsung 990P',brand:'Samsung', price:3200000}, psu:{name:'PSU 850W Gold',      brand:'Seasonic', price:1200000}, mobo:{name:'Motherboard Z790 Hero', brand:'ASUS ROG', price:4800000} } },
-    'workstation-3-5jt' : { label:'Workstation Entry — Rp 3–5 Juta',     totalPrice:4800000,  badge:'ENTRY WS',       components:{ cpu:{name:'AMD Ryzen 5 5600',          brand:'AMD',        price:1350000},                                                                               ram:{name:'DDR4 16GB ECC',          brand:'Kingston', price:680000},  ssd:{name:'SSD NVMe 512GB',          brand:'Samsung',  price:480000},  psu:{name:'PSU 650W Gold',      brand:'Corsair',  price:680000},  mobo:{name:'Motherboard B550M Pro', brand:'ASRock',   price:950000} } },
-    'workstation-5-10jt': { label:'Workstation Mid — Rp 5–10 Juta',      totalPrice:9200000,  badge:'WORKSTATION',    components:{ cpu:{name:'AMD Ryzen 7 5800X',         brand:'AMD',        price:3500000}, gpu:{name:'RTX 3060 12GB VRAM',       brand:'NVIDIA',    price:2800000}, ram:{name:'DDR4 32GB 3200MHz',      brand:'G.Skill',  price:750000},  ssd:{name:'SSD NVMe 1TB',            brand:'Samsung',  price:950000},  psu:{name:'PSU 750W Gold',      brand:'Corsair',  price:850000} } },
-    'workstation-10-20jt':{ label:'Workstation High-End — Rp 10–20 Juta',totalPrice:17500000, badge:'PRO WORKSTATION', components:{ cpu:{name:'AMD Threadripper 3960X',    brand:'AMD',        price:10000000},                                                                              ram:{name:'DDR4 ECC 64GB',          brand:'Kingston', price:2500000}, ssd:{name:'SSD NVMe 2TB Enterprise', brand:'Samsung',  price:3000000}, psu:{name:'PSU 1000W Gold',     brand:'Seasonic', price:1500000}, mobo:{name:'TRX40 Motherboard',     brand:'ASUS Pro WS',price:5000000} } },
-    'workstation-20jt+' : { label:'Workstation Extreme — Rp 20 Juta+',   totalPrice:32000000, badge:'EXTREME WS',     components:{ cpu:{name:'AMD Threadripper PRO 5975WX',brand:'AMD',       price:25000000},                                                                              ram:{name:'DDR5 ECC 128GB',         brand:'Kingston', price:6000000}, ssd:{name:'SSD NVMe 4TB Enterprise', brand:'Samsung',  price:6000000}, psu:{name:'PSU 1200W Platinum',  brand:'Seasonic', price:2800000}, mobo:{name:'WRX80 Creator Pro',     brand:'ASUS Pro WS',price:8000000} } },
-}
-
-const currentPackage = computed<Pkg | null>(() => {
-    if (!selectedBudget.value || !selectedKebutuhan.value) return null
-    const key = `${selectedKebutuhan.value}-${selectedBudget.value}`
-    return PACKAGES[key] ?? PACKAGES['gaming-5-10jt']
+// ─── Find matching package from DB ───────────────────────────
+const currentPackage = computed(() => {
+    if (!selectedBudget.value || !selectedKebutuhan.value || !props.packages?.length) return null
+    return props.packages.find(
+        p => p.type === selectedKebutuhan.value && p.budget_tier === selectedBudget.value
+    ) ?? null
 })
+
+// Template aliases to keep template unchanged
+const currentPackageLabel     = computed(() => currentPackage.value?.name ?? '')
+const currentPackageBadge     = computed(() => currentPackage.value?.badge ?? '')
+const currentPackageComponents = computed(() => currentPackage.value?.components ?? {})
+const currentPackageTotalPrice = computed(() => currentPackage.value?.total_price ?? 0)
+const hasPackage               = computed(() => !!currentPackage.value)
+const noPackageForSelection    = computed(() =>
+    !!selectedBudget.value && !!selectedKebutuhan.value && !currentPackage.value
+)
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
@@ -71,13 +102,8 @@ const stepClass = (step: number) => {
 
 const dividerDone = (after: number) => currentStep.value > after
 
-const selectBudget = (key: string) => {
-    selectedBudget.value = key
-}
-
-const selectKebutuhan = (key: string) => {
-    selectedKebutuhan.value = key
-}
+const selectBudget    = (key: string) => { selectedBudget.value = key }
+const selectKebutuhan = (key: string) => { selectedKebutuhan.value = key }
 
 const goNext1 = () => { if (selectedBudget.value) currentStep.value = 2 }
 const goNext2 = () => { if (selectedKebutuhan.value) currentStep.value = 3 }
@@ -85,16 +111,16 @@ const goPrev2 = () => { currentStep.value = 1 }
 const goPrev3 = () => { currentStep.value = 2 }
 
 const reset = () => {
-    selectedBudget.value = null
+    selectedBudget.value    = null
     selectedKebutuhan.value = null
-    currentStep.value = 1
-    addedToCart.value = false
+    currentStep.value       = 1
+    addedToCart.value       = false
 }
 
 const addAllToCart = () => {
     if (!currentPackage.value) return
-    Object.entries(currentPackage.value.components).forEach(([slot, c]) => {
-        addItem({ id: `${slot}-${selectedBudget.value}`, name: c.name, price: c.price, image: '', brand: c.brand })
+    Object.values(currentPackage.value.components).forEach(c => {
+        addItem({ id: c.product_id, name: c.name, price: c.price, image: c.image, brand: c.brand })
     })
     addedToCart.value = true
     setTimeout(() => { addedToCart.value = false }, 2500)
@@ -248,29 +274,52 @@ const toggleFaq = (idx: number) => {
                                 </button>
                             </div>
 
-                            <div class="jp-pkg-card" v-if="currentPackage">
+                            <!-- No package found state -->
+                            <div v-if="noPackageForSelection"
+                                 style="text-align:center;padding:var(--jp-space-8);color:var(--jp-gray-500);">
+                                <i class="fa-solid fa-box-open" style="font-size:2.5rem;opacity:.3;display:block;margin-bottom:1rem;"></i>
+                                <p style="font-size:var(--jp-text-sm);">Paket untuk pilihan ini belum tersedia.<br>Hubungi kami untuk konsultasi langsung.</p>
+                            </div>
+
+                            <div class="jp-pkg-card" v-if="hasPackage">
                                 <div class="jp-pkg-card-header">
                                     <div>
-                                        <div class="jp-pkg-title">{{ currentPackage.label }}</div>
+                                        <div class="jp-pkg-title">{{ currentPackageLabel }}</div>
                                         <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:4px;">
                                             Budget: {{ selectedBudget }} · Kebutuhan: {{ selectedKebutuhan }}
                                         </div>
                                     </div>
-                                    <span class="jp-badge jp-badge-hot">{{ currentPackage.badge }}</span>
+                                    <span v-if="currentPackageBadge" class="jp-badge jp-badge-hot">{{ currentPackageBadge }}</span>
                                 </div>
                                 <div aria-live="polite" aria-label="Daftar komponen rekomendasi">
-                                    <div v-for="(comp, slot) in currentPackage.components" :key="slot" class="jp-builder-comp-row">
+                                    <div v-for="(comp, slot) in currentPackageComponents" :key="slot" class="jp-builder-comp-row">
                                         <div class="jp-builder-comp-slot">{{ String(slot).toUpperCase() }}</div>
-                                        <div class="jp-builder-comp-info">
-                                            <div class="jp-builder-comp-brand">{{ comp.brand }}</div>
-                                            <div class="jp-builder-comp-name">{{ comp.name }}</div>
+                                        <div class="jp-builder-comp-info" style="display:flex;align-items:center;gap:10px;flex:1;">
+                                            <img v-if="comp.image" :src="comp.image" :alt="comp.name"
+                                                 style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid var(--jp-border-color);flex-shrink:0;">
+                                            <div>
+                                                <div class="jp-builder-comp-brand">{{ comp.brand }}</div>
+                                                <Link :href="`/product/${comp.product_id}`"
+                                                      class="jp-builder-comp-name"
+                                                      style="color:inherit;text-decoration:none;"
+                                                      @click.stop>
+                                                    {{ comp.name }}
+                                                </Link>
+                                            </div>
                                         </div>
-                                        <div class="jp-builder-comp-price">{{ fmt(comp.price) }}</div>
+                                        <div style="text-align:right;flex-shrink:0;">
+                                            <div class="jp-builder-comp-price" :class="{ 'jp-price-sale': comp.orig_price }">
+                                                {{ fmt(comp.price) }}
+                                            </div>
+                                            <div v-if="comp.orig_price" style="font-size:10px;color:var(--jp-gray-400);text-decoration:line-through;">
+                                                {{ fmt(comp.orig_price) }}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="jp-builder-total-row">
                                     <span class="jp-builder-total-label">Estimasi Total</span>
-                                    <span class="jp-builder-total-price jp-price jp-price-sale">{{ fmt(currentPackage.totalPrice) }}</span>
+                                    <span class="jp-builder-total-price jp-price jp-price-sale">{{ fmt(currentPackageTotalPrice) }}</span>
                                 </div>
                             </div>
 

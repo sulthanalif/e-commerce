@@ -24,6 +24,9 @@ class RepositoryServiceProvider extends ServiceProvider
             'Order',
             'Discount',
 
+            //master extended
+            'PcPackage',
+
             //landingpage
             'Header',
             'GamingPc',

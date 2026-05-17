@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, Folder, LayoutGrid, Users, ShieldCheck, Tag } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -45,47 +45,52 @@ const rawMainNavItems: NavItemWithPermission[] = [
         permission: 'dashboard',
     },
     {
-        title: 'Diskon',
-        href: route('discounts.index'),
-        icon: Tag,
-        isActive: route().current('discounts.*'),
-    },
-    {
-        title: 'Master',
+        title: 'Katalog',
         href: '#',
-        icon: Folder,
-        isActive: route().current('master.*'),
-        permission: ['category-page', 'product-page'],
+        icon: ShoppingBag,
+        isActive: route().current('master.*') || route().current('discounts.*'),
+        permission: ['category-page', 'product-page', 'brand-page'],
         items: [
             {
-                title: 'Categories',
+                title: 'Kategori',
                 href: route('master.categories.index'),
                 isActive: route().current('master.categories.*'),
                 permission: 'category-page',
             },
             {
-                title: 'Products',
+                title: 'Produk',
                 href: route('master.products.index'),
                 isActive: route().current('master.products.*'),
                 permission: 'product-page',
             },
             {
-                title: 'Brands',
+                title: 'Brand',
                 href: route('master.brands.index'),
                 isActive: route().current('master.brands.*'),
                 permission: 'brand-page',
-            }
-        ]
+            },
+            {
+                title: 'Paket PC Builder',
+                href: route('master.pc-packages.index'),
+                isActive: route().current('master.pc-packages.*'),
+                permission: 'brand-page',
+            },
+            {
+                title: 'Diskon',
+                href: route('discounts.index'),
+                isActive: route().current('discounts.*'),
+            },
+        ],
     },
     {
-        title: 'Landingpage',
+        title: 'Halaman Depan',
         href: '#',
-        icon: Folder,
+        icon: Globe,
         isActive: route().current('landingpage.*'),
         permission: ['landingpage-page'],
         items: [
             {
-                title: 'Header',
+                title: 'Header & Navigasi',
                 href: route('landingpage.header.index'),
                 isActive: route().current('landingpage.header.index'),
                 permission: 'landingpage-page',
@@ -97,7 +102,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'landingpage-page',
             },
             {
-                title: 'Gaming PC Indonesia',
+                title: 'Banner Gaming PC',
                 href: route('landingpage.gaming-pc.index'),
                 isActive: route().current('landingpage.gaming-pc.index'),
                 permission: 'landingpage-page',
@@ -131,35 +136,35 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.footer.index'),
                 isActive: route().current('landingpage.footer.index'),
                 permission: 'landingpage-page',
-            }
+            },
         ],
     },
     {
-        title: 'Authentication',
+        title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
         isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*'),
         permission: ['user-page', 'role-page', 'permission-page'],
         items: [
             {
-                title: 'Users',
+                title: 'Pengguna',
                 href: route('users.index'),
                 isActive: route().current('users.*'),
                 permission: 'user-page',
             },
             {
-                title: 'Roles',
+                title: 'Hak Akses',
                 href: route('roles.index'),
                 isActive: route().current('roles.*'),
                 permission: 'role-page',
             },
             {
-                title: 'Permissions',
+                title: 'Izin',
                 href: route('permissions.index'),
                 isActive: route().current('permissions.*'),
                 permission: 'permission-page',
             },
-        ]
+        ],
     },
 ];
 

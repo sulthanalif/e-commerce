@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Services;
+
+use App\Interfaces\PcPackageRepositoryInterface;
+use App\Models\PcPackage;
+
+class PcPackageService
+{
+    public function __construct(
+        private PcPackageRepositoryInterface $repository
+    ) {}
+
+    public function getAll(string $search = '', int $perPage = 10)
+    {
+        return $this->repository->getAll($search, $perPage);
+    }
+
+    public function findById(int $id): PcPackage
+    {
+        return $this->repository->findById($id);
+    }
+
+    public function create(array $data): PcPackage
+    {
+        return $this->repository->create($data);
+    }
+
+    public function update(PcPackage $package, array $data): PcPackage
+    {
+        return $this->repository->update($package, $data);
+    }
+
+    public function delete(PcPackage $package): void
+    {
+        $this->repository->delete($package);
+    }
+
+    public function getAllForBuilder()
+    {
+        return $this->repository->getAllForBuilder();
+    }
+
+    // Format packages for the frontend PC Builder
+    public function formatForBuilder($packages): array
+    {
+        return $packages->map(function ($pkg) {
+            $components = $pkg->items->map(function ($item) {
+                $p        = $item->product;
+                $minPrice = (float) $p->skus->min('price');
+                $discItem = $p->discountItems->first();
+                $finalPrice = $minPrice;
+
+                if ($discItem) {
+                    $finalPrice = $discItem->type === 'percentage'
+                        ? round($minPrice * (1 - $discItem->value / 100))
+                        : max(0, $minPrice - (float) $discItem->value);
+                }
+
+                return [
+                    'slot'       => $item->component_slot,
+                    'product_id' => $p->id,
+                    'name'       => $p->name,
+                    'brand'      => $p->brand?->name ?? '',
+                    'price'      => $finalPrice,
+                    'orig_price' => $discItem ? $minPrice : null,
+                    'image'      => $p->images->first()
+                        ? '/storage/'.$p->images->first()->image_path
+                        : '/images/default.jpg',
+                ];
+            })->keyBy('slot')->toArray();
+
+            return [
+                'id'          => $pkg->id,
+                'name'        => $pkg->name,
+                'type'        => $pkg->type,
+                'budget_tier' => $pkg->budget_tier,
+                'badge'       => $pkg->badge,
+                'description' => $pkg->description,
+                'components'  => $components,
+                'total_price' => collect($components)->sum('price'),
+            ];
+        })->toArray();
+    }
+}

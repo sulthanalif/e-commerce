@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\Master\PcPackageController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
@@ -32,7 +33,7 @@ Route::get('/checkout', fn() => Inertia::render('frontend/Checkout'))->name('che
 Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
 Route::get('/blog/{slug}', fn($slug) => Inertia::render('frontend/BlogDetail', ['slug' => $slug]))->name('blog.detail');
 Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
-Route::get('/pc-builder', fn() => Inertia::render('frontend/PcBuilder'))->name('pc-builder');
+Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 
@@ -51,6 +52,7 @@ Route::middleware(['auth'])->group(function (){
         Route::resource('categories', CategoryController::class);
         Route::resource('products', ProductController::class);
         Route::resource('brands', BrandController::class);
+        Route::resource('pc-packages', PcPackageController::class)->except(['show']);
     });
 
     Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
@@ -269,7 +269,14 @@ const pageNumbers = computed(() => {
 })
 
 // ─── Methods ──────────────────────────────────────────────────
+const hasUrlFilters = () =>
+    !!(props.filters?.brand || props.filters?.cat || props.filters?.q)
+
 const resetFilters = () => {
+    if (hasUrlFilters()) {
+        router.get(route('shop'), {}, { preserveState: false })
+        return
+    }
     selectedCategories.value = []
     selectedBrands.value = []
     priceMin.value = null

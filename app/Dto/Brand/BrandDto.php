@@ -21,15 +21,12 @@ readonly class BrandDto
         $this->order        = (int) $data['order'];
     }
 
-    /**
-     * Konversi ke array untuk penyimpanan database (tanpa logo).
-     * Logo akan ditangani secara terpisah oleh ImageHandler di Service.
-     */
     public function toArray(): array
     {
         return [
             'name'        => $this->name,
             'description' => $this->description,
+            'website'     => $this->website,
             'is_active'   => $this->is_active,
             'order'       => $this->order,
         ];

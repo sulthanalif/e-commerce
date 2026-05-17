@@ -50,7 +50,8 @@ class HandleInertiaRequests extends Middleware
                 ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)
                     ->where('is_active', true)
                     ->orderBy('order')
-                    ->pluck('name')
+                    ->get(['name', 'slug'])
+                    ->map(fn ($b) => ['name' => $b->name, 'slug' => $b->slug])
                     ->toArray()
                 : [],
             'name' => $appearance?->name_app ?? config('app.name'),

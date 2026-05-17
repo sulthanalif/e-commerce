@@ -31,7 +31,7 @@ const siteHeader = computed(() => (page.props as any).siteHeader as {
     }>
 } | null)
 
-const footerBrands = computed(() => (page.props as any).footerBrands as string[] ?? [])
+const footerBrands = computed(() => (page.props as any).footerBrands as { name: string; slug: string }[] ?? [])
 
 const siteFooter = computed(() => (page.props as any).siteFooter as {
     logo?: string
@@ -324,13 +324,13 @@ onUnmounted(() => {
     ═══════════════════════════════════════ -->
     <div v-if="footerBrands.length" class="jp-brand-marquee" aria-label="Brand partner" role="complementary">
         <div class="jp-brand-track" aria-hidden="true">
-            <div v-for="name in footerBrands" :key="name" class="jp-brand-item">
-                <span>{{ name }}</span>
-            </div>
+            <a v-for="brand in footerBrands" :key="brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item">
+                <span>{{ brand.name }}</span>
+            </a>
             <!-- Duplikat untuk infinite scroll -->
-            <div v-for="name in footerBrands" :key="'dup-' + name" class="jp-brand-item" aria-hidden="true">
-                <span>{{ name }}</span>
-            </div>
+            <a v-for="brand in footerBrands" :key="'dup-' + brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item" aria-hidden="true">
+                <span>{{ brand.name }}</span>
+            </a>
         </div>
     </div>
 

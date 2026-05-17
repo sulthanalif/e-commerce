@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ShopController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $products = Product::where('is_active', true)
             ->with(['images', 'category', 'brand', 'skus',
@@ -35,6 +36,7 @@ class ShopController extends Controller
                     'id'               => $p->id,
                     'name'             => $p->name,
                     'brand'            => $p->brand?->name ?? '',
+                    'brand_slug'       => $p->brand?->slug ?? '',
                     'category'         => $p->category?->slug ?? '',
                     'image'            => $p->images->first() ? '/storage/'.$p->images->first()->image_path : '/images/default.jpg',
                     'min_price'        => $minPrice,
@@ -48,7 +50,13 @@ class ShopController extends Controller
         $categories = Category::whereNull('parent_id')->where('is_active', true)->with('children')->get();
         $brands = Brand::where('is_active', true)->orderBy('order')->get(['id', 'name', 'slug']);
 
-        return Inertia::render('frontend/Shop', compact('products', 'categories', 'brands'));
+        $filters = [
+            'brand' => $request->query('brand'),
+            'cat'   => $request->query('cat'),
+            'q'     => $request->query('q'),
+        ];
+
+        return Inertia::render('frontend/Shop', compact('products', 'categories', 'brands', 'filters'));
     }
 
     public function show(int $id)

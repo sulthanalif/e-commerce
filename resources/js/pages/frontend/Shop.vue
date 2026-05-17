@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -13,6 +13,7 @@ interface ProductProp {
     id: number
     name: string
     brand: string
+    brand_slug: string
     category: string
     image: string
     min_price: number
@@ -40,6 +41,7 @@ type Product = {
     id: string | number
     name: string
     brand: string
+    brand_slug: string
     price: number
     originalPrice?: number | null
     image: string
@@ -56,19 +58,8 @@ const props = defineProps<{
     products?: ProductProp[]
     categories?: CategoryProp[]
     brands?: BrandProp[]
+    filters?: { brand?: string | null; cat?: string | null; q?: string | null }
 }>()
-
-// ─── Hardcoded fallback data ───────────────────────────────────
-const hardcodedProducts: Product[] = [
-    { id: 'rtx4090-24gb', name: 'RTX 4090 24GB GDDR6X', brand: 'NVIDIA GeForce', price: 22500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6X', '16384 Cores', 'PCIe 4.0'], badge: 'Flagship', badgeType: 'flagship', rating: 4.9, reviews: 89, category: 'gpu', sold: 89 },
-    { id: 'rtx4070ti-super', name: 'RTX 4070 Ti Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '8448 Cores', 'PCIe 4.0'], badge: 'DISKON 8%', badgeType: 'sale', rating: 4.8, reviews: 127, category: 'gpu', sold: 127 },
-    { id: 'rx7900-xtx', name: 'Radeon RX 7900 XTX 24GB GDDR6', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6', '6144 Cores', 'PCIe 4.0'], rating: 4.7, reviews: 62, category: 'gpu', sold: 62 },
-    { id: 'rtx4060ti-16gb', name: 'RTX 4060 Ti 16GB GDDR6', brand: 'NVIDIA GeForce', price: 6500000, originalPrice: 7500000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6', '4352 Cores', 'PCIe 4.0'], badge: 'Value Pick', badgeType: 'value', rating: 4.7, reviews: 59, category: 'gpu', sold: 59 },
-    { id: 'ryzen9-9950x', name: 'AMD Ryzen 9 9950X 16-Core AM5', brand: 'AMD', price: 11200000, image: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400&q=80&auto=format&fit=crop', specs: ['16 Core', '5.7GHz', 'Socket AM5'], badge: 'Terbaru', badgeType: 'new', rating: 4.9, reviews: 45, category: 'cpu', sold: 45 },
-    { id: 'i9-14900k', name: 'Intel Core i9-14900K 24-Core LGA1700', brand: 'Intel', price: 8900000, image: 'https://images.unsplash.com/photo-1593640495253-23196b27a87f?w=400&q=80&auto=format&fit=crop', specs: ['24 Core', '6.0GHz', 'LGA1700'], rating: 4.7, reviews: 38, category: 'cpu', sold: 38 },
-    { id: 'gskill-ddr5-32gb', name: 'G.Skill Trident Z5 RGB 32GB DDR5 6000MHz CL30', brand: 'G.Skill', price: 1620000, originalPrice: 1800000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['32GB DDR5', '6000MHz', 'CL30'], badge: '-10%', badgeType: 'sale', rating: 4.8, reviews: 95, category: 'ram', sold: 95 },
-    { id: 'samsung-990pro-2tb', name: 'Samsung 990 Pro SSD NVMe 2TB PCIe 4.0', brand: 'Samsung', price: 3200000, image: 'https://jayapc.com/wp-content/uploads/2025/02/ginee_20250217134749871_5468887168.jpeg', specs: ['2TB NVMe', 'PCIe 4.0', '7.4 GB/s'], badge: 'Best Seller', badgeType: 'hot', rating: 4.9, reviews: 112, category: 'storage', sold: 112 },
-]
 
 // ─── Map DB products to internal Product shape ─────────────────
 const mapDbProduct = (p: ProductProp): Product => {
@@ -87,6 +78,7 @@ const mapDbProduct = (p: ProductProp): Product => {
         id: p.id,
         name: p.name,
         brand: p.brand,
+        brand_slug: p.brand_slug,
         price,
         originalPrice,
         image: p.image,
@@ -101,12 +93,7 @@ const mapDbProduct = (p: ProductProp): Product => {
 }
 
 // ─── Product Data ─────────────────────────────────────────────
-const allProducts = computed<Product[]>(() => {
-    if (props.products && props.products.length > 0) {
-        return props.products.map(mapDbProduct)
-    }
-    return hardcodedProducts
-})
+const allProducts = computed<Product[]>(() => (props.products ?? []).map(mapDbProduct))
 
 // ─── Filter State ─────────────────────────────────────────────
 const selectedCategories = ref<string[]>([])
@@ -121,83 +108,108 @@ const currentPage = ref(1)
 const perPage = 12
 const activeChip = ref('all')
 
-// ─── Category chips ───────────────────────────────────────────
-const catChips = [
-    { key: 'all', icon: 'fa-solid fa-th-large', label: 'Semua' },
-    { key: 'gpu', icon: 'fa-solid fa-microchip', label: 'GPU' },
-    { key: 'cpu', icon: 'fa-solid fa-cpu', label: 'Processor' },
-    { key: 'ram', icon: 'fa-solid fa-memory', label: 'RAM' },
-    { key: 'storage', icon: 'fa-solid fa-hard-drive', label: 'Storage' },
-    { key: 'mobo', icon: 'fa-solid fa-server', label: 'Motherboard' },
-    { key: 'pc-case', icon: 'fa-solid fa-wind', label: 'Cooler / Case' },
-    { key: 'psu', icon: 'fa-solid fa-plug', label: 'PSU' },
-    { key: 'pre-built', icon: 'fa-solid fa-desktop', label: 'Pre-Built' },
-]
+// ─── Initialize filters from URL params (passed from controller) ───
+onMounted(() => {
+    if (props.filters?.brand) {
+        selectedBrands.value = [props.filters.brand]
+    }
+    if (props.filters?.cat) {
+        const catSlug = props.filters.cat
+        selectedCategories.value = [catSlug]
+        activeChip.value = catSlug
+    }
+    if (props.filters?.q) {
+        searchQuery.value = props.filters.q
+    }
+})
+
+// ─── Category chips (dynamic from DB) ────────────────────────
+const categoryIconMap: Record<string, string> = {
+    gpu: 'fa-solid fa-microchip',
+    cpu: 'fa-solid fa-cpu',
+    ram: 'fa-solid fa-memory',
+    storage: 'fa-solid fa-hard-drive',
+    mobo: 'fa-solid fa-server',
+    motherboard: 'fa-solid fa-server',
+    'pc-case': 'fa-solid fa-wind',
+    psu: 'fa-solid fa-plug',
+    'pre-built': 'fa-solid fa-desktop',
+    'pc-aio': 'fa-solid fa-desktop',
+    cooling: 'fa-solid fa-snowflake',
+    aksesoris: 'fa-solid fa-keyboard',
+}
+
+const catChips = computed(() => {
+    const base = [{ key: 'all', icon: 'fa-solid fa-th-large', label: 'Semua' }]
+    if (props.categories && props.categories.length > 0) {
+        const children = props.categories.flatMap(cat =>
+            (cat.children ?? []).map(child => ({
+                key: child.slug,
+                icon: categoryIconMap[child.slug] ?? 'fa-solid fa-box',
+                label: child.name,
+            }))
+        )
+        return [...base, ...children]
+    }
+    return [
+        ...base,
+        { key: 'gpu', icon: 'fa-solid fa-microchip', label: 'GPU' },
+        { key: 'cpu', icon: 'fa-solid fa-cpu', label: 'Processor' },
+        { key: 'ram', icon: 'fa-solid fa-memory', label: 'RAM' },
+        { key: 'storage', icon: 'fa-solid fa-hard-drive', label: 'Storage' },
+        { key: 'mobo', icon: 'fa-solid fa-server', label: 'Motherboard' },
+        { key: 'pc-case', icon: 'fa-solid fa-wind', label: 'Cooler / Case' },
+        { key: 'psu', icon: 'fa-solid fa-plug', label: 'PSU' },
+        { key: 'pre-built', icon: 'fa-solid fa-desktop', label: 'Pre-Built' },
+    ]
+})
 
 const setChip = (key: string) => {
     activeChip.value = key
-    selectedCategories.value = key === 'all' ? [] : [key]
+    selectedCategories.value = key === 'all' || key === 'sale' ? [] : [key]
     currentPage.value = 1
 }
 
-// ─── Sidebar categories ───────────────────────────────────────
-const hardcodedSidebarCategories = [
-    { value: 'gpu', label: 'Graphics Card', count: 48 },
-    { value: 'cpu', label: 'Processor', count: 32 },
-    { value: 'ram', label: 'RAM DDR4 & DDR5', count: 45 },
-    { value: 'storage', label: 'Storage SSD & HDD', count: 60 },
-    { value: 'mobo', label: 'Motherboard', count: 28 },
-    { value: 'pc-case', label: 'CPU Cooler / PC Case', count: 22 },
-    { value: 'psu', label: 'Power Supply', count: 35 },
-    { value: 'pre-built', label: 'Pre-Built PC', count: 30 },
-]
-
+// ─── Sidebar categories (dynamic from DB) ────────────────────
 const sidebarCategories = computed(() => {
     if (props.categories && props.categories.length > 0) {
-        // Flatten children into sidebar items
-        const items: { value: string; label: string; count: number }[] = []
-        for (const cat of props.categories) {
-            if (cat.children && cat.children.length > 0) {
-                for (const child of cat.children) {
-                    items.push({ value: child.slug, label: child.name, count: 0 })
-                }
-            }
-        }
-        return items
+        return props.categories.flatMap(cat =>
+            (cat.children ?? []).map(child => ({
+                value: child.slug,
+                label: child.name,
+                count: allProducts.value.filter(p => p.category === child.slug).length,
+            }))
+        )
     }
-    return hardcodedSidebarCategories
+    return [] as { value: string; label: string; count: number }[]
 })
 
-const hardcodedSidebarBrands = [
-    { value: 'nvidia', label: 'NVIDIA GeForce', count: 24 },
-    { value: 'amd', label: 'AMD Radeon / Ryzen', count: 20 },
-    { value: 'intel', label: 'Intel', count: 18 },
-    { value: 'asus', label: 'ASUS / ASUS ROG', count: 32 },
-    { value: 'msi', label: 'MSI', count: 28 },
-    { value: 'gigabyte', label: 'Gigabyte / AORUS', count: 22 },
-    { value: 'corsair', label: 'Corsair', count: 18 },
-    { value: 'samsung', label: 'Samsung', count: 15 },
-]
-
+// ─── Sidebar brands (dynamic from DB) ────────────────────────
 const sidebarBrands = computed(() => {
     if (props.brands && props.brands.length > 0) {
-        return props.brands.map(b => ({ value: b.slug, label: b.name, count: 0 }))
+        return props.brands.map(b => ({
+            value: b.slug,
+            label: b.name,
+            count: allProducts.value.filter(p => p.brand_slug === b.slug).length,
+        }))
     }
-    return hardcodedSidebarBrands
+    return [] as { value: string; label: string; count: number }[]
 })
 
 // ─── Computed ─────────────────────────────────────────────────
 const filteredProducts = computed(() => {
     let list = [...allProducts.value]
 
-    if (selectedCategories.value.length > 0) {
+    // "On Sale" chip: only show products with a discounted price
+    if (activeChip.value === 'sale') {
+        list = list.filter(p => p.originalPrice != null)
+    } else if (selectedCategories.value.length > 0) {
         list = list.filter(p => selectedCategories.value.includes(p.category))
     }
 
+    // Brand filter uses slug for exact match
     if (selectedBrands.value.length > 0) {
-        list = list.filter(p =>
-            selectedBrands.value.some(b => p.brand.toLowerCase().includes(b))
-        )
+        list = list.filter(p => selectedBrands.value.includes(p.brand_slug))
     }
 
     if (priceMin.value !== null) {

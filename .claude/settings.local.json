@@ -13,7 +13,8 @@
       "Bash(php -l app/Services/CategoryService.php)",
       "Bash(php -l app/Interfaces/CategoryRepositoryInterface.php)",
       "Bash(php -l app/Models/Product.php)",
-      "Bash(php -l database/seeders/ProductSeeder.php)"
+      "Bash(php -l database/seeders/ProductSeeder.php)",
+      "Bash(del \"c:\\\\Projects\\\\e-commerce\\\\database\\\\migrations\\\\2026_05_16_225024_add_website_to_brands_table.php\")"
     ]
   }
 }

@@ -79,9 +79,9 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0; 
-    titleSheet.value = 'Create New User';
-    descriptionSheet.value = 'Add a new user to the system and assign a role.';
+    form.id = 0;
+    titleSheet.value = 'Tambah Pengguna';
+    descriptionSheet.value = 'Tambah pengguna baru ke sistem dan tetapkan peran.';
     isSheetOpen.value = true;
 };
 
@@ -90,12 +90,11 @@ const openEditModal = (user: User) => {
     form.id = user.id;
     form.name = user.name;
     form.email = user.email;
-    form.password = ''; // Password dikosongkan saat edit (biasanya opsional di backend)
-    // Ambil role pertama jika ada
+    form.password = '';
     form.role = user.roles.length > 0 ? user.roles[0].name : '';
-    
-    titleSheet.value = 'Edit User';
-    descriptionSheet.value = 'Update user details and access level.';
+
+    titleSheet.value = 'Edit Pengguna';
+    descriptionSheet.value = 'Perbarui detail pengguna dan tingkat akses.';
     isSheetOpen.value = true;
 };
 
@@ -120,51 +119,51 @@ defineExpose({
                 <form id="userForm" @submit.prevent="onSubmit" class="flex flex-col gap-6">
                     
                     <div class="grid gap-2">
-                        <Label for="name" class="font-semibold">Full Name</Label>
+                        <Label for="name" class="font-semibold">Nama Lengkap</Label>
                         <Input
                             id="name"
                             type="text"
                             required
                             autofocus
-                            placeholder="e.g. John Doe"
+                            placeholder="cth. Budi Santoso"
                             v-model="form.name"
                         />
                         <InputError :message="form.errors.name" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="email" class="font-semibold">Email Address</Label>
+                        <Label for="email" class="font-semibold">Alamat Email</Label>
                         <Input
                             id="email"
                             type="email"
                             required
-                            placeholder="john@example.com"
+                            placeholder="budi@example.com"
                             v-model="form.email"
                         />
                         <InputError :message="form.errors.email" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="roles" class="font-semibold">Role</Label>
+                        <Label for="roles" class="font-semibold">Peran</Label>
                         <ComboBox
                             v-model="form.role"
                             :options="props.roleOptions"
-                            placeholder="Select a role..."
-                            search-placeholder="Search role..."
-                            empty-text="No role found."
+                            placeholder="Pilih peran..."
+                            search-placeholder="Cari peran..."
+                            empty-text="Peran tidak ditemukan."
                         />
                         <InputError :message="form.errors.role" />
                     </div>
 
                     <div class="grid gap-2">
                         <Label for="password" class="font-semibold">
-                            Password 
-                            <span v-if="form.id" class="text-xs font-normal text-muted-foreground ml-1">(Leave blank to keep current)</span>
+                            Kata Sandi
+                            <span v-if="form.id" class="text-xs font-normal text-muted-foreground ml-1">(Kosongkan untuk tidak mengubah)</span>
                         </Label>
                         <Input
                             id="password"
                             type="password"
-                            :required="!form.id" 
+                            :required="!form.id"
                             placeholder="••••••••"
                             v-model="form.password"
                         />
@@ -179,10 +178,10 @@ defineExpose({
             >
                 <Button type="submit" form="userForm" :disabled="isLoading">
                     <Spinner v-if="isLoading" class="animate-spin" />
-                    Save
+                    Simpan
                 </Button>
                 <Button type="button" variant="ghost" @click="closeSheet">
-                    Cancel
+                    Batal
                 </Button>
             </SheetFooter>
 

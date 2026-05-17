@@ -26,11 +26,10 @@ class PcPackageController extends Controller
     public function index(Request $request)
     {
         $search  = $request->query('search', '');
-        $perPage = (int) $request->query('perPage', 10);
+        $perPage = (int) $request->query('per_page', 10);
 
         return Inertia::render('master/pc-packages/Index', [
             'packages' => $this->service->getAll($search, $perPage),
-            'filters'  => ['search' => $search, 'perPage' => $perPage],
         ]);
     }
 

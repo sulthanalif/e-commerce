@@ -9,6 +9,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import InputError from '@/components/InputError.vue'
 import { ArrowLeft, Loader2, Package } from 'lucide-vue-next'
+import {
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue'
 
 interface ProductOption {
     id: number
@@ -75,6 +79,13 @@ const form = useForm({
 })
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+
+const productOptions = computed(() =>
+    props.products.map(p => ({
+        value: p.id,
+        label: `${p.name} — ${p.brand} · ${fmt(p.price)}`,
+    }))
+)
 
 const selectedProduct = (slot: string): ProductOption | undefined => {
     const item = form.items.find(i => i.component_slot === slot)
@@ -152,25 +163,33 @@ const onSubmit = () => {
 
                         <div class="grid gap-1.5">
                             <Label class="text-xs font-semibold">Tipe Penggunaan</Label>
-                            <select v-model="form.type"
-                                    class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                                <option value="gaming">Gaming</option>
-                                <option value="kreator">Kreator Konten</option>
-                                <option value="office">Office & Kerja</option>
-                                <option value="workstation">Workstation</option>
-                            </select>
+                            <Select v-model="form.type">
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Pilih tipe..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="gaming">Gaming</SelectItem>
+                                    <SelectItem value="kreator">Kreator Konten</SelectItem>
+                                    <SelectItem value="office">Office & Kerja</SelectItem>
+                                    <SelectItem value="workstation">Workstation</SelectItem>
+                                </SelectContent>
+                            </Select>
                             <InputError :message="form.errors.type" />
                         </div>
 
                         <div class="grid gap-1.5">
                             <Label class="text-xs font-semibold">Rentang Budget</Label>
-                            <select v-model="form.budget_tier"
-                                    class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                                <option value="3-5jt">Rp 3–5 Juta</option>
-                                <option value="5-10jt">Rp 5–10 Juta</option>
-                                <option value="10-20jt">Rp 10–20 Juta</option>
-                                <option value="20jt+">Rp 20 Juta+</option>
-                            </select>
+                            <Select v-model="form.budget_tier">
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Pilih budget..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="3-5jt">Rp 3–5 Juta</SelectItem>
+                                    <SelectItem value="5-10jt">Rp 5–10 Juta</SelectItem>
+                                    <SelectItem value="10-20jt">Rp 10–20 Juta</SelectItem>
+                                    <SelectItem value="20jt+">Rp 20 Juta+</SelectItem>
+                                </SelectContent>
+                            </Select>
                             <InputError :message="form.errors.budget_tier" />
                         </div>
 
@@ -242,17 +261,14 @@ const onSubmit = () => {
                                           class="ml-auto text-[10px] text-slate-400 italic">Opsional</span>
                                 </div>
 
-                                <select
-                                    class="flex h-9 w-full rounded-md border bg-white px-3 py-1 text-sm shadow-sm"
-                                    :class="selectedProduct(slot.key) ? 'border-blue-300' : 'border-input'"
-                                    :value="form.items.find(i => i.component_slot === slot.key)?.product_id ?? ''"
-                                    @change="setProduct(slot.key, ($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
-                                >
-                                    <option value="">— Tidak dipilih —</option>
-                                    <option v-for="p in products" :key="p.id" :value="p.id">
-                                        {{ p.name }} — {{ p.brand }} · {{ fmt(p.price) }}
-                                    </option>
-                                </select>
+                                <ComboBox
+                                    :model-value="form.items.find(i => i.component_slot === slot.key)?.product_id ?? null"
+                                    :options="productOptions"
+                                    placeholder="— Tidak dipilih —"
+                                    search-placeholder="Cari produk..."
+                                    empty-text="Produk tidak ditemukan."
+                                    @update:model-value="(val) => setProduct(slot.key, val ? Number(val) : null)"
+                                />
 
                                 <!-- Selected product preview -->
                                 <div v-if="selectedProduct(slot.key)"

@@ -51,8 +51,8 @@ const onSubmit = () => {
         onSuccess: () => {
             toast.success(
                 form.id
-                    ? 'Update Permission Success'
-                    : 'Create Permission Success',
+                    ? 'Izin berhasil diperbarui.'
+                    : 'Izin berhasil dibuat.',
             );
             closeSheet();
         },
@@ -84,8 +84,8 @@ const openCreateModal = () => {
     form.reset();
     form.clearErrors();
     form.id = 0;
-    titleSheet.value = 'Create Permission';
-    descriptionSheet.value = 'Add a new permission to the system.';
+    titleSheet.value = 'Tambah Izin';
+    descriptionSheet.value = 'Tambah izin baru ke sistem.';
     isSheetOpen.value = true;
 };
 
@@ -93,8 +93,8 @@ const openEditModal = (permission: Permission) => {
     form.clearErrors();
     form.id = permission.id;
     form.name = permission.name;
-    titleSheet.value = 'Edit Permission';
-    descriptionSheet.value = 'Modify the permission name.';
+    titleSheet.value = 'Edit Izin';
+    descriptionSheet.value = 'Ubah nama izin.';
     isSheetOpen.value = true;
 };
 
@@ -121,21 +121,18 @@ defineExpose({
                     class="flex flex-col gap-6"
                 >
                     <div class="grid gap-2">
-                        <Label for="name" class="font-semibold"
-                            >Permission Name</Label
-                        >
+                        <Label for="name" class="font-semibold">Nama Izin</Label>
                         <Input
                             id="name"
                             type="text"
                             required
                             autofocus
-                            placeholder="e.g. user-create"
+                            placeholder="cth. user-create"
                             v-model="form.name"
                         />
                         <InputError :message="form.errors.name" />
                         <p class="text-[0.8rem] text-muted-foreground">
-                            Use a convention like <code>resource-action</code>
-                            (e.g., post-edit).
+                            Gunakan konvensi <code>resource-action</code> (cth. post-edit).
                         </p>
                     </div>
                 </form>
@@ -150,10 +147,10 @@ defineExpose({
                     :disabled="isLoading"
                 >
                     <Spinner v-if="isLoading" class="animate-spin" />
-                    Save
+                    Simpan
                 </Button>
                 <Button type="button" variant="ghost" @click="closeSheet">
-                    Cancel
+                    Batal
                 </Button>
             </SheetFooter>
         </SheetContent>

@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { Image as ImageIcon, Loader2 } from 'lucide-vue-next';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Sheet,
   SheetContent,
@@ -194,12 +195,12 @@ defineExpose({
 
                     <div class="grid gap-2">
                         <Label for="description" class="text-sm font-semibold">Deskripsi Kategori<span class="text-destructive ml-0.5">*</span></Label>
-                        <Input
+                        <Textarea
                             id="description"
-                            type="text"
                             required
-                            placeholder="Contoh: Kamera Digital"
+                            placeholder="Contoh: Produk elektronik seperti kamera dan aksesorisnya."
                             v-model="form.description"
+                            rows="3"
                             class="bg-white"
                         />
                         <InputError :message="form.errors.description" />

@@ -1,215 +1,187 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Head, Link, router } from '@inertiajs/vue3'
-import AppLayout from '@/layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import {
-    Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import { Plus, Search, Pencil, Trash2, Package, Gamepad2, Monitor, Briefcase, Server } from 'lucide-vue-next'
+import { h, ref, computed } from 'vue';
+import { Head, usePage, useForm, router } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
+import { type ColumnDef } from '@tanstack/vue-table';
+import { Plus, Pencil, Trash2, Gamepad2, Monitor, Briefcase, Server } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import ConfirmDialog from '@/components/AlertDialog.vue';
+import { PaginatedResponse } from '@/types';
+import { useDataTable } from '@/composables/useDataTable';
 
 interface PcPackage {
-    id: number
-    name: string
-    type: string
-    budget_tier: string
-    badge: string | null
-    is_active: boolean
-    order: number
-    items_count: number
+    id: number;
+    name: string;
+    type: string;
+    budget_tier: string;
+    badge: string | null;
+    is_active: boolean;
+    order: number;
+    items_count: number;
 }
 
-interface PaginatedPackages {
-    data: PcPackage[]
-    current_page: number
-    last_page: number
-    per_page: number
-    total: number
-    from: number
-    to: number
-    links: { url: string | null; label: string; active: boolean }[]
-}
+const page = usePage();
+const authPermissions = page.props.auth.permissions;
+const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-create'));
+const canEdit   = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-edit'));
+const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-delete'));
 
-const props = defineProps<{
-    packages: PaginatedPackages
-    filters: { search?: string; perPage?: number }
-}>()
+const props = defineProps<{ packages: PaginatedResponse<PcPackage> }>();
 
-const search  = ref(props.filters.search ?? '')
-const perPage = ref(props.filters.perPage ?? 10)
+const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
+    routeName: 'master.pc-packages.index',
+    componentKey: 'packages',
+});
 
-const applyFilter = () => {
-    router.get(route('master.pc-packages.index'), { search: search.value, perPage: perPage.value }, { preserveState: true, replace: true })
-}
+const deleteForm = useForm({ id: 0, name: '' });
+const isDeleteOpen    = ref(false);
+const isDeleteLoading = ref(false);
 
-const deleting = ref<number | null>(null)
+const openDeleteAlert = (pkg: PcPackage) => {
+    deleteForm.id   = pkg.id;
+    deleteForm.name = pkg.name;
+    isDeleteOpen.value = true;
+};
 
-const destroy = (pkg: PcPackage) => {
-    if (!confirm(`Hapus paket "${pkg.name}"?`)) return
-    deleting.value = pkg.id
-    router.delete(route('master.pc-packages.destroy', pkg.id), {
+const onDelete = () => {
+    isDeleteLoading.value = true;
+    deleteForm.delete(route('master.pc-packages.destroy', deleteForm.id), {
         preserveScroll: true,
-        onFinish: () => (deleting.value = null),
-    })
-}
+        onSuccess: () => { isDeleteOpen.value = false; },
+        onFinish:  () => { isDeleteLoading.value = false; },
+    });
+};
 
 const typeLabel: Record<string, string> = {
-    gaming: 'Gaming',
-    kreator: 'Kreator',
-    office: 'Office',
-    workstation: 'Workstation',
-}
+    gaming: 'Gaming', kreator: 'Kreator', office: 'Office', workstation: 'Workstation',
+};
 
-const typeIcon: Record<string, any> = {
-    gaming: Gamepad2,
-    kreator: Monitor,
-    office: Briefcase,
-    workstation: Server,
-}
+const typeIconMap: Record<string, any> = {
+    gaming: Gamepad2, kreator: Monitor, office: Briefcase, workstation: Server,
+};
 
 const budgetLabel: Record<string, string> = {
-    '3-5jt':   'Rp 3–5 Juta',
-    '5-10jt':  'Rp 5–10 Juta',
-    '10-20jt': 'Rp 10–20 Juta',
-    '20jt+':   'Rp 20 Juta+',
-}
+    '3-5jt': 'Rp 3–5 Juta', '5-10jt': 'Rp 5–10 Juta',
+    '10-20jt': 'Rp 10–20 Juta', '20jt+': 'Rp 20 Juta+',
+};
 
-const breadcrumbs = [{ title: 'Paket PC Builder', href: route('master.pc-packages.index') }]
+const columns: ColumnDef<PcPackage>[] = [
+    {
+        accessorKey: 'name',
+        header: 'Nama Paket',
+        cell: ({ row }) => h('div', { class: 'font-semibold' }, row.getValue('name')),
+    },
+    {
+        accessorKey: 'type',
+        header: 'Tipe',
+        cell: ({ row }) => {
+            const type = row.original.type;
+            const Icon = typeIconMap[type];
+            return h('div', { class: 'flex items-center gap-1.5 text-sm text-muted-foreground' }, [
+                Icon ? h(Icon, { class: 'h-3.5 w-3.5' }) : null,
+                typeLabel[type] ?? type,
+            ]);
+        },
+    },
+    {
+        accessorKey: 'budget_tier',
+        header: 'Budget',
+        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground' }, budgetLabel[row.original.budget_tier] ?? row.original.budget_tier),
+    },
+    {
+        accessorKey: 'items_count',
+        header: 'Komponen',
+        cell: ({ row }) => h('span', {
+            class: 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold',
+        }, `${row.original.items_count}`),
+    },
+    {
+        accessorKey: 'badge',
+        header: 'Badge',
+        cell: ({ row }) => row.original.badge
+            ? h(Badge, { variant: 'secondary', class: 'text-xs' }, () => row.original.badge!)
+            : h('span', { class: 'text-muted-foreground text-xs' }, '—'),
+    },
+    {
+        accessorKey: 'is_active',
+        header: 'Status',
+        cell: ({ row }) => {
+            const active = row.original.is_active;
+            return h(Badge, {
+                class: active
+                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-500 border-slate-200',
+                variant: 'outline',
+            }, () => active ? 'Aktif' : 'Non-aktif');
+        },
+    },
+    {
+        accessorKey: 'order',
+        header: 'Urutan',
+        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground' }, `#${row.original.order}`),
+    },
+];
+
+const actionList = computed<ActionItem<PcPackage>[]>(() => [
+    ...(canEdit.value ? [{
+        label: 'Edit Paket',
+        icon: Pencil,
+        onClick: (pkg: PcPackage) => router.get(route('master.pc-packages.edit', pkg.id)),
+    }] : []),
+    ...(canDelete.value ? [{
+        label: 'Hapus Paket',
+        icon: Trash2,
+        class: 'text-destructive focus:text-destructive',
+        onClick: (pkg: PcPackage) => openDeleteAlert(pkg),
+    }] : []),
+]);
+
+const breadcrumbs = [{ title: 'Paket PC Builder', href: route('master.pc-packages.index') }];
 </script>
 
 <template>
     <Head title="Paket PC Builder" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="p-6 space-y-6">
+        <div class="flex flex-1 flex-col gap-6 p-6">
 
-            <!-- Header -->
             <div class="flex items-center justify-between">
                 <div>
-                    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2">
-                        <Package class="w-6 h-6 text-primary" /> Paket PC Builder
-                    </h1>
-                    <p class="text-muted-foreground text-sm mt-1">
-                        Kelola paket rekomendasi komponen PC berdasarkan budget dan kebutuhan.
-                    </p>
+                    <h1 class="text-2xl font-bold tracking-tight">Paket PC Builder</h1>
+                    <p class="text-sm text-muted-foreground mt-1">Kelola paket rekomendasi komponen PC berdasarkan budget dan kebutuhan.</p>
                 </div>
-                <Link :href="route('master.pc-packages.create')">
-                    <Button class="gap-2 bg-blue-600 hover:bg-blue-700">
-                        <Plus class="w-4 h-4" /> Tambah Paket
-                    </Button>
-                </Link>
+                <Button v-if="canCreate" class="gap-2" @click="router.get(route('master.pc-packages.create'))">
+                    <Plus class="h-4 w-4" /> Tambah Paket
+                </Button>
             </div>
 
-            <!-- Filter -->
-            <div class="flex gap-3">
-                <div class="relative flex-1 max-w-sm">
-                    <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input v-model="search" placeholder="Cari nama paket..." class="pl-9"
-                           @keydown.enter="applyFilter" />
-                </div>
-                <Button variant="outline" @click="applyFilter">Cari</Button>
-                <select v-model="perPage"
-                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm"
-                        @change="applyFilter">
-                    <option :value="10">10 / halaman</option>
-                    <option :value="25">25 / halaman</option>
-                    <option :value="50">50 / halaman</option>
-                </select>
-            </div>
-
-            <!-- Table -->
-            <div class="rounded-xl border bg-card overflow-hidden">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead class="w-12">#</TableHead>
-                            <TableHead>Nama Paket</TableHead>
-                            <TableHead>Tipe</TableHead>
-                            <TableHead>Budget</TableHead>
-                            <TableHead class="text-center">Komponen</TableHead>
-                            <TableHead class="text-center">Badge</TableHead>
-                            <TableHead class="text-center">Status</TableHead>
-                            <TableHead class="text-center">Urutan</TableHead>
-                            <TableHead class="text-right">Aksi</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        <TableRow v-if="packages.data.length === 0">
-                            <TableCell colspan="9" class="text-center py-12 text-muted-foreground">
-                                Belum ada paket.
-                                <Link :href="route('master.pc-packages.create')" class="text-primary underline">Tambahkan paket pertama</Link>.
-                            </TableCell>
-                        </TableRow>
-                        <TableRow v-for="(pkg, i) in packages.data" :key="pkg.id" class="hover:bg-muted/30">
-                            <TableCell class="text-muted-foreground text-sm">
-                                {{ (packages.current_page - 1) * packages.per_page + i + 1 }}
-                            </TableCell>
-                            <TableCell class="font-medium">{{ pkg.name }}</TableCell>
-                            <TableCell>
-                                <div class="flex items-center gap-1.5 text-sm text-muted-foreground">
-                                    <component :is="typeIcon[pkg.type]" class="w-3.5 h-3.5" />
-                                    {{ typeLabel[pkg.type] ?? pkg.type }}
-                                </div>
-                            </TableCell>
-                            <TableCell class="text-sm text-muted-foreground">
-                                {{ budgetLabel[pkg.budget_tier] ?? pkg.budget_tier }}
-                            </TableCell>
-                            <TableCell class="text-center">
-                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
-                                    {{ pkg.items_count }}
-                                </span>
-                            </TableCell>
-                            <TableCell class="text-center">
-                                <Badge v-if="pkg.badge" variant="secondary" class="text-xs">
-                                    {{ pkg.badge }}
-                                </Badge>
-                                <span v-else class="text-muted-foreground">—</span>
-                            </TableCell>
-                            <TableCell class="text-center">
-                                <Badge :class="pkg.is_active
-                                    ? 'bg-green-100 text-green-700 border-green-200'
-                                    : 'bg-slate-100 text-slate-500 border-slate-200'"
-                                    variant="outline">
-                                    {{ pkg.is_active ? 'Aktif' : 'Non-aktif' }}
-                                </Badge>
-                            </TableCell>
-                            <TableCell class="text-center text-muted-foreground text-sm">{{ pkg.order }}</TableCell>
-                            <TableCell class="text-right">
-                                <div class="flex items-center justify-end gap-2">
-                                    <Link :href="route('master.pc-packages.edit', pkg.id)">
-                                        <Button size="sm" variant="outline" class="h-8 w-8 p-0">
-                                            <Pencil class="w-3.5 h-3.5" />
-                                        </Button>
-                                    </Link>
-                                    <Button size="sm" variant="destructive"
-                                            class="h-8 w-8 p-0"
-                                            :disabled="deleting === pkg.id"
-                                            @click="destroy(pkg)">
-                                        <Trash2 class="w-3.5 h-3.5" />
-                                    </Button>
-                                </div>
-                            </TableCell>
-                        </TableRow>
-                    </TableBody>
-                </Table>
-            </div>
-
-            <!-- Pagination -->
-            <div v-if="packages.last_page > 1" class="flex items-center justify-between text-sm text-muted-foreground">
-                <span>Menampilkan {{ packages.from }}–{{ packages.to }} dari {{ packages.total }} paket</span>
-                <div class="flex gap-1">
-                    <template v-for="link in packages.links" :key="link.label">
-                        <Link v-if="link.url" :href="link.url" preserve-state>
-                            <Button variant="outline" size="sm"
-                                    :class="link.active ? 'bg-primary text-primary-foreground border-primary' : ''"
-                                    v-html="link.label" />
-                        </Link>
-                        <Button v-else variant="ghost" size="sm" disabled v-html="link.label" />
-                    </template>
-                </div>
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+                <DataTable
+                    :data="props.packages.data"
+                    :columns="columns"
+                    :total="props.packages.total"
+                    :per-page="props.packages.per_page"
+                    :current-page="props.packages.current_page"
+                    :actions="actionList.length > 0"
+                    :action-list="actionList"
+                    search-placeholder="Cari paket..."
+                    @page-change="handlePageChange"
+                    @per-page-change="handlePerPageChange"
+                    @search-change="handleSearchChange"
+                />
             </div>
 
         </div>
+
+        <ConfirmDialog
+            v-model:open="isDeleteOpen"
+            title="Hapus Paket PC?"
+            :description="`Paket '${deleteForm.name}' beserta semua komponen di dalamnya akan dihapus permanen. Lanjutkan?`"
+            confirm-text="Ya, Hapus"
+            variant="destructive"
+            :is-loading="isDeleteLoading"
+            @confirm="onDelete"
+        />
     </AppLayout>
 </template>

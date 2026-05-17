@@ -20,7 +20,7 @@ class DiscountController extends Controller
     {
         return Inertia::render('discounts/Index', [
             'discounts' => $this->service->getAll($request),
-            'filters'   => $request->only(['search', 'perPage']),
+            'filters'   => $request->only(['search', 'per_page']),
         ]);
     }
 

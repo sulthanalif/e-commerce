@@ -56,7 +56,7 @@ const onSubmit = () => {
         preserveScroll: true,
         onSuccess: () => {
             toast.success(
-                form.id ? 'Update Role Success' : 'Create Role Success',
+                form.id ? 'Hak akses berhasil diperbarui.' : 'Hak akses berhasil dibuat.',
             );
             closeSheet();
         },
@@ -83,12 +83,11 @@ const closeSheet = () => {
 };
 
 const openCreateModal = () => {
-    // Nama fungsi tetap sama agar parent tidak error
     form.reset();
     form.clearErrors();
     form.id = 0;
-    titleSheet.value = 'Create New Role';
-    descriptionSheet.value = 'Add a new role and assign permissions.';
+    titleSheet.value = 'Tambah Hak Akses';
+    descriptionSheet.value = 'Tambah hak akses baru dan tetapkan izin.';
     isSheetOpen.value = true;
 };
 
@@ -97,8 +96,8 @@ const openEditModal = (role: Role) => {
     form.id = role.id;
     form.name = role.name;
     form.permissions = role.permissions.map((p) => p.name);
-    titleSheet.value = 'Edit Role';
-    descriptionSheet.value = 'Update role details and modify permissions.';
+    titleSheet.value = 'Edit Hak Akses';
+    descriptionSheet.value = 'Perbarui detail dan izin hak akses.';
     isSheetOpen.value = true;
 };
 
@@ -126,28 +125,28 @@ defineExpose({
                     class="flex flex-col gap-6"
                 >
                     <div class="space-y-2">
-                        <Label for="name">Role Name</Label>
+                        <Label for="name">Nama Hak Akses</Label>
                         <Input
                             id="name"
                             type="text"
                             required
                             autofocus
-                            placeholder="e.g. Super Admin"
+                            placeholder="cth. Super Admin"
                             v-model="form.name"
                         />
                         <InputError :message="form.errors.name" />
                     </div>
 
                     <div class="space-y-2">
-                        <Label for="permissions">Permissions</Label>
+                        <Label for="permissions">Izin</Label>
                         <SelectTags
                             v-model="form.permissions"
                             :options="props.permissionOptions"
-                            placeholder="Select permissions..."
+                            placeholder="Pilih izin..."
                         />
                         <InputError :message="form.errors.permissions" />
                         <p class="text-[0.8rem] text-muted-foreground">
-                            Select the permissions allowed for this role.
+                            Pilih izin yang diperbolehkan untuk hak akses ini.
                         </p>
                     </div>
                 </form>
@@ -157,10 +156,10 @@ defineExpose({
             >
                 <Button type="submit" form="roleForm" :disabled="isLoading">
                     <Spinner v-if="isLoading" class="animate-spin" />
-                    Save
+                    Simpan
                 </Button>
                 <Button type="button" variant="ghost" @click="closeSheet">
-                    Cancel
+                    Batal
                 </Button>
             </SheetFooter>
         </SheetContent>

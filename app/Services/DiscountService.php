@@ -16,7 +16,7 @@ class DiscountService
     {
         return $this->repository->getAll(
             $request->input('search'),
-            $request->input('perPage', 10)
+            $request->input('per_page', 10)
         );
     }
 

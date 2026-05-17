@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -215,17 +216,10 @@ const breadcrumbs = [
                                 <Label class="text-sm font-medium">Status Diskon</Label>
                                 <p class="text-xs text-muted-foreground">Aktifkan agar diskon berlaku.</p>
                             </div>
-                            <button
-                                type="button"
-                                role="switch"
-                                :aria-checked="form.is_active"
-                                @click="form.is_active = !form.is_active"
-                                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors"
-                                :class="form.is_active ? 'bg-primary' : 'bg-input'"
-                            >
-                                <span class="pointer-events-none block h-4 w-4 rounded-full bg-white shadow-lg transition-transform"
-                                      :class="form.is_active ? 'translate-x-4' : 'translate-x-0'" />
-                            </button>
+                            <Switch
+                                :checked="form.is_active"
+                                @update:checked="(v: boolean) => form.is_active = v"
+                            />
                         </div>
                         <div class="space-y-2 text-sm">
                             <div class="flex justify-between text-muted-foreground">
@@ -349,12 +343,12 @@ const breadcrumbs = [
                                             <span class="text-xs text-muted-foreground shrink-0">
                                                 {{ item.type === 'percentage' ? '%' : 'Rp' }}
                                             </span>
-                                            <input
+                                            <Input
                                                 type="number"
                                                 v-model="form.items[idx].value"
                                                 :min="0"
                                                 :max="item.type === 'percentage' ? 100 : undefined"
-                                                class="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                                class="h-8"
                                                 placeholder="0"
                                             />
                                         </div>

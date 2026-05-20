@@ -4,12 +4,19 @@ namespace App\Repositories;
 
 use App\Dto\Product\StoreProductDto;
 use App\Interfaces\ProductRepositoryInterface;
+use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductAttribute;
+use App\Models\ProductSku;
+use App\Traits\GeneratesSkuCode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ProductRepository implements ProductRepositoryInterface
 {
+    use GeneratesSkuCode;
+
     public function __construct(
         private Product $model,
         private ProductAttribute $attributeModel
@@ -34,9 +41,10 @@ class ProductRepository implements ProductRepositoryInterface
         return $query->latest()
             ->paginate($perPage)
             ->through(fn ($product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
+                'id'           => $product->id,
+                'product_code' => $product->product_code,
+                'name'         => $product->name,
+                'slug'         => $product->slug,
                 'category' => $product->category->name ?? 'Uncategorized',
                 'image' => $product->primaryImage?->image_path ?? 'default.jpg',
                 'min_price' => $product->skus->min('price'),
@@ -74,40 +82,53 @@ class ProductRepository implements ProductRepositoryInterface
 
     public function storeProduct(StoreProductDto $dto, string $slug, array $uploadedImages)
     {
-        // 1. Simpan Data Produk Utama
+        $brand    = $dto->brand_id ? Brand::find($dto->brand_id) : null;
+        $category = Category::find($dto->category_id);
+
         $product = $this->model->create([
-            'category_id' => $dto->category_id,
-            'name'        => $dto->name,
-            'slug'        => $slug,
-            'brand_id'       => $dto->brand_id,
-            'description' => $dto->description,
-            'is_active'   => true,
+            'category_id'       => $dto->category_id,
+            'product_code'      => $dto->product_code ?: $this->generateProductCode(),
+            'name'              => $dto->name,
+            'slug'              => $slug,
+            'brand_id'          => $dto->brand_id,
+            'description'       => $dto->description,
+            'short_description' => $dto->short_description,
+            'warranty'          => $dto->warranty,
+            'tags'              => $dto->tags,
+            'length'            => $dto->length,
+            'width'             => $dto->width,
+            'height'            => $dto->height,
+            'is_active'         => true,
         ]);
 
-        // 2. Simpan Jalur Gambar ke Database
         foreach ($uploadedImages as $path) {
-            $product->images()->create([
-                'image_path' => $path
-            ]);
+            $product->images()->create(['image_path' => $path]);
         }
 
-        // 3. Kelola Atribut (Warna, Ukuran, dll)
         $attributeMap = [];
         foreach ($dto->attributes as $attr) {
             $attribute = $this->attributeModel->firstOrCreate(['name' => $attr['name']]);
             $attributeMap[$attr['name']] = $attribute->id;
         }
 
-        // 4. Simpan Daftar SKU & Hubungkan ke Nilai Varian
         foreach ($dto->skus as $skuData) {
+            $variantValues = array_values($skuData['variant_values'] ?? []);
+            $skuCode = $this->generateUniqueSkuCode(
+                $dto->name,
+                $brand?->name,
+                $category?->name ?? '',
+                $variantValues
+            );
+
             $sku = $product->skus()->create([
-                'sku_code' => $skuData['sku_code'],
-                'price'    => $skuData['price'],
-                'stock'    => $skuData['stock'],
-                'weight'   => $skuData['weight'],
+                'sku_code'      => $skuCode,
+                'warehouse_sku' => $skuData['warehouse_sku'] ?? null,
+                'price'         => $skuData['price'],
+                'cost_price'    => $skuData['cost_price'] ?? null,
+                'stock'         => $skuData['stock'],
+                'weight'        => $skuData['weight'],
             ]);
 
-            // variant_values dikirim dari Vue sebagai Objek: {"Warna": "Merah", "Ukuran": "XL"}
             foreach ($skuData['variant_values'] as $attrName => $value) {
                 $sku->attributeValues()->create([
                     'attribute_id' => $attributeMap[$attrName],
@@ -123,35 +144,37 @@ class ProductRepository implements ProductRepositoryInterface
     {
         $product = $this->model->findOrFail($id);
 
-        // 1. Update Data Utama Produk
         $product->update([
-            'category_id' => $dto->category_id,
-            'name'        => $dto->name,
-            'slug'        => $slug,
-            'brand_id'       => $dto->brand_id,
-            'description' => $dto->description,
+            'category_id'       => $dto->category_id,
+            'product_code'      => $dto->product_code ?: $product->product_code,
+            'name'              => $dto->name,
+            'slug'              => $slug,
+            'brand_id'          => $dto->brand_id,
+            'description'       => $dto->description,
+            'short_description' => $dto->short_description,
+            'warranty'          => $dto->warranty,
+            'tags'              => $dto->tags,
+            'length'            => $dto->length,
+            'width'             => $dto->width,
+            'height'            => $dto->height,
         ]);
 
-        // 2. Tambah Gambar Baru ke Galeri
         if (!empty($uploadedImages)) {
             foreach ($uploadedImages as $path) {
-                $product->images()->create([
-                    'image_path' => $path
-                ]);
+                $product->images()->create(['image_path' => $path]);
             }
         }
 
         foreach ($dto->skus as $skuData) {
-            $product->skus()->updateOrCreate(
-                [
-                    'sku_code' => $skuData['sku_code']
-                ],
-                [
-                    'price'    => $skuData['price'],
-                    'stock'    => $skuData['stock'],
-                    'weight'   => $skuData['weight'],
-                ]
-            );
+            if (!empty($skuData['id'])) {
+                $product->skus()->where('id', $skuData['id'])->update([
+                    'warehouse_sku' => $skuData['warehouse_sku'] ?? null,
+                    'price'         => $skuData['price'],
+                    'cost_price'    => $skuData['cost_price'] ?? null,
+                    'stock'         => $skuData['stock'],
+                    'weight'        => $skuData['weight'],
+                ]);
+            }
         }
 
         return $product->load(['skus.attributeValues', 'images', 'category']);
@@ -162,6 +185,15 @@ class ProductRepository implements ProductRepositoryInterface
         $product = $this->model->findOrFail($id);
 
         return $product->delete();
+    }
+
+    private function generateProductCode(): string
+    {
+        do {
+            $code = 'PRD-' . strtoupper(Str::random(6));
+        } while ($this->model->where('product_code', $code)->exists());
+
+        return $code;
     }
 
     public function getLatestActiveProducts(int $limit)
@@ -185,4 +217,5 @@ class ProductRepository implements ProductRepositoryInterface
                 'category' => $product->category->name ?? 'Umum',
             ]);
     }
+
 }

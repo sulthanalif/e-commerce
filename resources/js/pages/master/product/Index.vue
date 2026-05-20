@@ -4,15 +4,18 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, ChevronDown } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { useDataTable } from '@/composables/useDataTable';
 import { PaginatedResponse } from '@/types';
 
 interface Product {
     id: number;
+    product_code: string | null;
     name: string;
     slug: string;
     category: string;
@@ -25,13 +28,17 @@ interface Product {
     brand?: string;
 }
 
-const props = defineProps<{ products: PaginatedResponse<Product> }>();
+const props = defineProps<{
+    products: PaginatedResponse<Product>;
+    importErrors?: string[];
+    importSummary?: string;
+}>();
 
-const page = usePage();
-const authPermissions = page.props.auth.permissions;
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-create'));
-const canEdit   = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-delete'));
+const page             = usePage();
+const authPermissions  = page.props.auth.permissions;
+const canCreate        = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-create'));
+const canEdit          = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-edit'));
+const canDelete        = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-delete'));
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
     routeName: 'master.products.index',
@@ -40,7 +47,8 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 
 const fmt = (n: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
 
-const deleteForm = useForm({ id: 0, name: '' });
+// ─── Delete ───────────────────────────────────
+const deleteForm      = useForm({ id: 0, name: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 
@@ -59,6 +67,54 @@ const onDelete = () => {
     });
 };
 
+// ─── Import ───────────────────────────────────
+const isImportOpen      = ref(false);
+const importTab         = ref<'parent' | 'sku'>('parent');
+
+const parentForm        = useForm({ file: null as File | null });
+const skuForm           = useForm({ file: null as File | null });
+
+const parentFileRef     = ref<HTMLInputElement | null>(null);
+const skuFileRef        = ref<HTMLInputElement | null>(null);
+
+const parentFileName    = ref('');
+const skuFileName       = ref('');
+
+const onParentFile = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0] ?? null;
+    parentForm.file   = file;
+    parentFileName.value = file?.name ?? '';
+};
+
+const onSkuFile = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0] ?? null;
+    skuForm.file   = file;
+    skuFileName.value = file?.name ?? '';
+};
+
+const submitParent = () => {
+    parentForm.post(route('master.products.import.parent'), {
+        forceFormData: true,
+        onSuccess: () => {
+            isImportOpen.value = false;
+            parentForm.reset();
+            parentFileName.value = '';
+        },
+    });
+};
+
+const submitSku = () => {
+    skuForm.post(route('master.products.import.sku'), {
+        forceFormData: true,
+        onSuccess: () => {
+            isImportOpen.value = false;
+            skuForm.reset();
+            skuFileName.value = '';
+        },
+    });
+};
+
+// ─── Columns ──────────────────────────────────
 const columns: ColumnDef<Product>[] = [
     {
         accessorKey: 'image',
@@ -72,7 +128,12 @@ const columns: ColumnDef<Product>[] = [
                         h(ImageIcon, { class: 'h-5 w-5 text-muted-foreground opacity-30' }),
                       ]),
                 h('div', { class: 'flex flex-col gap-0.5' }, [
-                    h('span', { class: 'font-semibold text-sm' }, row.original.name),
+                    h('div', { class: 'flex items-center gap-1.5' }, [
+                        h('span', { class: 'font-semibold text-sm' }, row.original.name),
+                        row.original.product_code
+                            ? h('span', { class: 'font-mono text-[10px] font-bold text-primary bg-primary/5 border border-primary/20 rounded px-1.5 py-0.5' }, row.original.product_code)
+                            : null,
+                    ]),
                     h('div', { class: 'flex items-center gap-1.5' }, [
                         h(Badge, { variant: 'secondary', class: 'text-[10px] px-1.5 py-0 h-4' }, () => row.original.brand || '—'),
                         h('span', { class: 'text-[10px] text-muted-foreground' }, row.original.category),
@@ -103,7 +164,7 @@ const columns: ColumnDef<Product>[] = [
         header: 'Stok',
         cell: ({ row }) => {
             const stock = row.original.total_stock;
-            const low = stock <= 5;
+            const low   = stock <= 5;
             return h('div', { class: 'flex items-center gap-1.5' }, [
                 h(Box, { class: `h-4 w-4 ${low ? 'text-destructive' : 'text-muted-foreground'}` }),
                 h('div', { class: 'flex flex-col' }, [
@@ -160,9 +221,25 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <h1 class="text-2xl font-bold tracking-tight">Produk</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola katalog produk, varian harga, dan stok.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="router.get(route('master.products.create'))">
-                    <Plus class="h-4 w-4" /> Tambah Produk
-                </Button>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" class="gap-2" @click="isImportOpen = true">
+                        <Upload class="h-4 w-4" /> Import
+                    </Button>
+                    <Button v-if="canCreate" class="gap-2" @click="router.get(route('master.products.create'))">
+                        <Plus class="h-4 w-4" /> Tambah Produk
+                    </Button>
+                </div>
+            </div>
+
+            <!-- Import result alerts -->
+            <div v-if="$page.props.flash?.import_errors?.length" class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-1">
+                <p class="text-sm font-semibold text-destructive">Beberapa baris dilewati:</p>
+                <ul class="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
+                    <li v-for="(err, i) in $page.props.flash.import_errors" :key="i">{{ err }}</li>
+                </ul>
+            </div>
+            <div v-if="$page.props.flash?.import_summary" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+                {{ $page.props.flash.import_summary }}
             </div>
 
             <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
@@ -180,8 +257,216 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     @search-change="handleSearchChange"
                 />
             </div>
-
         </div>
+
+        <!-- Import Dialog -->
+        <Dialog v-model:open="isImportOpen">
+            <DialogContent class="max-w-3xl max-h-[90vh] flex flex-col">
+                <DialogHeader class="shrink-0">
+                    <DialogTitle>Import Produk</DialogTitle>
+                    <DialogDescription>
+                        Import produk menggunakan file Excel (.xlsx) atau CSV. Download template terlebih dahulu sebagai panduan.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <Tabs v-model="importTab" class="mt-2 flex flex-col min-h-0 flex-1">
+                    <TabsList class="w-full shrink-0">
+                        <TabsTrigger value="parent" class="flex-1">Produk (Parent)</TabsTrigger>
+                        <TabsTrigger value="sku" class="flex-1">SKU / Varian (Child)</TabsTrigger>
+                    </TabsList>
+
+                    <!-- Tab Parent -->
+                    <TabsContent value="parent" class="flex flex-col gap-4 mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+                        <div class="rounded-lg border bg-blue-50 border-blue-200 p-3 text-xs text-blue-700 space-y-1">
+                            <p class="font-semibold">Template Produk (Parent)</p>
+                            <p>Berisi data utama produk: nama, kategori, brand, deskripsi, garansi, dimensi, dan nama atribut.</p>
+                            <p class="italic">⚠ Jalankan import ini sebelum import SKU.</p>
+                        </div>
+
+                        <!-- Ketentuan kolom Parent -->
+                        <div>
+                            <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Ketentuan Kolom</p>
+                            <div class="rounded-lg border overflow-hidden text-xs">
+                                <table class="w-full">
+                                    <thead class="bg-muted/60">
+                                        <tr class="text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <th class="px-3 py-2 font-bold w-36">Kolom</th>
+                                            <th class="px-3 py-2 font-bold w-20">Status</th>
+                                            <th class="px-3 py-2 font-bold">Ketentuan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y">
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">product_code</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Kode unik produk, maks 30 karakter. Contoh: <span class="font-mono bg-muted px-1 rounded">GPU-001</span>. Kosongkan untuk auto-generate.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">name</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Nama lengkap produk, maks 255 karakter. Harus unik di sistem.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">category</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Nama kategori yang sudah ada di sistem (tidak case-sensitif).</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">brand</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Nama brand yang sudah ada di sistem (tidak case-sensitif). Kosongkan jika tidak ada.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">short_description</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Deskripsi singkat 1–2 kalimat, maks 500 karakter.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">description</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Deskripsi lengkap produk. Boleh panjang.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">warranty</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Keterangan garansi. Contoh: <span class="font-mono bg-muted px-1 rounded">12 Bulan Resmi</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">tags</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Kata kunci, pisahkan dengan koma. Contoh: <span class="font-mono bg-muted px-1 rounded">gaming, nvidia</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">length / width / height</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Dimensi dalam <span class="font-semibold">cm</span>, angka desimal. Contoh: <span class="font-mono bg-muted px-1 rounded">33.9</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">is_active</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground"><span class="font-mono bg-muted px-1 rounded">1</span> = Aktif, <span class="font-mono bg-muted px-1 rounded">0</span> = Draft. Default: 1.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">attribute_names</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Nama atribut varian, pisahkan koma. Contoh: <span class="font-mono bg-muted px-1 rounded">Warna, Ukuran</span>.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <a :href="route('master.products.import.template-parent')"
+                           class="flex items-center gap-2 text-sm text-primary underline-offset-2 hover:underline">
+                            <Download class="w-4 h-4" /> Download Template Parent (.xlsx)
+                        </a>
+                        <div>
+                            <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
+                                   @click="parentFileRef?.click()">
+                                <Upload class="w-5 h-5 text-muted-foreground" />
+                                <span class="text-sm text-muted-foreground">
+                                    {{ parentFileName || 'Pilih file .xlsx / .csv ...' }}
+                                </span>
+                            </label>
+                            <input ref="parentFileRef" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="onParentFile" />
+                        </div>
+                        <Button class="w-full gap-2 shrink-0" :disabled="!parentForm.file || parentForm.processing" @click="submitParent">
+                            <Upload class="w-4 h-4" />
+                            {{ parentForm.processing ? 'Mengimpor...' : 'Import Produk' }}
+                        </Button>
+                    </TabsContent>
+
+                    <!-- Tab SKU -->
+                    <TabsContent value="sku" class="flex flex-col gap-4 mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+                        <div class="rounded-lg border bg-amber-50 border-amber-200 p-3 text-xs text-amber-700 space-y-1">
+                            <p class="font-semibold">Template SKU / Varian (Child)</p>
+                            <p>Berisi data varian per produk: atribut, harga, harga modal, stok, berat, SKU gudang.</p>
+                            <p class="italic">⚠ Produk harus sudah ada di sistem (import parent terlebih dahulu).</p>
+                        </div>
+
+                        <!-- Ketentuan kolom SKU -->
+                        <div>
+                            <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Ketentuan Kolom</p>
+                            <div class="rounded-lg border overflow-hidden text-xs">
+                                <table class="w-full">
+                                    <thead class="bg-muted/60">
+                                        <tr class="text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <th class="px-3 py-2 font-bold w-36">Kolom</th>
+                                            <th class="px-3 py-2 font-bold w-20">Status</th>
+                                            <th class="px-3 py-2 font-bold">Ketentuan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y">
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">product_code</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Kode produk parent yang sudah ada di sistem. Contoh: <span class="font-mono bg-muted px-1 rounded">GPU-001</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">attribute_N_name</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">
+                                                Nama atribut ke-N. Contoh: <span class="font-mono bg-muted px-1 rounded">attribute_1_name</span> → <span class="font-mono bg-muted px-1 rounded">Warna</span>.
+                                                <span class="block mt-1 text-primary font-medium">Tambah kolom baru dengan pola <span class="font-mono bg-primary/10 px-1 rounded">attribute_3_name</span>, <span class="font-mono bg-primary/10 px-1 rounded">attribute_4_name</span>, dst. — sistem akan otomatis membacanya.</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">attribute_N_value</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Nilai atribut ke-N, harus berpasangan dengan <span class="font-mono bg-muted px-1 rounded">attribute_N_name</span>. Contoh: <span class="font-mono bg-muted px-1 rounded">Hitam</span>, <span class="font-mono bg-muted px-1 rounded">8GB</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">warehouse_sku</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Kode SKU dari gudang/sistem eksternal. Harus unik di seluruh sistem jika diisi.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">price</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga jual dalam Rupiah, angka bulat tanpa titik/koma. Contoh: <span class="font-mono bg-muted px-1 rounded">17500000</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">cost_price</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga modal/beli dalam Rupiah, angka bulat. Kosongkan jika tidak diketahui.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">stock</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Jumlah stok awal. Angka bulat, minimal <span class="font-mono bg-muted px-1 rounded">0</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">weight</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Berat dalam <span class="font-semibold">gram</span>, angka desimal, minimal 1. Contoh: <span class="font-mono bg-muted px-1 rounded">1450</span>.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <a :href="route('master.products.import.template-sku')"
+                           class="flex items-center gap-2 text-sm text-primary underline-offset-2 hover:underline">
+                            <Download class="w-4 h-4" /> Download Template SKU (.xlsx)
+                        </a>
+                        <div>
+                            <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
+                                   @click="skuFileRef?.click()">
+                                <Upload class="w-5 h-5 text-muted-foreground" />
+                                <span class="text-sm text-muted-foreground">
+                                    {{ skuFileName || 'Pilih file .xlsx / .csv ...' }}
+                                </span>
+                            </label>
+                            <input ref="skuFileRef" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="onSkuFile" />
+                        </div>
+                        <Button class="w-full gap-2 shrink-0" :disabled="!skuForm.file || skuForm.processing" @click="submitSku">
+                            <Upload class="w-4 h-4" />
+                            {{ skuForm.processing ? 'Mengimpor...' : 'Import SKU' }}
+                        </Button>
+                    </TabsContent>
+                </Tabs>
+            </DialogContent>
+        </Dialog>
 
         <ConfirmDialog
             v-model:open="isDeleteOpen"

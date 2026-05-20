@@ -27,10 +27,17 @@ interface Brand {
 
 interface Product {
     id: number;
+    product_code: string | null;
     name: string;
-    brand_id: number | null; // Diubah menjadi brand_id
+    brand_id: number | null;
     category_id: number;
     description: string;
+    short_description: string | null;
+    warranty: string | null;
+    tags: string[] | null;
+    length: number | null;
+    width: number | null;
+    height: number | null;
     images: { id: number, image_path: string }[];
     attributes: { name: string, values: string[] }[];
     skus: any[];
@@ -48,14 +55,22 @@ const STORAGE_KEY = 'product_draft_ecommerce';
 // --- STATE FORM ---
 const form = useForm({
     _method: isEdit.value ? 'PUT' : 'POST',
+    product_code: props.product?.product_code ?? '',
     name: props.product?.name ?? '',
-    brand_id: props.product?.brand_id?.toString() ?? '', // Diubah dari brand menjadi brand_id
+    brand_id: props.product?.brand_id?.toString() ?? '',
     category_id: props.product?.category_id?.toString() ?? '',
     description: props.product?.description ?? '',
+    short_description: props.product?.short_description ?? '',
+    warranty: props.product?.warranty ?? '',
+    tags: props.product?.tags?.join(', ') ?? '',
+    length: props.product?.length?.toString() ?? '',
+    width: props.product?.width?.toString() ?? '',
+    height: props.product?.height?.toString() ?? '',
     images: [] as File[],
-    attributes: props.product?.attributes ?? [{ name: 'Warna', values: [] }],
+    attributes: props.product?.attributes ?? [],
     skus: props.product?.skus?.map(sku => ({
         ...sku,
+        warehouse_sku: sku.warehouse_sku ?? '',
         name: sku.name ?? sku.attribute_values?.map((av: any) => av.value).join(' / ')
     })) ?? []
 });
@@ -67,12 +82,18 @@ const existingImages = ref(props.product?.images ?? []);
 const saveToDraft = () => {
     if (isEdit.value) return;
     const draft = {
+        product_code: form.product_code,
         name: form.name,
-        brand_id: form.brand_id, // Update key draft
+        brand_id: form.brand_id,
         category_id: form.category_id,
         description: form.description,
+        short_description: form.short_description,
+        warranty: form.warranty,
+        tags: form.tags,
+        length: form.length,
+        width: form.width,
+        height: form.height,
         attributes: form.attributes,
-        skus: form.skus
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
 };
@@ -82,7 +103,7 @@ const loadFromDraft = () => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
         try {
-            const data = JSON.parse(saved);
+            const { skus: _skus, ...data } = JSON.parse(saved);
             Object.assign(form, data);
         } catch (e) { console.error("Gagal muat draft", e); }
     }
@@ -118,10 +139,11 @@ const generateSkus = () => {
         const name = Object.values(combo).join(' / ');
         const existingSku = form.skus.find(s => s.name === name);
         return {
-            name: name,
+            name,
             variant_values: combo,
-            sku_code: existingSku?.sku_code || '',
+            warehouse_sku: existingSku?.warehouse_sku || '',
             price: existingSku?.price || 0,
+            cost_price: existingSku?.cost_price || null,
             stock: existingSku?.stock || 0,
             weight: existingSku?.weight || 500,
         };
@@ -148,7 +170,10 @@ const removeImage = (index: number) => {
 
 // --- WATCHERS & LIFECYCLE ---
 watch(() => form.attributes, () => generateSkus(), { deep: true });
-watch(() => [form.name, form.brand_id, form.category_id, form.description, form.attributes, form.skus],
+watch(
+    () => [form.name, form.brand_id, form.category_id, form.description,
+           form.short_description, form.warranty, form.tags, form.length, form.width, form.height,
+           form.attributes],
     () => saveToDraft(), { deep: true }
 );
 
@@ -171,20 +196,51 @@ const brandOptions = computed(() => {
     }));
 });
 
+const slugifyPart = (s: string): string =>
+    s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+const previewSkuCode = (sku: any): string => {
+    if (isEdit.value) return sku.sku_code ?? '—'
+
+    const brand    = props.brands.find(b => b.id.toString() === form.brand_id)
+    const category = props.categories.find(c => c.id.toString() === form.category_id)
+
+    const parts: string[] = ['PRD']
+    if (brand)    parts.push(slugifyPart(brand.name))
+    if (category) parts.push(slugifyPart(category.name))
+    if (form.name) parts.push(slugifyPart(form.name))
+
+    if (sku.variant_values) {
+        Object.values(sku.variant_values).forEach((v: any) => {
+            if (v) parts.push(slugifyPart(String(v)))
+        })
+    }
+
+    return parts.filter(Boolean).join('-') || '—'
+}
+
 const getError = (key: string): string | undefined => {
     return (form.errors as Record<string, any>)[key];
 };
+
+const parsedTags = () =>
+    form.tags
+        ? form.tags.split(',').map((t: string) => t.trim()).filter(Boolean)
+        : []
 
 const submit = () => {
     const actionUrl = isEdit.value
         ? route('master.products.update', props.product!.id)
         : route('master.products.store');
 
-    form.post(actionUrl, {
+    form.transform(data => ({
+        ...data,
+        tags: parsedTags(),
+    })).post(actionUrl, {
         onSuccess: () => {
             if (!isEdit.value) clearDraft();
         },
-        onError: (error) => {
+        onError: () => {
             const errorElement = document.querySelector('.text-red-500');
             errorElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -265,10 +321,18 @@ const breadcrumbs = [
                     <Card class="border-none shadow-sm ring-1 ring-muted">
                         <CardHeader><CardTitle>Informasi Utama</CardTitle></CardHeader>
                         <CardContent class="grid grid-cols-2 gap-6">
-                            <div class="space-y-2 col-span-2">
-                                <Label>Nama Produk <span class="text-red-500 font-bold">*</span></Label>
-                                <Input v-model="form.name" placeholder="Misal: iPhone 15 Pro Max" :class="{'border-red-500': form.errors.name}" />
-                                <InputError :message="form.errors.name" />
+                            <div class="space-y-2">
+                                <Label>Kode Produk</Label>
+                                <div v-if="isEdit" class="flex items-center h-9">
+                                    <span class="font-mono text-sm font-bold tracking-widest text-primary bg-primary/5 border border-primary/20 rounded px-3 py-1.5">
+                                        {{ form.product_code || '—' }}
+                                    </span>
+                                </div>
+                                <div v-else class="space-y-1">
+                                    <Input v-model="form.product_code" placeholder="Kosongkan untuk auto-generate" class="font-mono uppercase" maxlength="30" />
+                                    <p class="text-[10px] text-muted-foreground">Contoh: GPU-001, RTX4090, ASUS-GPU-01</p>
+                                </div>
+                                <InputError :message="form.errors.product_code" />
                             </div>
                             <div class="space-y-2">
                                 <Label>Kategori <span class="text-red-500 font-bold">*</span></Label>
@@ -281,9 +345,49 @@ const breadcrumbs = [
                                 <InputError :message="form.errors.brand_id" />
                             </div>
                             <div class="space-y-2 col-span-2">
+                                <Label>Deskripsi Singkat <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
+                                <Textarea v-model="form.short_description" rows="2" placeholder="Ringkasan 1–2 kalimat untuk card produk..." />
+                                <InputError :message="form.errors.short_description" />
+                            </div>
+                            <div class="space-y-2 col-span-2">
                                 <Label>Deskripsi Lengkap <span class="text-red-500 font-bold">*</span></Label>
                                 <Textarea v-model="form.description" rows="5" placeholder="Tuliskan spesifikasi dan detail produk..." />
                                 <InputError :message="form.errors.description" />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Card: Detail Tambahan -->
+                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                        <CardHeader><CardTitle>Detail Tambahan</CardTitle></CardHeader>
+                        <CardContent class="grid grid-cols-2 gap-6">
+                            <div class="space-y-2">
+                                <Label>Garansi <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
+                                <Input v-model="form.warranty" placeholder="Contoh: 12 Bulan Resmi" />
+                                <InputError :message="form.errors.warranty" />
+                            </div>
+                            <div class="space-y-2">
+                                <Label>Tags <span class="text-muted-foreground text-xs font-normal">(Opsional, pisahkan koma)</span></Label>
+                                <Input v-model="form.tags" placeholder="gaming, amd, budget" />
+                                <InputError :message="form.errors.tags" />
+                            </div>
+                            <div class="space-y-2 col-span-2">
+                                <Label>Dimensi (cm) <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div>
+                                        <Input v-model="form.length" type="number" min="0" step="0.01" placeholder="Panjang" />
+                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Panjang</span>
+                                    </div>
+                                    <div>
+                                        <Input v-model="form.width" type="number" min="0" step="0.01" placeholder="Lebar" />
+                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Lebar</span>
+                                    </div>
+                                    <div>
+                                        <Input v-model="form.height" type="number" min="0" step="0.01" placeholder="Tinggi" />
+                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Tinggi</span>
+                                    </div>
+                                </div>
+                                <InputError :message="form.errors.length" />
                             </div>
                         </CardContent>
                     </Card>
@@ -299,8 +403,10 @@ const breadcrumbs = [
                                     <thead class="bg-muted/50 border-b">
                                         <tr class="text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                                             <th class="text-left p-4">Varian</th>
-                                            <th class="text-left p-4">Kode SKU *</th>
-                                            <th class="text-left p-4">Harga (Rp) *</th>
+                                            <th class="text-left p-4">SKU Sistem</th>
+                                            <th class="text-left p-4">SKU Gudang</th>
+                                            <th class="text-left p-4">Harga Jual (Rp) *</th>
+                                            <th class="text-left p-4">Harga Modal (Rp)</th>
                                             <th class="text-left p-4">Stok *</th>
                                             <th class="text-left p-4">Berat (Gr)</th>
                                         </tr>
@@ -311,12 +417,21 @@ const breadcrumbs = [
                                                 <span class="font-bold text-primary">{{ sku.name }}</span>
                                             </td>
                                             <td class="p-4">
-                                                <Input v-model="sku.sku_code" class="w-32 bg-white" :class="{'border-red-500': getError(`skus.${index}.sku_code`)}" />
-                                                <InputError :message="getError(`skus.${index}.sku_code`)" />
+                                                <span class="inline-block font-mono text-[10px] bg-slate-100 text-slate-600 rounded px-2 py-1 max-w-[160px] truncate" :title="previewSkuCode(sku)">
+                                                    {{ previewSkuCode(sku) }}
+                                                </span>
+                                            </td>
+                                            <td class="p-4">
+                                                <Input v-model="sku.warehouse_sku" class="w-32 bg-white" placeholder="—" />
+                                                <InputError :message="getError(`skus.${index}.warehouse_sku`)" />
                                             </td>
                                             <td class="p-4">
                                                 <Input type="number" v-model="sku.price" class="w-32 bg-white" />
                                                 <InputError :message="getError(`skus.${index}.price`)" />
+                                            </td>
+                                            <td class="p-4">
+                                                <Input type="number" v-model="sku.cost_price" class="w-32 bg-white" placeholder="—" />
+                                                <InputError :message="getError(`skus.${index}.cost_price`)" />
                                             </td>
                                             <td class="p-4">
                                                 <Input type="number" v-model="sku.stock" class="w-24 bg-white" />
@@ -347,6 +462,9 @@ const breadcrumbs = [
                             <Badge v-else variant="secondary" class="uppercase text-[10px] font-bold">Struktur Locked</Badge>
                         </CardHeader>
                         <CardContent class="space-y-6 pt-6">
+                            <div v-if="!isEdit && form.attributes.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                                Belum ada varian. Klik <span class="font-semibold text-primary">+ Atribut</span> untuk mulai.
+                            </div>
                             <div v-for="(attr, index) in form.attributes" :key="index" class="p-4 rounded-xl border bg-muted/20 relative">
                                 <Button
                                     v-if="form.attributes.length > 1 && !isEdit"

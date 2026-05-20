@@ -10,9 +10,16 @@ class Product extends Model
 
     protected $fillable = [
         'category_id',
+        'product_code',
         'name',
         'slug',
         'description',
+        'short_description',
+        'warranty',
+        'tags',
+        'length',
+        'width',
+        'height',
         'brand_id',
         'is_active',
         'is_featured',
@@ -21,6 +28,10 @@ class Product extends Model
     protected $casts = [
         'is_active'   => 'boolean',
         'is_featured' => 'boolean',
+        'tags'        => 'array',
+        'length'      => 'decimal:2',
+        'width'       => 'decimal:2',
+        'height'      => 'decimal:2',
     ];
 
     public function category()

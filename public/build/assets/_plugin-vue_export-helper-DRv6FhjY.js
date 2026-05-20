@@ -1,1 +1,0 @@
-import{c}from"./loader-circle-K23Jyvsz.js";const n=c("MessageSquareIcon",[["path",{d:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",key:"1lielz"}]]),p=(e,t)=>{const a=e.__vccOpts||e;for(const[o,s]of t)a[o]=s;return a};export{n as M,p as _};

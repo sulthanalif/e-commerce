@@ -86,16 +86,17 @@
     /* CUSTOM SCROLLBAR */
     ::-webkit-scrollbar {
         width: 6px;
+        height: 6px;
     }
     ::-webkit-scrollbar-track {
-        background: #0b0c10;
+        background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-        background: #1f2833;
+        background: var(--border);
         border-radius: 10px;
     }
     ::-webkit-scrollbar-thumb:hover {
-        background: #2563eb; /* Menggunakan Blue-600 agar match dengan tema */
+        background: var(--muted-foreground);
     }
 }
 

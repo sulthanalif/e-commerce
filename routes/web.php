@@ -17,6 +17,7 @@ use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -51,6 +52,12 @@ Route::middleware(['auth'])->group(function (){
     Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
         Route::resource('categories', CategoryController::class);
         Route::resource('products', ProductController::class);
+        Route::prefix('products')->name('products.')->group(function () {
+            Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
+            Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
+            Route::post('import/parent',          [ProductImportController::class, 'importParent'])->name('import.parent');
+            Route::post('import/sku',             [ProductImportController::class, 'importSku'])->name('import.sku');
+        });
         Route::resource('brands', BrandController::class);
         Route::resource('pc-packages', PcPackageController::class)->except(['show']);
     });

@@ -21,7 +21,12 @@
       "Bash(Select-Object FullName)",
       "Bash(php -l app/Repositories/PcPackageRepository.php app/Services/PcPackageService.php app/Interfaces/PcPackageRepositoryInterface.php app/Http/Controllers/Master/PcPackageController.php)",
       "Bash(npx vue-tsc *)",
-      "Bash(php -r ' *)"
+      "Bash(php -r ' *)",
+      "Bash(composer show *)",
+      "Bash(composer require *)",
+      "Bash(php -r \"require 'vendor/autoload.php'; echo class_exists\\('PhpOffice\\\\PhpSpreadsheet\\\\Spreadsheet'\\) ? 'PhpSpreadsheet tersedia' : 'tidak ada';\")",
+      "Bash(php -r \"require 'vendor/autoload.php'; echo class_exists\\('Maatwebsite\\\\Excel\\\\Facades\\\\Excel'\\) ? 'Excel OK' : 'tidak ada';\")",
+      "Bash(php -r \"require 'vendor/autoload.php'; new \\\\App\\\\Imports\\\\ProductSkuImport\\(\\); echo 'OK';\")"
     ]
   }
 }

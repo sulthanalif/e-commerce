@@ -11,14 +11,17 @@ class ProductSku extends Model
     protected $fillable = [
         'product_id',
         'sku_code',
+        'warehouse_sku',
         'price',
+        'cost_price',
         'stock',
         'weight',
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
-        'weight' => 'decimal:2',
+        'price'      => 'decimal:2',
+        'cost_price' => 'decimal:2',
+        'weight'     => 'decimal:2',
     ];
         
     public function product()

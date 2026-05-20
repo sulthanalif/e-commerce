@@ -33,8 +33,8 @@ class ProductController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
-        $search = $request->input('search', null);
-        $perPage = $request->input('perPage', 10);
+        $search  = $request->input('search', null);
+        $perPage = (int) $request->input('per_page', 10);
 
         $products = $this->service->getProducts($search, $perPage);
 

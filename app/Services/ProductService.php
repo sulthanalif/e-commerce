@@ -6,9 +6,12 @@ use App\Dto\Product\StoreProductDto;
 use App\Helpers\Formatter;
 use App\Helpers\ImageHandler;
 use App\Interfaces\ProductRepositoryInterface;
+use App\Jobs\ProcessProductImages;
 use App\Models\ProductImage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ProductService
 {
@@ -37,22 +40,15 @@ class ProductService
     {
         $slug = $this->formatter->formatSlug($dto->name);
 
-        // 1. Simpan file raw ke storage (cepat — hanya copy file, tanpa processing)
-        $rawPaths = [];
-        foreach ($dto->images as $image) {
-            $rawPaths[] = ImageHandler::saveRaw($image, 'products');
-        }
-
-        // 2. Buat product + image records di DB (dengan path raw)
-        $product = DB::transaction(fn () => $this->repository->storeProduct($dto, $slug, $rawPaths));
-
-        // 3. Proses image/video SETELAH response dikirim ke browser
-        $this->scheduleMediaProcessing($product->images
-            ->filter(fn ($img) => str_contains($img->image_path, '_pending.'))
-            ->map(fn ($img) => ['id' => $img->id, 'rawPath' => $img->image_path])
-            ->values()
-            ->toArray()
+        $product = DB::transaction(
+            fn () => $this->repository->storeProduct($dto, $slug, array_fill(0, count($dto->images), ''))
         );
+
+        if (! empty($dto->images)) {
+            $imageIds     = $product->images->pluck('id')->values()->toArray();
+            $pendingPaths = $this->stagePendingFiles($dto->images);
+            ProcessProductImages::dispatch($imageIds, $pendingPaths);
+        }
 
         return $product;
     }
@@ -62,7 +58,7 @@ class ProductService
         $product = $this->repository->findById($id);
         $slug    = $this->formatter->formatSlug($dto->name);
 
-        // 1. Hapus file untuk gambar yang dihapus user (tidak ada di existing_image_order)
+        // Delete files for images removed by the user
         $keepIds = $dto->existing_image_order;
         foreach ($product->images as $img) {
             if (! in_array($img->id, $keepIds)) {
@@ -71,24 +67,43 @@ class ProductService
             }
         }
 
-        // 2. Simpan file baru sebagai raw (tanpa processing)
-        $rawPaths = [];
-        foreach ($dto->images as $image) {
-            $rawPaths[] = ImageHandler::saveRaw($image, 'products');
-        }
-
-        // 3. Update product + tambah image records baru
-        $product = DB::transaction(fn () => $this->repository->updateProduct($id, $dto, $slug, $rawPaths));
-
-        // 4. Proses image/video baru SETELAH response
-        $this->scheduleMediaProcessing($product->images
-            ->filter(fn ($img) => str_contains($img->image_path, '_pending.'))
-            ->map(fn ($img) => ['id' => $img->id, 'rawPath' => $img->image_path])
-            ->values()
-            ->toArray()
+        $product = DB::transaction(
+            fn () => $this->repository->updateProduct($id, $dto, $slug, array_fill(0, count($dto->images), ''))
         );
 
+        if (! empty($dto->images)) {
+            $newImageIds  = $product->images
+                ->filter(fn ($img) => $img->image_path === '')
+                ->pluck('id')
+                ->values()
+                ->toArray();
+            $pendingPaths = $this->stagePendingFiles($dto->images);
+            ProcessProductImages::dispatch($newImageIds, $pendingPaths);
+        }
+
         return $product;
+    }
+
+    /**
+     * Move uploaded files to a staging dir so the queue worker can access them
+     * after the HTTP request ends. Uses move_uploaded_file (O(1) rename on same FS).
+     *
+     * @param  UploadedFile[]  $files
+     * @return string[]
+     */
+    private function stagePendingFiles(array $files): array
+    {
+        $dir = storage_path('app/pending');
+        if (! is_dir($dir)) mkdir($dir, 0755, true);
+
+        $paths = [];
+        foreach ($files as $file) {
+            $ext    = $file->getClientOriginalExtension() ?: 'tmp';
+            $moved  = $file->move($dir, Str::random(20) . '.' . $ext);
+            $paths[] = $moved->getPathname();
+        }
+
+        return $paths;
     }
 
     public function deleteProduct(int $id)
@@ -102,26 +117,5 @@ class ProductService
         return DB::transaction(fn () => $this->repository->deleteProduct($id));
     }
 
-    private function scheduleMediaProcessing(array $pairs): void
-    {
-        if (empty($pairs)) return;
 
-        app()->terminating(function () use ($pairs) {
-            @set_time_limit(3600);
-            foreach ($pairs as $pair) {
-                try {
-                    $processed = ImageHandler::processRaw($pair['rawPath']);
-                    if ($processed !== $pair['rawPath']) {
-                        ProductImage::where('id', $pair['id'])->update(['image_path' => $processed]);
-                    }
-                } catch (\Throwable $e) {
-                    Log::error('Media processing failed after response', [
-                        'id'    => $pair['id'],
-                        'path'  => $pair['rawPath'],
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
-        });
-    }
 }

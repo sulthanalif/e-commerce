@@ -39,39 +39,53 @@ class ImageHandler
         return $path;
     }
 
-    public static function saveRaw(UploadedFile $file, string $directory): string
-    {
-        $ext      = strtolower($file->getClientOriginalExtension() ?: 'bin');
-        $filename = Str::random(20) . '_pending.' . $ext;
+    /**
+     * Proses UploadedFile langsung dari temp path PHP — tidak ada file copy selama request.
+     * Temp file PHP masih accessible selama terminating() karena SAPI cleanup baru jalan setelah script exit.
+     */
+    public static function processUploadDirect(
+        UploadedFile $file,
+        string $directory,
+        ?int $width = 800,
+        int $quality = 80
+    ): string {
+        $tempPath = $file->getRealPath();
+
+        if (! $tempPath || ! file_exists($tempPath)) {
+            throw new \RuntimeException("Temp upload file tidak ditemukan: {$tempPath}");
+        }
+
+        if (str_starts_with($file->getMimeType() ?? '', 'video/')) {
+            return self::compressVideoFromPath($tempPath, $directory);
+        }
+
+        $filename = Str::random(20) . '.webp';
         $path     = "{$directory}/{$filename}";
-        Storage::disk('public')->put($path, fopen($file->getRealPath(), 'r'));
+        $image    = Image::read($tempPath);
+        if ($width) $image->scale(width: $width);
+        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
+
         return $path;
     }
 
-    public static function processRaw(string $rawPath, ?int $width = 800, int $quality = 80): string
+    public static function processFromPath(string $inputPath, string $directory, ?int $width = 800, int $quality = 80): string
     {
-        if (! Storage::disk('public')->exists($rawPath)) {
-            return $rawPath;
+        if (! file_exists($inputPath)) {
+            throw new \RuntimeException("File tidak ditemukan: {$inputPath}");
         }
 
-        $fullPath = Storage::disk('public')->path($rawPath);
-        $dir      = dirname($rawPath);
-
-        if (str_starts_with(mime_content_type($fullPath) ?: '', 'video/') ||
-            preg_match('/\.(mp4|webm|mov|avi|ogv)$/i', $rawPath)) {
-            $processed = self::compressVideoFromPath($fullPath, $dir);
-            Storage::disk('public')->delete($rawPath);
-            return $processed;
+        $mime = mime_content_type($inputPath) ?: '';
+        if (str_starts_with($mime, 'video/')) {
+            return self::compressVideoFromPath($inputPath, $directory);
         }
 
-        $filename      = Str::random(20) . '.webp';
-        $processedPath = "{$dir}/{$filename}";
-        $image         = Image::read($fullPath);
+        $filename = Str::random(20) . '.webp';
+        $path     = "{$directory}/{$filename}";
+        $image    = Image::read($inputPath);
         if ($width) $image->scale(width: $width);
-        Storage::disk('public')->put($processedPath, (string) $image->toWebp($quality));
-        Storage::disk('public')->delete($rawPath);
+        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
 
-        return $processedPath;
+        return $path;
     }
 
     private static function compressVideoFromPath(string $inputPath, string $outputDir): string

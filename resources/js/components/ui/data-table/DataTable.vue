@@ -11,7 +11,7 @@ import {
   getSortedRowModel,
   useVueTable,
 } from '@tanstack/vue-table'
-import { ref, computed, h, type Component } from 'vue'
+import { ref, computed, h, watch, type Component } from 'vue'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -83,13 +83,9 @@ const columnFilters = ref<ColumnFiltersState>([])
 const columnVisibility = ref<VisibilityState>({})
 const searchInput = ref('')
 
-// Debounce search at component level
-let searchTimer: ReturnType<typeof setTimeout>
-const onSearchInput = (e: Event) => {
-  searchInput.value = (e.target as HTMLInputElement).value
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => emit('searchChange', searchInput.value), 400)
-}
+watch(searchInput, (val) => {
+  emit('searchChange', val)
+})
 
 const tableColumns = computed(() => {
   const cols = [...props.columns]
@@ -161,10 +157,9 @@ const totalPages = computed(() => Math.ceil(props.total / props.perPage))
         <div class="relative flex-1 max-w-xs">
           <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
+            v-model="searchInput"
             :placeholder="searchPlaceholder"
-            :value="searchInput"
             class="pl-9 h-9"
-            @input="onSearchInput"
           />
         </div>
       </slot>

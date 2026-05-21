@@ -8,10 +8,8 @@ interface DataTableOptions {
 
 export function useDataTable({ routeName, componentKey }: DataTableOptions) {
     
-    // Fungsi internal untuk eksekusi router
     const updateData = (params: object) => {
-        // Ambil semua query params saat ini agar filter lain tidak hilang
-        const currentParams = route().params;
+        const currentParams = Object.fromEntries(new URLSearchParams(window.location.search));
 
         router.get(route(routeName), {
             ...currentParams,
@@ -19,7 +17,7 @@ export function useDataTable({ routeName, componentKey }: DataTableOptions) {
         }, {
             preserveState: true,
             preserveScroll: true,
-            only: [componentKey], // Hanya reload data spesifik (Lazy Loading)
+            only: [componentKey],
         });
     };
 

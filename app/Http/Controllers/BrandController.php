@@ -34,8 +34,9 @@ class BrandController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         // Mengambil keyword pencarian dari request
-        $search = $request->input('search');
-        $brands = $this->service->getBrands($search);
+        $search  = $request->input('search');
+        $perPage = (int) $request->input('per_page', 10);
+        $brands  = $this->service->getBrands($search, $perPage);
 
         return Inertia::render('master/Brand', [
             'brands' => $brands,

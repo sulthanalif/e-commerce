@@ -35,8 +35,8 @@ class CategoryService
 
     public function getCategories(Request $request)
     {
-        $search = $request->input('search', null);
-        $perPage = $request->input('perPage', 10);
+        $search  = $request->input('search', null);
+        $perPage = (int) $request->input('per_page', 10);
 
         return $this->repository->getCategories($search, $perPage);
     }

@@ -6,7 +6,9 @@ use App\Dto\Product\StoreProductDto;
 use App\Helpers\Formatter;
 use App\Helpers\ImageHandler;
 use App\Interfaces\ProductRepositoryInterface;
+use App\Models\ProductImage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ProductService
 {
@@ -33,47 +35,60 @@ class ProductService
 
     public function storeProduct(StoreProductDto $dto)
     {
-        // 1. Generate Slug
         $slug = $this->formatter->formatSlug($dto->name);
 
-        // 2. Handle Images (Gunakan variabel baru agar tidak bentrok dengan array input)
-        $uploadedImages = [];
-        if (!empty($dto->images)) {
-            foreach ($dto->images as $image) {
-                $uploadedImages[] = $this->imageHandler->upload(
-                    file: $image,
-                    directory: 'products'
-                );
-            }
+        // 1. Simpan file raw ke storage (cepat — hanya copy file, tanpa processing)
+        $rawPaths = [];
+        foreach ($dto->images as $image) {
+            $rawPaths[] = ImageHandler::saveRaw($image, 'products');
         }
 
-        return DB::transaction(function () use ($dto, $slug, $uploadedImages) {
-            return $this->repository->storeProduct($dto, $slug, $uploadedImages);
-        });
+        // 2. Buat product + image records di DB (dengan path raw)
+        $product = DB::transaction(fn () => $this->repository->storeProduct($dto, $slug, $rawPaths));
+
+        // 3. Proses image/video SETELAH response dikirim ke browser
+        $this->scheduleMediaProcessing($product->images
+            ->filter(fn ($img) => str_contains($img->image_path, '_pending.'))
+            ->map(fn ($img) => ['id' => $img->id, 'rawPath' => $img->image_path])
+            ->values()
+            ->toArray()
+        );
+
+        return $product;
     }
 
     public function updateProduct(StoreProductDto $dto, int $id)
     {
         $product = $this->repository->findById($id);
+        $slug    = $this->formatter->formatSlug($dto->name);
 
-        $slug = $this->formatter->formatSlug($dto->name);
-
-        $uploadedImages = [];
-        if (!empty($dto->images)) {
-            foreach ($product->images as $oldImage) {
-                $this->imageHandler->delete($oldImage->image_path);
-            }
-            foreach ($dto->images as $image) {
-                $uploadedImages[] = $this->imageHandler->upload(
-                    file: $image,
-                    directory: 'products'
-                );
+        // 1. Hapus file untuk gambar yang dihapus user (tidak ada di existing_image_order)
+        $keepIds = $dto->existing_image_order;
+        foreach ($product->images as $img) {
+            if (! in_array($img->id, $keepIds)) {
+                $this->imageHandler->delete($img->image_path);
+                $img->delete();
             }
         }
 
-        return DB::transaction(function () use ($id, $dto, $slug, $uploadedImages) {
-            return $this->repository->updateProduct($id, $dto, $slug, $uploadedImages);
-        });
+        // 2. Simpan file baru sebagai raw (tanpa processing)
+        $rawPaths = [];
+        foreach ($dto->images as $image) {
+            $rawPaths[] = ImageHandler::saveRaw($image, 'products');
+        }
+
+        // 3. Update product + tambah image records baru
+        $product = DB::transaction(fn () => $this->repository->updateProduct($id, $dto, $slug, $rawPaths));
+
+        // 4. Proses image/video baru SETELAH response
+        $this->scheduleMediaProcessing($product->images
+            ->filter(fn ($img) => str_contains($img->image_path, '_pending.'))
+            ->map(fn ($img) => ['id' => $img->id, 'rawPath' => $img->image_path])
+            ->values()
+            ->toArray()
+        );
+
+        return $product;
     }
 
     public function deleteProduct(int $id)
@@ -84,8 +99,29 @@ class ProductService
             $this->imageHandler->delete($image->image_path);
         }
 
-        return DB::transaction(function () use ($id) {
-            return $this->repository->deleteProduct($id);
+        return DB::transaction(fn () => $this->repository->deleteProduct($id));
+    }
+
+    private function scheduleMediaProcessing(array $pairs): void
+    {
+        if (empty($pairs)) return;
+
+        app()->terminating(function () use ($pairs) {
+            @set_time_limit(3600);
+            foreach ($pairs as $pair) {
+                try {
+                    $processed = ImageHandler::processRaw($pair['rawPath']);
+                    if ($processed !== $pair['rawPath']) {
+                        ProductImage::where('id', $pair['id'])->update(['image_path' => $processed]);
+                    }
+                } catch (\Throwable $e) {
+                    Log::error('Media processing failed after response', [
+                        'id'    => $pair['id'],
+                        'path'  => $pair['rawPath'],
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
         });
     }
 }

@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import { X } from 'lucide-vue-next';
+
+const props = defineProps<{
+    modelValue: string[];
+    suggestions?: string[];
+    placeholder?: string;
+}>();
+
+const emit = defineEmits<{
+    'update:modelValue': [value: string[]];
+}>();
+
+const inputRef  = ref<HTMLInputElement | null>(null);
+const inputText = ref('');
+const showDropdown = ref(false);
+
+const filtered = computed(() => {
+    const q = inputText.value.trim().toLowerCase();
+    if (!q || !props.suggestions?.length) return [];
+    return props.suggestions
+        .filter(s => s.toLowerCase().includes(q) && !props.modelValue.includes(s))
+        .slice(0, 8);
+});
+
+const addTag = (tag: string) => {
+    const t = tag.trim().toLowerCase();
+    if (!t || props.modelValue.includes(t)) {
+        inputText.value = '';
+        showDropdown.value = false;
+        return;
+    }
+    emit('update:modelValue', [...props.modelValue, t]);
+    inputText.value = '';
+    showDropdown.value = false;
+};
+
+const removeTag = (index: number) => {
+    const tags = [...props.modelValue];
+    tags.splice(index, 1);
+    emit('update:modelValue', tags);
+};
+
+const onKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        if (filtered.value.length > 0) {
+            addTag(filtered.value[0]);
+        } else if (inputText.value.trim()) {
+            addTag(inputText.value);
+        }
+    }
+    if (e.key === 'Backspace' && !inputText.value && props.modelValue.length > 0) {
+        removeTag(props.modelValue.length - 1);
+    }
+    if (e.key === 'Escape') {
+        showDropdown.value = false;
+    }
+    if (e.key === 'ArrowDown' && filtered.value.length > 0) {
+        e.preventDefault();
+        (document.querySelector('[data-tag-option]') as HTMLElement)?.focus();
+    }
+};
+
+const onInput = () => {
+    showDropdown.value = filtered.value.length > 0;
+};
+
+const onBlur = () => {
+    setTimeout(() => {
+        if (inputText.value.trim()) addTag(inputText.value);
+        showDropdown.value = false;
+    }, 150);
+};
+</script>
+
+<template>
+    <div class="relative">
+        <div
+            class="flex flex-wrap gap-1.5 min-h-[38px] w-full rounded-md border border-input bg-white px-2 py-1.5 cursor-text focus-within:ring-2 focus-within:ring-ring/30 transition"
+            @click="inputRef?.focus()"
+        >
+            <span
+                v-for="(tag, i) in modelValue"
+                :key="i"
+                class="inline-flex items-center gap-1 rounded-md bg-primary/10 text-primary text-xs font-medium px-2 py-0.5"
+            >
+                {{ tag }}
+                <button type="button" @click.stop="removeTag(i)" class="hover:text-destructive transition-colors">
+                    <X class="w-3 h-3" />
+                </button>
+            </span>
+            <input
+                ref="inputRef"
+                v-model="inputText"
+                :placeholder="modelValue.length === 0 ? (placeholder ?? 'Tambah tag...') : ''"
+                class="flex-1 min-w-24 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+                @keydown="onKeydown"
+                @input="onInput"
+                @focus="showDropdown = filtered.length > 0"
+                @blur="onBlur"
+            />
+        </div>
+
+        <!-- Dropdown suggestions -->
+        <div
+            v-if="showDropdown && filtered.length > 0"
+            class="absolute z-50 top-full mt-1 w-full rounded-md border bg-popover shadow-md overflow-hidden"
+        >
+            <button
+                v-for="tag in filtered"
+                :key="tag"
+                data-tag-option
+                type="button"
+                class="w-full text-left px-3 py-1.5 text-sm hover:bg-accent transition-colors"
+                @mousedown.prevent="addTag(tag)"
+            >
+                {{ tag }}
+            </button>
+        </div>
+    </div>
+    <p class="text-[10px] text-muted-foreground mt-1">Tekan <kbd class="font-mono bg-muted px-1 rounded">Enter</kbd> atau <kbd class="font-mono bg-muted px-1 rounded">,</kbd> untuk tambah tag. Ketik untuk cari tag yang sudah ada.</p>
+</template>

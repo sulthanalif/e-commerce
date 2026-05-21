@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Pencil, ArrowLeft, Box, Tag,
     AlertTriangle, Layers, Package, Info,
-    ShieldCheck, Ruler, DollarSign, Warehouse,
+    ShieldCheck, Play,
 } from 'lucide-vue-next';
 import { route } from 'ziggy-js';
 
@@ -20,21 +20,22 @@ interface Sku {
     cost_price: number | null;
     stock: number;
     weight: number;
-    attribute_values: { attribute: { name: string }, value: string }[];
+    length: number | null;
+    width: number | null;
+    height: number | null;
+    attribute_values: { attribute: { name: string }; value: string }[];
 }
 
 interface Product {
     id: number;
     product_code: string | null;
+    online_code: string | null;
     name: string;
     brand: { name: string } | null;
     description: string;
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
-    length: number | null;
-    width: number | null;
-    height: number | null;
     category: { name: string };
     images: { image_path: string }[];
     skus: Sku[];
@@ -52,12 +53,14 @@ const priceRange  = computed(() => {
     return min === max ? fmt(min) : `${fmt(min)} – ${fmt(max)}`;
 });
 
-const hasDimensions = computed(() =>
-    props.product.length || props.product.width || props.product.height
+const hasVariants = computed(() =>
+    props.product.skus.some(s => s.attribute_values.length > 0)
 );
 
 const fmt = (val: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
+
+const isVideoPath = (path: string) => /\.(mp4|webm|mov|avi|ogv)$/i.test(path);
 
 const breadcrumbs = [
     { title: 'Produk', href: route('master.products.index') },
@@ -87,8 +90,11 @@ const breadcrumbs = [
                             </Badge>
                         </div>
                         <div class="flex items-center gap-2 mt-1 flex-wrap">
-                            <span class="font-mono text-xs font-bold tracking-widest bg-primary/5 border border-primary/20 text-primary rounded px-2 py-0.5">
+                            <span class="font-mono text-xs font-bold tracking-widest bg-primary/5 border border-primary/20 text-primary rounded px-2 py-0.5" title="Kode Toko">
                                 {{ product.product_code ?? '—' }}
+                            </span>
+                            <span v-if="product.online_code" class="font-mono text-xs font-bold tracking-widest bg-emerald-50 border border-emerald-200 text-emerald-700 rounded px-2 py-0.5" title="Kode Online">
+                                {{ product.online_code }}
                             </span>
                             <span class="text-muted-foreground text-sm">{{ product.brand?.name ?? '—' }} &bull; {{ product.category.name }}</span>
                         </div>
@@ -144,28 +150,28 @@ const breadcrumbs = [
                                     <tr class="text-muted-foreground font-bold text-xs uppercase tracking-wide">
                                         <th class="p-4 text-left">SKU Sistem</th>
                                         <th class="p-4 text-left">SKU Gudang</th>
-                                        <th class="p-4 text-left">Varian</th>
+                                        <th v-if="hasVariants" class="p-4 text-left">Varian</th>
                                         <th class="p-4 text-left">Harga Jual</th>
                                         <th class="p-4 text-left">Harga Modal</th>
                                         <th class="p-4 text-left">Stok</th>
                                         <th class="p-4 text-left">Berat</th>
+                                        <th class="p-4 text-left">P × L × T (cm)</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
                                     <tr v-for="sku in product.skus" :key="sku.id" class="hover:bg-muted/10 transition-colors">
-                                        <td class="p-4 font-mono text-[11px] text-slate-500 max-w-[160px]">
-                                            <span class="truncate block" :title="sku.sku_code">{{ sku.sku_code }}</span>
+                                        <td class="p-4 font-mono text-[11px] text-slate-500">
+                                            {{ sku.sku_code }}
                                         </td>
                                         <td class="p-4 font-mono text-[11px]">
                                             <span v-if="sku.warehouse_sku" class="text-slate-700">{{ sku.warehouse_sku }}</span>
                                             <span v-else class="text-slate-300">—</span>
                                         </td>
-                                        <td class="p-4">
+                                        <td v-if="hasVariants" class="p-4">
                                             <div class="flex gap-1 flex-wrap">
-                                                <Badge v-if="sku.attribute_values.length" v-for="av in sku.attribute_values" :key="av.value" variant="outline" class="text-[10px]">
+                                                <Badge v-for="av in sku.attribute_values" :key="av.value" variant="outline" class="text-[10px]">
                                                     {{ av.attribute.name }}: {{ av.value }}
                                                 </Badge>
-                                                <span v-else class="text-muted-foreground text-xs">Tanpa varian</span>
                                             </div>
                                         </td>
                                         <td class="p-4 font-bold text-primary">{{ fmt(sku.price) }}</td>
@@ -180,9 +186,15 @@ const breadcrumbs = [
                                             </div>
                                         </td>
                                         <td class="p-4 text-muted-foreground">{{ sku.weight }} gr</td>
+                                        <td class="p-4 text-muted-foreground text-xs">
+                                            <span v-if="sku.length || sku.width || sku.height">
+                                                {{ sku.length ?? '?' }} × {{ sku.width ?? '?' }} × {{ sku.height ?? '?' }}
+                                            </span>
+                                            <span v-else class="text-slate-300">—</span>
+                                        </td>
                                     </tr>
                                     <tr v-if="!product.skus.length">
-                                        <td colspan="7" class="p-8 text-center text-muted-foreground text-sm">Belum ada SKU. Import SKU untuk produk ini.</td>
+                                        <td colspan="8" class="p-8 text-center text-muted-foreground text-sm">Belum ada SKU. Import SKU untuk produk ini.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -200,11 +212,20 @@ const breadcrumbs = [
                         </CardHeader>
                         <CardContent>
                             <div v-if="product.images.length" class="grid grid-cols-3 gap-2">
-                                <div v-for="(img, i) in product.images" :key="i" class="aspect-square rounded-lg border overflow-hidden">
-                                    <img :src="`/storage/${img.image_path}`" class="w-full h-full object-cover" />
+                                <div v-for="(img, i) in product.images" :key="i" class="relative group aspect-square rounded-lg border overflow-hidden bg-black">
+                                    <video v-if="isVideoPath(img.image_path)"
+                                        :src="`/storage/${img.image_path}`"
+                                        class="w-full h-full object-cover opacity-80"
+                                        muted preload="metadata"
+                                        controls
+                                    />
+                                    <img v-else :src="`/storage/${img.image_path}`" class="w-full h-full object-cover" />
+                                    <div v-if="isVideoPath(img.image_path)" class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity">
+                                        <Play class="w-7 h-7 text-white/80 drop-shadow" />
+                                    </div>
                                 </div>
                             </div>
-                            <p v-else class="text-xs text-muted-foreground italic">Belum ada foto produk.</p>
+                            <p v-else class="text-xs text-muted-foreground italic">Belum ada foto/video produk.</p>
                         </CardContent>
                     </Card>
 
@@ -229,19 +250,13 @@ const breadcrumbs = [
                                 <ShieldCheck class="w-4 h-4 text-emerald-500 shrink-0" />
                                 <span class="text-slate-700">{{ product.warranty }}</span>
                             </div>
-                            <div v-if="hasDimensions" class="flex items-center gap-2 text-sm">
-                                <Ruler class="w-4 h-4 text-blue-500 shrink-0" />
-                                <span class="text-slate-700">
-                                    {{ product.length ?? '?' }} × {{ product.width ?? '?' }} × {{ product.height ?? '?' }} cm
-                                </span>
-                            </div>
                             <div v-if="product.tags?.length" class="flex items-start gap-2 text-sm">
                                 <Tag class="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
                                 <div class="flex flex-wrap gap-1">
                                     <Badge v-for="tag in product.tags" :key="tag" variant="secondary" class="text-[10px]">{{ tag }}</Badge>
                                 </div>
                             </div>
-                            <p v-if="!product.warranty && !hasDimensions && !product.tags?.length" class="text-xs text-muted-foreground italic">
+                            <p v-if="!product.warranty && !product.tags?.length" class="text-xs text-muted-foreground italic">
                                 Belum ada detail tambahan.
                             </p>
                         </CardContent>

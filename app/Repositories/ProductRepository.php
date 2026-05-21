@@ -25,7 +25,7 @@ class ProductRepository implements ProductRepositoryInterface
     public function getProducts(?string $search, int $perPage)
     {
         $query = $this->model->query()
-            ->with(['category', 'images', 'skus', 'brand'])
+            ->with(['category', 'skus', 'brand', 'images' => fn ($q) => $q->orderBy('order')])
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -45,20 +45,23 @@ class ProductRepository implements ProductRepositoryInterface
                 'product_code' => $product->product_code,
                 'name'         => $product->name,
                 'slug'         => $product->slug,
-                'category' => $product->category->name ?? 'Uncategorized',
-                'image' => $product->primaryImage?->image_path ?? 'default.jpg',
-                'min_price' => $product->skus->min('price'),
-                'max_price' => $product->skus->max('price'),
-                'total_stock' => $product->skus->sum('stock'),
+                'category'     => $product->category->name ?? 'Uncategorized',
+                'image'        => $product->primaryImage?->image_path ?? 'default.jpg',
+                'min_price'    => $product->skus->min('price'),
+                'max_price'    => $product->skus->max('price'),
+                'total_stock'  => $product->skus->sum('stock'),
                 'total_variant' => $product->skus->count(),
-                'brand' => $product->brand->name ?? 'No Brand',
-                'is_active' => $product->is_active,
+                'brand'        => $product->brand->name ?? 'No Brand',
+                'is_active'    => $product->is_active,
             ]);
     }
 
     public function findById(int $id)
     {
-        return $this->model->with(['category', 'images', 'skus.attributeValues.attribute', 'brand'])->findOrFail($id);
+        return $this->model
+            ->with(['category', 'skus.attributeValues.attribute', 'brand',
+                    'images' => fn ($q) => $q->orderBy('order')])
+            ->findOrFail($id);
     }
 
     public function findByIdForEdit(int $id)
@@ -69,7 +72,7 @@ class ProductRepository implements ProductRepositoryInterface
             ->groupBy('attribute.name')
             ->map(function ($values, $name) {
                 return [
-                    'name' => $name,
+                    'name'   => $name,
                     'values' => $values->pluck('value')->unique()->values()->toArray(),
                 ];
             })->values()->toArray();
@@ -87,7 +90,8 @@ class ProductRepository implements ProductRepositoryInterface
 
         $product = $this->model->create([
             'category_id'       => $dto->category_id,
-            'product_code'      => $dto->product_code ?: $this->generateProductCode(),
+            'product_code'      => $dto->product_code,
+            'online_code'       => $this->generateOnlineCode(),
             'name'              => $dto->name,
             'slug'              => $slug,
             'brand_id'          => $dto->brand_id,
@@ -95,18 +99,15 @@ class ProductRepository implements ProductRepositoryInterface
             'short_description' => $dto->short_description,
             'warranty'          => $dto->warranty,
             'tags'              => $dto->tags,
-            'length'            => $dto->length,
-            'width'             => $dto->width,
-            'height'            => $dto->height,
             'is_active'         => true,
         ]);
 
-        foreach ($uploadedImages as $path) {
-            $product->images()->create(['image_path' => $path]);
+        foreach ($uploadedImages as $order => $path) {
+            $product->images()->create(['image_path' => $path, 'order' => $order]);
         }
 
         $attributeMap = [];
-        foreach ($dto->attributes as $attr) {
+        foreach ($dto->attributes ?? [] as $attr) {
             $attribute = $this->attributeModel->firstOrCreate(['name' => $attr['name']]);
             $attributeMap[$attr['name']] = $attribute->id;
         }
@@ -122,18 +123,23 @@ class ProductRepository implements ProductRepositoryInterface
 
             $sku = $product->skus()->create([
                 'sku_code'      => $skuCode,
-                'warehouse_sku' => $skuData['warehouse_sku'] ?? null,
+                'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                 'price'         => $skuData['price'],
                 'cost_price'    => $skuData['cost_price'] ?? null,
                 'stock'         => $skuData['stock'],
                 'weight'        => $skuData['weight'],
+                'length'        => $skuData['length'] ?? null,
+                'width'         => $skuData['width'] ?? null,
+                'height'        => $skuData['height'] ?? null,
             ]);
 
-            foreach ($skuData['variant_values'] as $attrName => $value) {
-                $sku->attributeValues()->create([
-                    'attribute_id' => $attributeMap[$attrName],
-                    'value'        => $value,
-                ]);
+            foreach ($skuData['variant_values'] ?? [] as $attrName => $value) {
+                if (isset($attributeMap[$attrName])) {
+                    $sku->attributeValues()->create([
+                        'attribute_id' => $attributeMap[$attrName],
+                        'value'        => $value,
+                    ]);
+                }
             }
         }
 
@@ -146,7 +152,7 @@ class ProductRepository implements ProductRepositoryInterface
 
         $product->update([
             'category_id'       => $dto->category_id,
-            'product_code'      => $dto->product_code ?: $product->product_code,
+            'product_code'      => $dto->product_code,
             'name'              => $dto->name,
             'slug'              => $slug,
             'brand_id'          => $dto->brand_id,
@@ -154,25 +160,35 @@ class ProductRepository implements ProductRepositoryInterface
             'short_description' => $dto->short_description,
             'warranty'          => $dto->warranty,
             'tags'              => $dto->tags,
-            'length'            => $dto->length,
-            'width'             => $dto->width,
-            'height'            => $dto->height,
         ]);
 
+        // Reorder existing images based on user-defined order
+        $existingOrder = $dto->existing_image_order;
+        if (!empty($existingOrder)) {
+            foreach ($existingOrder as $order => $imageId) {
+                $product->images()->where('id', $imageId)->update(['order' => $order]);
+            }
+        }
+
+        // Append new uploaded media after the last existing item
         if (!empty($uploadedImages)) {
+            $nextOrder = count($existingOrder);
             foreach ($uploadedImages as $path) {
-                $product->images()->create(['image_path' => $path]);
+                $product->images()->create(['image_path' => $path, 'order' => $nextOrder++]);
             }
         }
 
         foreach ($dto->skus as $skuData) {
             if (!empty($skuData['id'])) {
                 $product->skus()->where('id', $skuData['id'])->update([
-                    'warehouse_sku' => $skuData['warehouse_sku'] ?? null,
+                    'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
                     'cost_price'    => $skuData['cost_price'] ?? null,
                     'stock'         => $skuData['stock'],
                     'weight'        => $skuData['weight'],
+                    'length'        => $skuData['length'] ?? null,
+                    'width'         => $skuData['width'] ?? null,
+                    'height'        => $skuData['height'] ?? null,
                 ]);
             }
         }
@@ -185,6 +201,15 @@ class ProductRepository implements ProductRepositoryInterface
         $product = $this->model->findOrFail($id);
 
         return $product->delete();
+    }
+
+    private function generateOnlineCode(): string
+    {
+        do {
+            $code = 'OL-' . strtoupper(Str::random(8));
+        } while ($this->model->where('online_code', $code)->exists());
+
+        return $code;
     }
 
     private function generateProductCode(): string
@@ -205,17 +230,16 @@ class ProductRepository implements ProductRepositoryInterface
             ->limit($limit)
             ->get()
             ->map(fn ($product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'brand_id' => $product->brand_id,
-                'image' => $product->images->first()?->image_path
-                        ? "/storage/" . $product->images->first()->image_path
-                        : '/images/default-product.jpg',
-                'min_price' => $product->skus->min('price'),
+                'id'          => $product->id,
+                'name'        => $product->name,
+                'slug'        => $product->slug,
+                'brand_id'    => $product->brand_id,
+                'image'       => $product->images->first()?->image_path
+                              ? "/storage/" . $product->images->first()->image_path
+                              : '/images/default-product.jpg',
+                'min_price'   => $product->skus->min('price'),
                 'total_stock' => $product->skus->sum('stock'),
-                'category' => $product->category->name ?? 'Umum',
+                'category'    => $product->category->name ?? 'Umum',
             ]);
     }
-
 }

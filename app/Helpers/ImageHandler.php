@@ -2,55 +2,112 @@
 
 namespace App\Helpers;
 
+use FFMpeg\Coordinate\Dimension;
+use FFMpeg\FFMpeg;
+use FFMpeg\Format\Video\X264;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Laravel\Facades\Image;
 use Illuminate\Support\Str;
+use Intervention\Image\Laravel\Facades\Image;
 
 class ImageHandler
 {
-    /**
-     * Upload, Optimasi, dan Hapus file lama jika ada.
-     * * @param UploadedFile $file File dari request
-     * @param string $directory Folder tujuan di dalam 'public'
-     * @param string|null $oldPath Path file lama untuk dihapus
-     * @param int|null $width Lebar maksimal (opsional)
-     * @param int $quality Kualitas gambar (1-100)
-     * @return string Path file yang berhasil disimpan
-     */
     public static function upload(
-        UploadedFile $file, 
-        string $directory, 
-        ?string $oldPath = null, 
-        ?int $width = 800, 
+        UploadedFile $file,
+        string $directory,
+        ?string $oldPath = null,
+        ?int $width = 800,
         int $quality = 80
     ): string {
-        // 1. Hapus file lama jika ada proses update
         if ($oldPath) {
             self::delete($oldPath);
         }
 
-        // 2. Buat nama file unik dengan ekstensi .webp (untuk kompresi terbaik)
-        $filename = Str::random(20) . '.webp';
-        $path = "{$directory}/{$filename}";
-
-        // 3. Proses Gambar (Resize & Kompres) tanpa mengurangi kualitas secara visual
-        $image = Image::read($file);
-        
-        if ($width) {
-            $image->scale(width: $width); // Scale proporsional
+        if (str_starts_with($file->getMimeType() ?? '', 'video/')) {
+            return self::uploadVideo($file, $directory);
         }
 
-        // 4. Simpan ke Storage (Disk Public)
-        // Encode ke webp dengan kualitas yang ditentukan
+        // Gambar: resize & konversi ke WebP
+        $filename = Str::random(20) . '.webp';
+        $path     = "{$directory}/{$filename}";
+        $image    = Image::read($file);
+        if ($width) {
+            $image->scale(width: $width);
+        }
         Storage::disk('public')->put($path, (string) $image->toWebp($quality));
 
         return $path;
     }
 
-    /**
-     * Hapus gambar dari storage.
-     */
+    public static function saveRaw(UploadedFile $file, string $directory): string
+    {
+        $ext      = strtolower($file->getClientOriginalExtension() ?: 'bin');
+        $filename = Str::random(20) . '_pending.' . $ext;
+        $path     = "{$directory}/{$filename}";
+        Storage::disk('public')->put($path, fopen($file->getRealPath(), 'r'));
+        return $path;
+    }
+
+    public static function processRaw(string $rawPath, ?int $width = 800, int $quality = 80): string
+    {
+        if (! Storage::disk('public')->exists($rawPath)) {
+            return $rawPath;
+        }
+
+        $fullPath = Storage::disk('public')->path($rawPath);
+        $dir      = dirname($rawPath);
+
+        if (str_starts_with(mime_content_type($fullPath) ?: '', 'video/') ||
+            preg_match('/\.(mp4|webm|mov|avi|ogv)$/i', $rawPath)) {
+            $processed = self::compressVideoFromPath($fullPath, $dir);
+            Storage::disk('public')->delete($rawPath);
+            return $processed;
+        }
+
+        $filename      = Str::random(20) . '.webp';
+        $processedPath = "{$dir}/{$filename}";
+        $image         = Image::read($fullPath);
+        if ($width) $image->scale(width: $width);
+        Storage::disk('public')->put($processedPath, (string) $image->toWebp($quality));
+        Storage::disk('public')->delete($rawPath);
+
+        return $processedPath;
+    }
+
+    private static function compressVideoFromPath(string $inputPath, string $outputDir): string
+    {
+        $filename    = Str::random(20) . '.mp4';
+        $storagePath = "{$outputDir}/{$filename}";
+        $tmpOutput   = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $filename;
+
+        try {
+            $ffmpeg = FFMpeg::create([
+                'ffmpeg.binaries'  => env('FFMPEG_BINARY', 'ffmpeg'),
+                'ffprobe.binaries' => env('FFPROBE_BINARY', 'ffprobe'),
+                'timeout'          => 3600,
+                'ffmpeg.threads'   => 0,
+            ]);
+
+            $video  = $ffmpeg->open($inputPath);
+            $format = new X264('aac', 'libx264');
+            $format->setKiloBitrate(1200)->setAudioKiloBitrate(128);
+            $video->filters()
+                  ->resize(new Dimension(1280, 720), \FFMpeg\Filters\Video\ResizeFilter::RESIZEMODE_SCALE_WIDTH)
+                  ->synchronize();
+            $video->save($format, $tmpOutput);
+
+            Storage::disk('public')->put($storagePath, file_get_contents($tmpOutput));
+            return $storagePath;
+        } finally {
+            if (file_exists($tmpOutput)) @unlink($tmpOutput);
+        }
+    }
+
+    public static function uploadVideo(UploadedFile $file, string $directory): string
+    {
+        return self::compressVideoFromPath($file->getRealPath(), $directory);
+    }
+
     public static function delete(?string $path): void
     {
         if ($path && Storage::disk('public')->exists($path)) {
@@ -58,9 +115,6 @@ class ImageHandler
         }
     }
 
-    /**
-     * Mendapatkan URL lengkap untuk ditampilkan di Frontend.
-     */
     public static function getUrl(?string $path): ?string
     {
         if (!$path) return null;

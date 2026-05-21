@@ -21,7 +21,7 @@ class StoreProductRequest extends FormRequest
         return [
             // Informasi Umum
             'name'              => ['required', 'string', 'max:255'],
-            'product_code'      => ['nullable', 'string', 'max:30', Rule::unique('products', 'product_code')->ignore($productId)],
+            'product_code'      => ['required', 'string', 'max:30', Rule::unique('products', 'product_code')->ignore($productId)],
             'brand_id'          => ['nullable', 'exists:brands,id'],
             'category_id'       => ['required', 'exists:categories,id'],
             'description'       => ['required', 'string'],
@@ -29,21 +29,20 @@ class StoreProductRequest extends FormRequest
             'warranty'          => ['nullable', 'string', 'max:100'],
             'tags'              => ['nullable', 'array'],
             'tags.*'            => ['string', 'max:50'],
-            'length'            => ['nullable', 'numeric', 'min:0'],
-            'width'             => ['nullable', 'numeric', 'min:0'],
-            'height'            => ['nullable', 'numeric', 'min:0'],
 
-            // Validasi Atribut (Warna, Ukuran, dll)
-            'attributes'            => ['required', 'array', 'min:1'],
+            // Atribut (opsional — produk boleh tanpa varian)
+            'attributes'            => ['nullable', 'array'],
             'attributes.*.name'     => ['required', 'string', 'max:50'],
             'attributes.*.values'   => ['required', 'array', 'min:1'],
             'attributes.*.values.*' => ['required', 'string'],
 
-            // Validasi Gambar Produk
-            'images'   => ['nullable', 'array', 'min:0'],
-            'images.*' => ['image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
+            // Media (gambar & video)
+            'images'                => ['nullable', 'array'],
+            'images.*'              => ['file', 'mimes:jpeg,png,jpg,gif,webp,mp4,mov,webm,avi', 'max:102400'],
+            'existing_image_order'  => ['nullable', 'array'],
+            'existing_image_order.*'=> ['integer'],
 
-            // Validasi Daftar SKU
+            // SKU
             'skus'                  => ['required', 'array', 'min:1'],
             'skus.*.id'             => ['nullable', 'integer', 'exists:product_skus,id'],
             'skus.*.warehouse_sku'  => [
@@ -55,13 +54,17 @@ class StoreProductRequest extends FormRequest
             'skus.*.cost_price'     => ['nullable', 'numeric', 'min:0'],
             'skus.*.stock'          => ['required', 'integer', 'min:0'],
             'skus.*.weight'         => ['required', 'numeric', 'min:1'],
-            'skus.*.variant_values' => [$productId ? 'nullable' : 'required', 'array'],
+            'skus.*.length'         => ['nullable', 'numeric', 'min:0'],
+            'skus.*.width'          => ['nullable', 'numeric', 'min:0'],
+            'skus.*.height'         => ['nullable', 'numeric', 'min:0'],
+            'skus.*.variant_values' => ['nullable', 'array'],
         ];
     }
 
     public function messages(): array
     {
         return [
+            'product_code.required'       => 'Kode offline produk wajib diisi.',
             'product_code.unique'         => 'Kode produk sudah digunakan.',
             'skus.*.warehouse_sku.unique' => 'SKU gudang sudah digunakan oleh produk lain.',
             'skus.*.price.min'            => 'Harga tidak boleh kurang dari 0.',
@@ -71,6 +74,21 @@ class StoreProductRequest extends FormRequest
 
     public function toDto(): StoreProductDto
     {
-        return new StoreProductDto(...$this->validated());
+        $validated = $this->validated();
+
+        return new StoreProductDto(
+            name:              $validated['name'],
+            brand_id:          $validated['brand_id'] ?? null,
+            category_id:       $validated['category_id'],
+            description:       $validated['description'],
+            product_code:      $validated['product_code'],
+            short_description: $validated['short_description'] ?? null,
+            warranty:          $validated['warranty'] ?? null,
+            tags:              $validated['tags'] ?? null,
+            attributes:            $validated['attributes'] ?? [],
+            skus:                  $validated['skus'],
+            images:                $validated['images'] ?? [],
+            existing_image_order:  $validated['existing_image_order'] ?? [],
+        );
     }
 }

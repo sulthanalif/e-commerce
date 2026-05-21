@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Product\StoreProductRequest;
+use App\Models\Product;
 use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\ProductService;
@@ -46,11 +47,13 @@ class ProductController extends Controller implements HasMiddleware
     public function create()
     {
         $categories = $this->categoryService->getParents();
-        $brands = $this->brandService->getAllBrands();
+        $brands     = $this->brandService->getAllBrands();
+        $tags       = $this->getExistingTags();
 
         return Inertia::render('master/product/Form', [
             'categories' => $categories,
-            'brands' => $brands,
+            'brands'     => $brands,
+            'existingTags' => $tags,
         ]);
     }
 
@@ -83,19 +86,34 @@ class ProductController extends Controller implements HasMiddleware
     public function edit(int $id)
     {
         try {
-            $product = $this->service->editProduct($id);
+            $product    = $this->service->editProduct($id);
             $categories = $this->categoryService->getParents();
-            $brands = $this->brandService->getAllBrands();
+            $brands     = $this->brandService->getAllBrands();
+            $tags       = $this->getExistingTags();
 
             return Inertia::render('master/product/Form', [
-                'categories' => $categories,
-                'brands' => $brands,
-                'product' => $product,
+                'categories'   => $categories,
+                'brands'       => $brands,
+                'product'      => $product,
+                'existingTags' => $tags,
             ]);
         } catch (\Throwable $th) {
             Log::error('Error when edit product: ' . $th->getMessage());
             return redirect()->back()->with('error', 'Terjadi kesalahan saat menampilkan produk');
         }
+    }
+
+    private function getExistingTags(): array
+    {
+        return Product::whereNotNull('tags')
+            ->get()
+            ->pluck('tags')
+            ->flatten()
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->toArray();
     }
 
     public function update(StoreProductRequest $request, int $id)

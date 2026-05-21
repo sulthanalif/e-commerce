@@ -55,8 +55,10 @@ Route::middleware(['auth'])->group(function (){
         Route::prefix('products')->name('products.')->group(function () {
             Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
             Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
-            Route::post('import/parent',          [ProductImportController::class, 'importParent'])->name('import.parent');
-            Route::post('import/sku',             [ProductImportController::class, 'importSku'])->name('import.sku');
+            Route::get('export/prices',          [ProductImportController::class, 'exportPrices'])->name('export.prices');
+            Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
+            Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
+            Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
         });
         Route::resource('brands', BrandController::class);
         Route::resource('pc-packages', PcPackageController::class)->except(['show']);

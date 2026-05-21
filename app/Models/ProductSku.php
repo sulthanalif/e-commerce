@@ -16,12 +16,18 @@ class ProductSku extends Model
         'cost_price',
         'stock',
         'weight',
+        'length',
+        'width',
+        'height',
     ];
 
     protected $casts = [
         'price'      => 'decimal:2',
         'cost_price' => 'decimal:2',
         'weight'     => 'decimal:2',
+        'length'     => 'decimal:2',
+        'width'      => 'decimal:2',
+        'height'     => 'decimal:2',
     ];
         
     public function product()

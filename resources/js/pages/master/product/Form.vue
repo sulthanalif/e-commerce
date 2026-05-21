@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, computed } from 'vue';
-import { Head, useForm, usePage, router } from '@inertiajs/vue3';
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, Trash, Save, ArrowLeft, Image as ImageIcon, X, Upload, RotateCcw } from 'lucide-vue-next';
+import { Plus, Trash, Save, ArrowLeft, Image as ImageIcon, X, Upload, RotateCcw, Play } from 'lucide-vue-next';
 import { route } from 'ziggy-js';
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import InputError from '@/components/InputError.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
+import TagInput from '@/components/forms/TagInput.vue';
 
-// --- INTERFACES ---
 interface Category {
     id: number;
     name: string;
@@ -27,7 +27,8 @@ interface Brand {
 
 interface Product {
     id: number;
-    product_code: string | null;
+    product_code: string;
+    online_code: string | null;
     name: string;
     brand_id: number | null;
     category_id: number;
@@ -35,24 +36,22 @@ interface Product {
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
-    length: number | null;
-    width: number | null;
-    height: number | null;
-    images: { id: number, image_path: string }[];
-    attributes: { name: string, values: string[] }[];
+    images: { id: number; image_path: string }[];
+    attributes: { name: string; values: string[] }[];
     skus: any[];
 }
 
 const props = defineProps<{
     categories: Category[];
-    brands: Brand[]; // Tambahkan props brands
+    brands: Brand[];
+    existingTags: string[];
     product?: Product;
 }>();
 
 const isEdit = computed(() => !!props.product);
 const STORAGE_KEY = 'product_draft_ecommerce';
 
-// --- STATE FORM ---
+// --- FORM STATE ---
 const form = useForm({
     _method: isEdit.value ? 'PUT' : 'POST',
     product_code: props.product?.product_code ?? '',
@@ -62,56 +61,83 @@ const form = useForm({
     description: props.product?.description ?? '',
     short_description: props.product?.short_description ?? '',
     warranty: props.product?.warranty ?? '',
-    tags: props.product?.tags?.join(', ') ?? '',
-    length: props.product?.length?.toString() ?? '',
-    width: props.product?.width?.toString() ?? '',
-    height: props.product?.height?.toString() ?? '',
+    tags: (props.product?.tags ?? []) as string[],
     images: [] as File[],
+    existing_image_order: [] as number[],
     attributes: props.product?.attributes ?? [],
     skus: props.product?.skus?.map(sku => ({
         ...sku,
         warehouse_sku: sku.warehouse_sku ?? '',
-        name: sku.name ?? sku.attribute_values?.map((av: any) => av.value).join(' / ')
-    })) ?? []
+        name: sku.name ?? sku.attribute_values?.map((av: any) => av.value).join(' / '),
+        length: sku.length ?? null,
+        width:  sku.width  ?? null,
+        height: sku.height ?? null,
+    })) ?? [],
 });
 
-const imagePreviews = ref<string[]>([]);
-const existingImages = ref(props.product?.images ?? []);
+interface MediaItem {
+    key: string;
+    type: 'image' | 'video';
+    isExisting: boolean;
+    id?: number;
+    src: string;
+    file?: File;
+    objectUrl?: string;
+}
 
-// --- LOGIKA ANTI-REFRESH ---
+const mediaList   = ref<MediaItem[]>([]);
+const dragIndex   = ref<number | null>(null);
+const isDragging  = ref(false);
+
+const isVideoPath = (path: string) => /\.(mp4|webm|mov|avi|ogv)$/i.test(path);
+
+// --- DRAFT (anti-refresh) ---
 const saveToDraft = () => {
     if (isEdit.value) return;
-    const draft = {
-        product_code: form.product_code,
-        name: form.name,
-        brand_id: form.brand_id,
-        category_id: form.category_id,
-        description: form.description,
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        product_code:      form.product_code,
+        name:              form.name,
+        brand_id:          form.brand_id,
+        category_id:       form.category_id,
+        description:       form.description,
         short_description: form.short_description,
-        warranty: form.warranty,
-        tags: form.tags,
-        length: form.length,
-        width: form.width,
-        height: form.height,
-        attributes: form.attributes,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+        warranty:          form.warranty,
+        tags:              form.tags,
+        attributes:        form.attributes,
+    }));
 };
 
 const loadFromDraft = () => {
     if (isEdit.value) return;
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-        try {
-            const { skus: _skus, ...data } = JSON.parse(saved);
-            Object.assign(form, data);
-        } catch (e) { console.error("Gagal muat draft", e); }
-    }
+    if (!saved) return;
+    try {
+        const { skus: _skus, ...data } = JSON.parse(saved);
+        Object.assign(form, data);
+    } catch (e) { console.error('Gagal muat draft', e); }
 };
 
 const clearDraft = () => localStorage.removeItem(STORAGE_KEY);
 
-// --- LOGIKA ATRIBUT & SKU ---
+// --- SKU helpers ---
+const defaultSku = () => ({
+    name:          '',
+    variant_values: {},
+    warehouse_sku: '',
+    price:         0,
+    cost_price:    null,
+    stock:         0,
+    weight:        500,
+    length:        null,
+    width:         null,
+    height:        null,
+});
+
+const hasVariants = computed(() =>
+    form.skus.some(s => Object.keys(s.variant_values ?? {}).length > 0)
+);
+
+// --- ATRIBUT & SKU ---
 const addAttribute = () => {
     if (isEdit.value) return;
     form.attributes.push({ name: '', values: [] });
@@ -125,131 +151,177 @@ const removeAttribute = (index: number) => {
 const generateSkus = () => {
     if (isEdit.value) return;
 
-    const activeAttributes = form.attributes.filter(attr => attr.values.length > 0 && attr.name !== '');
-    if (activeAttributes.length === 0) {
-        form.skus = [];
+    const active = form.attributes.filter(a => a.name !== '' && a.values.length > 0);
+
+    if (active.length === 0) {
+        const alreadyDefault = form.skus.length === 1 && Object.keys(form.skus[0]?.variant_values ?? {}).length === 0;
+        if (!alreadyDefault) form.skus = [defaultSku()];
         return;
     }
 
-    const combinations = activeAttributes.reduce((a, b) => {
-        return a.flatMap(d => b.values.map(e => ({ ...d, [b.name]: e })));
+    const combinations = active.reduce<Record<string, string>[]>((acc, attr) => {
+        return acc.flatMap(d => attr.values.map(v => ({ ...d, [attr.name]: v })));
     }, [{}]);
 
     form.skus = combinations.map(combo => {
         const name = Object.values(combo).join(' / ');
-        const existingSku = form.skus.find(s => s.name === name);
+        const existing = form.skus.find(s => s.name === name);
         return {
             name,
             variant_values: combo,
-            warehouse_sku: existingSku?.warehouse_sku || '',
-            price: existingSku?.price || 0,
-            cost_price: existingSku?.cost_price || null,
-            stock: existingSku?.stock || 0,
-            weight: existingSku?.weight || 500,
+            warehouse_sku:  existing?.warehouse_sku ?? '',
+            price:          existing?.price ?? 0,
+            cost_price:     existing?.cost_price ?? null,
+            stock:          existing?.stock ?? 0,
+            weight:         existing?.weight ?? 500,
+            length:         existing?.length ?? null,
+            width:          existing?.width  ?? null,
+            height:         existing?.height ?? null,
         };
     });
 };
 
-// --- LOGIKA GAMBAR ---
+// --- MEDIA (gambar & video) ---
 const handleImageUpload = (e: Event) => {
-    const files = (e.target as HTMLInputElement).files;
-    if (!files) return;
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        form.images.push(file);
-        const reader = new FileReader();
-        reader.onload = (e) => imagePreviews.value.push(e.target?.result as string);
-        reader.readAsDataURL(file);
+    const input = e.target as HTMLInputElement;
+    if (!input.files) return;
+    for (const file of input.files) {
+        const objectUrl = URL.createObjectURL(file);
+        mediaList.value.push({
+            key: `new-${Date.now()}-${Math.random()}`,
+            type: file.type.startsWith('video/') ? 'video' : 'image',
+            isExisting: false,
+            src: objectUrl,
+            file,
+            objectUrl,
+        });
+    }
+    input.value = '';
+};
+
+const removeMedia = (index: number) => {
+    const item = mediaList.value[index];
+    if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+    mediaList.value.splice(index, 1);
+};
+
+// Drag-and-drop reorder
+const onDragStart = (index: number, e: DragEvent) => {
+    dragIndex.value = index;
+    isDragging.value = true;
+    if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(index));
     }
 };
 
-const removeImage = (index: number) => {
-    form.images.splice(index, 1);
-    imagePreviews.value.splice(index, 1);
+const onDragOver = (index: number, e: DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    if (dragIndex.value === null || dragIndex.value === index) return;
+    const items = [...mediaList.value];
+    const [moved] = items.splice(dragIndex.value, 1);
+    items.splice(index, 0, moved);
+    mediaList.value = items;
+    dragIndex.value = index;
 };
 
-// --- WATCHERS & LIFECYCLE ---
+const onDragEnd = () => {
+    dragIndex.value = null;
+    isDragging.value = false;
+};
+
+// Sync mediaList → form fields before submit
+const syncMediaToForm = () => {
+    form.images = mediaList.value.filter(m => !m.isExisting).map(m => m.file!);
+    form.existing_image_order = mediaList.value.filter(m => m.isExisting).map(m => m.id!);
+};
+
+onUnmounted(() => mediaList.value.forEach(m => { if (m.objectUrl) URL.revokeObjectURL(m.objectUrl); }));
+
+// --- WATCHERS ---
 watch(() => form.attributes, () => generateSkus(), { deep: true });
 watch(
-    () => [form.name, form.brand_id, form.category_id, form.description,
-           form.short_description, form.warranty, form.tags, form.length, form.width, form.height,
-           form.attributes],
+    () => [form.product_code, form.name, form.brand_id, form.category_id,
+           form.description, form.short_description, form.warranty, form.tags, form.attributes],
     () => saveToDraft(), { deep: true }
 );
 
-onMounted(() => {
-    loadFromDraft();
-});
-
-const categoryOptions = computed(() => {
-    return props.categories.map(cat => ({
-        value: cat.id.toString(),
-        label: cat.parent ? `${cat.parent.name} > ${cat.name}` : cat.name,
+const initMediaList = () => {
+    mediaList.value = (props.product?.images ?? []).map(img => ({
+        key: `existing-${img.id}`,
+        type: isVideoPath(img.image_path) ? 'video' : 'image',
+        isExisting: true,
+        id: img.id,
+        src: `/storage/${img.image_path}`,
     }));
-});
-
-// --- COMPUTED OPTIONS UNTUK BRAND ---
-const brandOptions = computed(() => {
-    return props.brands.map(brand => ({
-        value: brand.id.toString(),
-        label: brand.name,
-    }));
-});
-
-const slugifyPart = (s: string): string =>
-    s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '')
-
-const previewSkuCode = (sku: any): string => {
-    if (isEdit.value) return sku.sku_code ?? '—'
-
-    const brand    = props.brands.find(b => b.id.toString() === form.brand_id)
-    const category = props.categories.find(c => c.id.toString() === form.category_id)
-
-    const parts: string[] = ['PRD']
-    if (brand)    parts.push(slugifyPart(brand.name))
-    if (category) parts.push(slugifyPart(category.name))
-    if (form.name) parts.push(slugifyPart(form.name))
-
-    if (sku.variant_values) {
-        Object.values(sku.variant_values).forEach((v: any) => {
-            if (v) parts.push(slugifyPart(String(v)))
-        })
-    }
-
-    return parts.filter(Boolean).join('-') || '—'
-}
-
-const getError = (key: string): string | undefined => {
-    return (form.errors as Record<string, any>)[key];
 };
 
-const parsedTags = () =>
-    form.tags
-        ? form.tags.split(',').map((t: string) => t.trim()).filter(Boolean)
-        : []
+const resetForm = () => {
+    clearDraft();
+    mediaList.value.forEach(m => { if (m.objectUrl) URL.revokeObjectURL(m.objectUrl); });
+    mediaList.value = [];
+    form.reset();
+    form.skus = [defaultSku()];
+};
+
+onMounted(() => {
+    initMediaList();
+    loadFromDraft();
+    if (!isEdit.value && form.skus.length === 0) {
+        form.skus = [defaultSku()];
+    }
+});
+
+// --- OPTIONS ---
+const categoryOptions = computed(() =>
+    props.categories.map(cat => ({
+        value: cat.id.toString(),
+        label: cat.parent ? `${cat.parent.name} > ${cat.name}` : cat.name,
+    }))
+);
+
+const brandOptions = computed(() =>
+    props.brands.map(b => ({ value: b.id.toString(), label: b.name }))
+);
+
+// --- SKU CODE PREVIEW ---
+const slugifyPart = (s: string) =>
+    s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const previewSkuCode = (sku: any): string => {
+    if (isEdit.value) return sku.sku_code ?? '—';
+    const brand    = props.brands.find(b => b.id.toString() === form.brand_id);
+    const category = props.categories.find(c => c.id.toString() === form.category_id);
+    const parts: string[] = ['PRD'];
+    if (brand)    parts.push(slugifyPart(brand.name));
+    if (category) parts.push(slugifyPart(category.name));
+    if (form.name) parts.push(slugifyPart(form.name));
+    if (sku.variant_values) {
+        Object.values(sku.variant_values).forEach((v: any) => { if (v) parts.push(slugifyPart(String(v))); });
+    }
+    return parts.filter(Boolean).join('-') || '—';
+};
+
+const getError = (key: string) => (form.errors as Record<string, any>)[key];
 
 const submit = () => {
-    const actionUrl = isEdit.value
+    syncMediaToForm();
+    const url = isEdit.value
         ? route('master.products.update', props.product!.id)
         : route('master.products.store');
 
-    form.transform(data => ({
-        ...data,
-        tags: parsedTags(),
-    })).post(actionUrl, {
-        onSuccess: () => {
-            if (!isEdit.value) clearDraft();
-        },
+    form.post(url, {
+        onSuccess: () => { if (!isEdit.value) clearDraft(); },
         onError: () => {
-            const errorElement = document.querySelector('.text-red-500');
-            errorElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+            document.querySelector('.text-red-500')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
     });
 };
 
 const breadcrumbs = [
     { title: 'Master Produk', href: route('master.products.index') },
-    { title: isEdit.value ? 'Edit Produk' : 'Tambah Baru', href: '#' }
+    { title: isEdit.value ? 'Edit Produk' : 'Tambah Baru', href: '#' },
 ];
 </script>
 
@@ -258,17 +330,18 @@ const breadcrumbs = [
     <AppLayout :breadcrumbs="breadcrumbs">
         <form @submit.prevent="submit" class="p-6 w-full space-y-6">
 
+            <!-- Sticky header -->
             <div class="flex justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl border shadow-sm sticky top-0 z-10">
                 <div>
                     <h2 class="text-2xl font-bold tracking-tight">
                         {{ isEdit ? 'Perbarui Produk' : 'Buat Produk Baru' }}
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        {{ isEdit ? 'Sesuaikan detail katalog dan stok varian produk Anda.' : 'Isi detail katalog dan kelola inventaris SKU baru.' }}
+                        {{ isEdit ? 'Sesuaikan detail katalog dan stok varian.' : 'Isi detail katalog dan kelola inventaris SKU baru.' }}
                     </p>
                 </div>
                 <div class="flex gap-3">
-                    <Button v-if="!isEdit" variant="ghost" type="button" @click="clearDraft(); router.reload()">
+                    <Button v-if="!isEdit" variant="ghost" type="button" @click="resetForm">
                         <RotateCcw class="w-4 h-4 mr-2" /> Reset Form
                     </Button>
                     <Button variant="outline" type="button" @click="router.get(route('master.products.index'))">
@@ -283,72 +356,139 @@ const breadcrumbs = [
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
                 <div class="xl:col-span-2 space-y-6">
 
+                    <!-- Galeri Produk (Foto & Video) -->
                     <Card class="border-none shadow-sm ring-1 ring-muted">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2">
-                                <ImageIcon class="w-5 h-5" /> Galeri Foto Produk
+                                <ImageIcon class="w-5 h-5" /> Galeri Produk
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
+                            <!-- Info urutan -->
+                            <p v-if="mediaList.length > 1" class="text-[10px] text-muted-foreground mb-3 flex items-center gap-1">
+                                <span class="inline-block w-3 h-3 opacity-60">⠿</span>
+                                Seret untuk mengatur urutan tampil. Posisi paling kiri = urutan pertama.
+                            </p>
+
                             <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                                <div v-for="img in existingImages" :key="img.id" class="relative group aspect-square rounded-xl border border-muted overflow-hidden bg-muted/20">
-                                    <img :src="`/storage/${img.image_path}`" class="object-cover w-full h-full" />
-                                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <Badge variant="outline" class="text-[9px] bg-white/20 text-white border-white/50 uppercase">Tersimpan</Badge>
+                                <!-- Item galeri (draggable) -->
+                                <div
+                                    v-for="(media, i) in mediaList"
+                                    :key="media.key"
+                                    class="relative group aspect-square rounded-xl overflow-hidden shadow-sm select-none"
+                                    :class="[
+                                        media.isExisting ? 'border border-muted bg-muted/20' : 'border-2 border-primary/20 bg-black',
+                                        dragIndex === i ? 'opacity-40 scale-95' : 'opacity-100 scale-100',
+                                        'transition-all duration-150 cursor-grab active:cursor-grabbing'
+                                    ]"
+                                    draggable="true"
+                                    @dragstart="onDragStart(i, $event)"
+                                    @dragover="onDragOver(i, $event)"
+                                    @dragend="onDragEnd"
+                                >
+                                    <!-- Badge urutan -->
+                                    <div class="absolute top-1 left-1 z-10 bg-black/60 text-white text-[9px] font-bold rounded px-1.5 py-0.5 leading-none">
+                                        {{ i + 1 }}
+                                    </div>
+
+                                    <!-- Media content -->
+                                    <video v-if="media.type === 'video'"
+                                        :src="media.src"
+                                        class="w-full h-full object-cover"
+                                        :class="{ 'opacity-80': !media.isExisting }"
+                                        muted preload="metadata"
+                                    />
+                                    <img v-else :src="media.src" class="object-cover w-full h-full" />
+
+                                    <!-- Video play overlay -->
+                                    <div v-if="media.type === 'video'" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                        <Play class="w-7 h-7 text-white/80 drop-shadow" />
+                                    </div>
+
+                                    <!-- Hover overlay: drag handle + delete -->
+                                    <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-start justify-end p-1">
+                                        <button type="button" @click.stop="removeMedia(i)"
+                                            class="p-1 bg-red-500 text-white rounded-full shadow-lg hover:bg-red-600 transition-colors">
+                                            <X class="w-3 h-3" />
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div v-for="(src, index) in imagePreviews" :key="index" class="relative group aspect-square rounded-xl border-2 border-primary/20 overflow-hidden shadow-sm">
-                                    <img :src="src" class="object-cover w-full h-full" />
-                                    <button type="button" @click="removeImage(index)" class="absolute top-1 right-1 p-1.5 bg-red-500 text-white rounded-full shadow-lg">
-                                        <X class="w-3 h-3" />
-                                    </button>
-                                </div>
-
+                                <!-- Tombol upload -->
                                 <label class="aspect-square flex flex-col items-center justify-center border-2 border-dashed border-muted-foreground/20 rounded-xl cursor-pointer hover:bg-muted/50 transition-all hover:border-primary/50">
                                     <Upload class="w-6 h-6 text-muted-foreground" />
-                                    <span class="text-[10px] mt-2 font-bold uppercase text-muted-foreground">Tambah Foto</span>
-                                    <input type="file" multiple class="hidden" @change="handleImageUpload" accept="image/*" />
+                                    <span class="text-[10px] mt-2 font-bold uppercase text-muted-foreground">Tambah</span>
+                                    <span class="text-[9px] text-muted-foreground/60 mt-0.5">Foto / Video</span>
+                                    <input type="file" multiple class="hidden" @change="handleImageUpload"
+                                        accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime,video/x-msvideo" />
                                 </label>
                             </div>
-                            <p v-if="isEdit" class="text-[10px] text-muted-foreground mt-3 italic">
-                                * Foto yang diupload akan ditambahkan ke galeri produk saat ini.
-                            </p>
+
                             <InputError :message="form.errors.images" class="mt-2" />
                         </CardContent>
                     </Card>
 
+                    <!-- Informasi Utama -->
                     <Card class="border-none shadow-sm ring-1 ring-muted">
                         <CardHeader><CardTitle>Informasi Utama</CardTitle></CardHeader>
                         <CardContent class="grid grid-cols-2 gap-6">
+
+                            <!-- Kode Toko -->
                             <div class="space-y-2">
-                                <Label>Kode Produk</Label>
+                                <Label>Kode Toko <span class="text-red-500 font-bold">*</span></Label>
                                 <div v-if="isEdit" class="flex items-center h-9">
                                     <span class="font-mono text-sm font-bold tracking-widest text-primary bg-primary/5 border border-primary/20 rounded px-3 py-1.5">
                                         {{ form.product_code || '—' }}
                                     </span>
                                 </div>
                                 <div v-else class="space-y-1">
-                                    <Input v-model="form.product_code" placeholder="Kosongkan untuk auto-generate" class="font-mono uppercase" maxlength="30" />
-                                    <p class="text-[10px] text-muted-foreground">Contoh: GPU-001, RTX4090, ASUS-GPU-01</p>
+                                    <Input v-model="form.product_code" placeholder="Contoh: GPU-001, ASUS-MB-01" class="font-mono uppercase" maxlength="30" />
+                                    <p class="text-[10px] text-muted-foreground">Kode unik toko fisik. Wajib diisi & harus unik.</p>
                                 </div>
                                 <InputError :message="form.errors.product_code" />
                             </div>
+
+                            <!-- Kode Online -->
+                            <div class="space-y-2">
+                                <Label>Kode Online</Label>
+                                <div class="flex items-center h-9 gap-2">
+                                    <span v-if="isEdit && product?.online_code" class="font-mono text-sm font-bold tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-3 py-1.5">
+                                        {{ product.online_code }}
+                                    </span>
+                                    <span v-else class="text-sm text-muted-foreground italic">Akan di-generate otomatis saat simpan</span>
+                                </div>
+                                <p class="text-[10px] text-muted-foreground">Kode katalog online, di-generate otomatis oleh sistem.</p>
+                            </div>
+
+                            <!-- Kategori -->
                             <div class="space-y-2">
                                 <Label>Kategori <span class="text-red-500 font-bold">*</span></Label>
                                 <ComboBox v-model="form.category_id" :options="categoryOptions" placeholder="Pilih Kategori..." />
                                 <InputError :message="form.errors.category_id" />
                             </div>
+
+                            <!-- Brand -->
                             <div class="space-y-2">
-                                <Label>Brand (Opsional)</Label>
+                                <Label>Brand <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
                                 <ComboBox v-model="form.brand_id" :options="brandOptions" placeholder="Pilih Brand..." />
                                 <InputError :message="form.errors.brand_id" />
                             </div>
+
+                            <!-- Nama Produk -->
+                            <div class="space-y-2 col-span-2">
+                                <Label>Nama Produk <span class="text-red-500 font-bold">*</span></Label>
+                                <Input v-model="form.name" placeholder="Nama lengkap produk..." />
+                                <InputError :message="form.errors.name" />
+                            </div>
+
+                            <!-- Deskripsi Singkat -->
                             <div class="space-y-2 col-span-2">
                                 <Label>Deskripsi Singkat <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
                                 <Textarea v-model="form.short_description" rows="2" placeholder="Ringkasan 1–2 kalimat untuk card produk..." />
                                 <InputError :message="form.errors.short_description" />
                             </div>
+
+                            <!-- Deskripsi Lengkap -->
                             <div class="space-y-2 col-span-2">
                                 <Label>Deskripsi Lengkap <span class="text-red-500 font-bold">*</span></Label>
                                 <Textarea v-model="form.description" rows="5" placeholder="Tuliskan spesifikasi dan detail produk..." />
@@ -357,7 +497,7 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <!-- Card: Detail Tambahan -->
+                    <!-- Detail Tambahan -->
                     <Card class="border-none shadow-sm ring-1 ring-muted">
                         <CardHeader><CardTitle>Detail Tambahan</CardTitle></CardHeader>
                         <CardContent class="grid grid-cols-2 gap-6">
@@ -367,34 +507,23 @@ const breadcrumbs = [
                                 <InputError :message="form.errors.warranty" />
                             </div>
                             <div class="space-y-2">
-                                <Label>Tags <span class="text-muted-foreground text-xs font-normal">(Opsional, pisahkan koma)</span></Label>
-                                <Input v-model="form.tags" placeholder="gaming, amd, budget" />
+                                <Label>Tags <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
+                                <TagInput
+                                    v-model="form.tags"
+                                    :suggestions="existingTags"
+                                    placeholder="gaming, amd, budget..."
+                                />
                                 <InputError :message="form.errors.tags" />
-                            </div>
-                            <div class="space-y-2 col-span-2">
-                                <Label>Dimensi (cm) <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
-                                <div class="grid grid-cols-3 gap-3">
-                                    <div>
-                                        <Input v-model="form.length" type="number" min="0" step="0.01" placeholder="Panjang" />
-                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Panjang</span>
-                                    </div>
-                                    <div>
-                                        <Input v-model="form.width" type="number" min="0" step="0.01" placeholder="Lebar" />
-                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Lebar</span>
-                                    </div>
-                                    <div>
-                                        <Input v-model="form.height" type="number" min="0" step="0.01" placeholder="Tinggi" />
-                                        <span class="text-[10px] text-muted-foreground mt-0.5 block">Tinggi</span>
-                                    </div>
-                                </div>
-                                <InputError :message="form.errors.length" />
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card v-if="form.skus.length > 0" class="border-none shadow-sm ring-1 ring-muted overflow-hidden">
+                    <!-- Tabel SKU -->
+                    <Card class="border-none shadow-sm ring-1 ring-muted overflow-hidden">
                         <CardHeader class="bg-muted/30 border-b flex flex-row items-center justify-between">
-                            <CardTitle>Daftar Harga & Stok Varian</CardTitle>
+                            <CardTitle>
+                                {{ hasVariants ? 'Daftar Harga, Stok & Dimensi Varian' : 'Harga, Stok & Dimensi' }}
+                            </CardTitle>
                             <Badge variant="outline" class="font-bold">{{ form.skus.length }} SKU</Badge>
                         </CardHeader>
                         <CardContent class="p-0">
@@ -402,44 +531,54 @@ const breadcrumbs = [
                                 <table class="w-full text-sm">
                                     <thead class="bg-muted/50 border-b">
                                         <tr class="text-muted-foreground uppercase text-[11px] font-black tracking-wider">
-                                            <th class="text-left p-4">Varian</th>
-                                            <th class="text-left p-4">SKU Sistem</th>
-                                            <th class="text-left p-4">SKU Gudang</th>
-                                            <th class="text-left p-4">Harga Jual (Rp) *</th>
-                                            <th class="text-left p-4">Harga Modal (Rp)</th>
-                                            <th class="text-left p-4">Stok *</th>
-                                            <th class="text-left p-4">Berat (Gr)</th>
+                                            <th v-if="hasVariants" class="text-left p-3">Varian</th>
+                                            <th class="text-left p-3">SKU Sistem</th>
+                                            <th class="text-left p-3">SKU Gudang</th>
+                                            <th class="text-left p-3">Harga Jual (Rp) *</th>
+                                            <th class="text-left p-3">Harga Modal (Rp)</th>
+                                            <th class="text-left p-3">Stok *</th>
+                                            <th class="text-left p-3">Berat (gr) *</th>
+                                            <th class="text-left p-3">P × L × T (cm)</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y">
-                                        <tr v-for="(sku, index) in form.skus" :key="index" class="hover:bg-muted/10 transition-colors">
-                                            <td class="p-4">
+                                        <tr v-for="(sku, idx) in form.skus" :key="idx" class="hover:bg-muted/10 transition-colors">
+                                            <td v-if="hasVariants" class="p-3">
                                                 <span class="font-bold text-primary">{{ sku.name }}</span>
                                             </td>
-                                            <td class="p-4">
+                                            <td class="p-3">
                                                 <span class="inline-block font-mono text-[10px] bg-slate-100 text-slate-600 rounded px-2 py-1 max-w-[160px] truncate" :title="previewSkuCode(sku)">
                                                     {{ previewSkuCode(sku) }}
                                                 </span>
                                             </td>
-                                            <td class="p-4">
-                                                <Input v-model="sku.warehouse_sku" class="w-32 bg-white" placeholder="—" />
-                                                <InputError :message="getError(`skus.${index}.warehouse_sku`)" />
+                                            <td class="p-3">
+                                                <Input v-model="sku.warehouse_sku" class="w-28 bg-white" placeholder="—" />
+                                                <InputError :message="getError(`skus.${idx}.warehouse_sku`)" />
                                             </td>
-                                            <td class="p-4">
+                                            <td class="p-3">
                                                 <Input type="number" v-model="sku.price" class="w-32 bg-white" />
-                                                <InputError :message="getError(`skus.${index}.price`)" />
+                                                <InputError :message="getError(`skus.${idx}.price`)" />
                                             </td>
-                                            <td class="p-4">
+                                            <td class="p-3">
                                                 <Input type="number" v-model="sku.cost_price" class="w-32 bg-white" placeholder="—" />
-                                                <InputError :message="getError(`skus.${index}.cost_price`)" />
+                                                <InputError :message="getError(`skus.${idx}.cost_price`)" />
                                             </td>
-                                            <td class="p-4">
-                                                <Input type="number" v-model="sku.stock" class="w-24 bg-white" />
-                                                <InputError :message="getError(`skus.${index}.stock`)" />
+                                            <td class="p-3">
+                                                <Input type="number" v-model="sku.stock" class="w-20 bg-white" />
+                                                <InputError :message="getError(`skus.${idx}.stock`)" />
                                             </td>
-                                            <td class="p-4">
-                                                <Input type="number" v-model="sku.weight" class="w-24 bg-white" />
-                                                <InputError :message="getError(`skus.${index}.weight`)" />
+                                            <td class="p-3">
+                                                <Input type="number" v-model="sku.weight" class="w-20 bg-white" />
+                                                <InputError :message="getError(`skus.${idx}.weight`)" />
+                                            </td>
+                                            <td class="p-3">
+                                                <div class="flex items-center gap-1">
+                                                    <Input type="number" v-model="sku.length" class="w-16 bg-white" placeholder="P" min="0" step="0.01" />
+                                                    <span class="text-muted-foreground text-xs">×</span>
+                                                    <Input type="number" v-model="sku.width"  class="w-16 bg-white" placeholder="L" min="0" step="0.01" />
+                                                    <span class="text-muted-foreground text-xs">×</span>
+                                                    <Input type="number" v-model="sku.height" class="w-16 bg-white" placeholder="T" min="0" step="0.01" />
+                                                </div>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -447,8 +586,10 @@ const breadcrumbs = [
                             </div>
                         </CardContent>
                     </Card>
+
                 </div>
 
+                <!-- Sidebar: Konfigurasi Varian -->
                 <div class="space-y-6">
                     <Card class="border-none shadow-sm ring-1 ring-muted sticky top-24">
                         <CardHeader class="flex flex-row items-center justify-between pb-4 border-b">
@@ -462,15 +603,18 @@ const breadcrumbs = [
                             <Badge v-else variant="secondary" class="uppercase text-[10px] font-bold">Struktur Locked</Badge>
                         </CardHeader>
                         <CardContent class="space-y-6 pt-6">
+
                             <div v-if="!isEdit && form.attributes.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
-                                Belum ada varian. Klik <span class="font-semibold text-primary">+ Atribut</span> untuk mulai.
+                                Produk tanpa varian — 1 SKU otomatis tersedia.<br>
+                                <span class="text-xs">Klik <span class="font-semibold text-primary">+ Atribut</span> jika produk punya varian.</span>
                             </div>
-                            <div v-for="(attr, index) in form.attributes" :key="index" class="p-4 rounded-xl border bg-muted/20 relative">
+
+                            <div v-for="(attr, idx) in form.attributes" :key="idx" class="p-4 rounded-xl border bg-muted/20 relative">
                                 <Button
                                     v-if="form.attributes.length > 1 && !isEdit"
                                     variant="ghost" size="icon"
                                     class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white shadow-md hover:bg-red-600"
-                                    @click="removeAttribute(index)"
+                                    @click="removeAttribute(idx)"
                                 >
                                     <Trash class="w-3 h-3" />
                                 </Button>
@@ -478,33 +622,24 @@ const breadcrumbs = [
                                 <div class="space-y-4">
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nama Atribut</Label>
-                                        <Input
-                                            v-model="attr.name"
-                                            placeholder="Misal: Warna"
-                                            :disabled="isEdit"
-                                            class="bg-white disabled:opacity-70"
-                                        />
-                                        <InputError :message="form.errors[`attributes.${index}.name`]" />
+                                        <Input v-model="attr.name" placeholder="Misal: Warna" :disabled="isEdit" class="bg-white disabled:opacity-70" />
+                                        <InputError :message="form.errors[`attributes.${idx}.name`]" />
                                     </div>
-
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nilai (Pisahkan Koma)</Label>
-
                                         <Textarea
                                             v-if="!isEdit"
                                             placeholder="Merah, Hitam, Putih"
                                             class="min-h-[80px] resize-none bg-white"
                                             @input="(e: any) => attr.values = e.target.value.split(',').filter((v: string) => v.trim() !== '').map((v: string) => v.trim())"
                                         />
-
                                         <Textarea
                                             v-else
                                             :model-value="attr.values.join(', ')"
                                             disabled
                                             class="min-h-[80px] resize-none bg-white opacity-70 cursor-not-allowed"
                                         />
-
-                                        <InputError :message="form.errors[`attributes.${index}.values`]" />
+                                        <InputError :message="form.errors[`attributes.${idx}.values`]" />
                                     </div>
                                 </div>
                             </div>
@@ -512,12 +647,12 @@ const breadcrumbs = [
                             <div v-if="isEdit" class="p-3 bg-amber-50 border border-amber-100 rounded-lg flex gap-3">
                                 <div class="text-amber-500">⚠️</div>
                                 <p class="text-[11px] text-amber-800 leading-tight italic">
-                                    Struktur atribut tidak dapat diubah pada mode edit untuk menjaga konsistensi data SKU. Anda tetap dapat mengubah harga dan stok pada tabel utama.
+                                    Struktur atribut tidak dapat diubah pada mode edit untuk menjaga konsistensi data SKU.
                                 </p>
                             </div>
-                            <div v-else class="p-3 bg-primary/5 border border-primary/10 rounded-lg">
+                            <div v-else-if="form.attributes.length > 0" class="p-3 bg-primary/5 border border-primary/10 rounded-lg">
                                 <p class="text-[11px] text-primary/80 leading-relaxed italic">
-                                    * Atribut yang Yang Mulia isi akan otomatis men-generate tabel SKU di sebelah kiri secara real-time.
+                                    * Nilai atribut yang diisi akan otomatis men-generate tabel SKU secara real-time.
                                 </p>
                             </div>
                         </CardContent>

@@ -37,39 +37,33 @@ class ProductSkuImport
             }
 
             $product = Product::with(['brand', 'category'])
-                ->where('product_code', strtoupper(trim($row['product_code'])))
+                ->where('product_code', strtoupper($row['product_code']))
                 ->first();
 
-            if (!$product) {
+            if (! $product) {
                 $this->errors[] = "Baris {$line}: Produk dengan kode '{$row['product_code']}' tidak ditemukan.";
                 $this->skipped++;
                 continue;
             }
 
-            if (!empty($row['warehouse_sku']) && ProductSku::where('warehouse_sku', $row['warehouse_sku'])->exists()) {
-                $this->errors[] = "Baris {$line}: SKU gudang '{$row['warehouse_sku']}' sudah digunakan.";
+            if (! empty($row['warehouse_sku']) && ProductSku::where('warehouse_sku', $row['warehouse_sku'])->exists()) {
+                $this->errors[] = "Baris {$line}: SKU Gudang '{$row['warehouse_sku']}' sudah digunakan.";
                 $this->skipped++;
                 continue;
             }
 
-            // Kumpulkan variant values dari kolom attribute
+            // Kumpulkan variant values dari kolom attribute_N_name / attribute_N_value
             $variantValues = [];
             $attributeMap  = [];
 
-            $i = 1;
-            while (array_key_exists("attribute_{$i}_name", $row)) {
-                $nameKey  = "attribute_{$i}_name";
-                $valueKey = "attribute_{$i}_value";
-
-                if (!empty($row[$nameKey]) && !empty($row[$valueKey])) {
-                    $attr = ProductAttribute::firstOrCreate(['name' => $row[$nameKey]]);
-                    $variantValues[]              = $row[$valueKey];
-                    $attributeMap[$row[$nameKey]] = [
-                        'attribute_id' => $attr->id,
-                        'value'        => $row[$valueKey],
-                    ];
+            for ($i = 1; array_key_exists("attribute_{$i}_name", $row); $i++) {
+                $name  = $row["attribute_{$i}_name"]  ?? '';
+                $value = $row["attribute_{$i}_value"] ?? '';
+                if ($name !== '' && $value !== '') {
+                    $attr = ProductAttribute::firstOrCreate(['name' => $name]);
+                    $variantValues[]        = $value;
+                    $attributeMap[$name] = ['attribute_id' => $attr->id, 'value' => $value];
                 }
-                $i++;
             }
 
             $skuCode = $this->generateUniqueSkuCode(
@@ -83,9 +77,12 @@ class ProductSkuImport
                 'sku_code'      => $skuCode,
                 'warehouse_sku' => $row['warehouse_sku'] ?? null ?: null,
                 'price'         => (float) $row['price'],
-                'cost_price'    => is_numeric($row['cost_price'] ?? null) ? (float) $row['cost_price'] : null,
+                'cost_price'    => is_numeric($row['cost_price'] ?? '') ? (float) $row['cost_price'] : null,
                 'stock'         => (int) $row['stock'],
                 'weight'        => (float) $row['weight'],
+                'length'        => is_numeric($row['length'] ?? '')  ? (float) $row['length']  : null,
+                'width'         => is_numeric($row['width']  ?? '')  ? (float) $row['width']   : null,
+                'height'        => is_numeric($row['height'] ?? '')  ? (float) $row['height']  : null,
             ]);
 
             foreach ($attributeMap as $entry) {

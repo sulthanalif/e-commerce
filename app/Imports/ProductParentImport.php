@@ -9,8 +9,6 @@ use App\Models\ProductAttribute;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-
-
 class ProductParentImport
 {
     public array $errors  = [];
@@ -20,7 +18,7 @@ class ProductParentImport
     public function import(array $rows): void
     {
         foreach ($rows as $index => $row) {
-            $line = $index + 2; // baris ke-1 = header
+            $line = $index + 2;
 
             $row = array_map('trim', $row);
 
@@ -43,38 +41,36 @@ class ProductParentImport
             }
 
             $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'])])->first();
-            if (!$category) {
+            if (! $category) {
                 $this->errors[] = "Baris {$line}: Kategori '{$row['category']}' tidak ditemukan.";
                 $this->skipped++;
                 continue;
             }
 
             $brand = null;
-            if (!empty($row['brand'])) {
+            if (! empty($row['brand'])) {
                 $brand = Brand::whereRaw('LOWER(name) = ?', [strtolower($row['brand'])])->first();
-                if (!$brand) {
+                if (! $brand) {
                     $this->errors[] = "Baris {$line}: Brand '{$row['brand']}' tidak ditemukan, produk tetap dibuat tanpa brand.";
                 }
             }
 
             $tags = null;
-            if (!empty($row['tags'])) {
+            if (! empty($row['tags'])) {
                 $tags = array_map('trim', explode(',', $row['tags']));
             }
 
-            $attrNames = [];
-            if (!empty($row['attribute_names'])) {
-                $attrNames = array_filter(array_map('trim', explode(',', $row['attribute_names'])));
-                foreach ($attrNames as $attrName) {
+            if (! empty($row['attribute_names'])) {
+                foreach (array_filter(array_map('trim', explode(',', $row['attribute_names']))) as $attrName) {
                     ProductAttribute::firstOrCreate(['name' => $attrName]);
                 }
             }
 
-            $productCode = !empty($row['product_code'])
-                ? strtoupper(trim($row['product_code']))
+            $productCode = ! empty($row['product_code'])
+                ? strtoupper($row['product_code'])
                 : $this->generateProductCode();
 
-            if (!empty($row['product_code']) && Product::where('product_code', $productCode)->exists()) {
+            if (! empty($row['product_code']) && Product::where('product_code', $productCode)->exists()) {
                 $this->errors[] = "Baris {$line}: Kode produk '{$productCode}' sudah digunakan.";
                 $this->skipped++;
                 continue;
@@ -82,17 +78,15 @@ class ProductParentImport
 
             Product::create([
                 'product_code'      => $productCode,
+                'online_code'       => $this->generateOnlineCode(),
                 'name'              => $row['name'],
                 'slug'              => Str::slug($row['name']),
                 'category_id'       => $category->id,
                 'brand_id'          => $brand?->id,
                 'description'       => $row['description'],
-                'short_description' => $row['short_description'] ?? null,
-                'warranty'          => $row['warranty'] ?? null,
+                'short_description' => $row['short_description'] ?? null ?: null,
+                'warranty'          => $row['warranty'] ?? null ?: null,
                 'tags'              => $tags,
-                'length'            => is_numeric($row['length'] ?? null) ? (float) $row['length'] : null,
-                'width'             => is_numeric($row['width'] ?? null) ? (float) $row['width'] : null,
-                'height'            => is_numeric($row['height'] ?? null) ? (float) $row['height'] : null,
                 'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
             ]);
 
@@ -105,6 +99,15 @@ class ProductParentImport
         do {
             $code = 'PRD-' . strtoupper(Str::random(6));
         } while (Product::where('product_code', $code)->exists());
+
+        return $code;
+    }
+
+    private function generateOnlineCode(): string
+    {
+        do {
+            $code = 'OL-' . strtoupper(Str::random(8));
+        } while (Product::where('online_code', $code)->exists());
 
         return $code;
     }

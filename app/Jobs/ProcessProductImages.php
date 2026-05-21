@@ -36,8 +36,12 @@ class ProcessProductImages implements ShouldQueue
                 ProductImage::where('id', $imageId)->update(['image_path' => $path]);
             } catch (\Throwable $e) {
                 Log::error('ProcessProductImages job failed', [
-                    'image_id' => $imageId,
-                    'error'    => $e->getMessage(),
+                    'image_id'       => $imageId,
+                    'error'          => $e->getMessage(),
+                    'exception'      => get_class($e),
+                    'file'           => $e->getFile() . ':' . $e->getLine(),
+                    'pending_exists' => file_exists($pendingPath),
+                    'pending_size'   => file_exists($pendingPath) ? filesize($pendingPath) : 0,
                 ]);
                 ProductImage::where('id', $imageId)->delete();
             } finally {

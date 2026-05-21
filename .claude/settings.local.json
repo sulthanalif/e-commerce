@@ -35,7 +35,9 @@
       "Bash(php -r \"require 'vendor/autoload.php'; echo class_exists\\('FFMpeg\\\\FFMpeg'\\) ? 'OK' : 'FAIL';\")",
       "Bash(php -r \"echo 'post_max_size: ' . ini_get\\('post_max_size'\\) . PHP_EOL . 'upload_max_filesize: ' . ini_get\\('upload_max_filesize'\\) . PHP_EOL . 'php.ini: ' . php_ini_loaded_file\\(\\);\")",
       "Bash(php -r \"echo 'post_max_size: ' . ini_get\\('post_max_size'\\) . PHP_EOL . 'upload_max_filesize: ' . ini_get\\('upload_max_filesize'\\) . PHP_EOL . 'memory_limit: ' . ini_get\\('memory_limit'\\) . PHP_EOL . 'max_execution_time: ' . ini_get\\('max_execution_time'\\) . 's';\")",
-      "Bash(findstr /i \"product\")"
+      "Bash(findstr /i \"product\")",
+      "Bash(composer remove *)",
+      "Bash(composer dump-autoload *)"
     ]
   }
 }

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Dto\Product\StoreProductDto;
+use App\Helpers\ImageHandler;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Models\Brand;
 use App\Models\Category;
@@ -234,9 +235,8 @@ class ProductRepository implements ProductRepositoryInterface
                 'name'        => $product->name,
                 'slug'        => $product->slug,
                 'brand_id'    => $product->brand_id,
-                'image'       => $product->images->first()?->image_path
-                              ? "/storage/" . $product->images->first()->image_path
-                              : '/images/default-product.jpg',
+                'image'       => ImageHandler::getUrl($product->images->first()?->image_path)
+                              ?? '/images/default-product.jpg',
                 'min_price'   => $product->skus->min('price'),
                 'total_stock' => $product->skus->sum('stock'),
                 'category'    => $product->category->name ?? 'Umum',

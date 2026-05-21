@@ -2,9 +2,6 @@
 
 namespace App\Helpers;
 
-use FFMpeg\Coordinate\Dimension;
-use FFMpeg\FFMpeg;
-use FFMpeg\Format\Video\X264;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,48 +21,10 @@ class ImageHandler
         }
 
         if (str_starts_with($file->getMimeType() ?? '', 'video/')) {
-            return self::uploadVideo($file, $directory);
+            return self::storeVideoFromStream($file->getRealPath(), $directory, $file->getClientOriginalExtension());
         }
 
-        // Gambar: resize & konversi ke WebP
-        $filename = Str::random(20) . '.webp';
-        $path     = "{$directory}/{$filename}";
-        $image    = Image::read($file);
-        if ($width) {
-            $image->scale(width: $width);
-        }
-        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
-
-        return $path;
-    }
-
-    /**
-     * Proses UploadedFile langsung dari temp path PHP — tidak ada file copy selama request.
-     * Temp file PHP masih accessible selama terminating() karena SAPI cleanup baru jalan setelah script exit.
-     */
-    public static function processUploadDirect(
-        UploadedFile $file,
-        string $directory,
-        ?int $width = 800,
-        int $quality = 80
-    ): string {
-        $tempPath = $file->getRealPath();
-
-        if (! $tempPath || ! file_exists($tempPath)) {
-            throw new \RuntimeException("Temp upload file tidak ditemukan: {$tempPath}");
-        }
-
-        if (str_starts_with($file->getMimeType() ?? '', 'video/')) {
-            return self::compressVideoFromPath($tempPath, $directory);
-        }
-
-        $filename = Str::random(20) . '.webp';
-        $path     = "{$directory}/{$filename}";
-        $image    = Image::read($tempPath);
-        if ($width) $image->scale(width: $width);
-        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
-
-        return $path;
+        return self::convertToWebp($file->getRealPath(), $directory, $width, $quality);
     }
 
     public static function processFromPath(string $inputPath, string $directory, ?int $width = 800, int $quality = 80): string
@@ -75,51 +34,12 @@ class ImageHandler
         }
 
         $mime = mime_content_type($inputPath) ?: '';
+
         if (str_starts_with($mime, 'video/')) {
-            return self::compressVideoFromPath($inputPath, $directory);
+            return self::storeVideoFromStream($inputPath, $directory);
         }
 
-        $filename = Str::random(20) . '.webp';
-        $path     = "{$directory}/{$filename}";
-        $image    = Image::read($inputPath);
-        if ($width) $image->scale(width: $width);
-        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
-
-        return $path;
-    }
-
-    private static function compressVideoFromPath(string $inputPath, string $outputDir): string
-    {
-        $filename    = Str::random(20) . '.mp4';
-        $storagePath = "{$outputDir}/{$filename}";
-        $tmpOutput   = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $filename;
-
-        try {
-            $ffmpeg = FFMpeg::create([
-                'ffmpeg.binaries'  => env('FFMPEG_BINARY', 'ffmpeg'),
-                'ffprobe.binaries' => env('FFPROBE_BINARY', 'ffprobe'),
-                'timeout'          => 3600,
-                'ffmpeg.threads'   => 0,
-            ]);
-
-            $video  = $ffmpeg->open($inputPath);
-            $format = new X264('aac', 'libx264');
-            $format->setKiloBitrate(1200)->setAudioKiloBitrate(128);
-            $video->filters()
-                  ->resize(new Dimension(1280, 720), \FFMpeg\Filters\Video\ResizeFilter::RESIZEMODE_SCALE_WIDTH)
-                  ->synchronize();
-            $video->save($format, $tmpOutput);
-
-            Storage::disk('public')->put($storagePath, file_get_contents($tmpOutput));
-            return $storagePath;
-        } finally {
-            if (file_exists($tmpOutput)) @unlink($tmpOutput);
-        }
-    }
-
-    public static function uploadVideo(UploadedFile $file, string $directory): string
-    {
-        return self::compressVideoFromPath($file->getRealPath(), $directory);
+        return self::convertToWebp($inputPath, $directory, $width, $quality);
     }
 
     public static function delete(?string $path): void
@@ -131,7 +51,34 @@ class ImageHandler
 
     public static function getUrl(?string $path): ?string
     {
-        if (!$path) return null;
+        if (! $path) return null;
+        if (str_starts_with($path, 'http')) return $path;
+
         return Storage::url($path);
+    }
+
+    private static function convertToWebp(string $inputPath, string $directory, ?int $width, int $quality): string
+    {
+        $path  = "{$directory}/" . Str::random(20) . '.webp';
+        $image = Image::read($inputPath);
+        if ($width) $image->scale(width: $width);
+        Storage::disk('public')->put($path, (string) $image->toWebp($quality));
+
+        return $path;
+    }
+
+    private static function storeVideoFromStream(string $inputPath, string $directory, string $ext = ''): string
+    {
+        $ext         = $ext ?: pathinfo($inputPath, PATHINFO_EXTENSION) ?: 'mp4';
+        $storagePath = "{$directory}/" . Str::random(20) . ".{$ext}";
+        $stream      = fopen($inputPath, 'rb');
+
+        try {
+            Storage::disk('public')->put($storagePath, $stream);
+        } finally {
+            if (is_resource($stream)) fclose($stream);
+        }
+
+        return $storagePath;
     }
 }

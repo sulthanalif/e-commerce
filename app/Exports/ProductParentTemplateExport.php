@@ -7,12 +7,10 @@ use App\Models\Category;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
-use PhpOffice\PhpSpreadsheet\NamedRange;
 
 class ProductParentTemplateExport implements WithEvents, WithTitle
 {
@@ -21,8 +19,12 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
 
     public function __construct()
     {
-        $this->categories = Category::orderBy('name')->pluck('name')->toArray();
-        $this->brands     = Brand::orderBy('name')->pluck('name')->toArray();
+        $cats   = Category::orderBy('name')->pluck('name')->toArray();
+        $brands = Brand::orderBy('name')->pluck('name')->toArray();
+
+        // Excel hides ▼ when the list is empty — keep at least one placeholder.
+        $this->categories = $cats   ?: ['(Belum ada kategori)'];
+        $this->brands     = $brands ?: ['(Belum ada brand)'];
     }
 
     public function title(): string
@@ -34,57 +36,36 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
     {
         return [
             AfterSheet::class => function (AfterSheet $event) {
-                $sheet    = $event->sheet->getDelegate();
-                $workbook = $sheet->getParent();
-
-                $this->buildDataSheet($workbook);
-                $this->buildTemplateSheet($sheet);
-
-                $workbook->setActiveSheetIndex(0);
+                $sheet = $event->sheet->getDelegate();
+                $this->buildSheet($sheet);
             },
         ];
     }
 
-    // ─────────────────────────────────────────────────────────────────
-    // Hidden DATA sheet — master data lists for dropdowns
-    // ─────────────────────────────────────────────────────────────────
-
-    private function buildDataSheet(Spreadsheet $workbook): void
+    private function buildSheet(Worksheet $sheet): void
     {
-        $dataSheet = new Worksheet($workbook, 'DATA');
-        $workbook->addSheet($dataSheet);
-        $dataSheet->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
+        // ── Hidden reference columns (far right) ────────────────────────
+        // M = category list   N = brand list
+        // These columns will be hidden so users don't see them.
 
-        $dataSheet->setCellValue('A1', 'kategori');
-        $dataSheet->setCellValue('B1', 'brand');
+        $sheet->setCellValue('M1', '_kategori');
+        $sheet->setCellValue('N1', '_brand');
 
-        $row = 2;
-        $maxRows = max(count($this->categories), count($this->brands), 1);
-        for ($i = 0; $i < $maxRows; $i++) {
-            $dataSheet->setCellValue("A{$row}", $this->categories[$i] ?? '');
-            $dataSheet->setCellValue("B{$row}", $this->brands[$i] ?? '');
-            $row++;
+        $catCount   = count($this->categories);
+        $brandCount = count($this->brands);
+
+        foreach ($this->categories as $i => $cat) {
+            $sheet->setCellValue('M' . ($i + 2), $cat);
+        }
+        foreach ($this->brands as $i => $brand) {
+            $sheet->setCellValue('N' . ($i + 2), $brand);
         }
 
-        $lastRow = max(2, $row - 1);
+        // Last row in each hidden column (min 2 so range is never empty)
+        $lastCatRow   = max(2, $catCount + 1);
+        $lastBrandRow = max(2, $brandCount + 1);
 
-        $workbook->addNamedRange(new NamedRange('DaftarKategori', $dataSheet, "\$A\$2:\$A\${$lastRow}"));
-        $workbook->addNamedRange(new NamedRange('DaftarBrand',    $dataSheet, "\$B\$2:\$B\${$lastRow}"));
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // Template Produk sheet
-    //
-    // Columns:
-    //   A = product_code      F = description
-    //   B = name              G = warranty
-    //   C = category (↓)     H = tags
-    //   D = brand (↓)         I = is_active (↓)
-    //   E = short_description J = attribute_names
-    // ─────────────────────────────────────────────────────────────────
-
-    private function buildTemplateSheet(Worksheet $sheet): void
-    {
+        // ── Template headers ────────────────────────────────────────────
         $headers = [
             'A' => 'product_code',
             'B' => 'name',
@@ -108,52 +89,47 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
         $sheet->setCellValue('C2', $this->categories[0] ?? 'GPU');
         $sheet->setCellValue('D2', $this->brands[0] ?? 'ASUS');
         $sheet->setCellValue('E2', 'Kartu grafis flagship ASUS ROG untuk gaming 4K.');
-        $sheet->setCellValue('F2', 'ROG Strix GeForce RTX 4090 OC Edition 24GB GDDR6X dengan kipas triple-fan dan RGB Aura Sync.');
+        $sheet->setCellValue('F2', 'ROG Strix GeForce RTX 4090 OC Edition 24GB GDDR6X.');
         $sheet->setCellValue('G2', '36 Bulan Resmi ASUS');
         $sheet->setCellValue('H2', 'gaming, nvidia, flagship');
         $sheet->setCellValue('I2', '1');
         $sheet->setCellValue('J2', 'Warna');
 
-        // ── Data validations ────────────────────────────────────────
+        // ── Data validations (same-sheet references — universally compatible) ──
 
-        // Category dropdown (C2:C201)
-        $this->addListValidation($sheet, 'C2:C201', 'DaftarKategori');
+        // Category dropdown C2:C201
+        $this->applyListValidation($sheet, 'C2:C201', "\$M\$2:\$M\${$lastCatRow}");
 
-        // Brand dropdown (D2:D201)
-        $this->addListValidation($sheet, 'D2:D201', 'DaftarBrand');
+        // Brand dropdown D2:D201
+        $this->applyListValidation($sheet, 'D2:D201', "\$N\$2:\$N\${$lastBrandRow}");
 
-        // is_active dropdown — simple inline list (I2:I201)
-        $this->addListValidation($sheet, 'I2:I201', '"1,0"');
+        // is_active dropdown I2:I201
+        $this->applyListValidation($sheet, 'I2:I201', '"1,0"');
 
-        // ── Styles ──────────────────────────────────────────────────
+        // ── Styles ──────────────────────────────────────────────────────
 
-        // Header row
         $sheet->getStyle('A1:J1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        // Example row
         $sheet->getStyle('A2:J2')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
         ]);
 
-        // Category + Brand + is_active columns — yellow to indicate dropdown
         foreach (['C', 'D', 'I'] as $col) {
             $sheet->getStyle("{$col}2:{$col}201")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FEF3C7']],
             ]);
         }
-        // Re-apply blue tint on the example row for those columns
         foreach (['C', 'D', 'I'] as $col) {
             $sheet->getStyle("{$col}2")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
             ]);
         }
 
-        // ── Column widths ────────────────────────────────────────────
-
+        // ── Column widths ────────────────────────────────────────────────
         $widths = [
             'A' => 15, 'B' => 35, 'C' => 20, 'D' => 20,
             'E' => 40, 'F' => 50, 'G' => 22, 'H' => 25,
@@ -163,20 +139,22 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
+        // Hide the reference columns
+        $sheet->getColumnDimension('M')->setVisible(false);
+        $sheet->getColumnDimension('N')->setVisible(false);
+
         $sheet->freezePane('A2');
     }
 
-    // ─────────────────────────────────────────────────────────────────
-
-    private function addListValidation(Worksheet $sheet, string $range, string $formula): void
+    private function applyListValidation(Worksheet $sheet, string $range, string $formula1): void
     {
         $validation = $sheet->getDataValidation($range);
         $validation->setType(DataValidation::TYPE_LIST);
         $validation->setErrorStyle(DataValidation::STYLE_INFORMATION);
         $validation->setAllowBlank(true);
-        $validation->setShowDropDown(false); // false = show the dropdown arrow
+        $validation->setShowDropDown(true);
         $validation->setShowInputMessage(false);
         $validation->setShowErrorMessage(false);
-        $validation->setFormula1($formula);
+        $validation->setFormula1($formula1);
     }
 }

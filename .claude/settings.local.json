@@ -50,7 +50,13 @@
       "Bash(php -l app/Repositories/ProductRepository.php)",
       "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\\\\|ImageHandler\" \"c:/Projects/e-commerce/app/Repositories/ProductRepository.php\")",
       "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\" \"c:/Projects/e-commerce/app/Http/Controllers/LandingPageController.php\")",
-      "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\" \"c:/Projects/e-commerce/app/Http/Controllers/DiscountController.php\")"
+      "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\" \"c:/Projects/e-commerce/app/Http/Controllers/DiscountController.php\")",
+      "Bash(php -l app/Exports/ProductParentTemplateExport.php)",
+      "Bash(php -l app/Exports/ProductSkuTemplateExport.php)",
+      "Bash(php -l app/Exports/ProductPriceExport.php)",
+      "PowerShell(php artisan tinker --execute=\"use Maatwebsite\\\\Excel\\\\Facades\\\\Excel; use App\\\\Exports\\\\ProductSkuTemplateExport; Excel::store\\(new ProductSkuTemplateExport\\(\\), 'test_sku_export.xlsx'\\); echo 'done';\")",
+      "PowerShell($file = \"C:\\\\Projects\\\\e-commerce\\\\storage\\\\app\\\\test_sku_export.xlsx\"; if \\(Test-Path $file\\) { Write-Host \"Found: $file, Size: $\\(\\(Get-Item $file\\).Length\\) bytes\" } else { Write-Host \"NOT FOUND\" })",
+      "PowerShell(php inspect_export.php 2>&1)"
     ]
   }
 }

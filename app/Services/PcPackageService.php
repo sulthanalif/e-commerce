@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\ImageHandler;
 use App\Interfaces\PcPackageRepositoryInterface;
 use App\Models\PcPackage;
 
@@ -64,9 +65,7 @@ class PcPackageService
                     'brand'      => $p->brand?->name ?? '',
                     'price'      => $finalPrice,
                     'orig_price' => $discItem ? $minPrice : null,
-                    'image'      => $p->images->first()
-                        ? '/storage/'.$p->images->first()->image_path
-                        : '/images/default.jpg',
+                    'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pci : '/images/default.jpg',
                 ];
             })->keyBy('slot')->toArray();
 

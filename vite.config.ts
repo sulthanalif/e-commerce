@@ -26,5 +26,13 @@ export default defineConfig({
     ],
     optimizeDeps: {
         include: ['swiper/vue', 'swiper'],
+        exclude: [
+            '@tiptap/vue-3',
+            '@tiptap/starter-kit',
+            '@tiptap/extension-placeholder',
+            '@tiptap/extension-underline',
+            '@tiptap/extension-text-align',
+            '@tiptap/extension-link',
+        ],
     },
 });

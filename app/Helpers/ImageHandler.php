@@ -57,6 +57,17 @@ class ImageHandler
         return Storage::url($path);
     }
 
+    public static function isVideo(string $path): bool
+    {
+        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm', 'avi']);
+    }
+
+    /** Returns the first non-video image_path from an eager-loaded images collection, or null. */
+    public static function firstImagePath($images): ?string
+    {
+        return $images->first(fn ($img) => ! self::isVideo($img->image_path))?->image_path;
+    }
+
     private static function convertToWebp(string $inputPath, string $directory, ?int $width, int $quality): string
     {
         $path  = "{$directory}/" . Str::random(20) . '.webp';

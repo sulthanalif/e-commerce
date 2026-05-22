@@ -13,6 +13,7 @@ import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import InputError from '@/components/InputError.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
 import TagInput from '@/components/forms/TagInput.vue';
+import TiptapEditor from '@/components/ui/tiptap/TiptapEditor.vue';
 
 interface Category {
     id: number;
@@ -25,6 +26,9 @@ interface Brand {
     name: string;
 }
 
+interface SpecRow { label: string; value: string }
+interface SpecSection { section: string; rows: SpecRow[] }
+
 interface Product {
     id: number;
     product_code: string;
@@ -33,6 +37,7 @@ interface Product {
     brand_id: number | null;
     category_id: number;
     description: string;
+    specifications: SpecSection[] | null;
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
@@ -59,6 +64,7 @@ const form = useForm({
     brand_id: props.product?.brand_id?.toString() ?? '',
     category_id: props.product?.category_id?.toString() ?? '',
     description: props.product?.description ?? '',
+    specifications: (props.product?.specifications ?? []) as SpecSection[],
     short_description: props.product?.short_description ?? '',
     warranty: props.product?.warranty ?? '',
     tags: (props.product?.tags ?? []) as string[],
@@ -100,12 +106,21 @@ const saveToDraft = () => {
         brand_id:          form.brand_id,
         category_id:       form.category_id,
         description:       form.description,
+        specifications:    form.specifications,
         short_description: form.short_description,
         warranty:          form.warranty,
         tags:              form.tags,
         attributes:        form.attributes,
     }));
 };
+
+// --- SPECIFICATIONS ---
+const addSpecSection = () => {
+    form.specifications.push({ section: '', rows: [{ label: '', value: '' }] });
+};
+const removeSpecSection = (si: number) => form.specifications.splice(si, 1);
+const addSpecRow = (si: number) => form.specifications[si].rows.push({ label: '', value: '' });
+const removeSpecRow = (si: number, ri: number) => form.specifications[si].rows.splice(ri, 1);
 
 const loadFromDraft = () => {
     if (isEdit.value) return;
@@ -243,7 +258,7 @@ onUnmounted(() => mediaList.value.forEach(m => { if (m.objectUrl) URL.revokeObje
 watch(() => form.attributes, () => generateSkus(), { deep: true });
 watch(
     () => [form.product_code, form.name, form.brand_id, form.category_id,
-           form.description, form.short_description, form.warranty, form.tags, form.attributes],
+           form.description, form.specifications, form.short_description, form.warranty, form.tags, form.attributes],
     () => saveToDraft(), { deep: true }
 );
 
@@ -491,8 +506,54 @@ const breadcrumbs = [
                             <!-- Deskripsi Lengkap -->
                             <div class="space-y-2 col-span-2">
                                 <Label>Deskripsi Lengkap <span class="text-red-500 font-bold">*</span></Label>
-                                <Textarea v-model="form.description" rows="5" placeholder="Tuliskan spesifikasi dan detail produk..." />
+                                <TiptapEditor v-model="form.description" placeholder="Tuliskan deskripsi lengkap produk..." />
                                 <InputError :message="form.errors.description" />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Spesifikasi Teknis -->
+                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                        <CardHeader class="flex flex-row items-center justify-between pb-3 border-b">
+                            <div>
+                                <CardTitle>Spesifikasi Teknis</CardTitle>
+                                <p class="text-xs text-muted-foreground mt-0.5">Tambah tabel spesifikasi per seksi (opsional)</p>
+                            </div>
+                            <Button type="button" variant="outline" size="sm" @click="addSpecSection">
+                                <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Seksi
+                            </Button>
+                        </CardHeader>
+                        <CardContent class="space-y-4 pt-4">
+                            <div v-if="form.specifications.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                                Belum ada seksi spesifikasi.<br>
+                                <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Seksi</span> untuk memulai.</span>
+                            </div>
+
+                            <div v-for="(section, si) in form.specifications" :key="si" class="rounded-xl border bg-muted/10 p-4 space-y-3">
+                                <!-- Section header -->
+                                <div class="flex items-center gap-2">
+                                    <Input v-model="section.section" placeholder="Nama seksi (contoh: 💾 Memory, ⚡ Power...)" class="bg-white font-semibold" />
+                                    <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-destructive shrink-0" @click="removeSpecSection(si)">
+                                        <Trash class="w-3.5 h-3.5" />
+                                    </Button>
+                                </div>
+
+                                <!-- Rows -->
+                                <div class="space-y-2">
+                                    <div v-for="(row, ri) in section.rows" :key="ri" class="flex items-center gap-2">
+                                        <Input v-model="row.label" placeholder="Label (contoh: VRAM)" class="bg-white flex-1" />
+                                        <Input v-model="row.value" placeholder="Nilai (contoh: 24GB GDDR6X)" class="bg-white flex-1" />
+                                        <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-muted-foreground shrink-0"
+                                                :disabled="section.rows.length <= 1"
+                                                @click="removeSpecRow(si, ri)">
+                                            <X class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <Button type="button" variant="ghost" size="sm" class="text-primary text-xs" @click="addSpecRow(si)">
+                                    <Plus class="w-3 h-3 mr-1" /> Tambah Baris
+                                </Button>
                             </div>
                         </CardContent>
                     </Card>

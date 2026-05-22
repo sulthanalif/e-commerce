@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Landingpage;
 
+use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Section\PartnerBrandSectionRequest;
 use App\Models\Brand;
@@ -48,9 +49,7 @@ class PartnerBrandSectionController extends Controller
                                 'name'      => $p->name,
                                 'brand_id'  => $p->brand_id,
                                 'brand'     => $p->brand?->name,
-                                'image'     => $p->images->first()
-                                                ? '/storage/' . $p->images->first()->image_path
-                                                : '/images/default.jpg',
+                                'image'     => ($pbi = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pbi : '/images/default.jpg',
                                 'min_price' => (float) $p->skus->min('price'),
                             ]),
         ]);

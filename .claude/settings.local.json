@@ -40,7 +40,17 @@
       "Bash(composer dump-autoload *)",
       "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\" -Force)",
       "Bash(Select-Object Name, PSIsContainer)",
-      "Bash(findstr /i \"reka-ui\" package.json)"
+      "Bash(findstr /i \"reka-ui\" package.json)",
+      "Bash(npm install *)",
+      "Bash(php -l app/Models/ProductReview.php)",
+      "Bash(php -l app/Http/Controllers/ProductReviewController.php)",
+      "Bash(php -l app/Http/Controllers/ShopController.php)",
+      "Bash(php -l app/Dto/Product/StoreProductDto.php)",
+      "Bash(php -l app/Http/Requests/Product/StoreProductRequest.php)",
+      "Bash(php -l app/Repositories/ProductRepository.php)",
+      "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\\\\|ImageHandler\" \"c:/Projects/e-commerce/app/Repositories/ProductRepository.php\")",
+      "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\" \"c:/Projects/e-commerce/app/Http/Controllers/LandingPageController.php\")",
+      "Bash(grep -n \"use App\\\\\\\\Helpers\\\\\\\\ImageHandler\" \"c:/Projects/e-commerce/app/Http/Controllers/DiscountController.php\")"
     ]
   }
 }

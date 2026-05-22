@@ -15,6 +15,7 @@ class Product extends Model
         'name',
         'slug',
         'description',
+        'specifications',
         'short_description',
         'warranty',
         'tags',
@@ -24,9 +25,10 @@ class Product extends Model
     ];
 
     protected $casts = [
-        'is_active'   => 'boolean',
-        'is_featured' => 'boolean',
-        'tags'        => 'array',
+        'is_active'      => 'boolean',
+        'is_featured'    => 'boolean',
+        'tags'           => 'array',
+        'specifications' => 'array',
     ];
 
     public function category()
@@ -36,7 +38,7 @@ class Product extends Model
 
     public function images()
     {
-        return $this->hasMany(ProductImage::class);
+        return $this->hasMany(ProductImage::class)->orderBy('order');
     }
 
     public function skus()
@@ -57,5 +59,10 @@ class Product extends Model
     public function discountItems()
     {
         return $this->hasMany(DiscountItem::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(ProductReview::class)->where('is_approved', true)->latest();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ImageHandler;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\GamingPc;
@@ -63,7 +64,7 @@ class LandingPageController extends Controller
                 return [
                     'id'               => $p->id,
                     'name'             => $p->name,
-                    'image'            => $p->images->first() ? '/storage/' . $p->images->first()->image_path : '/images/default.jpg',
+                    'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'        => $minPrice,
                     'discount_type'    => $discItem?->type,
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
@@ -138,9 +139,7 @@ class LandingPageController extends Controller
                                             'slug'             => $p->slug,
                                             'category'         => $p->category->name ?? 'Uncategorized',
                                             'category_id'      => $p->category?->id,
-                                            'image'            => $p->images->first()
-                                                                    ? '/storage/' . $p->images->first()->image_path
-                                                                    : '/images/default.jpg',
+                                            'image'            => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
                                             'min_price'        => $minPrice,
                                             'discount_type'    => $discItem?->type,
                                             'discount_value'   => $discItem ? (float) $discItem->value : null,

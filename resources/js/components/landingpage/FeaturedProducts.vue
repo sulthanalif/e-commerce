@@ -107,9 +107,12 @@ const formatPrice = (price: number) => {
                                     {{ formatPrice(product.min_price) }}
                                 </p>
                             </div>
-                            <div class="flex items-center gap-1 text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
-                                <Star class="w-3 h-3 fill-current" />
-                                <span class="text-[10px] font-black">4.9</span>
+                            <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-1 text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
+                                    <Star class="w-3 h-3 fill-current" />
+                                    <span class="text-[10px] font-black">4.9</span>
+                                </div>
+                                <span class="text-[10px] text-slate-500">120+ Terjual</span>
                             </div>
                         </div>
                     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ImageHandler;
 use App\Http\Requests\Discount\StoreDiscountRequest;
 use App\Http\Requests\Discount\UpdateDiscountRequest;
 use App\Models\Product;
@@ -58,9 +59,7 @@ class DiscountController extends Controller
                 'items'       => $discount->items->map(fn ($item) => [
                     'product_id'   => $item->product_id,
                     'product_name' => $item->product->name,
-                    'product_image'=> $item->product->images->first()
-                                        ? '/storage/' . $item->product->images->first()->image_path
-                                        : '/images/default.jpg',
+                    'product_image'=> ($di = ImageHandler::firstImagePath($item->product->images)) ? '/storage/'.$di : '/images/default.jpg',
                     'min_price'    => (float) $item->product->skus->min('price'),
                     'type'         => $item->type,
                     'value'        => (float) $item->value,
@@ -101,9 +100,7 @@ class DiscountController extends Controller
             ->map(fn ($p) => [
                 'id'    => $p->id,
                 'name'  => $p->name,
-                'image' => $p->images->first()
-                    ? '/storage/' . $p->images->first()->image_path
-                    : '/images/default.jpg',
+                'image' => ($di2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$di2 : '/images/default.jpg',
                 'min_price' => (float) $p->skus->min('price'),
             ])
             ->toArray();

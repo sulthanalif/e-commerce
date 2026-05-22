@@ -149,8 +149,11 @@ const columns: ColumnDef<Product>[] = [
                     img ? h('img', {
                         src: `/storage/${img}`,
                         class: 'absolute inset-0 h-12 w-12 rounded-lg border object-cover bg-white',
-                        onError: (e: Event) => { (e.target as HTMLImageElement).style.display = 'none'; },
-                    }) : null,
+                        onError: (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg'; },
+                    }) : h('img', {
+                        src: '/images/default.jpg',
+                        class: 'absolute inset-0 h-12 w-12 rounded-lg border object-cover bg-white',
+                    }),
                 ]),
                 h('div', { class: 'flex flex-col gap-0.5' }, [
                     h('div', { class: 'flex items-center gap-1.5' }, [

@@ -16,6 +16,7 @@ use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\OrderTrackingController;
+use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -31,6 +32,7 @@ Route::get('/', [LandingPageController::class, 'index'])
 // Frontend public routes
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/product/{id}', [ShopController::class, 'show'])->name('product.detail');
+Route::post('/product/{id}/reviews', [ProductReviewController::class, 'store'])->name('product.review.store')->middleware('throttle:5,1');
 Route::get('/cart', fn() => Inertia::render('frontend/Cart'))->name('cart');
 Route::get('/checkout', fn() => Inertia::render('frontend/Checkout'))->name('checkout');
 Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');

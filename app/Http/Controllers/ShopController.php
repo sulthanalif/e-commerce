@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ImageHandler;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductReview;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -38,7 +40,7 @@ class ShopController extends Controller
                     'brand'            => $p->brand?->name ?? '',
                     'brand_slug'       => $p->brand?->slug ?? '',
                     'category'         => $p->category?->slug ?? '',
-                    'image'            => $p->images->first() ? '/storage/'.$p->images->first()->image_path : '/images/default.jpg',
+                    'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'        => $minPrice,
                     'discount_type'    => $discItem?->type,
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
@@ -67,6 +69,7 @@ class ShopController extends Controller
                 'category',
                 'brand',
                 'skus.attributeValues.attribute',
+                'reviews',
                 'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
                     ->where('is_active', true)
                     ->whereDate('start_date', '<=', today())
@@ -95,12 +98,21 @@ class ShopController extends Controller
             $badge = 'Unggulan';
         }
 
-        // Images
-        $imageUrls = $p->images->map(fn ($img) => '/storage/'.$img->image_path)->toArray();
-        if (empty($imageUrls)) {
-            $imageUrls = ['/images/default.jpg'];
+        // Images & videos
+        $videoExts = ['mp4', 'mov', 'webm', 'avi'];
+        $media = $p->images->map(function ($img) use ($videoExts, $p) {
+            $ext     = strtolower(pathinfo($img->image_path, PATHINFO_EXTENSION));
+            $isVideo = in_array($ext, $videoExts);
+            $src     = '/storage/'.$img->image_path;
+            return ['src' => $src, 'alt' => $p->name, 'isVideo' => $isVideo];
+        });
+
+        if ($media->isEmpty()) {
+            $media = collect([['src' => '/images/default.jpg', 'alt' => $p->name, 'isVideo' => false]]);
         }
-        $thumbs = array_map(fn ($url) => ['src' => $url, 'alt' => $p->name], $imageUrls);
+
+        $imageUrls = $media->pluck('src')->toArray();
+        $thumbs    = $media->toArray();
 
         // Key specs from first SKU attribute values
         $firstSku = $p->skus->first();
@@ -119,35 +131,60 @@ class ShopController extends Controller
             }
         }
 
-        // Specs sections — use description as one section
-        $specs = [
-            [
-                'section' => 'Deskripsi',
-                'rows'    => [['Deskripsi', $p->description]],
-            ],
-        ];
+        // Specs from DB JSON or empty
+        $specs = $p->specifications ?? [];
 
         // Price logic
         $price = $discounted ?? $minPrice;
         $originalPrice = $discounted ? $minPrice : null;
 
+        // Reviews
+        $reviews = $p->reviews;
+        $reviewCount = $reviews->count();
+        $avgRating = $reviewCount > 0 ? round($reviews->avg('rating'), 1) : 0;
+
+        $starCounts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+        foreach ($reviews as $r) {
+            $starCounts[(int) $r->rating] = ($starCounts[(int) $r->rating] ?? 0) + 1;
+        }
+        $ratingBars = array_map(function ($star) use ($starCounts, $reviewCount) {
+            $count = $starCounts[$star] ?? 0;
+            return [
+                'star'  => $star . '★',
+                'width' => $reviewCount > 0 ? round(($count / $reviewCount) * 100) : 0,
+                'count' => $count,
+            ];
+        }, [5, 4, 3, 2, 1]);
+
+        $reviewList = $reviews->map(fn ($r) => [
+            'id'       => $r->id,
+            'initials' => mb_strtoupper(mb_substr($r->name, 0, 1)) . (str_contains($r->name, ' ') ? mb_strtoupper(mb_substr(explode(' ', $r->name)[1], 0, 1)) : ''),
+            'name'     => $r->name,
+            'date'     => $r->created_at->translatedFormat('d F Y'),
+            'rating'   => $r->rating,
+            'text'     => $r->body,
+        ])->values()->toArray();
+
         $product = [
             'id'            => $p->id,
             'name'          => $p->name,
             'brand'         => $p->brand?->name ?? '',
+            'category'      => $p->category?->name ?? '',
+            'categorySlug'  => $p->category?->slug ?? '',
             'sku'           => $firstSku?->sku_code ?? '',
             'price'         => $price,
             'originalPrice' => $originalPrice,
-            'images'        => $imageUrls,
+            'images'        => $media->toArray(),
             'thumbs'        => $thumbs,
             'badge'         => $badge,
             'badgeType'     => $badgeType,
+            'description'   => $p->description,
             'keySpecs'      => $keySpecs,
             'specs'         => $specs,
-            'reviewList'    => [],
-            'ratingBars'    => [],
-            'rating'        => 0,
-            'reviews'       => 0,
+            'reviewList'    => $reviewList,
+            'ratingBars'    => $ratingBars,
+            'rating'        => $avgRating,
+            'reviews'       => $reviewCount,
             'sold'          => 0,
         ];
 
@@ -186,7 +223,7 @@ class ShopController extends Controller
                     $rpBadge = 'Unggulan';
                 }
                 $rpSpecs = $rp->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
-                $rpImage = $rp->images->first() ? '/storage/'.$rp->images->first()->image_path : '/images/default.jpg';
+                $rpImage = ($rpImg = ImageHandler::firstImagePath($rp->images)) ? '/storage/'.$rpImg : '/images/default.jpg';
 
                 return [
                     'id'            => $rp->id,

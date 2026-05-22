@@ -73,7 +73,8 @@ const moveToCart = (item: { id: string; name: string; price: number; image: stri
                                     <div class="jp-product-card-img">
                                         <Link :href="`/product/${item.id}`">
                                             <img :src="item.image" :alt="item.name" loading="lazy" width="300" height="225"
-                                                 style="width:100%;height:200px;object-fit:contain;">
+                                                 style="width:100%;height:200px;object-fit:contain;"
+                                                 @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                         </Link>
                                         <button
                                             class="jp-product-card-wishlist active"

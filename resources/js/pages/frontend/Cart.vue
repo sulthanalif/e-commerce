@@ -149,7 +149,7 @@ const stars = (rating: number) => {
                                     >
                                         <div class="jp-cart-item-img">
                                             <Link :href="`/product/${item.id}`">
-                                                <img :src="item.image" :alt="item.name" loading="lazy" width="80" height="80" style="width:80px;height:80px;object-fit:contain;">
+                                                <img :src="item.image" :alt="item.name" loading="lazy" width="80" height="80" style="width:80px;height:80px;object-fit:contain;" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                             </Link>
                                         </div>
                                         <div class="jp-cart-item-info">
@@ -349,7 +349,7 @@ const stars = (rating: number) => {
                             <article class="jp-product-card">
                                 <div class="jp-product-card-img">
                                     <Link :href="`/product/${p.id}`">
-                                        <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                        <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                     </Link>
                                     <div v-if="p.badge" class="jp-product-card-badges">
                                         <span :class="['jp-badge', badgeClass(p.badgeType)]">{{ p.badge }}</span>

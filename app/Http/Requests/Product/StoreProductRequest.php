@@ -30,6 +30,12 @@ class StoreProductRequest extends FormRequest
             'tags'              => ['nullable', 'array'],
             'tags.*'            => ['string', 'max:50'],
 
+            // Specifications
+            'specifications'              => ['nullable', 'array'],
+            'specifications.*.section'    => ['required', 'string', 'max:100'],
+            'specifications.*.rows'       => ['required', 'array'],
+            'specifications.*.rows.*'     => ['array', 'size:2'],
+
             // Atribut (opsional — produk boleh tanpa varian)
             'attributes'            => ['nullable', 'array'],
             'attributes.*.name'     => ['required', 'string', 'max:50'],
@@ -81,6 +87,7 @@ class StoreProductRequest extends FormRequest
             brand_id:          $validated['brand_id'] ?? null,
             category_id:       $validated['category_id'],
             description:       $validated['description'],
+            specifications:    $validated['specifications'] ?? null,
             product_code:      $validated['product_code'],
             short_description: $validated['short_description'] ?? null,
             warranty:          $validated['warranty'] ?? null,

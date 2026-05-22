@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
@@ -9,20 +9,28 @@ const { addItem: addToCart } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
 // ─── Prop interfaces ───────────────────────────────────────────
+interface SpecRow { label: string; value: string }
+interface SpecSection { section: string; rows: SpecRow[] }
+
+interface MediaItem { src: string; alt: string; isVideo: boolean }
+
 interface ProductData {
     id: number | string
     name: string
     brand: string
+    category: string
+    categorySlug: string
     sku: string
     price: number
     originalPrice?: number | null
-    images: string[]
-    thumbs: { src: string; alt: string }[]
+    images: MediaItem[]
+    thumbs: MediaItem[]
     badge?: string | null
     badgeType?: string | null
+    description?: string
     keySpecs: { icon: string; label: string }[]
-    specs: { section: string; rows: [string, string][] }[]
-    reviewList: { initials: string; name: string; date: string; rating: number; text: string }[]
+    specs: SpecSection[]
+    reviewList: { id: number; initials: string; name: string; date: string; rating: number; text: string }[]
     ratingBars: { star: string; width: number; count: number }[]
     rating: number
     reviews: number
@@ -53,25 +61,28 @@ const defaultProduct: ProductData = {
     id: 'rtx4090-24gb',
     name: 'RTX 4090 24GB GDDR6X',
     brand: 'NVIDIA GeForce',
+    category: 'GPU',
+    categorySlug: 'gpu',
     sku: 'RTX4090-24GB-JP',
     price: 22500000,
     originalPrice: 24000000,
     images: [
-        'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=800&q=80&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=800&q=80&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=800&q=80&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=800&q=80&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1562976540-1502c2145186?w=800&q=80&auto=format&fit=crop',
+        { src: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=800&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak depan', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=800&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak samping', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=800&q=80&auto=format&fit=crop', alt: 'RTX 4090 detail konektor', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=800&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak belakang', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=800&q=80&auto=format&fit=crop', alt: 'RTX 4090 dalam box', isVideo: false },
     ],
     thumbs: [
-        { src: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak depan' },
-        { src: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak samping' },
-        { src: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 detail konektor' },
-        { src: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak belakang' },
-        { src: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 dalam box' },
+        { src: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak depan', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak samping', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 detail konektor', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 tampak belakang', isVideo: false },
+        { src: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=200&q=80&auto=format&fit=crop', alt: 'RTX 4090 dalam box', isVideo: false },
     ],
     badge: 'Flagship',
     badgeType: 'flagship',
+    description: '<p><strong>NVIDIA GeForce RTX 4090</strong> adalah GPU flagship generasi Ada Lovelace — kartu grafis tercepat yang pernah ada untuk konsumen.</p><h2>Performa Gaming 4K yang Tak Tertandingi</h2><p>RTX 4090 mampu menjalankan game AAA terbaru di resolusi 4K dengan frame rate tinggi, bahkan dengan ray tracing dan DLSS 3 aktif.</p>',
     rating: 4.9,
     reviews: 89,
     sold: 127,
@@ -85,59 +96,34 @@ const defaultProduct: ProductData = {
     ],
     specs: [
         { section: '🔥 GPU Core', rows: [
-            ['Arsitektur', 'NVIDIA Ada Lovelace'],
-            ['CUDA Cores', '16.384'],
-            ['Tensor Cores (Gen 4)', '512'],
-            ['RT Cores (Gen 3)', '128'],
-            ['Base Clock', '2.235 MHz'],
-            ['Boost Clock', '2.520 MHz'],
-            ['SM Count', '128'],
+            { label: 'Arsitektur', value: 'NVIDIA Ada Lovelace' },
+            { label: 'CUDA Cores', value: '16.384' },
+            { label: 'Tensor Cores (Gen 4)', value: '512' },
+            { label: 'RT Cores (Gen 3)', value: '128' },
+            { label: 'Base Clock', value: '2.235 MHz' },
+            { label: 'Boost Clock', value: '2.520 MHz' },
         ]},
         { section: '💾 Memory', rows: [
-            ['VRAM', '24GB GDDR6X'],
-            ['Memory Bus', '384-bit'],
-            ['Memory Speed', '21 Gbps'],
-            ['Memory Bandwidth', '1.008 GB/s'],
-        ]},
-        { section: '🖥️ Display & Output', rows: [
-            ['Output', '3× DisplayPort 1.4a, 1× HDMI 2.1'],
-            ['Max Resolusi', '7680×4320 (8K)'],
-            ['Max Refresh Rate', '480Hz (pada 1080p)'],
-            ['HDR Support', 'Ya, HDR10 & Dolby Vision'],
-            ['HDCP', '2.3'],
+            { label: 'VRAM', value: '24GB GDDR6X' },
+            { label: 'Memory Bus', value: '384-bit' },
+            { label: 'Memory Speed', value: '21 Gbps' },
+            { label: 'Memory Bandwidth', value: '1.008 GB/s' },
         ]},
         { section: '⚡ Power & Thermal', rows: [
-            ['TDP', '450W'],
-            ['Recommended PSU', '850W (min) — 1000W+ (rekomendasi)'],
-            ['Power Connector', '1× 16-pin 600W (termasuk adapter 4× 8-pin)'],
-            ['Cooling', 'Triple-fan (tergantung brand/varian)'],
-        ]},
-        { section: '🔌 Konektivitas', rows: [
-            ['Interface', 'PCIe 4.0 x16'],
-            ['NVLink', 'Tidak tersedia (konsumen)'],
-            ['Resizable BAR', 'Didukung'],
-        ]},
-        { section: '📏 Dimensi', rows: [
-            ['Panjang', '±336mm (tergantung varian)'],
-            ['Slot', '3-slot'],
-            ['Berat', '±2.1 kg'],
+            { label: 'TDP', value: '450W' },
+            { label: 'Recommended PSU', value: '850W (min) — 1000W+ (rekomendasi)' },
+            { label: 'Cooling', value: 'Triple-fan (tergantung brand/varian)' },
         ]},
         { section: '✨ Teknologi', rows: [
-            ['DLSS', 'DLSS 3 (Frame Generation + Super Resolution)'],
-            ['Ray Tracing', 'Ya, hardware accelerated (Gen 3)'],
-            ['NVIDIA Reflex', 'Didukung'],
-            ['NVIDIA Broadcast', 'Didukung (AI noise cancellation)'],
-            ['AV1 Encode/Decode', 'Ya, dual NVENC AV1'],
-            ['DirectX', 'DirectX 12 Ultimate'],
-            ['OpenGL', '4.6'],
-            ['Vulkan', '1.3'],
-            ['CUDA', 'Compute Capability 8.9'],
+            { label: 'DLSS', value: 'DLSS 3 (Frame Generation + Super Resolution)' },
+            { label: 'Ray Tracing', value: 'Ya, hardware accelerated (Gen 3)' },
+            { label: 'DirectX', value: 'DirectX 12 Ultimate' },
         ]},
     ],
     reviewList: [
-        { initials: 'AS', name: 'Andi Surya', date: '16 April 2025', rating: 5, text: 'Monster GPU! Cyberpunk 2077 di 4K Ultra + RT Overdrive rata-rata 78 fps dengan DLSS 3 Quality. Tanpa DLSS pun masih 45 fps. Pengiriman Jaya PC super cepat, pagi order sore sudah sampai. Packaging rapi, segel original. Sangat puas!' },
-        { initials: 'DR', name: 'Dimas Raharjo', date: '3 April 2025', rating: 5, text: 'Beli buat workstation AI. VRAM 24GB sangat lega untuk fine-tuning model LLM ukuran 7B. Sebelumnya pakai RTX 3080 10GB yang sering OOM. Sekarang bisa running model 13B dengan quantization. Worth every rupiah untuk pekerjaan.' },
-        { initials: 'FN', name: 'Fajar Nugroho', date: '21 Maret 2025', rating: 4, text: 'Performa luar biasa, tidak diragukan lagi. Kurang 1 bintang karena konsumsi daya yang sangat tinggi — saya harus upgrade PSU ke 1000W Gold. Tapi itu memang sudah saya ketahui sebelum beli. Pelayanan Jaya PC ramah dan responsif via WA.' },
+        { id: 1, initials: 'AS', name: 'Andi Surya', date: '16 April 2025', rating: 5, text: 'Monster GPU! Cyberpunk 2077 di 4K Ultra + RT Overdrive rata-rata 78 fps dengan DLSS 3 Quality. Sangat puas!' },
+        { id: 2, initials: 'DR', name: 'Dimas Raharjo', date: '3 April 2025', rating: 5, text: 'Beli buat workstation AI. VRAM 24GB sangat lega untuk fine-tuning model LLM ukuran 7B. Worth every rupiah.' },
+        { id: 3, initials: 'FN', name: 'Fajar Nugroho', date: '21 Maret 2025', rating: 4, text: 'Performa luar biasa. Kurang 1 bintang karena konsumsi daya tinggi. Pelayanan Jaya PC ramah dan responsif.' },
     ],
     ratingBars: [
         { star: '5★', width: 85, count: 76 },
@@ -159,17 +145,27 @@ const defaultRelatedProducts: RelatedProduct[] = [
 const product = props.product ?? defaultProduct
 const relatedProducts = props.relatedProducts ?? defaultRelatedProducts
 
+const page = usePage()
+
 // ─── State ────────────────────────────────────────────────────
 const selectedImageIdx = ref(0)
 const qty = ref(1)
 const activeTab = ref('deskripsi')
-const reviewRating = ref(0)
 const reviewHover = ref(0)
-const reviewName = ref('')
-const reviewEmail = ref('')
-const reviewComment = ref('')
-const reviewMsg = ref('')
 const showStickyBar = ref(false)
+
+const reviewForm = useForm({
+    name:   '',
+    email:  '',
+    rating: 0,
+    body:   '',
+})
+
+const reviewMsg = computed(() => {
+    const flash = page.props.flash as any
+    if (flash?.success) return 'success'
+    return ''
+})
 
 // ─── Discount ─────────────────────────────────────────────────
 const discountPct = computed(() => {
@@ -198,9 +194,11 @@ const selectImage = (idx: number) => { selectedImageIdx.value = idx }
 const decreaseQty = () => { if (qty.value > 1) qty.value-- }
 const increaseQty = () => { if (qty.value < 10) qty.value++ }
 
+const firstImageSrc = product.images.find(m => !m.isVideo)?.src ?? product.images[0]?.src ?? ''
+
 const handleAddToCart = () => {
     for (let i = 0; i < qty.value; i++) {
-        addToCart({ id: product.id, name: product.name, price: product.price, image: product.images[0], brand: product.brand })
+        addToCart({ id: product.id, name: product.name, price: product.price, image: firstImageSrc, brand: product.brand })
     }
 }
 
@@ -210,7 +208,7 @@ const handleBuyNow = () => {
 }
 
 const handleToggleWishlist = () => {
-    toggleWishlist({ id: product.id, name: product.name, price: product.price, image: product.images[0], brand: product.brand })
+    toggleWishlist({ id: product.id, name: product.name, price: product.price, image: firstImageSrc, brand: product.brand })
 }
 
 const copyLink = () => {
@@ -221,17 +219,15 @@ const shareWA = () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(product.name + ' — ' + window.location.href)}`, '_blank')
 }
 
-const submitReview = (e: Event) => {
-    e.preventDefault()
-    if (!reviewRating.value || !reviewName.value.trim() || !reviewComment.value.trim()) {
-        reviewMsg.value = 'error'
-        return
-    }
-    reviewMsg.value = 'success'
-    reviewName.value = ''
-    reviewEmail.value = ''
-    reviewComment.value = ''
-    reviewRating.value = 0
+const submitReview = () => {
+    if (!reviewForm.rating || !reviewForm.name.trim() || !reviewForm.body.trim()) return
+    reviewForm.post(`/product/${product.id}/reviews`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            reviewForm.reset()
+            activeTab.value = 'reviews'
+        },
+    })
 }
 
 const handleScroll = () => { showStickyBar.value = window.scrollY > 400 }
@@ -243,7 +239,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 <template>
     <LandingLayout>
         <Head>
-            <title>{{ product.name }} — GPU Gaming Terbaik 2025 | Jaya PC Jakarta</title>
+            <title>{{ product.name }} | Jaya PC Jakarta</title>
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">
@@ -254,7 +250,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                     <ol class="jp-breadcrumb-list">
                         <li class="jp-breadcrumb-item"><Link href="/">Home</Link></li>
                         <li class="jp-breadcrumb-item"><Link href="/shop">Shop</Link></li>
-                        <li class="jp-breadcrumb-item"><Link href="/shop?cat=gpu">Graphics Card</Link></li>
+                        <li v-if="product.category" class="jp-breadcrumb-item"><Link :href="`/shop?cat=${product.categorySlug}`">{{ product.category }}</Link></li>
                         <li class="jp-breadcrumb-item active" aria-current="page">{{ product.name }}</li>
                     </ol>
                 </div>
@@ -267,15 +263,26 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 
                         <!-- Gallery -->
                         <div class="jp-product-gallery">
-                            <div class="jp-gallery-main" role="img" :aria-label="`Gambar produk ${product.name}`">
+                            <div class="jp-gallery-main" :aria-label="`Media produk ${product.name}`">
+                                <!-- Video -->
+                                <video
+                                    v-if="product.images[selectedImageIdx]?.isVideo"
+                                    :src="product.images[selectedImageIdx].src"
+                                    controls
+                                    playsinline
+                                    style="width:100%;height:100%;object-fit:contain;border-radius:inherit;"
+                                ></video>
+                                <!-- Image -->
                                 <img
-                                    :src="product.images[selectedImageIdx]"
-                                    :alt="product.name"
+                                    v-else
+                                    :src="product.images[selectedImageIdx]?.src"
+                                    :alt="product.images[selectedImageIdx]?.alt ?? product.name"
                                     loading="eager"
                                     width="600" height="600"
+                                    @error="($event.target as HTMLImageElement).src = '/images/default.jpg'"
                                 >
                                 <div class="jp-gallery-badges">
-                                    <span class="jp-badge jp-badge-flagship">Flagship</span>
+                                    <span v-if="product.badge" :class="['jp-badge', badgeClass(product.badgeType)]">{{ product.badge }}</span>
                                     <span class="jp-badge jp-badge-new">Stok Tersedia</span>
                                 </div>
                                 <button
@@ -286,22 +293,29 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 >
                                     <i :class="isInWishlist(product.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" aria-hidden="true"></i>
                                 </button>
-                                <div class="jp-gallery-zoom-hint" aria-hidden="true">
+                                <div v-if="!product.images[selectedImageIdx]?.isVideo" class="jp-gallery-zoom-hint" aria-hidden="true">
                                     <i class="fa-solid fa-magnifying-glass-plus"></i> Klik untuk zoom
                                 </div>
                             </div>
-                            <div class="jp-gallery-thumbs" role="list" aria-label="Pilihan gambar produk">
+                            <div class="jp-gallery-thumbs" role="list" aria-label="Pilihan media produk">
                                 <div
                                     v-for="(thumb, idx) in product.thumbs"
                                     :key="idx"
                                     :class="['jp-gallery-thumb', { active: selectedImageIdx === idx }]"
                                     role="listitem"
                                     tabindex="0"
-                                    :aria-label="`Gambar ${idx + 1}`"
+                                    :aria-label="`Media ${idx + 1}`"
                                     @click="selectImage(idx)"
                                     @keydown.enter="selectImage(idx)"
                                 >
-                                    <img :src="thumb.src" :alt="thumb.alt" loading="lazy">
+                                    <!-- Video thumbnail: show play icon overlay -->
+                                    <div v-if="thumb.isVideo" style="position:relative;width:100%;height:100%;">
+                                        <video :src="thumb.src" muted preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;"></video>
+                                        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);border-radius:inherit;">
+                                            <i class="fa-solid fa-play" style="color:#fff;font-size:1.1rem;"></i>
+                                        </div>
+                                    </div>
+                                    <img v-else :src="thumb.src" :alt="thumb.alt" loading="lazy" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </div>
                             </div>
                         </div>
@@ -311,7 +325,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 
                             <div class="jp-product-info-top">
                                 <span class="jp-product-brand-label">{{ product.brand }}</span>
-                                <span class="jp-badge jp-badge-flagship">Flagship</span>
+                                <span v-if="product.badge" :class="['jp-badge', badgeClass(product.badgeType)]">{{ product.badge }}</span>
                                 <span class="jp-product-sku">SKU: {{ product.sku }}</span>
                             </div>
 
@@ -462,169 +476,179 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                             </button>
                         </div>
 
-                        <!-- Tab: Deskripsi -->
-                        <div v-show="activeTab === 'deskripsi'" class="jp-detail-tab-content active" role="tabpanel" aria-label="Deskripsi produk">
-                            <div class="jp-article-body">
-                                <p>
-                                    <strong>NVIDIA GeForce RTX 4090</strong> adalah GPU flagship generasi Ada Lovelace —
-                                    kartu grafis tercepat yang pernah ada untuk konsumen. Dengan <strong>16.384 CUDA Cores</strong>
-                                    dan memori <strong>24GB GDDR6X</strong> berkecepatan 21 Gbps, RTX 4090 memberikan
-                                    performa gaming yang jauh melampaui generasi sebelumnya.
-                                </p>
-                                <h2>Performa Gaming 4K yang Tak Tertandingi</h2>
-                                <p>
-                                    RTX 4090 mampu menjalankan game AAA terbaru di resolusi 4K dengan frame rate tinggi,
-                                    bahkan dengan ray tracing dan DLSS 3 aktif. Game seperti Cyberpunk 2077, Alan Wake 2,
-                                    dan Hogwarts Legacy berjalan mulus di atas 60 fps pada pengaturan ultra tertinggi.
-                                </p>
-                                <h2>DLSS 3 — Frame Generation Revolusioner</h2>
-                                <p>
-                                    Teknologi <strong>DLSS 3 Frame Generation</strong> eksklusif untuk GPU Ada Lovelace
-                                    menggunakan AI untuk menghasilkan frame tambahan, melipatgandakan frame rate tanpa
-                                    mengorbankan kualitas visual.
-                                </p>
-                                <h2>Untuk Creator &amp; AI Workload</h2>
-                                <p>
-                                    VRAM 24GB yang besar memungkinkan rendering 3D kompleks, video editing 8K,
-                                    dan inferensi model AI lokal tanpa batasan.
-                                </p>
-                                <blockquote>
-                                    <p>"RTX 4090 bukan hanya GPU gaming — ini adalah workstation AI dalam satu kartu grafis. Performa CUDA-nya 3x lebih cepat dari RTX 3090 Ti untuk training model ML kecil."</p>
-                                </blockquote>
-                                <h3>Apa yang Ada di Dalam Box?</h3>
-                                <ul>
-                                    <li>1× NVIDIA GeForce RTX 4090 (versi sesuai brand pilihan)</li>
-                                    <li>1× Adapter daya 16-pin ke 4× 8-pin PCIe</li>
-                                    <li>Panduan instalasi cepat</li>
-                                    <li>Kartu garansi resmi distributor</li>
-                                </ul>
-                                <h3>Kompatibilitas &amp; Kebutuhan Sistem</h3>
-                                <ul>
-                                    <li>Slot PCIe: x16 (kompatibel PCIe 3.0, 4.0, 5.0)</li>
-                                    <li>Power supply minimum: <strong>850W</strong> (direkomendasikan 1000W+)</li>
-                                    <li>Konektor daya: 1× 16-pin (600W) atau 3× 8-pin via adapter</li>
-                                    <li>Panjang kartu: ±336mm — pastikan case mendukung</li>
-                                    <li>Output display: 3× DisplayPort 1.4a, 1× HDMI 2.1</li>
-                                </ul>
+                        <!-- ── Tab: Deskripsi ── -->
+                        <div :class="['jp-detail-tab-content', { active: activeTab === 'deskripsi' }]" role="tabpanel" aria-label="Deskripsi produk">
+
+                            <!-- HAS DATA -->
+                            <div v-if="product.description" class="jp-article-body" v-html="product.description"></div>
+
+                            <!-- EMPTY STATE -->
+                            <div v-else style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3.5rem 1.5rem;text-align:center;">
+                                <div style="width:64px;height:64px;border-radius:50%;background:rgba(37,99,235,.08);display:flex;align-items:center;justify-content:center;font-size:1.75rem;color:#1d4ed8;margin-bottom:1.25rem;">
+                                    <i class="fa-regular fa-file-lines"></i>
+                                </div>
+                                <p style="font-size:1.05rem;font-weight:700;color:#374151;margin:0 0 .5rem;">Deskripsi belum tersedia</p>
+                                <p style="font-size:.875rem;color:#9ca3af;max-width:400px;line-height:1.6;margin:0 0 1.25rem;">Informasi lengkap produk ini sedang kami siapkan. Hubungi kami untuk detail lebih lanjut.</p>
+                                <a href="#jp-help-trigger" class="jp-btn jp-btn-outline-primary jp-btn-sm">
+                                    <i class="fa-brands fa-whatsapp"></i> Tanya via WhatsApp
+                                </a>
                             </div>
                         </div>
 
-                        <!-- Tab: Spesifikasi -->
-                        <div v-show="activeTab === 'spesifikasi'" class="jp-detail-tab-content" role="tabpanel" aria-label="Spesifikasi teknis produk">
-                            <table class="jp-spec-table" :aria-label="`Tabel spesifikasi ${product.name}`">
-                                <thead>
-                                    <tr><th colspan="2">Spesifikasi Teknis — NVIDIA GeForce RTX 4090 24GB</th></tr>
-                                </thead>
-                                <tbody>
-                                    <template v-for="group in product.specs" :key="group.section">
-                                        <tr><td colspan="2" class="jp-spec-section-header">{{ group.section }}</td></tr>
-                                        <tr v-for="[label, value] in group.rows" :key="label">
-                                            <td>{{ label }}</td>
-                                            <td>{{ value }}</td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
+                        <!-- ── Tab: Spesifikasi ── -->
+                        <div :class="['jp-detail-tab-content', { active: activeTab === 'spesifikasi' }]" role="tabpanel" aria-label="Spesifikasi teknis produk">
+
+                            <!-- HAS DATA -->
+                            <div v-if="product.specs && product.specs.length > 0">
+                                <table class="jp-spec-table" :aria-label="`Tabel spesifikasi ${product.name}`">
+                                    <thead>
+                                        <tr><th colspan="2">Spesifikasi Teknis — {{ product.name }}</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        <template v-for="group in product.specs" :key="group.section">
+                                            <tr><td colspan="2" class="jp-spec-section-header">{{ group.section }}</td></tr>
+                                            <tr v-for="row in group.rows" :key="row.label">
+                                                <td>{{ row.label }}</td>
+                                                <td>{{ row.value }}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- EMPTY STATE -->
+                            <div v-else style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3.5rem 1.5rem;text-align:center;">
+                                <div style="width:64px;height:64px;border-radius:50%;background:rgba(37,99,235,.08);display:flex;align-items:center;justify-content:center;font-size:1.75rem;color:#1d4ed8;margin-bottom:1.25rem;">
+                                    <i class="fa-solid fa-list-check"></i>
+                                </div>
+                                <p style="font-size:1.05rem;font-weight:700;color:#374151;margin:0 0 .5rem;">Spesifikasi belum tersedia</p>
+                                <p style="font-size:.875rem;color:#9ca3af;max-width:400px;line-height:1.6;margin:0 0 1.25rem;">Tabel spesifikasi teknis produk ini sedang kami lengkapi. Silakan tanya langsung ke tim kami.</p>
+                                <a href="#jp-help-trigger" class="jp-btn jp-btn-outline-primary jp-btn-sm">
+                                    <i class="fa-brands fa-whatsapp"></i> Tanya via WhatsApp
+                                </a>
+                            </div>
                         </div>
 
-                        <!-- Tab: Ulasan -->
-                        <div v-show="activeTab === 'reviews'" class="jp-detail-tab-content" role="tabpanel" aria-label="Ulasan pelanggan">
+                        <!-- ── Tab: Ulasan ── -->
+                        <div :class="['jp-detail-tab-content', { active: activeTab === 'reviews' }]" role="tabpanel" aria-label="Ulasan pelanggan">
 
-                            <div class="jp-review-summary">
-                                <div class="jp-review-score-big">
-                                    <div class="jp-review-score-num">{{ product.rating }}</div>
-                                    <div class="jp-rating-stars" :aria-label="`Rating ${product.rating} bintang`" style="justify-content:center;margin:8px 0;">
-                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
-                                    </div>
-                                    <div class="jp-review-score-label">dari {{ product.reviews }} ulasan</div>
-                                </div>
-                                <div class="jp-review-bars" aria-label="Distribusi rating">
-                                    <div v-for="bar in product.ratingBars" :key="bar.star" class="jp-review-bar-row">
-                                        <span class="jp-review-bar-label">{{ bar.star }}</span>
-                                        <div class="jp-review-bar-track">
-                                            <div class="jp-review-bar-fill" :style="`width:${bar.width}%`"></div>
+                            <!-- HAS DATA: rating summary + review list -->
+                            <template v-if="product.reviewList.length > 0">
+                                <div class="jp-review-summary">
+                                    <div class="jp-review-score-big">
+                                        <div class="jp-review-score-num">{{ product.rating }}</div>
+                                        <div class="jp-rating-stars" :aria-label="`Rating ${product.rating} bintang`" style="justify-content:center;margin:8px 0;">
+                                            <template v-for="n in 5" :key="n">
+                                                <i :class="n <= Math.round(product.rating) ? 'fa-solid fa-star' : 'fa-regular fa-star'" aria-hidden="true"></i>
+                                            </template>
                                         </div>
-                                        <span class="jp-review-bar-count">{{ bar.count }}</span>
+                                        <div class="jp-review-score-label">dari {{ product.reviews }} ulasan</div>
                                     </div>
-                                </div>
-                            </div>
-
-                            <div role="list" aria-label="Daftar ulasan pelanggan">
-                                <div v-for="review in product.reviewList" :key="review.name" class="jp-review-card" role="listitem">
-                                    <div class="jp-review-card-header">
-                                        <div class="jp-review-author">
-                                            <div class="jp-review-avatar" aria-hidden="true">{{ review.initials }}</div>
-                                            <div>
-                                                <div class="jp-review-name">{{ review.name }}</div>
-                                                <div class="jp-review-date">{{ review.date }}</div>
+                                    <div class="jp-review-bars" aria-label="Distribusi rating">
+                                        <div v-for="bar in product.ratingBars" :key="bar.star" class="jp-review-bar-row">
+                                            <span class="jp-review-bar-label">{{ bar.star }}</span>
+                                            <div class="jp-review-bar-track">
+                                                <div class="jp-review-bar-fill" :style="`width:${bar.width}%`"></div>
                                             </div>
+                                            <span class="jp-review-bar-count">{{ bar.count }}</span>
                                         </div>
-                                        <div>
+                                    </div>
+                                </div>
+
+                                <div role="list" aria-label="Daftar ulasan pelanggan">
+                                    <div v-for="review in product.reviewList" :key="review.id" class="jp-review-card" role="listitem">
+                                        <div class="jp-review-card-header">
+                                            <div class="jp-review-author">
+                                                <div class="jp-review-avatar" aria-hidden="true">{{ review.initials }}</div>
+                                                <div>
+                                                    <div class="jp-review-name">{{ review.name }}</div>
+                                                    <div class="jp-review-date">{{ review.date }}</div>
+                                                </div>
+                                            </div>
                                             <div class="jp-rating-stars" :aria-label="`Rating ${review.rating} bintang`">
                                                 <i v-for="n in review.rating" :key="`rs${n}`" class="fa-solid fa-star" aria-hidden="true"></i>
                                                 <i v-for="n in (5 - review.rating)" :key="`re${n}`" class="fa-regular fa-star" aria-hidden="true"></i>
                                             </div>
-                                            <div class="jp-review-verified">
-                                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                                                Pembelian Terverifikasi
-                                            </div>
                                         </div>
+                                        <p class="jp-review-text">{{ review.text }}</p>
                                     </div>
-                                    <p class="jp-review-text">{{ review.text }}</p>
                                 </div>
+                            </template>
+
+                            <!-- EMPTY STATE: no reviews yet -->
+                            <div v-else style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3rem 1.5rem;text-align:center;border-bottom:1px solid #f3f4f6;">
+                                <div style="width:64px;height:64px;border-radius:50%;background:rgba(245,158,11,.1);display:flex;align-items:center;justify-content:center;font-size:1.75rem;color:#d97706;margin-bottom:1.25rem;">
+                                    <i class="fa-regular fa-star"></i>
+                                </div>
+                                <p style="font-size:1.05rem;font-weight:700;color:#374151;margin:0 0 .5rem;">Belum ada ulasan</p>
+                                <p style="font-size:.875rem;color:#9ca3af;max-width:380px;line-height:1.6;margin:0;">Jadilah yang pertama memberikan ulasan untuk produk ini dan bantu pembeli lain membuat keputusan terbaik.</p>
                             </div>
 
-                            <!-- Form Tulis Ulasan -->
-                            <div style="margin-top:var(--jp-space-8);padding-top:var(--jp-space-8);border-top:var(--jp-border-width) solid var(--jp-border-color);">
-                                <h3 style="font-size:var(--jp-text-lg);font-weight:var(--jp-fw-bold);margin-bottom:var(--jp-space-5);text-transform:uppercase;letter-spacing:var(--jp-ls-tight);">Tulis Ulasan</h3>
+                            <!-- Form Tulis Ulasan (hidden until order system is ready) -->
+                            <div v-if="false" style="margin-top:2rem;padding-top:2rem;border-top:1px solid #e5e7eb;">
+                                <h3 style="font-size:1.05rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:1.25rem;display:flex;align-items:center;gap:.5rem;color:#1f2937;">
+                                    <i class="fa-solid fa-pen-to-square"></i> Tulis Ulasan
+                                </h3>
+
+                                <!-- Success -->
                                 <div v-if="reviewMsg === 'success'" class="jp-alert jp-alert-success" style="margin-bottom:var(--jp-space-4);">
                                     <i class="fa-solid fa-circle-check"></i> Ulasan berhasil dikirim. Terima kasih!
                                 </div>
-                                <div v-if="reviewMsg === 'error'" class="jp-alert jp-alert-error" style="margin-bottom:var(--jp-space-4);">
-                                    <i class="fa-solid fa-triangle-exclamation"></i> Mohon isi rating, nama, dan ulasan.
+
+                                <!-- Error -->
+                                <div v-if="reviewForm.errors.body || reviewForm.errors.name || reviewForm.errors.rating" class="jp-alert jp-alert-error" style="margin-bottom:var(--jp-space-4);">
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                    {{ reviewForm.errors.body || reviewForm.errors.name || reviewForm.errors.rating }}
                                 </div>
-                                <form novalidate @submit="submitReview">
-                                    <div style="display:flex;align-items:center;gap:var(--jp-space-3);margin-bottom:var(--jp-space-5);">
-                                        <span style="font-size:var(--jp-text-sm);color:var(--jp-gray-700);font-weight:var(--jp-fw-medium);">Rating:</span>
-                                        <div style="display:flex;gap:var(--jp-space-1);" role="radiogroup" aria-label="Pilih rating">
+
+                                <form novalidate @submit.prevent="submitReview">
+                                    <!-- Star rating picker -->
+                                    <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;">
+                                        <span style="font-size:.875rem;color:#374151;font-weight:500;white-space:nowrap;">Rating kamu:</span>
+                                        <div role="radiogroup" aria-label="Pilih rating" style="display:flex;gap:4px;">
                                             <button
-                                                v-for="n in 5"
-                                                :key="n"
+                                                v-for="n in 5" :key="n"
                                                 type="button"
                                                 class="jp-review-star-input"
                                                 :aria-label="`${n} bintang`"
-                                                @click="reviewRating = n"
+                                                @click="reviewForm.rating = n"
                                                 @mouseenter="reviewHover = n"
                                                 @mouseleave="reviewHover = 0"
                                             >
-                                                <i
-                                                    :class="n <= (reviewHover || reviewRating) ? 'fa-solid fa-star' : 'fa-regular fa-star'"
-                                                    style="font-size:1.5rem;color:var(--jp-star-filled);cursor:pointer;"
-                                                    aria-hidden="true"
-                                                ></i>
+                                                <i :class="n <= (reviewHover || reviewForm.rating) ? 'fa-solid fa-star' : 'fa-regular fa-star'"
+                                                   style="font-size:1.5rem;color:var(--jp-star-filled);cursor:pointer;"
+                                                   aria-hidden="true"></i>
                                             </button>
                                         </div>
+                                        <span v-if="reviewForm.rating" style="font-size:.875rem;font-weight:700;color:#d97706;">
+                                            {{ ['', 'Sangat Buruk', 'Kurang Baik', 'Cukup', 'Bagus', 'Sangat Bagus'][reviewForm.rating] }}
+                                        </span>
                                     </div>
-                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--jp-space-4);margin-bottom:var(--jp-space-4);">
+
+                                    <!-- Name + Email -->
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
                                         <div class="jp-form-group">
                                             <label class="jp-form-label" for="jpReviewName">Nama <span class="required">*</span></label>
-                                            <input type="text" id="jpReviewName" class="jp-form-control" placeholder="Nama kamu" v-model="reviewName" required>
+                                            <input type="text" id="jpReviewName" class="jp-form-control" placeholder="Nama kamu" v-model="reviewForm.name" required>
                                         </div>
                                         <div class="jp-form-group">
-                                            <label class="jp-form-label" for="jpReviewEmail">Email</label>
-                                            <input type="email" id="jpReviewEmail" class="jp-form-control" placeholder="email@contoh.com" v-model="reviewEmail">
+                                            <label class="jp-form-label" for="jpReviewEmail">Email <span style="color:var(--jp-gray-400);font-weight:400;">(opsional)</span></label>
+                                            <input type="email" id="jpReviewEmail" class="jp-form-control" placeholder="email@contoh.com" v-model="reviewForm.email">
                                         </div>
                                     </div>
+
+                                    <!-- Body -->
                                     <div class="jp-form-group">
                                         <label class="jp-form-label" for="jpReviewComment">Ulasan <span class="required">*</span></label>
-                                        <textarea id="jpReviewComment" class="jp-form-control" rows="4" placeholder="Ceritakan pengalamanmu dengan produk ini..." v-model="reviewComment" required></textarea>
+                                        <textarea id="jpReviewComment" class="jp-form-control" rows="4"
+                                            placeholder="Ceritakan pengalamanmu — kualitas produk, kecepatan pengiriman, kemasan, dll..."
+                                            v-model="reviewForm.body" required></textarea>
+                                        <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:4px;">Minimal 10 karakter</p>
                                     </div>
-                                    <button type="submit" class="jp-btn jp-btn-primary">
-                                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Kirim Ulasan
+
+                                    <button type="submit" class="jp-btn jp-btn-primary" :disabled="reviewForm.processing">
+                                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                                        {{ reviewForm.processing ? 'Mengirim...' : 'Kirim Ulasan' }}
                                     </button>
                                 </form>
                             </div>
@@ -640,11 +664,11 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                     <div class="jp-related-products">
                         <div class="jp-section-header">
                             <div class="jp-section-header-left">
-                                <div class="jp-section-label">GPU NVIDIA GeForce</div>
+                                <div class="jp-section-label">{{ product.brand }}</div>
                                 <h2 class="jp-section-title" id="jpRelatedTitle">Produk <span class="accent">Terkait</span></h2>
                             </div>
                             <div class="jp-section-header-right">
-                                <Link href="/shop?cat=gpu" class="jp-see-all">Lihat Semua GPU <i class="fa-solid fa-arrow-right"></i></Link>
+                                <Link :href="`/shop?cat=${product.categorySlug}`" class="jp-see-all">Lihat Semua {{ product.category }} <i class="fa-solid fa-arrow-right"></i></Link>
                             </div>
                         </div>
                         <div class="jp-product-grid" role="list" aria-label="Produk terkait">
@@ -652,7 +676,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 <article class="jp-product-card">
                                     <div class="jp-product-card-img">
                                         <Link :href="`/product/${p.id}`">
-                                            <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                            <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                         </Link>
                                         <div v-if="p.badge" class="jp-product-card-badges">
                                             <span :class="['jp-badge', badgeClass(p.badgeType)]">{{ p.badge }}</span>
@@ -704,7 +728,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                 <div class="jp-sticky-cart-inner">
                     <div class="jp-sticky-cart-product">
                         <div class="jp-sticky-cart-img">
-                            <img :src="product.images[0]" :alt="product.name" loading="lazy">
+                            <img :src="firstImageSrc" :alt="product.name" loading="lazy" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                         </div>
                         <div>
                             <div class="jp-sticky-cart-name">{{ product.name }}</div>
@@ -730,3 +754,101 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 
     </LandingLayout>
 </template>
+
+<style scoped>
+/* ── Empty state ─────────────────────────────────────── */
+.jp-tab-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3.5rem 1.5rem;
+    text-align: center;
+}
+
+.jp-tab-empty-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--jp-primary-subtle, rgba(37,99,235,.08));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    color: var(--jp-primary, #1d4ed8);
+    margin-bottom: 1.25rem;
+}
+
+.jp-tab-empty-icon--star {
+    background: rgba(245,158,11,.1);
+    color: #d97706;
+}
+
+.jp-tab-empty-title {
+    font-size: var(--jp-text-lg, 1.1rem);
+    font-weight: var(--jp-fw-bold, 700);
+    color: var(--jp-gray-700, #374151);
+    margin: 0 0 .5rem;
+}
+
+.jp-tab-empty-sub {
+    font-size: var(--jp-text-sm, .875rem);
+    color: var(--jp-gray-400, #9ca3af);
+    max-width: 400px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+/* ── Review form wrap ────────────────────────────────── */
+.jp-review-form-wrap {
+    margin-top: var(--jp-space-8, 2rem);
+    padding-top: var(--jp-space-8, 2rem);
+    border-top: var(--jp-border-width, 1px) solid var(--jp-border-color, #e5e7eb);
+}
+
+.jp-review-form-title {
+    font-size: var(--jp-text-lg, 1.1rem);
+    font-weight: var(--jp-fw-bold, 700);
+    text-transform: uppercase;
+    letter-spacing: var(--jp-ls-tight, .03em);
+    margin-bottom: var(--jp-space-5, 1.25rem);
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--jp-gray-800, #1f2937);
+}
+
+.jp-review-star-picker {
+    display: flex;
+    align-items: center;
+    gap: var(--jp-space-3, .75rem);
+    margin-bottom: var(--jp-space-5, 1.25rem);
+    flex-wrap: wrap;
+}
+
+.jp-review-star-picker-label {
+    font-size: var(--jp-text-sm, .875rem);
+    color: var(--jp-gray-700, #374151);
+    font-weight: var(--jp-fw-medium, 500);
+    white-space: nowrap;
+}
+
+.jp-review-star-label {
+    font-size: var(--jp-text-sm, .875rem);
+    font-weight: var(--jp-fw-bold, 700);
+    color: #d97706;
+}
+
+.jp-review-fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--jp-space-4, 1rem);
+    margin-bottom: var(--jp-space-4, 1rem);
+}
+
+@media (max-width: 600px) {
+    .jp-review-fields-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>

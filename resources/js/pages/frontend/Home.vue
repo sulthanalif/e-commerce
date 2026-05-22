@@ -377,7 +377,7 @@ onUnmounted(() => stopAutoplay())
                         <article class="jp-product-card">
                             <div class="jp-product-card-img">
                                 <Link :href="`/product/${p.id}`">
-                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </Link>
                                 <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
                                     <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
@@ -396,6 +396,13 @@ onUnmounted(() => stopAutoplay())
                                 <h3 class="jp-product-card-name">
                                     <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
                                 </h3>
+                                <div style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0;">
+                                    <span style="display:inline-flex;align-items:center;gap:.2rem;font-size:.7rem;font-weight:700;color:#f59e0b;">
+                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> 4.9
+                                    </span>
+                                    <span style="color:#d1d5db;font-size:.65rem;">|</span>
+                                    <span style="font-size:.7rem;color:#6b7280;">120+ Terjual</span>
+                                </div>
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">
                                         <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
@@ -503,7 +510,7 @@ onUnmounted(() => stopAutoplay())
                         <article class="jp-product-card">
                             <div class="jp-product-card-img">
                                 <Link :href="`/product/${p.id}`">
-                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225">
+                                    <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </Link>
                                 <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
                                     <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
@@ -522,6 +529,13 @@ onUnmounted(() => stopAutoplay())
                                 <h3 class="jp-product-card-name">
                                     <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
                                 </h3>
+                                <div style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0;">
+                                    <span style="display:inline-flex;align-items:center;gap:.2rem;font-size:.7rem;font-weight:700;color:#f59e0b;">
+                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> 4.9
+                                    </span>
+                                    <span style="color:#d1d5db;font-size:.65rem;">|</span>
+                                    <span style="font-size:.7rem;color:#6b7280;">120+ Terjual</span>
+                                </div>
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">
                                         <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>

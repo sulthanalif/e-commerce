@@ -137,6 +137,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('landingpage.footer.index'),
                 permission: 'landingpage-page',
             },
+            {
+                title: 'Help & Support',
+                href: route('landingpage.help-support.index'),
+                isActive: route().current('landingpage.help-support.*'),
+                permission: 'landingpage-page',
+            },
         ],
     },
     {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Link, usePage } from '@inertiajs/vue3'
+import { Link, usePage, useForm, router } from '@inertiajs/vue3'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
@@ -48,6 +48,93 @@ const siteFooter = computed(() => (page.props as any).siteFooter as {
 
 const siteLogo = computed(() => (page.props as any).logo as string | null)
 
+interface FaqItem { question: string; answer: string }
+
+const helpSupport = computed(() => (page.props as any).helpSupport as {
+    hero_title?: string
+    hero_subtitle?: string
+    is_team_online?: boolean
+    online_label?: string
+    whatsapp_number?: string
+    whatsapp_message?: string
+    whatsapp_cta_label?: string
+    whatsapp_cta_desc?: string
+    phone_number?: string
+    email_address?: string
+    faq?: FaqItem[]
+    footer_text?: string
+} | null)
+
+const defaultFaqs: FaqItem[] = [
+    { question: 'Berapa lama estimasi pengiriman?', answer: 'Estimasi pengiriman 2–5 hari kerja untuk area Jakarta, dan 3–7 hari kerja untuk luar Jakarta.' },
+    { question: 'Apakah barang bergaransi resmi?', answer: 'Ya, semua produk yang kami jual bergaransi resmi dari distributor atau produsen bersangkutan.' },
+    { question: 'Bagaimana cara cek status pesanan?', answer: 'Kamu bisa cek status pesanan melalui halaman Lacak Pesanan menggunakan nomor order.' },
+    { question: 'Apakah bisa COD?', answer: 'Saat ini kami belum menyediakan layanan COD. Pembayaran melalui transfer bank atau dompet digital.' },
+    { question: 'Apakah ada garansi retur?', answer: 'Produk dapat diretur dalam 7 hari jika terdapat kerusakan dari pabrik atau tidak sesuai pesanan.' },
+]
+
+const faqItems = computed((): FaqItem[] => {
+    const raw = helpSupport.value?.faq
+    if (!raw?.length) return defaultFaqs
+    return raw.map(item =>
+        typeof item === 'string'
+            ? { question: item as string, answer: '' }
+            : item
+    )
+})
+
+const openFaqIndex = ref<number | null>(null)
+const toggleFaq = (i: number) => {
+    openFaqIndex.value = openFaqIndex.value === i ? null : i
+}
+
+const removeBootstrapArtifacts = () => {
+    document.querySelectorAll('.offcanvas-backdrop').forEach(el => el.remove())
+    document.body.classList.remove('overflow-hidden', 'modal-open')
+    document.body.style.removeProperty('overflow')
+    document.body.style.removeProperty('padding-right')
+}
+
+const navigateFromDrawer = (url: string, drawerId: string) => {
+    const el = document.getElementById(drawerId)
+    if (el) {
+        el.style.transition = 'none'
+        el.classList.remove('show')
+    }
+    removeBootstrapArtifacts()
+    router.visit(url)
+}
+
+const helpWaLink = computed(() => {
+    const num = helpSupport.value?.whatsapp_number ?? '6281288977479'
+    const msg = encodeURIComponent(helpSupport.value?.whatsapp_message ?? 'Halo Jaya PC, saya ingin bertanya.')
+    return `https://wa.me/${num}?text=${msg}`
+})
+
+const authUser = computed(() => (page.props as any).auth?.user as { id: number; name: string; email: string } | null)
+
+const userInitials = computed(() => {
+    const name = authUser.value?.name ?? ''
+    return name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()
+})
+
+const loginTab = ref<'masuk' | 'daftar'>('masuk')
+
+const loginForm = useForm({ email: '', password: '' })
+const registerForm = useForm({ name: '', email: '', password: '', password_confirmation: '' })
+
+const submitLogin = () => {
+    loginForm.post('/login', { preserveScroll: true })
+}
+
+const submitRegister = () => {
+    registerForm.post('/register', { preserveScroll: true })
+}
+
+const doLogout = () => {
+    router.post('/logout')
+}
+
 const waLink = computed(() => {
     const num = siteHeader.value?.number?.replace(/\D/g, '') ?? '6281280097479'
     const normalized = num.startsWith('0') ? '62' + num.slice(1) : num
@@ -83,6 +170,8 @@ const onStorageUpdate = () => {
     syncWishlist()
 }
 
+let offUnsubscribe: (() => void) | null = null
+
 onMounted(async () => {
     window.addEventListener('scroll', handleScroll)
     window.addEventListener('jp-cart-updated', onStorageUpdate)
@@ -90,12 +179,14 @@ onMounted(async () => {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore
     await import('bootstrap')
+    offUnsubscribe = router.on('navigate', removeBootstrapArtifacts)
 })
 
 onUnmounted(() => {
     window.removeEventListener('scroll', handleScroll)
     window.removeEventListener('jp-cart-updated', onStorageUpdate)
     window.removeEventListener('jp-wishlist-updated', onStorageUpdate)
+    offUnsubscribe?.()
 })
 </script>
 
@@ -233,9 +324,16 @@ onUnmounted(() => {
                         <i class="fa-regular fa-heart" aria-hidden="true"></i>
                         <span v-if="wishlistCount > 0" class="jp-nav-badge">{{ wishlistCount }}</span>
                     </Link>
-                    <Link href="/login" class="jp-nav-icon-btn" title="Akun Saya" aria-label="Login ke akun">
+                    <button class="jp-nav-icon-btn" type="button"
+                            data-bs-toggle="offcanvas" data-bs-target="#jpHelpDrawer"
+                            aria-controls="jpHelpDrawer" title="Pusat Bantuan" aria-label="Pusat bantuan">
+                        <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+                    </button>
+                    <button class="jp-nav-icon-btn" type="button"
+                            data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer"
+                            aria-controls="jpLoginDrawer" title="Akun Saya" aria-label="Login ke akun">
                         <i class="fa-regular fa-user" aria-hidden="true"></i>
-                    </Link>
+                    </button>
                     <Link href="/cart" class="jp-nav-icon-btn" title="Keranjang Belanja" aria-label="Keranjang belanja">
                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                         <span v-if="cartCount > 0" class="jp-nav-badge">{{ cartCount }}</span>
@@ -296,9 +394,17 @@ onUnmounted(() => {
                 <li class="jp-mobile-nav-item"><Link href="/contact" class="jp-mobile-nav-link">Kontak</Link></li>
             </ul>
             <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem; display:flex; flex-direction:column; gap:.75rem;">
-                <Link href="/login" class="jp-btn jp-btn-outline-primary jp-btn-block">
-                    <i class="fa-solid fa-user"></i> Login / Daftar
-                </Link>
+                <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-block"
+                        data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer"
+                        data-bs-dismiss="offcanvas">
+                    <i class="fa-solid fa-user"></i>
+                    {{ authUser ? authUser.name.split(' ')[0] : 'Login / Daftar' }}
+                </button>
+                <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-block"
+                        data-bs-toggle="offcanvas" data-bs-target="#jpHelpDrawer"
+                        data-bs-dismiss="offcanvas">
+                    <i class="fa-regular fa-circle-question"></i> Pusat Bantuan
+                </button>
                 <Link href="/wishlist" class="jp-btn jp-btn-outline-primary jp-btn-block">
                     <i class="fa-regular fa-heart"></i> Wishlist
                     <span v-if="wishlistCount > 0" style="background:var(--jp-accent);color:#fff;border-radius:9999px;padding:0 .45rem;font-size:.7rem;font-weight:700;margin-left:.25rem;">{{ wishlistCount }}</span>
@@ -314,6 +420,324 @@ onUnmounted(() => {
                 </a>
             </div>
         </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         HELP & SUPPORT DRAWER
+    ═══════════════════════════════════════ -->
+    <div class="offcanvas offcanvas-end" tabindex="-1"
+         id="jpHelpDrawer" aria-labelledby="jpHelpDrawerLabel"
+         style="width:360px; max-width:95vw;">
+        <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
+            <h5 class="offcanvas-title fw-semibold" id="jpHelpDrawerLabel" style="font-size:.95rem; color:#111827;">
+                <i class="fa-regular fa-circle-question me-2" style="color:var(--jp-accent,#0ea5e9);"></i>
+                Pusat Bantuan
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+        </div>
+        <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb;">
+
+            <!-- Hero Card -->
+            <div style="margin:1rem; border-radius:.75rem; overflow:hidden; background:linear-gradient(135deg,#0ea5e9 0%,#0284c7 100%); padding:1.25rem;">
+                <p style="font-size:1rem; font-weight:700; margin-bottom:.25rem; line-height:1.3; color:#fff !important;">
+                    {{ helpSupport?.hero_title ?? 'Ada yang bisa kami bantu?' }}
+                </p>
+                <p style="font-size:.8rem; margin-bottom:.75rem; line-height:1.4; color:rgba(255,255,255,.88) !important;">
+                    {{ helpSupport?.hero_subtitle ?? 'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB' }}
+                </p>
+                <span v-if="helpSupport?.is_team_online !== false"
+                      style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
+                    <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;box-shadow:0 0 0 2px rgba(74,222,128,.35);"></span>
+                    {{ helpSupport?.online_label ?? 'Tim online sekarang' }}
+                </span>
+            </div>
+
+            <!-- Contact Buttons -->
+            <div style="padding:0 1rem; display:flex; flex-direction:column; gap:.625rem;">
+
+                <!-- WhatsApp CTA -->
+                <a :href="helpWaLink" target="_blank" rel="noopener"
+                   style="display:flex;align-items:center;gap:.75rem;background:#25d366;color:#fff;border-radius:.625rem;padding:.875rem 1rem;text-decoration:none;transition:background .2s;"
+                   onmouseover="this.style.background='#22c55e'" onmouseout="this.style.background='#25d366'">
+                    <i class="fa-brands fa-whatsapp" style="font-size:1.4rem;flex-shrink:0;"></i>
+                    <div>
+                        <div style="font-size:.85rem;font-weight:700;line-height:1.2;">
+                            {{ helpSupport?.whatsapp_cta_label ?? 'Chat via WhatsApp' }}
+                        </div>
+                        <div style="font-size:.72rem;opacity:.9;">
+                            {{ helpSupport?.whatsapp_cta_desc ?? 'Respon cepat dalam hitungan menit' }}
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;opacity:.8;"></i>
+                </a>
+
+                <!-- Phone -->
+                <a :href="`tel:${helpSupport?.phone_number ?? '0812-8897-7479'}`"
+                   style="display:flex;align-items:center;gap:.75rem;background:#fff;border:1px solid #e5e7eb;color:#374151;border-radius:.625rem;padding:.75rem 1rem;text-decoration:none;transition:border-color .2s,background .2s;"
+                   onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#fff'">
+                    <span style="width:36px;height:36px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fa-solid fa-phone" style="color:#3b82f6;font-size:.85rem;"></i>
+                    </span>
+                    <div>
+                        <div style="font-size:.72rem;color:#9ca3af;margin-bottom:.1rem;">Telepon</div>
+                        <div style="font-size:.85rem;font-weight:600;">{{ helpSupport?.phone_number ?? '0812-8897-7479' }}</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                </a>
+
+                <!-- Email -->
+                <a :href="`mailto:${helpSupport?.email_address ?? 'info@jayapc.com'}`"
+                   style="display:flex;align-items:center;gap:.75rem;background:#fff;border:1px solid #e5e7eb;color:#374151;border-radius:.625rem;padding:.75rem 1rem;text-decoration:none;transition:border-color .2s,background .2s;"
+                   onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#fff'">
+                    <span style="width:36px;height:36px;border-radius:50%;background:#fef3f2;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fa-solid fa-envelope" style="color:#ef4444;font-size:.85rem;"></i>
+                    </span>
+                    <div>
+                        <div style="font-size:.72rem;color:#9ca3af;margin-bottom:.1rem;">Email</div>
+                        <div style="font-size:.85rem;font-weight:600;">{{ helpSupport?.email_address ?? 'info@jayapc.com' }}</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                </a>
+
+            </div>
+
+            <!-- FAQ Accordion -->
+            <div style="margin:1.25rem 1rem .5rem; font-size:.65rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#9ca3af;">
+                FAQ Populer
+            </div>
+            <div style="margin:0 1rem; background:#fff; border:1px solid #e5e7eb; border-radius:.625rem; overflow:hidden;">
+                <div v-for="(item, i) in faqItems" :key="i"
+                     :style="i < faqItems.length - 1 ? 'border-bottom:1px solid #f3f4f6;' : ''">
+                    <button type="button"
+                            style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;gap:.5rem;background:transparent;border:none;cursor:pointer;text-align:left;"
+                            @click="toggleFaq(i)">
+                        <span style="font-size:.82rem;color:#111827;font-weight:600;line-height:1.4;">{{ item.question }}</span>
+                        <i :class="openFaqIndex === i ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'"
+                           style="font-size:.65rem;color:#9ca3af;flex-shrink:0;transition:transform .2s;"></i>
+                    </button>
+                    <div v-if="openFaqIndex === i && item.answer"
+                         style="padding:.25rem 1rem .875rem;font-size:.8rem;color:#4b5563;line-height:1.6;border-top:1px solid #f9fafb;">
+                        {{ item.answer }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer text -->
+            <p style="text-align:center;font-size:.72rem;color:#9ca3af;padding:1.25rem 1rem 1.5rem;margin:0;">
+                {{ helpSupport?.footer_text ?? 'Jaya PC — Garansi resmi semua produk.' }}
+            </p>
+
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         LOGIN / AKUN DRAWER
+    ═══════════════════════════════════════ -->
+    <div class="offcanvas offcanvas-end" tabindex="-1"
+         id="jpLoginDrawer" aria-labelledby="jpLoginDrawerLabel"
+         style="width:380px; max-width:95vw;">
+
+        <!-- ── GUEST STATE ── -->
+        <template v-if="!authUser">
+            <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
+                <h5 class="offcanvas-title fw-semibold" id="jpLoginDrawerLabel" style="font-size:.95rem; color:#111827;">
+                    <i class="fa-regular fa-user me-2" style="color:var(--jp-accent,#0ea5e9);"></i>
+                    Masuk / Daftar
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+            </div>
+            <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb;">
+
+                <!-- Tab switcher -->
+                <div style="display:flex; gap:0; background:#fff; border-bottom:1px solid #e5e7eb; padding:0 1.25rem;">
+                    <button type="button"
+                            :style="loginTab === 'masuk'
+                                ? 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:700;color:var(--jp-accent,#0ea5e9);border-bottom:2px solid var(--jp-accent,#0ea5e9);cursor:pointer;'
+                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'"
+                            @click="loginTab = 'masuk'">
+                        Masuk
+                    </button>
+                    <button type="button"
+                            :style="loginTab === 'daftar'
+                                ? 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:700;color:var(--jp-accent,#0ea5e9);border-bottom:2px solid var(--jp-accent,#0ea5e9);cursor:pointer;'
+                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'"
+                            @click="loginTab = 'daftar'">
+                        Daftar
+                    </button>
+                </div>
+
+                <!-- Masuk Form -->
+                <form v-if="loginTab === 'masuk'" @submit.prevent="submitLogin"
+                      style="padding:1.25rem; display:flex; flex-direction:column; gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Email</label>
+                        <input v-model="loginForm.email" type="email" autocomplete="email"
+                               placeholder="email@jayapc.com"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <p v-if="loginForm.errors.email" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ loginForm.errors.email }}</p>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Password</label>
+                        <input v-model="loginForm.password" type="password" autocomplete="current-password"
+                               placeholder="••••••••"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <p v-if="loginForm.errors.password" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ loginForm.errors.password }}</p>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <Link href="/forgot-password"
+                              style="font-size:.775rem;color:var(--jp-accent,#0ea5e9);text-decoration:none;"
+                              data-bs-dismiss="offcanvas">
+                            Lupa password?
+                        </Link>
+                    </div>
+                    <button type="submit" :disabled="loginForm.processing"
+                            style="width:100%;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
+                            :style="{ opacity: loginForm.processing ? '0.7' : '1' }">
+                        <i class="fa-solid fa-right-to-bracket me-1"></i>
+                        {{ loginForm.processing ? 'Memproses...' : 'Masuk' }}
+                    </button>
+                    <p style="text-align:center;font-size:.8rem;color:#6b7280;">
+                        Belum punya akun?
+                        <button type="button" @click="loginTab = 'daftar'"
+                                style="background:none;border:none;color:var(--jp-accent,#0ea5e9);font-weight:600;cursor:pointer;padding:0;font-size:.8rem;">
+                            Daftar sekarang
+                        </button>
+                    </p>
+                </form>
+
+                <!-- Daftar Form -->
+                <form v-if="loginTab === 'daftar'" @submit.prevent="submitRegister"
+                      style="padding:1.25rem; display:flex; flex-direction:column; gap:1rem;">
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Nama Lengkap</label>
+                        <input v-model="registerForm.name" type="text" autocomplete="name"
+                               placeholder="Nama lengkap kamu"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <p v-if="registerForm.errors.name" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.name }}</p>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Email</label>
+                        <input v-model="registerForm.email" type="email" autocomplete="email"
+                               placeholder="email@jayapc.com"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <p v-if="registerForm.errors.email" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.email }}</p>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Password</label>
+                        <input v-model="registerForm.password" type="password" autocomplete="new-password"
+                               placeholder="Min. 8 karakter"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <p v-if="registerForm.errors.password" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.password }}</p>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Konfirmasi Password</label>
+                        <input v-model="registerForm.password_confirmation" type="password" autocomplete="new-password"
+                               placeholder="Ulangi password"
+                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
+                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                    </div>
+                    <button type="submit" :disabled="registerForm.processing"
+                            style="width:100%;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
+                            :style="{ opacity: registerForm.processing ? '0.7' : '1' }">
+                        <i class="fa-solid fa-user-plus me-1"></i>
+                        {{ registerForm.processing ? 'Memproses...' : 'Buat Akun' }}
+                    </button>
+                    <p style="text-align:center;font-size:.8rem;color:#6b7280;">
+                        Sudah punya akun?
+                        <button type="button" @click="loginTab = 'masuk'"
+                                style="background:none;border:none;color:var(--jp-accent,#0ea5e9);font-weight:600;cursor:pointer;padding:0;font-size:.8rem;">
+                            Masuk di sini
+                        </button>
+                    </p>
+                </form>
+
+            </div>
+        </template>
+
+        <!-- ── MEMBER STATE ── -->
+        <template v-else>
+            <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
+                <h5 class="offcanvas-title fw-semibold" id="jpLoginDrawerLabel" style="font-size:.95rem; color:#111827;">
+                    Akun Saya
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+            </div>
+            <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb; display:flex; flex-direction:column;">
+
+                <!-- User Info -->
+                <div style="background:#fff; padding:1.25rem; display:flex; align-items:center; gap:1rem; border-bottom:1px solid #e5e7eb;">
+                    <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#0284c7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;font-weight:700;flex-shrink:0;">
+                        {{ userInitials }}
+                    </div>
+                    <div style="min-width:0;">
+                        <div style="font-size:.95rem;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ authUser.name }}</div>
+                        <div style="font-size:.78rem;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ authUser.email }}</div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;background:#fff;border-bottom:1px solid #e5e7eb;">
+                    <div style="padding:1rem;text-align:center;border-right:1px solid #e5e7eb;">
+                        <div style="font-size:1.25rem;font-weight:800;color:#111827;">—</div>
+                        <div style="font-size:.75rem;color:#6b7280;">Pesanan</div>
+                    </div>
+                    <div style="padding:1rem;text-align:center;">
+                        <div style="font-size:1.25rem;font-weight:800;color:#111827;">{{ wishlistCount }}</div>
+                        <div style="font-size:.75rem;color:#6b7280;">Wishlist</div>
+                    </div>
+                </div>
+
+                <!-- Menu -->
+                <div style="background:#fff; margin-top:.625rem; border-top:1px solid #e5e7eb; border-bottom:1px solid #e5e7eb;">
+                    <button type="button"
+                            @click="navigateFromDrawer(route('track-order'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-truck-fast" style="color:#3b82f6;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Lacak Pesanan</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button type="button"
+                            @click="navigateFromDrawer(route('wishlist'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#fdf2f8;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-regular fa-heart" style="color:#ec4899;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Wishlist Saya</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button type="button"
+                            @click="navigateFromDrawer(route('account.profile'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-regular fa-user" style="color:#22c55e;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Profil &amp; Pengaturan</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                </div>
+
+                <!-- Logout -->
+                <div style="padding:1.25rem; margin-top:auto;">
+                    <button type="button" @click="doLogout"
+                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;border:1.5px solid #fca5a5;background:#fff5f5;color:#ef4444;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;"
+                            onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fff5f5'">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+            </div>
+        </template>
+
     </div>
 
     <!-- Main Content -->

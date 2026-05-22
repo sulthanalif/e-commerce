@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Controllers\Landingpage;
+
+use App\Http\Controllers\Controller;
+use App\Services\HelpSupportService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+
+class HelpSupportController extends Controller
+{
+    public function __construct(private HelpSupportService $service) {}
+
+    public function index()
+    {
+        return Inertia::render('landingpage/HelpSupport', [
+            'data' => $this->service->getOrCreate(),
+        ]);
+    }
+
+    public function update(Request $request)
+    {
+        $validated = $request->validate([
+            'hero_title'        => 'required|string|max:255',
+            'hero_subtitle'     => 'required|string|max:255',
+            'is_team_online'    => 'boolean',
+            'online_label'      => 'required|string|max:100',
+            'whatsapp_number'   => 'required|string|max:20',
+            'whatsapp_message'  => 'required|string|max:500',
+            'whatsapp_cta_label'=> 'required|string|max:100',
+            'whatsapp_cta_desc' => 'required|string|max:150',
+            'phone_number'      => 'required|string|max:30',
+            'email_address'     => 'required|email|max:100',
+            'faq'               => 'nullable|array',
+            'faq.*.question'    => 'nullable|string|max:255',
+            'faq.*.answer'      => 'nullable|string|max:1000',
+            'footer_text'       => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $this->service->update($validated);
+            return back()->with('success', 'Help & Support berhasil diperbarui.');
+        } catch (\Throwable $e) {
+            Log::error('HelpSupport update failed: ' . $e->getMessage());
+            return back()->with('error', 'Terjadi kesalahan saat menyimpan data.');
+        }
+    }
+}

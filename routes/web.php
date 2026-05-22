@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\Master\PcPackageController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
+use App\Http\Controllers\Landingpage\HelpSupportController;
 use App\Http\Controllers\Landingpage\FooterController;
 use App\Http\Controllers\Landingpage\PartnerBrandSectionController;
 use App\Http\Controllers\Landingpage\GamingPcController;
@@ -39,6 +41,10 @@ Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wis
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 
 Route::middleware(['auth'])->group(function (){
+    Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
+    Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.profile.update');
+    Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
+
     Route::get('dashboard', function () {
         return Inertia::render('Dashboard');
     })->name('dashboard');
@@ -75,6 +81,7 @@ Route::middleware(['auth'])->group(function (){
         Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
         Route::resource('footer', FooterController::class)->only(['index', 'update']);
         Route::resource('partner-brand', PartnerBrandSectionController::class)->only(['index', 'update']);
+        Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
     })->middleware('can:landingpage-page');
 
 });

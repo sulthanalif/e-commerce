@@ -1,0 +1,294 @@
+<script setup lang="ts">
+import { Head, useForm } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { Save, Plus, Trash2, MessageCircle, Phone, Mail, HelpCircle, Settings } from 'lucide-vue-next';
+
+interface FaqItem {
+    question: string;
+    answer: string;
+}
+
+interface HelpSupportData {
+    id: number;
+    hero_title: string;
+    hero_subtitle: string;
+    is_team_online: boolean;
+    online_label: string;
+    whatsapp_number: string;
+    whatsapp_message: string;
+    whatsapp_cta_label: string;
+    whatsapp_cta_desc: string;
+    phone_number: string;
+    email_address: string;
+    faq: FaqItem[];
+    footer_text: string;
+}
+
+const defaultFaq: FaqItem[] = [
+    { question: 'Berapa lama estimasi pengiriman?', answer: 'Estimasi pengiriman 2–5 hari kerja untuk area Jakarta, dan 3–7 hari kerja untuk luar Jakarta.' },
+    { question: 'Apakah barang bergaransi resmi?', answer: 'Ya, semua produk yang kami jual bergaransi resmi dari distributor atau produsen bersangkutan.' },
+    { question: 'Bagaimana cara cek status pesanan?', answer: 'Kamu bisa cek status pesanan melalui halaman Lacak Pesanan di website kami menggunakan nomor order.' },
+];
+
+const normalizeFaq = (raw: any[]): FaqItem[] => {
+    return raw.map(item =>
+        typeof item === 'string'
+            ? { question: item, answer: '' }
+            : { question: item.question ?? '', answer: item.answer ?? '' }
+    );
+};
+
+const props = defineProps<{ data: HelpSupportData }>();
+
+const form = useForm({
+    _method: 'PUT',
+    hero_title:         props.data?.hero_title        ?? 'Ada yang bisa kami bantu?',
+    hero_subtitle:      props.data?.hero_subtitle     ?? 'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB',
+    is_team_online:     props.data?.is_team_online    ?? true,
+    online_label:       props.data?.online_label      ?? 'Tim online sekarang',
+    whatsapp_number:    props.data?.whatsapp_number   ?? '6281288977479',
+    whatsapp_message:   props.data?.whatsapp_message  ?? 'Halo Jaya PC, saya ingin bertanya.',
+    whatsapp_cta_label: props.data?.whatsapp_cta_label ?? 'Chat via WhatsApp',
+    whatsapp_cta_desc:  props.data?.whatsapp_cta_desc  ?? 'Respon cepat dalam hitungan menit',
+    phone_number:       props.data?.phone_number      ?? '0812-8897-7479',
+    email_address:      props.data?.email_address     ?? 'info@jayapc.com',
+    faq:                props.data?.faq?.length ? normalizeFaq(props.data.faq) : defaultFaq,
+    footer_text:        props.data?.footer_text       ?? 'Jaya PC — Garansi resmi semua produk.',
+});
+
+const addFaq = () => form.faq.push({ question: '', answer: '' });
+const removeFaq = (i: number) => form.faq.splice(i, 1);
+
+const submit = () => {
+    form.post(route('landingpage.help-support.update', props.data.id), {
+        preserveScroll: true,
+    });
+};
+
+const breadcrumbs = [
+    { title: 'Halaman Depan', href: '#' },
+    { title: 'Help & Support', href: '#' },
+];
+</script>
+
+<template>
+    <Head title="Help & Support Settings" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <form @submit.prevent="submit" class="p-6 space-y-6">
+
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight">Help &amp; Support</h2>
+                    <p class="text-muted-foreground text-sm mt-1">Kelola konten drawer bantuan yang muncul di halaman depan.</p>
+                </div>
+                <Button type="submit" :disabled="form.processing">
+                    <Save class="w-4 h-4 mr-2" /> Simpan Perubahan
+                </Button>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+                <!-- Kolom kiri -->
+                <div class="space-y-6">
+
+                    <!-- Hero -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <Settings class="w-4 h-4 text-primary" /> Hero Card
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <div class="space-y-2">
+                                <Label>Judul</Label>
+                                <Input v-model="form.hero_title" placeholder="Ada yang bisa kami bantu?" />
+                                <p v-if="form.errors.hero_title" class="text-xs text-destructive">{{ form.errors.hero_title }}</p>
+                            </div>
+                            <div class="space-y-2">
+                                <Label>Subjudul</Label>
+                                <Input v-model="form.hero_subtitle" placeholder="Tim Jaya PC siap membantu..." />
+                                <p v-if="form.errors.hero_subtitle" class="text-xs text-destructive">{{ form.errors.hero_subtitle }}</p>
+                            </div>
+                            <div class="flex items-center gap-3 rounded-lg border p-3">
+                                <Switch v-model:checked="form.is_team_online" />
+                                <div>
+                                    <p class="text-sm font-medium">Status Tim Online</p>
+                                    <p class="text-xs text-muted-foreground">Tampilkan indikator "Tim online sekarang"</p>
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <Label>Label Status Online</Label>
+                                <Input v-model="form.online_label" placeholder="Tim online sekarang" />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- WhatsApp -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <MessageCircle class="w-4 h-4 text-green-600" /> WhatsApp
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <div class="space-y-2">
+                                <Label>Nomor WhatsApp <span class="text-muted-foreground text-xs">(format internasional tanpa +, contoh: 6281288977479)</span></Label>
+                                <Input v-model="form.whatsapp_number" placeholder="6281288977479" />
+                                <p v-if="form.errors.whatsapp_number" class="text-xs text-destructive">{{ form.errors.whatsapp_number }}</p>
+                            </div>
+                            <div class="space-y-2">
+                                <Label>Pesan Default WA</Label>
+                                <Input v-model="form.whatsapp_message" placeholder="Halo Jaya PC, saya ingin bertanya." />
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="space-y-2">
+                                    <Label>Label Tombol</Label>
+                                    <Input v-model="form.whatsapp_cta_label" placeholder="Chat via WhatsApp" />
+                                </div>
+                                <div class="space-y-2">
+                                    <Label>Deskripsi Tombol</Label>
+                                    <Input v-model="form.whatsapp_cta_desc" placeholder="Respon cepat..." />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Kontak Lain -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <Phone class="w-4 h-4 text-primary" /> Kontak Lain
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <div class="space-y-2">
+                                <Label class="flex items-center gap-1.5"><Phone class="w-3.5 h-3.5" /> Nomor Telepon</Label>
+                                <Input v-model="form.phone_number" placeholder="0812-8897-7479" />
+                                <p v-if="form.errors.phone_number" class="text-xs text-destructive">{{ form.errors.phone_number }}</p>
+                            </div>
+                            <div class="space-y-2">
+                                <Label class="flex items-center gap-1.5"><Mail class="w-3.5 h-3.5" /> Email</Label>
+                                <Input v-model="form.email_address" type="email" placeholder="info@jayapc.com" />
+                                <p v-if="form.errors.email_address" class="text-xs text-destructive">{{ form.errors.email_address }}</p>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                </div>
+
+                <!-- Kolom kanan -->
+                <div class="space-y-6">
+
+                    <!-- FAQ -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <HelpCircle class="w-4 h-4 text-primary" /> FAQ Populer
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3">
+                            <p class="text-xs text-muted-foreground">Pertanyaan &amp; jawaban yang ditampilkan di drawer bantuan. Maks 8 item.</p>
+
+                            <div v-for="(item, i) in form.faq" :key="i"
+                                 class="rounded-lg border p-3 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                        Pertanyaan {{ i + 1 }}
+                                    </span>
+                                    <Button type="button" variant="ghost" size="icon"
+                                            class="h-7 w-7 text-destructive"
+                                            @click="removeFaq(i)">
+                                        <Trash2 class="w-3.5 h-3.5" />
+                                    </Button>
+                                </div>
+                                <Input v-model="form.faq[i].question"
+                                       :placeholder="`Pertanyaan ${i + 1}...`"
+                                       class="text-sm" />
+                                <Textarea v-model="form.faq[i].answer"
+                                          :placeholder="`Jawaban pertanyaan ${i + 1}...`"
+                                          :rows="2"
+                                          class="text-sm resize-none" />
+                            </div>
+
+                            <Button type="button" variant="outline" size="sm" class="w-full gap-1.5"
+                                    :disabled="form.faq.length >= 8" @click="addFaq">
+                                <Plus class="w-3.5 h-3.5" /> Tambah Pertanyaan
+                            </Button>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Footer -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Teks Footer Drawer</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Input v-model="form.footer_text" placeholder="Jaya PC — Garansi resmi semua produk." />
+                        </CardContent>
+                    </Card>
+
+                    <!-- Preview -->
+                    <Card class="overflow-hidden">
+                        <CardHeader class="bg-muted/40 border-b py-2.5 px-4">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-green-400"></span>
+                                <span class="text-xs text-muted-foreground font-mono ml-2">preview — Help Drawer</span>
+                            </div>
+                        </CardHeader>
+                        <CardContent class="p-0">
+                            <div class="pointer-events-none select-none p-4 space-y-3 text-xs" style="max-width:320px;margin:0 auto;">
+
+                                <!-- Hero card preview -->
+                                <div style="background:linear-gradient(135deg,#0ea5e9,#0284c7);border-radius:.65rem;padding:1rem;color:#fff;">
+                                    <div style="font-size:.75rem;font-weight:700;margin-bottom:.25rem;color:#fff;">{{ form.hero_title }}</div>
+                                    <div style="font-size:.6rem;color:rgba(255,255,255,.85);margin-bottom:.5rem;">{{ form.hero_subtitle }}</div>
+                                    <div v-if="form.is_team_online" style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.15);border-radius:999px;padding:.2rem .5rem;font-size:.55rem;color:#fff;">
+                                        <span style="width:6px;height:6px;border-radius:50%;background:#4ade80;flex-shrink:0;"></span>
+                                        {{ form.online_label }}
+                                    </div>
+                                </div>
+
+                                <!-- WA button preview -->
+                                <div style="background:#25d366;border-radius:.5rem;padding:.6rem .75rem;display:flex;align-items:center;gap:.5rem;color:#fff;">
+                                    <span style="font-size:.65rem;font-weight:700;color:#fff;">{{ form.whatsapp_cta_label }}</span>
+                                    <span style="font-size:.55rem;opacity:.85;margin-left:auto;color:#fff;">{{ form.whatsapp_cta_desc }}</span>
+                                </div>
+
+                                <!-- Phone & Email preview -->
+                                <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.6rem .75rem;font-size:.6rem;color:#374151;">
+                                    📞 {{ form.phone_number }}
+                                </div>
+                                <div style="border:1px solid #e5e7eb;border-radius:.5rem;padding:.6rem .75rem;font-size:.6rem;color:#374151;">
+                                    ✉️ {{ form.email_address }}
+                                </div>
+
+                                <Separator />
+
+                                <!-- FAQ preview -->
+                                <div style="font-size:.55rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9ca3af;">FAQ Populer</div>
+                                <div v-for="(item, i) in form.faq.slice(0,4)" :key="i"
+                                     style="border-bottom:1px solid #f3f4f6;padding:.35rem 0;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                                        <span style="font-size:.6rem;color:#374151;font-weight:600;">{{ item.question || `Pertanyaan ${i+1}` }}</span>
+                                        <span style="font-size:.5rem;color:#9ca3af;">›</span>
+                                    </div>
+                                    <div v-if="item.answer" style="font-size:.55rem;color:#6b7280;margin-top:.15rem;line-height:1.4;">{{ item.answer }}</div>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                </div>
+            </div>
+        </form>
+    </AppLayout>
+</template>

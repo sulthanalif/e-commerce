@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'siteHeader'    => fn () => \App\Models\Header::first(),
+            'helpSupport'   => fn () => \App\Models\HelpSupport::first(),
             'siteFooter'    => fn () => \App\Models\Footer::first(),
             'footerBrands'  => fn () => \App\Models\Footer::first()?->brand_ids
                 ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)

@@ -31,9 +31,15 @@ class FortifyServiceProvider extends ServiceProvider
                     $isUser = $user?->hasRole('user');
                     $home   = $isUser ? route('home') : config('fortify.home', '/dashboard');
 
-                    return $request->wantsJson()
-                        ? response()->json(['two_factor' => false])
-                        : redirect()->intended($home)->with('success', 'Selamat datang, ' . $user?->name . '!');
+                    if ($request->wantsJson()) {
+                        return response()->json(['two_factor' => false]);
+                    }
+
+                    // Force a hard redirect so the blade <head> re-renders without
+                    // frontend Bootstrap CSS that may have been loaded on a prior page.
+                    session()->flash('success', 'Selamat datang, ' . $user?->name . '!');
+
+                    return Inertia::location(session()->pull('url.intended', $home));
                 }
             };
         });
@@ -42,7 +48,10 @@ class FortifyServiceProvider extends ServiceProvider
             return new class implements LogoutResponse {
                 public function toResponse($request)
                 {
-                    return redirect('/')->with('success', 'Berhasil keluar dari akun.');
+                    // Hard redirect so admin CSS is flushed when returning to frontend.
+                    session()->flash('success', 'Berhasil keluar dari akun.');
+
+                    return Inertia::location('/');
                 }
             };
         });

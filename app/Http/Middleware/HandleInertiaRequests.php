@@ -45,7 +45,19 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'siteHeader'    => fn () => \App\Models\Header::first(),
-            'helpSupport'   => fn () => \App\Models\HelpSupport::first(),
+            'helpSupport'   => function () {
+                $data = \App\Models\HelpSupport::first();
+                if (! $data) return null;
+
+                $now = now()->format('H:i'); // Asia/Jakarta from config/app.php
+                $isCurrentlyOnline = $data->is_team_online
+                    && $data->open_time
+                    && $data->close_time
+                    && $now >= $data->open_time
+                    && $now <= $data->close_time;
+
+                return array_merge($data->toArray(), ['is_currently_online' => $isCurrentlyOnline]);
+            },
             'siteFooter'    => fn () => \App\Models\Footer::first(),
             'footerBrands'  => fn () => \App\Models\Footer::first()?->brand_ids
                 ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)

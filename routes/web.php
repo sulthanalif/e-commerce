@@ -46,6 +46,9 @@ Route::middleware(['auth'])->group(function (){
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
 
     Route::get('dashboard', function () {
+        if (auth()->user()->hasRole('user')) {
+            return redirect()->route('home');
+        }
         return Inertia::render('Dashboard');
     })->name('dashboard');
 

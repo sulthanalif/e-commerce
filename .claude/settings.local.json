@@ -39,7 +39,8 @@
       "Bash(composer remove *)",
       "Bash(composer dump-autoload *)",
       "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\" -Force)",
-      "Bash(Select-Object Name, PSIsContainer)"
+      "Bash(Select-Object Name, PSIsContainer)",
+      "Bash(findstr /i \"reka-ui\" package.json)"
     ]
   }
 }

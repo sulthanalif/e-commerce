@@ -1,28 +1,42 @@
 <script setup lang="ts">
-import type { SwitchRootEmits, SwitchRootProps } from "reka-ui"
+import type { SwitchRootProps } from "reka-ui"
 import type { HTMLAttributes } from "vue"
+import { computed } from "vue"
 import { reactiveOmit } from "@vueuse/core"
-import {
-  SwitchRoot,
-  SwitchThumb,
-  useForwardPropsEmits,
-} from "reka-ui"
+import { SwitchRoot, SwitchThumb } from "reka-ui"
 import { cn } from "@/lib/utils"
 
-const props = defineProps<SwitchRootProps & { class?: HTMLAttributes["class"] }>()
+const props = defineProps<SwitchRootProps & {
+    class?: HTMLAttributes["class"]
+    checked?: boolean
+}>()
 
-const emits = defineEmits<SwitchRootEmits>()
+// Use consistent tuple syntax — cannot mix with SwitchRootEmits call-signature style
+const emits = defineEmits<{
+    "update:modelValue": [value: boolean]
+    "update:checked": [value: boolean]
+}>()
 
-const delegatedProps = reactiveOmit(props, "class")
+// Bridge: accept either `checked` (shadcn convention) or `modelValue` (reka-ui v2 convention)
+const modelValue = computed(() =>
+    props.checked ?? (props.modelValue as boolean | undefined) ?? false
+)
 
-const forwarded = useForwardPropsEmits(delegatedProps, emits)
+const delegatedProps = reactiveOmit(props, "class", "checked")
+
+function handleUpdate(val: boolean) {
+    emits("update:modelValue", val)
+    emits("update:checked", val)
+}
 </script>
 
 <template>
   <SwitchRoot
     v-slot="slotProps"
     data-slot="switch"
-    v-bind="forwarded"
+    v-bind="delegatedProps"
+    :model-value="modelValue"
+    @update:model-value="handleUpdate"
     :class="cn(
       'peer data-[state=checked]:bg-primary data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
       props.class,

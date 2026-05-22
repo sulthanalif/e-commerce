@@ -20,6 +20,8 @@ interface HelpSupportData {
     hero_title: string;
     hero_subtitle: string;
     is_team_online: boolean;
+    open_time: string;
+    close_time: string;
     online_label: string;
     whatsapp_number: string;
     whatsapp_message: string;
@@ -51,7 +53,9 @@ const form = useForm({
     _method: 'PUT',
     hero_title:         props.data?.hero_title        ?? 'Ada yang bisa kami bantu?',
     hero_subtitle:      props.data?.hero_subtitle     ?? 'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB',
-    is_team_online:     props.data?.is_team_online    ?? true,
+    is_team_online:     props.data?.is_team_online ?? true,
+    open_time:          props.data?.open_time         ?? '09:00',
+    close_time:         props.data?.close_time        ?? '18:00',
     online_label:       props.data?.online_label      ?? 'Tim online sekarang',
     whatsapp_number:    props.data?.whatsapp_number   ?? '6281288977479',
     whatsapp_message:   props.data?.whatsapp_message  ?? 'Halo Jaya PC, saya ingin bertanya.',
@@ -116,11 +120,26 @@ const breadcrumbs = [
                                 <Input v-model="form.hero_subtitle" placeholder="Tim Jaya PC siap membantu..." />
                                 <p v-if="form.errors.hero_subtitle" class="text-xs text-destructive">{{ form.errors.hero_subtitle }}</p>
                             </div>
-                            <div class="flex items-center gap-3 rounded-lg border p-3">
-                                <Switch v-model:checked="form.is_team_online" />
-                                <div>
-                                    <p class="text-sm font-medium">Status Tim Online</p>
-                                    <p class="text-xs text-muted-foreground">Tampilkan indikator "Tim online sekarang"</p>
+                            <div class="rounded-lg border p-3 space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <Switch
+                                        :checked="form.is_team_online"
+                                        @update:checked="(val: boolean) => form.is_team_online = val"
+                                    />
+                                    <div>
+                                        <p class="text-sm font-medium">Status Tim Online</p>
+                                        <p class="text-xs text-muted-foreground">Tampilkan indikator online di drawer</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 pt-1">
+                                    <div class="space-y-1.5">
+                                        <Label class="text-xs">Jam Buka</Label>
+                                        <Input v-model="form.open_time" type="time" />
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <Label class="text-xs">Jam Tutup</Label>
+                                        <Input v-model="form.close_time" type="time" />
+                                    </div>
                                 </div>
                             </div>
                             <div class="space-y-2">
@@ -251,9 +270,14 @@ const breadcrumbs = [
                                 <div style="background:linear-gradient(135deg,#0ea5e9,#0284c7);border-radius:.65rem;padding:1rem;color:#fff;">
                                     <div style="font-size:.75rem;font-weight:700;margin-bottom:.25rem;color:#fff;">{{ form.hero_title }}</div>
                                     <div style="font-size:.6rem;color:rgba(255,255,255,.85);margin-bottom:.5rem;">{{ form.hero_subtitle }}</div>
-                                    <div v-if="form.is_team_online" style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.15);border-radius:999px;padding:.2rem .5rem;font-size:.55rem;color:#fff;">
-                                        <span style="width:6px;height:6px;border-radius:50%;background:#4ade80;flex-shrink:0;"></span>
-                                        {{ form.online_label }}
+                                    <div style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;">
+                                        <div v-if="form.is_team_online" style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.15);border-radius:999px;padding:.2rem .5rem;font-size:.55rem;color:#fff;">
+                                            <span style="width:6px;height:6px;border-radius:50%;background:#4ade80;flex-shrink:0;"></span>
+                                            {{ form.online_label }}
+                                        </div>
+                                        <div style="display:inline-flex;align-items:center;gap:.25rem;background:rgba(255,255,255,.1);border-radius:999px;padding:.2rem .5rem;font-size:.52rem;color:rgba(255,255,255,.9);">
+                                            🕐 {{ form.open_time.replace(':', '.') }}–{{ form.close_time.replace(':', '.') }} WIB
+                                        </div>
                                     </div>
                                 </div>
 

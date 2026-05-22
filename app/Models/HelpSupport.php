@@ -10,6 +10,8 @@ class HelpSupport extends Model
         'hero_title',
         'hero_subtitle',
         'is_team_online',
+        'open_time',
+        'close_time',
         'online_label',
         'whatsapp_number',
         'whatsapp_message',

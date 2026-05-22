@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Link, usePage, useForm, router } from '@inertiajs/vue3'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
@@ -54,6 +54,9 @@ const helpSupport = computed(() => (page.props as any).helpSupport as {
     hero_title?: string
     hero_subtitle?: string
     is_team_online?: boolean
+    is_currently_online?: boolean
+    open_time?: string
+    close_time?: string
     online_label?: string
     whatsapp_number?: string
     whatsapp_message?: string
@@ -118,21 +121,75 @@ const userInitials = computed(() => {
     return name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()
 })
 
+interface ToastItem { id: number; message: string; type: 'success' | 'error' }
+const toasts = ref<ToastItem[]>([])
+let _toastId = 0
+
+const addToast = (message: string, type: ToastItem['type'] = 'success') => {
+    const id = ++_toastId
+    toasts.value.push({ id, message, type })
+    setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id) }, 4000)
+}
+const removeToast = (id: number) => { toasts.value = toasts.value.filter(t => t.id !== id) }
+
+watch(() => (page.props as any).flash?.success, (msg: string | null) => { if (msg) addToast(msg, 'success') }, { immediate: true })
+watch(() => (page.props as any).flash?.error,   (msg: string | null) => { if (msg) addToast(msg, 'error') },   { immediate: true })
+
 const loginTab = ref<'masuk' | 'daftar'>('masuk')
 
 const loginForm = useForm({ email: '', password: '' })
 const registerForm = useForm({ name: '', email: '', password: '', password_confirmation: '' })
 
+const closeDrawerInstantly = (drawerId: string) => {
+    const el = document.getElementById(drawerId)
+    if (el) {
+        el.style.transition = 'none'
+        el.classList.remove('show')
+        requestAnimationFrame(() => el.style.removeProperty('transition'))
+    }
+    removeBootstrapArtifacts()
+}
+
+const closeDrawerSmooth = (drawerId: string) => {
+    const el = document.getElementById(drawerId)
+    if (!el) return
+
+    const Offcanvas = (window as any).bootstrap?.Offcanvas
+    const instance = Offcanvas ? Offcanvas.getInstance(el) : null
+
+    if (instance) {
+        let done = false
+        const onHidden = () => { done = true; removeBootstrapArtifacts() }
+        el.addEventListener('hidden.bs.offcanvas', onHidden, { once: true })
+        instance.hide()
+        // Safety net: if Bootstrap's transitionend never fires, force-close
+        setTimeout(() => { if (!done) closeDrawerInstantly(drawerId) }, 400)
+    } else {
+        // No Bootstrap instance available — fall back to instant close
+        closeDrawerInstantly(drawerId)
+    }
+}
+
+const loggingOut = ref(false)
+
 const submitLogin = () => {
-    loginForm.post('/login', { preserveScroll: true })
+    loginForm.post('/login', {
+        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+    })
 }
 
 const submitRegister = () => {
-    registerForm.post('/register', { preserveScroll: true })
+    registerForm.post('/register', {
+        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+    })
 }
 
 const doLogout = () => {
-    router.post('/logout')
+    loggingOut.value = true
+    router.post('/logout', {}, {
+        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+        onFinish:  () => { loggingOut.value = false },
+    })
 }
 
 const waLink = computed(() => {
@@ -194,8 +251,31 @@ onUnmounted(() => {
     <!-- Skip to content -->
     <a href="#jp-main-content" class="skip-to-content">Langsung ke Konten</a>
 
-    <!-- Toast container -->
-    <div class="jp-toast-container" role="region" aria-label="Notifikasi" aria-live="polite"></div>
+    <!-- Toast Notifications -->
+    <div style="position:fixed;top:1.25rem;right:1.25rem;z-index:99999;display:flex;flex-direction:column;gap:.625rem;pointer-events:none;"
+         aria-live="polite" role="region" aria-label="Notifikasi">
+        <TransitionGroup name="jp-toast">
+            <div v-for="toast in toasts" :key="toast.id"
+                 style="pointer-events:all;display:flex;align-items:flex-start;gap:.75rem;min-width:260px;max-width:340px;border-radius:.75rem;padding:.875rem 1rem;box-shadow:0 8px 24px rgba(0,0,0,.12);backdrop-filter:blur(8px);"
+                 :style="toast.type === 'success'
+                     ? 'background:#f0fdf4;border:1px solid #bbf7d0;'
+                     : 'background:#fff5f5;border:1px solid #fecaca;'">
+                <span style="flex-shrink:0;margin-top:.05rem;">
+                    <i v-if="toast.type === 'success'" class="fa-solid fa-circle-check" style="color:#22c55e;font-size:1rem;"></i>
+                    <i v-else class="fa-solid fa-circle-xmark" style="color:#ef4444;font-size:1rem;"></i>
+                </span>
+                <p :style="toast.type === 'success' ? 'color:#166534;' : 'color:#991b1b;'"
+                   style="font-size:.85rem;font-weight:500;margin:0;flex:1;line-height:1.4;">
+                    {{ toast.message }}
+                </p>
+                <button type="button" @click="removeToast(toast.id)"
+                        :style="toast.type === 'success' ? 'color:#4ade80;' : 'color:#f87171;'"
+                        style="background:none;border:none;cursor:pointer;padding:0;line-height:1;flex-shrink:0;">
+                    <i class="fa-solid fa-xmark" style="font-size:.8rem;"></i>
+                </button>
+            </div>
+        </TransitionGroup>
+    </div>
 
     <!-- ═══════════════════════════════════════
          TOPBAR
@@ -431,7 +511,7 @@ onUnmounted(() => {
         <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
             <h5 class="offcanvas-title fw-semibold" id="jpHelpDrawerLabel" style="font-size:.95rem; color:#111827;">
                 <i class="fa-regular fa-circle-question me-2" style="color:var(--jp-accent,#0ea5e9);"></i>
-                Pusat Bantuan
+                Help &amp; Support
             </h5>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
         </div>
@@ -445,11 +525,30 @@ onUnmounted(() => {
                 <p style="font-size:.8rem; margin-bottom:.75rem; line-height:1.4; color:rgba(255,255,255,.88) !important;">
                     {{ helpSupport?.hero_subtitle ?? 'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB' }}
                 </p>
-                <span v-if="helpSupport?.is_team_online !== false"
-                      style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
-                    <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;box-shadow:0 0 0 2px rgba(74,222,128,.35);"></span>
-                    {{ helpSupport?.online_label ?? 'Tim online sekarang' }}
-                </span>
+                <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+                    <!-- Status: online / offline dari server -->
+                    <span v-if="helpSupport?.is_currently_online"
+                          style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
+                        <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;box-shadow:0 0 0 2px rgba(74,222,128,.35);"></span>
+                        {{ helpSupport?.online_label ?? 'Admin online' }}
+                    </span>
+                    <span v-else
+                          style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(239,68,68,.25);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
+                        <span style="width:7px;height:7px;border-radius:50%;background:#f87171;flex-shrink:0;box-shadow:0 0 0 2px rgba(248,113,113,.35);"></span>
+                        Admin offline
+                    </span>
+                    <!-- Jam operasional -->
+                    <span v-if="helpSupport?.open_time && helpSupport?.close_time"
+                          style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.12);border-radius:9999px;padding:.25rem .65rem;font-size:.68rem;color:rgba(255,255,255,.9) !important;">
+                        <i class="fa-regular fa-clock" style="font-size:.6rem;"></i>
+                        {{ helpSupport.open_time.replace(':', '.') }}–{{ helpSupport.close_time.replace(':', '.') }} WIB
+                    </span>
+                    <span v-else
+                          style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.12);border-radius:9999px;padding:.25rem .65rem;font-size:.68rem;color:rgba(255,255,255,.9) !important;">
+                        <i class="fa-regular fa-clock" style="font-size:.6rem;"></i>
+                        09.00–18.00 WIB
+                    </span>
+                </div>
             </div>
 
             <!-- Contact Buttons -->
@@ -593,9 +692,9 @@ onUnmounted(() => {
                         </Link>
                     </div>
                     <button type="submit" :disabled="loginForm.processing"
-                            style="width:100%;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
-                            :style="{ opacity: loginForm.processing ? '0.7' : '1' }">
-                        <i class="fa-solid fa-right-to-bracket me-1"></i>
+                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
+                            :style="{ opacity: loginForm.processing ? '0.75' : '1' }">
+                        <i :class="loginForm.processing ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-right-to-bracket'"></i>
                         {{ loginForm.processing ? 'Memproses...' : 'Masuk' }}
                     </button>
                     <p style="text-align:center;font-size:.8rem;color:#6b7280;">
@@ -642,10 +741,10 @@ onUnmounted(() => {
                                onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
                     </div>
                     <button type="submit" :disabled="registerForm.processing"
-                            style="width:100%;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
-                            :style="{ opacity: registerForm.processing ? '0.7' : '1' }">
-                        <i class="fa-solid fa-user-plus me-1"></i>
-                        {{ registerForm.processing ? 'Memproses...' : 'Buat Akun' }}
+                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
+                            :style="{ opacity: registerForm.processing ? '0.75' : '1' }">
+                        <i :class="registerForm.processing ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-user-plus'"></i>
+                        {{ registerForm.processing ? 'Membuat akun...' : 'Buat Akun' }}
                     </button>
                     <p style="text-align:center;font-size:.8rem;color:#6b7280;">
                         Sudah punya akun?
@@ -728,10 +827,12 @@ onUnmounted(() => {
 
                 <!-- Logout -->
                 <div style="padding:1.25rem; margin-top:auto;">
-                    <button type="button" @click="doLogout"
+                    <button type="button" @click="doLogout" :disabled="loggingOut"
                             style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;border:1.5px solid #fca5a5;background:#fff5f5;color:#ef4444;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;"
-                            onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fff5f5'">
-                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                            :style="{ opacity: loggingOut ? '0.75' : '1' }"
+                            onmouseover="if(!this.disabled)this.style.background='#fee2e2'" onmouseout="this.style.background='#fff5f5'">
+                        <i :class="loggingOut ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-right-from-bracket'"></i>
+                        {{ loggingOut ? 'Keluar...' : 'Keluar' }}
                     </button>
                 </div>
 
@@ -971,3 +1072,18 @@ onUnmounted(() => {
         <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
     </button>
 </template>
+
+<style scoped>
+.jp-toast-enter-active,
+.jp-toast-leave-active {
+    transition: all .3s ease;
+}
+.jp-toast-enter-from {
+    opacity: 0;
+    transform: translateX(2rem);
+}
+.jp-toast-leave-to {
+    opacity: 0;
+    transform: translateX(2rem);
+}
+</style>

@@ -25,6 +25,8 @@ class HelpSupportController extends Controller
             'hero_title'        => 'required|string|max:255',
             'hero_subtitle'     => 'required|string|max:255',
             'is_team_online'    => 'boolean',
+            'open_time'         => 'nullable|string|max:5',
+            'close_time'        => 'nullable|string|max:5',
             'online_label'      => 'required|string|max:100',
             'whatsapp_number'   => 'required|string|max:20',
             'whatsapp_message'  => 'required|string|max:500',

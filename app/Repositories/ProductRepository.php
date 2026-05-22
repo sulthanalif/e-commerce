@@ -47,7 +47,7 @@ class ProductRepository implements ProductRepositoryInterface
                 'name'         => $product->name,
                 'slug'         => $product->slug,
                 'category'     => $product->category->name ?? 'Uncategorized',
-                'image'        => $product->primaryImage?->image_path ?? 'default.jpg',
+                'image'        => $product->images->first()?->image_path ?: null,
                 'min_price'    => $product->skus->min('price'),
                 'max_price'    => $product->skus->max('price'),
                 'total_stock'  => $product->skus->sum('stock'),

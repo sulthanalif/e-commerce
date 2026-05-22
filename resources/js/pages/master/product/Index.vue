@@ -73,8 +73,6 @@ const importTab         = ref<'parent' | 'sku' | 'prices'>('parent');
 
 const parentForm        = useForm({ file: null as File | null });
 const skuForm           = useForm({ file: null as File | null });
-const priceForm         = useForm({ file: null as File | null });
-
 const parentFileRef     = ref<HTMLInputElement | null>(null);
 const skuFileRef        = ref<HTMLInputElement | null>(null);
 const priceFileRef      = ref<HTMLInputElement | null>(null);
@@ -82,6 +80,8 @@ const priceFileRef      = ref<HTMLInputElement | null>(null);
 const parentFileName    = ref('');
 const skuFileName       = ref('');
 const priceFileName     = ref('');
+
+const priceForm         = useForm({ file: null as File | null });
 
 const onParentFile = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0] ?? null;
@@ -142,11 +142,16 @@ const columns: ColumnDef<Product>[] = [
         cell: ({ row }) => {
             const img = row.original.image;
             return h('div', { class: 'flex items-center gap-3 py-1' }, [
-                img
-                    ? h('img', { src: `/storage/${img}`, class: 'h-12 w-12 rounded-lg border object-cover bg-white' })
-                    : h('div', { class: 'flex h-12 w-12 items-center justify-center rounded-lg border border-dashed bg-muted/50' }, [
+                h('div', { class: 'relative h-12 w-12 flex-shrink-0' }, [
+                    h('div', { class: 'absolute inset-0 flex items-center justify-center rounded-lg border border-dashed bg-muted/50' }, [
                         h(ImageIcon, { class: 'h-5 w-5 text-muted-foreground opacity-30' }),
-                      ]),
+                    ]),
+                    img ? h('img', {
+                        src: `/storage/${img}`,
+                        class: 'absolute inset-0 h-12 w-12 rounded-lg border object-cover bg-white',
+                        onError: (e: Event) => { (e.target as HTMLImageElement).style.display = 'none'; },
+                    }) : null,
+                ]),
                 h('div', { class: 'flex flex-col gap-0.5' }, [
                     h('div', { class: 'flex items-center gap-1.5' }, [
                         h('span', { class: 'font-semibold text-sm' }, row.original.name),
@@ -291,7 +296,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
 
                 <Tabs v-model="importTab" class="mt-2 flex flex-col min-h-0 flex-1">
                     <TabsList class="w-full shrink-0">
-                        <TabsTrigger value="parent" class="flex-1">Produk (Parent)</TabsTrigger>
+                        <TabsTrigger value="parent" class="flex-1">Produk</TabsTrigger>
                         <TabsTrigger value="sku" class="flex-1">SKU / Varian</TabsTrigger>
                         <TabsTrigger value="prices" class="flex-1">Update Harga</TabsTrigger>
                     </TabsList>
@@ -304,10 +309,17 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             <p class="italic">⚠ Jalankan import ini sebelum import SKU.</p>
                         </div>
 
-                        <a :href="route('master.products.import.template-parent')"
-                           class="flex items-center gap-2 text-sm text-primary underline-offset-2 hover:underline">
-                            <Download class="w-4 h-4" /> Download Template Parent (.xlsx)
-                        </a>
+                        <div class="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                            <div class="flex-1">
+                                <p class="text-xs font-semibold text-blue-700">Langkah 1 — Download Template</p>
+                                <p class="text-[11px] text-blue-600 mt-0.5">Download template, isi data produk sesuai kolom yang tersedia, lalu import.</p>
+                            </div>
+                            <a :href="route('master.products.import.template-parent')"
+                               class="flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-white border border-blue-300 rounded-lg px-3 py-2 hover:bg-blue-50 transition-colors whitespace-nowrap">
+                                <Download class="w-3.5 h-3.5" /> Download Template
+                            </a>
+                        </div>
+                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider -mb-1">Langkah 2 — Import file yang sudah diisi</p>
                         <div>
                             <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
                                    @click="parentFileRef?.click()">
@@ -397,22 +409,21 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                         <div class="rounded-lg border bg-emerald-50 border-emerald-200 p-3 text-xs text-emerald-700 space-y-1">
                             <p class="font-semibold">Update Harga Massal</p>
                             <p>Perbarui <span class="font-semibold">harga jual</span> dan <span class="font-semibold">harga modal</span> semua SKU sekaligus tanpa mengubah data lain.</p>
-                            <p class="italic">⚠ Kolom sku_code / warehouse_sku digunakan untuk mencocokkan SKU. Jangan ubah kolom tersebut.</p>
+                            <p class="italic">⚠ Pilih SKU dari dropdown di kolom A, harga lama akan terisi otomatis. Ubah harga di kolom yang tersedia lalu import.</p>
                         </div>
 
-                        <!-- Export harga saat ini -->
                         <div class="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
                             <div class="flex-1">
-                                <p class="text-xs font-semibold text-emerald-700">Langkah 1 — Export harga saat ini</p>
-                                <p class="text-[11px] text-emerald-600 mt-0.5">Unduh file berisi semua SKU dengan harga saat ini, edit kolom <span class="font-mono bg-emerald-100 px-1 rounded">price</span> dan <span class="font-mono bg-emerald-100 px-1 rounded">cost_price</span>, lalu import kembali.</p>
+                                <p class="text-xs font-semibold text-emerald-700">Langkah 1 — Download Template</p>
+                                <p class="text-[11px] text-emerald-600 mt-0.5">Template berisi dropdown SKU sistem. Pilih SKU, harga lama otomatis muncul. Isi harga baru lalu import.</p>
                             </div>
                             <a :href="route('master.products.export.prices')"
                                class="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-white border border-emerald-300 rounded-lg px-3 py-2 hover:bg-emerald-50 transition-colors whitespace-nowrap">
-                                <Download class="w-3.5 h-3.5" /> Export Harga
+                                <Download class="w-3.5 h-3.5" /> Download Template
                             </a>
                         </div>
 
-                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider -mb-1">Langkah 2 — Import file yang sudah diedit</p>
+                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider -mb-1">Langkah 2 — Import file yang sudah diisi</p>
                         <div>
                             <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
                                    @click="priceFileRef?.click()">
@@ -428,7 +439,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             {{ priceForm.processing ? 'Memperbarui...' : 'Update Harga' }}
                         </Button>
 
-                        <!-- Ketentuan kolom -->
+                        <!-- Ketentuan kolom Update Harga -->
                         <div>
                             <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Ketentuan Kolom</p>
                             <div class="rounded-lg border overflow-hidden text-xs">
@@ -441,25 +452,35 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y">
-                                        <tr class="bg-muted/20 hover:bg-muted/30">
+                                        <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">sku_code</td>
-                                            <td class="px-3 py-2"><span class="text-muted-foreground">Identifier</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Kode SKU sistem. Dicocokkan pertama kali. Sudah terisi saat export.</td>
+                                            <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Pilih SKU dari dropdown di kolom A. Memuat semua SKU yang ada di sistem.</td>
                                         </tr>
-                                        <tr class="bg-muted/20 hover:bg-muted/30">
+                                        <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">warehouse_sku</td>
-                                            <td class="px-3 py-2"><span class="text-muted-foreground">Identifier</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">SKU Gudang. Digunakan jika sku_code tidak dikenali. Minimal satu identifier harus diisi.</td>
+                                            <td class="px-3 py-2"><span class="text-emerald-600 font-medium">Otomatis</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">SKU Gudang, terisi otomatis dari sistem. Jangan diubah manual.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">current_price</td>
+                                            <td class="px-3 py-2"><span class="text-emerald-600 font-medium">Otomatis</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga jual saat ini, terisi otomatis sebagai referensi. Jangan diubah.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">current_cost_price</td>
+                                            <td class="px-3 py-2"><span class="text-emerald-600 font-medium">Otomatis</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga modal saat ini, terisi otomatis sebagai referensi. Jangan diubah.</td>
                                         </tr>
                                         <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">price</td>
                                             <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Harga jual baru dalam Rupiah, angka bulat. Contoh: <span class="font-mono bg-muted px-1 rounded">17500000</span>.</td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga jual baru dalam Rupiah. Angka bulat tanpa titik/koma. Contoh: <span class="font-mono bg-muted px-1 rounded">17500000</span>.</td>
                                         </tr>
                                         <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">cost_price</td>
                                             <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Harga modal baru. Kosongkan untuk tidak mengubah.</td>
+                                            <td class="px-3 py-2 text-muted-foreground">Harga modal baru dalam Rupiah. Kosongkan jika tidak ingin mengubah harga modal.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -475,10 +496,17 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             <p class="italic">⚠ Produk harus sudah ada di sistem (import parent terlebih dahulu).</p>
                         </div>
 
-                        <a :href="route('master.products.import.template-sku')"
-                           class="flex items-center gap-2 text-sm text-primary underline-offset-2 hover:underline">
-                            <Download class="w-4 h-4" /> Download Template SKU (.xlsx)
-                        </a>
+                        <div class="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <div class="flex-1">
+                                <p class="text-xs font-semibold text-amber-700">Langkah 1 — Download Template</p>
+                                <p class="text-[11px] text-amber-600 mt-0.5">Download template, isi data SKU/varian sesuai kolom yang tersedia, lalu import.</p>
+                            </div>
+                            <a :href="route('master.products.import.template-sku')"
+                               class="flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-white border border-amber-300 rounded-lg px-3 py-2 hover:bg-amber-50 transition-colors whitespace-nowrap">
+                                <Download class="w-3.5 h-3.5" /> Download Template
+                            </a>
+                        </div>
+                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider -mb-1">Langkah 2 — Import file yang sudah diisi</p>
                         <div>
                             <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
                                    @click="skuFileRef?.click()">

@@ -30,7 +30,7 @@ class ProductImportController extends Controller
 
     public function exportPrices()
     {
-        $filename = 'harga_sku_' . now()->format('Ymd_His') . '.xlsx';
+        $filename = 'template_update_harga.xlsx';
         return Excel::download(new ProductPriceExport(), $filename);
     }
 

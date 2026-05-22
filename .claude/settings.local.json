@@ -37,7 +37,9 @@
       "Bash(php -r \"echo 'post_max_size: ' . ini_get\\('post_max_size'\\) . PHP_EOL . 'upload_max_filesize: ' . ini_get\\('upload_max_filesize'\\) . PHP_EOL . 'memory_limit: ' . ini_get\\('memory_limit'\\) . PHP_EOL . 'max_execution_time: ' . ini_get\\('max_execution_time'\\) . 's';\")",
       "Bash(findstr /i \"product\")",
       "Bash(composer remove *)",
-      "Bash(composer dump-autoload *)"
+      "Bash(composer dump-autoload *)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Projects\\\\e-commerce\" -Force)",
+      "Bash(Select-Object Name, PSIsContainer)"
     ]
   }
 }

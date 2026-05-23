@@ -3,12 +3,203 @@
 namespace App\Services;
 
 use App\Interfaces\OrderRepositoryInterface;
+use App\Models\Order;
+use App\Models\ProductSku;
+use App\Models\VoucherUsage;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class OrderService
 {
     public function __construct(
-        private OrderRepositoryInterface $repository
-    ){}
+        private OrderRepositoryInterface $repository,
+        private VoucherService           $voucherService,
+    ) {}
 
-    // Logika bisnis utama 
+    public function adminPaginate(array $filters, int $perPage = 20): LengthAwarePaginator
+    {
+        return $this->repository->adminPaginate($filters, $perPage);
+    }
+
+    public function userPaginate(int $userId, int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->repository->userPaginate($userId, $perPage);
+    }
+
+    public function findById(int $id): ?Order
+    {
+        return $this->repository->findById($id);
+    }
+
+    public function findByOrderNumber(string $orderNumber): ?Order
+    {
+        return $this->repository->findByOrderNumber($orderNumber);
+    }
+
+    /**
+     * Validate cart items, calculate totals, create the order.
+     *
+     * $cartItems: [{ sku_id, qty }]
+     */
+    public function createFromCheckout(array $payload, ?int $userId): Order
+    {
+        $cartItems = $payload['cart_items'];
+        $validated = $this->validateAndPriceItems($cartItems);
+
+        $subtotal     = $validated['subtotal'];
+        $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
+
+        // Slot 1: product discount voucher
+        $voucherId       = null;
+        $voucherCode     = null;
+        $voucherDiscount = 0;
+
+        if (! empty($payload['voucher_code'])) {
+            $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, $userId);
+            if ($result['valid'] && $result['voucher']->type === 'product_discount') {
+                $voucher         = $result['voucher'];
+                $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                $voucherId       = $voucher->id;
+                $voucherCode     = $voucher->code;
+            }
+        }
+
+        // Slot 2: shipping discount voucher
+        $shippingVoucherId   = null;
+        $shippingVoucherCode = null;
+
+        if (! empty($payload['shipping_voucher_code'])) {
+            $result = $this->voucherService->validate($payload['shipping_voucher_code'], $subtotal, $userId);
+            if ($result['valid'] && $result['voucher']->type === 'shipping_discount') {
+                $shippingVoucher     = $result['voucher'];
+                $shippingVoucherId   = $shippingVoucher->id;
+                $shippingVoucherCode = $shippingVoucher->code;
+                $shippingCost        = 0;
+            }
+        }
+
+        $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+
+        // Resolve receiver info from saved address or manual input
+        $addressId    = $payload['address_id'] ?? null;
+        $receiverName = $payload['receiver_name'] ?? null;
+        $receiverPhone= $payload['receiver_phone'] ?? null;
+        $shippingAddr = $payload['shipping_address'] ?? null;
+
+        if ($addressId) {
+            $address = \App\Models\Address::find($addressId);
+            if ($address) {
+                $receiverName  = $receiverName  ?? $address->receiver_name;
+                $receiverPhone = $receiverPhone ?? $address->phone_number;
+                $shippingAddr  = $shippingAddr  ?? implode(', ', array_filter([
+                    $address->full_address, $address->district,
+                    $address->city, $address->province, $address->postal_code,
+                ]));
+            }
+        }
+
+        $orderData = [
+            'order_number'        => $this->generateOrderNumber(),
+            'user_id'             => $userId,
+            'guest_email'         => $userId ? null : ($payload['guest_email'] ?? null),
+            'address_id'          => $addressId,
+            'voucher_id'          => $voucherId,
+            'voucher_code'        => $voucherCode,
+            'voucher_discount'    => $voucherDiscount,
+            'shipping_voucher_id'   => $shippingVoucherId,
+            'shipping_voucher_code' => $shippingVoucherCode,
+            'total_product_price' => $subtotal,
+            'shipping_cost'       => $shippingCost,
+            'grand_total'         => $grandTotal,
+            'status'              => 'pending',
+            'payment_method'      => $payload['payment_method'] ?? 'bank_transfer',
+            'courier'             => $payload['courier'] ?? null,
+            'courier_service'     => $payload['courier_service'] ?? null,
+            'estimated_days'      => $payload['estimated_days'] ?? null,
+            'notes'               => $payload['notes'] ?? null,
+            'receiver_name'       => $receiverName,
+            'receiver_phone'      => $receiverPhone,
+            'shipping_address'    => $shippingAddr,
+        ];
+
+        $order = $this->repository->create($orderData, $validated['items']);
+
+        // Record product voucher usage
+        if ($voucherId) {
+            VoucherUsage::create([
+                'voucher_id'      => $voucherId,
+                'user_id'         => $userId,
+                'order_id'        => $order->id,
+                'discount_applied'=> $voucherDiscount,
+            ]);
+            $order->voucher()->increment('used_count');
+        }
+
+        // Record shipping voucher usage
+        if ($shippingVoucherId) {
+            VoucherUsage::create([
+                'voucher_id'      => $shippingVoucherId,
+                'user_id'         => $userId,
+                'order_id'        => $order->id,
+                'discount_applied'=> 0,
+            ]);
+            $order->shippingVoucher()->increment('used_count');
+        }
+
+        return $order;
+    }
+
+    public function updateStatus(Order $order, string $status, ?string $note = null, ?int $adminId = null): Order
+    {
+        return $this->repository->updateStatus($order, $status, $note, $adminId);
+    }
+
+    public function uploadPaymentProof(Order $order, $file): Order
+    {
+        $path = $file->store('payment-proofs', 'public');
+        return $this->repository->uploadPaymentProof($order, $path);
+    }
+
+    public function updateShipping(Order $order, array $data): Order
+    {
+        return $this->repository->updateShipping($order, $data);
+    }
+
+    private function validateAndPriceItems(array $cartItems): array
+    {
+        $items    = [];
+        $subtotal = 0;
+
+        foreach ($cartItems as $cartItem) {
+            $sku = ProductSku::with('product.images')->findOrFail($cartItem['sku_id']);
+
+            if ($sku->stock < $cartItem['qty']) {
+                throw new \Exception("Stok produk \"{$sku->product->name}\" tidak mencukupi. Tersedia: {$sku->stock}.");
+            }
+
+            $price    = (float) $sku->price;
+            $subtotal += $price * $cartItem['qty'];
+
+            $imagePath = $sku->product->images->first()?->image_path;
+            $items[] = [
+                'sku_id'   => $sku->id,
+                'sku_code' => $sku->sku_code,
+                'qty'      => $cartItem['qty'],
+                'price'    => $price,
+                'name'     => $sku->product->name,
+                'image'    => $imagePath ? '/storage/' . $imagePath : null,
+            ];
+        }
+
+        return ['items' => $items, 'subtotal' => $subtotal];
+    }
+
+    private function generateOrderNumber(): string
+    {
+        do {
+            $number = 'ORD-' . strtoupper(Str::random(8));
+        } while (Order::where('order_number', $number)->exists());
+
+        return $number;
+    }
 }

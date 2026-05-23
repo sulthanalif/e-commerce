@@ -11,6 +11,7 @@ const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 // ─── Types ────────────────────────────────────────────────────
 interface ProductProp {
     id: number
+    sku_id?: number
     name: string
     brand: string
     brand_slug: string
@@ -39,6 +40,7 @@ interface BrandProp {
 // Internal product type used by filter/cart logic
 type Product = {
     id: string | number
+    sku_id?: number
     name: string
     brand: string
     brand_slug: string
@@ -76,6 +78,7 @@ const mapDbProduct = (p: ProductProp): Product => {
     }
     return {
         id: p.id,
+        sku_id: p.sku_id,
         name: p.name,
         brand: p.brand,
         brand_slug: p.brand_slug,
@@ -295,7 +298,8 @@ const setPriceRange = (min: number | null, max: number | null) => {
 }
 
 const handleAddToCart = (p: Product) => {
-    addToCart({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })
+    if (!p.sku_id) return
+    addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.price, image: p.image, brand: p.brand })
 }
 
 const handleToggleWishlist = (p: Product) => {
@@ -676,7 +680,7 @@ const badgeClass = (type?: string) => {
                                             </div>
                                         </div>
                                         <div class="jp-product-card-footer">
-                                            <button class="jp-btn-cart" @click="handleAddToCart(p)">
+                                            <button class="jp-btn-cart" :disabled="!p.sku_id" :title="!p.sku_id ? 'Produk tidak tersedia' : ''" @click="handleAddToCart(p)">
                                                 <i class="fa-solid fa-bag-shopping"></i> Beli
                                             </button>
                                         </div>

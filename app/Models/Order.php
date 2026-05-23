@@ -8,18 +8,40 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
-    protected $table = 'orders';
-
     protected $fillable = [
-        'order_number',
-        'user_id',
-        'address_id',
-        'total_product_price',
-        'shipping_cost',
-        'grand_total',
-        'status',
-        'payment_method',
-        'tracking_number',
+        'order_number', 'user_id', 'guest_email', 'address_id',
+        'voucher_id', 'voucher_code', 'voucher_discount',
+        'shipping_voucher_id', 'shipping_voucher_code',
+        'total_product_price', 'shipping_cost', 'grand_total',
+        'status', 'payment_method', 'tracking_number',
+        'courier', 'courier_service', 'estimated_days',
+        'shipper_order_id', 'shipper_awb',
+        'payment_proof', 'notes',
+        'receiver_name', 'receiver_phone', 'shipping_address',
+        'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
+    ];
+
+    protected $appends = ['status_label'];
+
+    protected $casts = [
+        'total_product_price' => 'decimal:2',
+        'shipping_cost'       => 'decimal:2',
+        'grand_total'         => 'decimal:2',
+        'voucher_discount'    => 'decimal:2',
+        'paid_at'             => 'datetime',
+        'processed_at'        => 'datetime',
+        'shipped_at'          => 'datetime',
+        'completed_at'        => 'datetime',
+        'cancelled_at'        => 'datetime',
+    ];
+
+    public const STATUSES = [
+        'pending'    => 'Menunggu Pembayaran',
+        'paid'       => 'Pembayaran Dikonfirmasi',
+        'processing' => 'Diproses',
+        'shipping'   => 'Dikirim',
+        'completed'  => 'Selesai',
+        'cancelled'  => 'Dibatalkan',
     ];
 
     public function user(): BelongsTo
@@ -32,8 +54,33 @@ class Order extends Model
         return $this->belongsTo(Address::class);
     }
 
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class);
+    }
+
+    public function shippingVoucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class, 'shipping_voucher_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at');
+    }
+
+    public function voucherUsage(): HasMany
+    {
+        return $this->hasMany(VoucherUsage::class);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUSES[$this->status] ?? $this->status;
     }
 }

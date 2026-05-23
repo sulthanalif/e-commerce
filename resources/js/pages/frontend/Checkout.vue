@@ -1,83 +1,288 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { ref, computed, watch, onMounted } from 'vue'
+import { Head, Link, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
+import { useVoucher } from '@/composables/useVoucher'
+import WilayahSelector, { type WilayahSelection } from '@/components/forms/WilayahSelector.vue'
+import axios from 'axios'
 
-const { items, totalPrice, clearCart } = useCart()
+interface Address {
+    id: number
+    label: string
+    receiver_name: string
+    phone_number: string
+    full_address: string
+    province: string
+    city: string
+    district: string
+    postal_code: string
+    is_default: boolean
+    shipper_area_id: string | null
+}
+
+interface BankAccount {
+    bank: string
+    account_number: string
+    account_name: string
+}
+
+interface ShippingRate {
+    courier: string
+    courier_code: string
+    service: string
+    service_code: string
+    price: number
+    etd: string
+}
+
+const props = defineProps<{
+    addresses: Address[]
+    bankAccounts: BankAccount[]
+}>()
+
+const page = usePage()
+const authUser = computed(() => (page.props as any).auth?.user ?? null)
+
+const { items, totalPrice, clearCart, updateSkuId } = useCart()
+const {
+    productVoucher, shippingVoucher, productDiscount, isFreeShipping,
+    discount, voucherLoading, voucherMsg, applyVoucher,
+    removeProductVoucher, removeShippingVoucher, removeVoucher,
+} = useVoucher()
+
+// --- Available Vouchers ---
+interface AvailableVoucher {
+    code: string
+    name: string
+    description: string | null
+    type: string
+    discount_type: string
+    discount_value: number
+    max_discount: number | null
+    min_order: number | null
+    end_date: string | null
+}
+
+const availableVouchers = ref<AvailableVoucher[]>([])
+
+// Filtered vouchers — hide types that are already applied
+const applicableVouchers = computed(() =>
+    availableVouchers.value.filter(v => {
+        if (v.type === 'product_discount' && productVoucher.value) return false
+        if (v.type === 'shipping_discount' && shippingVoucher.value) return false
+        return true
+    })
+)
+
+const voucherLabel = (v: AvailableVoucher): string => {
+    if (v.type === 'shipping_discount') return 'Gratis Ongkir'
+    if (v.discount_type === 'percentage') {
+        const base = `Diskon ${v.discount_value}%`
+        return v.max_discount ? `${base} (maks. ${fmt(v.max_discount)})` : base
+    }
+    return `Potongan ${fmt(v.discount_value)}`
+}
+
+const resolveStaleSkus = async () => {
+    const stale = items.value.filter(i => !i.sku_id && i.id)
+    if (!stale.length) return
+    try {
+        const res = await axios.post(route('checkout.resolve-skus'), {
+            product_ids: stale.map(i => i.id),
+        })
+        const skuMap: Record<string, number> = res.data
+        for (const [productId, skuId] of Object.entries(skuMap)) {
+            updateSkuId(productId, skuId)
+        }
+    } catch {
+        // silently fail — items remain with null sku_id and will be blocked
+    }
+}
+
+onMounted(async () => {
+    await resolveStaleSkus()
+    try {
+        const res = await axios.get(route('checkout.vouchers'))
+        availableVouchers.value = res.data
+    } catch {
+        // silently fail
+    }
+})
 
 const currentPanel = ref(1)
 const submitting = ref(false)
+const submitError = ref<string | null>(null)
 const orderSuccess = ref(false)
-
-const form = ref({
-    firstName: '', lastName: '', email: '', phone: '',
-    address: '', addressNote: '', province: 'DKI Jakarta', city: '', district: '', postalCode: '',
-    shippingMethod: 'same_day',
-    paymentMethod: 'bank_bca',
-    orderNote: '',
-    agreeTerms: false,
-})
-
-const couponCode = ref('')
-const couponMsg = ref<{ type: 'success' | 'error'; text: string } | null>(null)
-const appliedCoupon = ref<{ code: string; discount: number; label: string } | null>(null)
-
-const COUPONS: Record<string, { label: string; calc: (total: number) => number }> = {
-    JAYAPC10:   { label: 'Diskon 10%',          calc: (t) => Math.round(t * 0.1) },
-    GAJIAN50:   { label: 'Diskon 50% (maks 500rb)', calc: (t) => Math.min(Math.round(t * 0.5), 500000) },
-    ONGKIRFREE: { label: 'Gratis Ongkir',        calc: () => 0 },
-    HEMAT50K:   { label: 'Hemat Rp 50.000',      calc: () => 50000 },
-}
-
-const shippingCost = computed(() => {
-    if (appliedCoupon.value?.code === 'ONGKIRFREE') return 0
-    if (form.value.shippingMethod === 'pickup') return 0
-    if (form.value.shippingMethod === 'same_day' && totalPrice.value >= 500000) return 0
-    return form.value.shippingMethod === 'same_day' ? 0 : 25000
-})
-
-const discount = computed(() => appliedCoupon.value?.discount ?? 0)
-const grandTotal = computed(() => Math.max(0, totalPrice.value - discount.value + shippingCost.value))
+const orderNumber = ref('')
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
-const applyCoupon = () => {
-    const code = couponCode.value.trim().toUpperCase()
-    if (!code) { couponMsg.value = { type: 'error', text: 'Masukkan kode voucher.' }; return }
-    const coupon = COUPONS[code]
-    if (!coupon) { couponMsg.value = { type: 'error', text: 'Kode voucher tidak valid atau sudah kedaluwarsa.' }; appliedCoupon.value = null; return }
-    const discountAmt = coupon.calc(totalPrice.value)
-    appliedCoupon.value = { code, discount: discountAmt, label: coupon.label }
-    couponMsg.value = { type: 'success', text: `Voucher "${code}" berhasil! ${coupon.label}.` }
+// --- Address ---
+const selectedAddressId = ref<number | null>(
+    props.addresses.find(a => a.is_default)?.id ?? props.addresses[0]?.id ?? null
+)
+const selectedAddress = computed(() => props.addresses.find(a => a.id === selectedAddressId.value))
+
+// Guest email (for non-logged-in users)
+const guestEmail = ref('')
+
+// Manual address (when no saved addresses or not logged in)
+const manualAddress = ref({
+    receiver_name: '', phone_number: '', full_address: '',
+    province: '', city: '', district: '', village: '', postal_code: '',
+})
+const manualAreaId = ref('')
+
+const onWilayahChange = (sel: WilayahSelection) => {
+    const prevDistrict = manualAddress.value.district
+    manualAddress.value.province    = sel.province
+    manualAddress.value.city        = sel.city
+    manualAddress.value.district    = sel.district
+    manualAddress.value.village     = sel.village
+    manualAddress.value.postal_code = sel.postalCode
+    manualAreaId.value              = sel.shipperAreaId
+
+    // Fetch rates whenever district changes — regardless of whether Shipper returned an area ID
+    if (sel.district && sel.district !== prevDistrict) {
+        fetchRates()
+    }
 }
 
-const validatePanel1 = () => form.value.firstName && form.value.lastName && form.value.email && form.value.phone
-const validatePanel2 = () => form.value.address && form.value.province && form.value.city && form.value.postalCode
+const hasAddresses = computed(() => props.addresses.length > 0)
 
-const goNext = () => {
+// --- Shipping Rates ---
+const shippingRates = ref<ShippingRate[]>([])
+const selectedRate = ref<ShippingRate | null>(null)
+const loadingRates = ref(false)
+
+const fetchRates = async () => {
+    loadingRates.value = true
+    shippingRates.value = []
+    selectedRate.value = null
+
+    const areaId = hasAddresses.value
+        ? (selectedAddress.value?.shipper_area_id ?? '')
+        : (manualAreaId.value || '')
+
+    const weight = Math.max(1, items.value.reduce((s, i) => s + i.qty * 500, 0))
+    const value  = totalPrice.value
+
+    try {
+        const res = await axios.post(route('checkout.shipping-rates'), {
+            destination_area_id: areaId,
+            weight,
+            item_value: value,
+        })
+        shippingRates.value = res.data
+        if (res.data.length > 0) selectedRate.value = res.data[0]
+    } catch {
+        shippingRates.value = []
+    } finally {
+        loadingRates.value = false
+    }
+}
+
+watch(selectedAddressId, fetchRates)
+
+
+// --- Totals ---
+const shippingCost = computed(() => {
+    if (isFreeShipping.value) return 0
+    return selectedRate.value?.price ?? 0
+})
+
+const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount.value + shippingCost.value))
+
+// --- Payment ---
+const selectedBank = ref<BankAccount | null>(props.bankAccounts[0] ?? null)
+const paymentMethod = computed(() =>
+    selectedBank.value ? `Transfer ${selectedBank.value.bank}` : 'Transfer Bank'
+)
+const orderNote  = ref('')
+const agreeTerms = ref(false)
+
+// --- Navigation ---
+const invalidItems = computed(() => items.value.filter(i => !i.sku_id))
+const validatePanel1 = () => items.value.length > 0 && invalidItems.value.length === 0
+
+const validatePanel2 = () => {
+    if (hasAddresses.value) return !!selectedAddressId.value && !!selectedRate.value
+    const m = manualAddress.value
+    const emailOk = !!authUser.value || !!(guestEmail.value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.value))
+    return !!(m.receiver_name && m.phone_number && m.full_address &&
+        m.province && m.city && m.district && m.postal_code && selectedRate.value && emailOk)
+}
+
+const goNext = async () => {
     if (currentPanel.value === 1 && !validatePanel1()) return
     if (currentPanel.value === 2 && !validatePanel2()) return
+    if (currentPanel.value === 1) {
+        await fetchRates()
+    }
     currentPanel.value++
 }
 const goPrev = () => { currentPanel.value-- }
 
-const submitOrder = () => {
-    if (!form.value.agreeTerms) return
+// --- Submit ---
+const submitOrder = async () => {
+    if (!agreeTerms.value || submitting.value) return
     submitting.value = true
-    setTimeout(() => {
-        submitting.value = false
-        orderSuccess.value = true
-        clearCart()
-    }, 1500)
-}
+    submitError.value = null
 
-const paymentOptions = [
-    { value: 'bank_bca',    iconStyle: 'background:#004b87;color:#fff;font-size:10px;font-weight:800;', iconText: 'BCA',  name: 'Transfer BCA',          desc: '1234567890 a.n. PT Jaya PC Indonesia' },
-    { value: 'bank_mandiri',iconStyle: 'background:#003d7a;color:#f9a12e;font-size:9px;font-weight:800;',iconText: 'MDR',  name: 'Transfer Mandiri',      desc: '0987654321 a.n. PT Jaya PC Indonesia' },
-    { value: 'gopay',       iconStyle: 'background:#00aed6;color:#fff;font-size:9px;font-weight:800;', iconText: 'GO',   name: 'GoPay',                 desc: 'Scan QR atau link ke aplikasi GoPay' },
-    { value: 'ovo',         iconStyle: 'background:#4c3494;color:#fff;font-size:9px;font-weight:800;',  iconText: 'OVO',  name: 'OVO',                   desc: 'Link ke aplikasi OVO setelah konfirmasi' },
-]
+    const cartItems = items.value.map(i => ({ sku_id: i.sku_id, qty: i.qty }))
+
+    if (cartItems.some(i => !i.sku_id)) {
+        submitError.value = 'Beberapa produk di keranjang tidak memiliki data varian. Hapus produk tersebut dan tambahkan kembali dari halaman produk.'
+        submitting.value = false
+        return
+    }
+
+    const payload: Record<string, unknown> = {
+        cart_items: cartItems,
+        payment_method: paymentMethod.value,
+        notes: orderNote.value,
+        courier: selectedRate.value?.courier ?? '',
+        courier_service: selectedRate.value?.service ?? '',
+        shipping_cost: selectedRate.value?.price ?? 0,
+        estimated_days: selectedRate.value?.etd ?? '',
+        voucher_code: productVoucher.value?.code ?? null,
+        shipping_voucher_code: shippingVoucher.value?.code ?? null,
+        guest_email: guestEmail.value || null,
+    }
+
+    if (hasAddresses.value && selectedAddressId.value) {
+        payload.address_id = selectedAddressId.value
+    } else {
+        payload.receiver_name = manualAddress.value.receiver_name
+        payload.receiver_phone = manualAddress.value.phone_number
+        payload.shipping_address = [
+            manualAddress.value.full_address,
+            manualAddress.value.village,
+            manualAddress.value.district,
+            manualAddress.value.city,
+            manualAddress.value.province,
+            manualAddress.value.postal_code,
+        ].filter(Boolean).join(', ')
+    }
+
+    try {
+        const res = await axios.post(route('checkout.store'), payload)
+        if (res.data.success) {
+            orderNumber.value = res.data.order_number
+            orderSuccess.value = true
+            clearCart()
+            removeVoucher()
+            window.location.href = res.data.redirect
+        } else {
+            submitError.value = res.data.message ?? 'Terjadi kesalahan.'
+        }
+    } catch (err: any) {
+        submitError.value = err?.response?.data?.message ?? 'Gagal membuat pesanan. Coba lagi.'
+    } finally {
+        submitting.value = false
+    }
+}
 </script>
 
 <template>
@@ -110,23 +315,15 @@ const paymentOptions = [
                 </div>
             </div>
 
-            <!-- Checkout Content -->
             <section class="jp-section jp-section-sm" aria-label="Form checkout">
                 <div class="jp-container">
 
-                    <!-- Order Success -->
-                    <div v-if="orderSuccess" style="max-width:560px;margin:0 auto;text-align:center;padding:var(--jp-space-16) 0;">
-                        <div style="width:80px;height:80px;border-radius:50%;background:var(--jp-success-subtle);display:flex;align-items:center;justify-content:center;margin:0 auto var(--jp-space-6);">
-                            <i class="fa-solid fa-check" style="font-size:2rem;color:var(--jp-success);"></i>
-                        </div>
-                        <h2 style="font-size:var(--jp-text-3xl);font-weight:var(--jp-fw-extrabold);color:var(--jp-gray-900);margin-bottom:var(--jp-space-3);">Pesanan Berhasil!</h2>
-                        <p style="color:var(--jp-gray-500);margin-bottom:var(--jp-space-6);">Terima kasih telah berbelanja di Jaya PC. Tim kami akan menghubungimu dalam 1×24 jam kerja untuk konfirmasi pembayaran.</p>
-                        <div style="display:flex;gap:var(--jp-space-3);justify-content:center;flex-wrap:wrap;">
-                            <Link href="/" class="jp-btn jp-btn-primary jp-btn-lg">Kembali ke Beranda</Link>
-                            <a href="https://wa.me/6281280097479" class="jp-btn jp-btn-wa jp-btn-lg" target="_blank" rel="noopener">
-                                <i class="fa-brands fa-whatsapp"></i> Konfirmasi via WA
-                            </a>
-                        </div>
+                    <!-- Empty Cart Warning -->
+                    <div v-if="items.length === 0" style="max-width:480px;margin:0 auto;text-align:center;padding:var(--jp-space-16) 0;">
+                        <i class="fa-solid fa-cart-xmark" style="font-size:3rem;color:var(--jp-gray-300);margin-bottom:var(--jp-space-4);display:block;"></i>
+                        <h2 style="font-size:var(--jp-text-xl);font-weight:var(--jp-fw-bold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Keranjang Kosong</h2>
+                        <p style="color:var(--jp-gray-500);margin-bottom:var(--jp-space-5);">Tambahkan produk ke keranjang terlebih dahulu sebelum checkout.</p>
+                        <Link href="/shop" class="jp-btn jp-btn-primary jp-btn-lg">Belanja Sekarang</Link>
                     </div>
 
                     <div v-else class="jp-checkout-layout">
@@ -135,131 +332,125 @@ const paymentOptions = [
                         <div>
                             <form novalidate aria-label="Form pemesanan" @submit.prevent="submitOrder">
 
-                                <!-- Panel 1: Data Diri -->
+                                <!-- Panel 1: Cek Keranjang -->
                                 <div v-if="currentPanel === 1" class="jp-checkout-form-card">
                                     <div class="jp-checkout-form-header">
                                         <div class="jp-checkout-form-step-num" aria-hidden="true">1</div>
-                                        <h2 class="jp-checkout-form-title">Data Diri</h2>
+                                        <h2 class="jp-checkout-form-title">Produk yang Dipesan</h2>
                                     </div>
                                     <div class="jp-checkout-form-body">
-                                        <div class="jp-form-grid-2">
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="firstName">Nama Depan <span class="required">*</span></label>
-                                                <input type="text" id="firstName" class="jp-form-control" placeholder="Budi" v-model="form.firstName" required autocomplete="given-name">
+                                        <div v-for="item in items" :key="item.sku_id ?? item.id" style="display:flex;align-items:center;gap:var(--jp-space-3);padding:var(--jp-space-3) 0;border-bottom:1px solid var(--jp-gray-100);">
+                                            <img v-if="item.image" :src="item.image" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--jp-gray-100);" :alt="item.name" />
+                                            <div v-else style="width:52px;height:52px;border-radius:8px;background:var(--jp-gray-100);flex-shrink:0;"></div>
+                                            <div style="flex:1;min-width:0;">
+                                                <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</p>
+                                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">{{ item.brand }} · Qty {{ item.qty }}</p>
+                                                <p v-if="!item.sku_id" style="font-size:var(--jp-text-xs);color:#dc2626;margin-top:2px;">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i> Produk tidak tersedia — hapus dari <a href="/cart" style="color:#dc2626;text-decoration:underline;">keranjang</a>
+                                                </p>
                                             </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="lastName">Nama Belakang <span class="required">*</span></label>
-                                                <input type="text" id="lastName" class="jp-form-control" placeholder="Santoso" v-model="form.lastName" required autocomplete="family-name">
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="email">Email <span class="required">*</span></label>
-                                                <input type="email" id="email" class="jp-form-control" placeholder="budi@email.com" v-model="form.email" required autocomplete="email">
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="phone">No. WhatsApp <span class="required">*</span></label>
-                                                <input type="tel" id="phone" class="jp-form-control" placeholder="08123456789" v-model="form.phone" required autocomplete="tel">
-                                                <small style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:4px;display:block;">Digunakan untuk konfirmasi &amp; tracking pesanan</small>
-                                            </div>
+                                            <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);flex-shrink:0;">{{ fmt(item.price * item.qty) }}</span>
                                         </div>
                                     </div>
                                     <div class="jp-checkout-form-body" style="padding-top:0;">
+                                        <p v-if="invalidItems.length > 0" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                            Hapus produk yang tidak tersedia terlebih dahulu sebelum melanjutkan.
+                                        </p>
                                         <button type="button" class="jp-btn jp-btn-primary jp-checkout-next" :disabled="!validatePanel1()" @click="goNext" aria-label="Lanjut ke alamat pengiriman">
                                             Lanjut ke Alamat <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                 </div>
 
-                                <!-- Panel 2: Alamat Pengiriman -->
+                                <!-- Panel 2: Alamat & Pengiriman -->
                                 <div v-if="currentPanel === 2" class="jp-checkout-form-card">
                                     <div class="jp-checkout-form-header">
                                         <div class="jp-checkout-form-step-num" aria-hidden="true">2</div>
-                                        <h2 class="jp-checkout-form-title">Alamat Pengiriman</h2>
+                                        <h2 class="jp-checkout-form-title">Alamat & Metode Pengiriman</h2>
                                     </div>
                                     <div class="jp-checkout-form-body">
-                                        <div class="jp-form-grid-2">
-                                            <div class="jp-form-group jp-form-grid-full">
-                                                <label class="jp-form-label" for="address">Alamat Lengkap <span class="required">*</span></label>
-                                                <input type="text" id="address" class="jp-form-control" placeholder="Jl. Merdeka No. 123, RT 01/RW 02" v-model="form.address" required autocomplete="street-address">
+
+                                        <!-- Saved Addresses -->
+                                        <div v-if="hasAddresses">
+                                            <label class="jp-form-label">Pilih Alamat Pengiriman</label>
+                                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-5);">
+                                                <label v-for="addr in addresses" :key="addr.id"
+                                                    :class="['jp-payment-option', { selected: selectedAddressId === addr.id }]"
+                                                    style="cursor:pointer;align-items:flex-start;">
+                                                    <input type="radio" name="address_id" :value="addr.id" v-model="selectedAddressId" style="margin-top:3px;">
+                                                    <div style="flex:1;">
+                                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">
+                                                            {{ addr.label }}
+                                                            <span v-if="addr.is_default" style="margin-left:6px;font-size:var(--jp-text-xs);background:var(--jp-primary-subtle);color:var(--jp-primary);padding:1px 8px;border-radius:999px;font-weight:600;">Utama</span>
+                                                        </div>
+                                                        <div style="font-size:var(--jp-text-sm);color:var(--jp-gray-700);margin-top:2px;">{{ addr.receiver_name }} · {{ addr.phone_number }}</div>
+                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ addr.full_address }}, {{ addr.district }}, {{ addr.city }}, {{ addr.province }} {{ addr.postal_code }}</div>
+                                                    </div>
+                                                </label>
                                             </div>
-                                            <div class="jp-form-group jp-form-grid-full">
-                                                <label class="jp-form-label" for="addressNote">Catatan Tambahan</label>
-                                                <input type="text" id="addressNote" class="jp-form-control" placeholder="Patokan, nomor apartemen, dll (opsional)" v-model="form.addressNote">
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="province">Provinsi <span class="required">*</span></label>
-                                                <select id="province" class="jp-form-control jp-form-select" v-model="form.province" required>
-                                                    <option value="">Pilih Provinsi</option>
-                                                    <option>DKI Jakarta</option>
-                                                    <option>Jawa Barat</option>
-                                                    <option>Jawa Tengah</option>
-                                                    <option>Jawa Timur</option>
-                                                    <option>Banten</option>
-                                                    <option>Bali</option>
-                                                    <option>Sumatera Utara</option>
-                                                    <option>Sumatera Selatan</option>
-                                                    <option>Kalimantan Timur</option>
-                                                    <option>Sulawesi Selatan</option>
-                                                </select>
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="city">Kota / Kabupaten <span class="required">*</span></label>
-                                                <input type="text" id="city" class="jp-form-control" placeholder="Jakarta Selatan" v-model="form.city" required autocomplete="address-level2">
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="district">Kecamatan</label>
-                                                <input type="text" id="district" class="jp-form-control" placeholder="Kebayoran Baru" v-model="form.district">
-                                            </div>
-                                            <div class="jp-form-group">
-                                                <label class="jp-form-label" for="postalCode">Kode Pos <span class="required">*</span></label>
-                                                <input type="text" id="postalCode" class="jp-form-control" placeholder="12160" maxlength="5" v-model="form.postalCode" required autocomplete="postal-code">
-                                            </div>
+                                            <Link href="/account" style="font-size:var(--jp-text-sm);color:var(--jp-primary);text-decoration:none;">+ Tambah Alamat Baru</Link>
                                         </div>
 
-                                        <div style="margin-top:var(--jp-space-4);">
+                                        <!-- Manual Address Form -->
+                                        <div v-else style="display:flex;flex-direction:column;gap:var(--jp-space-4);">
+                                            <!-- Guest email -->
+                                            <div v-if="!authUser" class="jp-form-group" style="margin:0;padding:var(--jp-space-4);background:#fffbeb;border:1px solid #fde68a;border-radius:var(--jp-radius-lg);">
+                                                <label class="jp-form-label" for="guest_email" style="color:#92400e;">
+                                                    <i class="fa-solid fa-envelope" style="margin-right:4px;"></i>
+                                                    Email <span class="required">*</span>
+                                                </label>
+                                                <input type="email" id="guest_email" class="jp-form-control" placeholder="email@example.com" v-model="guestEmail" required />
+                                                <p style="font-size:var(--jp-text-xs);color:#92400e;margin-top:4px;">Email wajib diisi agar kami bisa mengirim konfirmasi dan update pesananmu.</p>
+                                            </div>
+                                            <div class="jp-form-grid-2">
+                                                <div class="jp-form-group" style="margin:0;">
+                                                    <label class="jp-form-label" for="receiver_name">Nama Penerima <span class="required">*</span></label>
+                                                    <input type="text" id="receiver_name" class="jp-form-control" placeholder="Nama penerima paket" v-model="manualAddress.receiver_name" required>
+                                                </div>
+                                                <div class="jp-form-group" style="margin:0;">
+                                                    <label class="jp-form-label" for="phone_number">No. WhatsApp <span class="required">*</span></label>
+                                                    <input type="tel" id="phone_number" class="jp-form-control" placeholder="08123456789" v-model="manualAddress.phone_number" required>
+                                                </div>
+                                            </div>
+                                            <div class="jp-form-group" style="margin:0;">
+                                                <label class="jp-form-label" for="full_address">Alamat Lengkap <span class="required">*</span></label>
+                                                <input type="text" id="full_address" class="jp-form-control" placeholder="Jl. Merdeka No. 123, RT 01/RW 02" v-model="manualAddress.full_address" required>
+                                            </div>
+                                            <WilayahSelector @change="onWilayahChange" />
+                                        </div>
+
+                                        <!-- Shipping Rates -->
+                                        <div style="margin-top:var(--jp-space-5);">
                                             <label class="jp-form-label">Metode Pengiriman</label>
-                                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-3);">
-                                                <label :class="['jp-payment-option', { selected: form.shippingMethod === 'same_day' }]" style="cursor:pointer;">
-                                                    <input type="radio" name="shipping_method" value="same_day" v-model="form.shippingMethod">
+                                            <div v-if="loadingRates" style="text-align:center;padding:var(--jp-space-6);color:var(--jp-gray-400);font-size:var(--jp-text-sm);">
+                                                <i class="fa-solid fa-spinner fa-spin"></i> Memuat pilihan kurir...
+                                            </div>
+                                            <div v-else-if="shippingRates.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                                <label v-for="rate in shippingRates" :key="rate.service_code"
+                                                    :class="['jp-payment-option', { selected: selectedRate?.service_code === rate.service_code }]"
+                                                    style="cursor:pointer;">
+                                                    <input type="radio" name="shipping_rate" :value="rate" v-model="selectedRate">
                                                     <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);">
-                                                        <i class="fa-solid fa-bolt" style="color:var(--jp-primary);"></i>
+                                                        <i class="fa-solid fa-truck" style="color:var(--jp-primary);font-size:13px;"></i>
                                                     </div>
                                                     <div class="jp-payment-option-info">
-                                                        <div class="jp-payment-option-name">Same-Day Delivery</div>
-                                                        <div class="jp-payment-option-desc">Tiba hari ini (order sebelum 14.00 WIB — area Jakarta)</div>
+                                                        <div class="jp-payment-option-name">{{ rate.courier }} {{ rate.service }}</div>
+                                                        <div class="jp-payment-option-desc">Estimasi {{ rate.etd }}</div>
                                                     </div>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-success);white-space:nowrap;">GRATIS*</span>
-                                                </label>
-                                                <label :class="['jp-payment-option', { selected: form.shippingMethod === 'reguler' }]" style="cursor:pointer;">
-                                                    <input type="radio" name="shipping_method" value="reguler" v-model="form.shippingMethod">
-                                                    <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);">
-                                                        <i class="fa-solid fa-truck" style="color:var(--jp-primary);"></i>
-                                                    </div>
-                                                    <div class="jp-payment-option-info">
-                                                        <div class="jp-payment-option-name">JNE REG / TIKI REG</div>
-                                                        <div class="jp-payment-option-desc">Estimasi 2–3 hari kerja ke seluruh Indonesia</div>
-                                                    </div>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);white-space:nowrap;">Rp 25.000</span>
-                                                </label>
-                                                <label :class="['jp-payment-option', { selected: form.shippingMethod === 'pickup' }]" style="cursor:pointer;">
-                                                    <input type="radio" name="shipping_method" value="pickup" v-model="form.shippingMethod">
-                                                    <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);">
-                                                        <i class="fa-solid fa-store" style="color:var(--jp-primary);"></i>
-                                                    </div>
-                                                    <div class="jp-payment-option-info">
-                                                        <div class="jp-payment-option-name">Ambil di Toko</div>
-                                                        <div class="jp-payment-option-desc">Jakarta — Senin–Sabtu 09.00–18.00 WIB</div>
-                                                    </div>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-success);white-space:nowrap;">GRATIS</span>
+                                                    <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);white-space:nowrap;">{{ fmt(rate.price) }}</span>
                                                 </label>
                                             </div>
-                                            <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:var(--jp-space-2);">*Same-Day gratis untuk pembelian ≥ Rp 500.000 di area Jakarta</p>
+                                            <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
+                                                {{ hasAddresses ? 'Pilih alamat untuk melihat pilihan kurir.' : 'Pilih kecamatan di atas untuk melihat pilihan kurir.' }}
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="jp-checkout-form-body" style="padding-top:0;display:flex;gap:var(--jp-space-3);">
-                                        <button type="button" class="jp-btn jp-btn-ghost" @click="goPrev" aria-label="Kembali ke data diri">
+                                        <button type="button" class="jp-btn jp-btn-ghost" @click="goPrev">
                                             <i class="fa-solid fa-arrow-left"></i> Kembali
                                         </button>
-                                        <button type="button" class="jp-btn jp-btn-primary" :disabled="!validatePanel2()" @click="goNext" aria-label="Lanjut ke pembayaran">
+                                        <button type="button" class="jp-btn jp-btn-primary" :disabled="!validatePanel2()" @click="goNext">
                                             Lanjut ke Pembayaran <i class="fa-solid fa-arrow-right"></i>
                                         </button>
                                     </div>
@@ -271,57 +462,76 @@ const paymentOptions = [
                                         <div class="jp-checkout-form-step-num" aria-hidden="true">3</div>
                                         <h2 class="jp-checkout-form-title">Metode Pembayaran</h2>
                                     </div>
-                                    <div class="jp-checkout-form-body">
-                                        <div class="jp-payment-options" role="radiogroup" aria-label="Pilih metode pembayaran">
-                                            <label v-for="opt in paymentOptions" :key="opt.value" :class="['jp-payment-option', { selected: form.paymentMethod === opt.value }]" style="cursor:pointer;">
-                                                <input type="radio" name="payment_method" :value="opt.value" v-model="form.paymentMethod">
-                                                <div class="jp-payment-option-icon" :style="opt.iconStyle">{{ opt.iconText }}</div>
-                                                <div class="jp-payment-option-info">
-                                                    <div class="jp-payment-option-name">{{ opt.name }}</div>
-                                                    <div class="jp-payment-option-desc">{{ opt.desc }}</div>
-                                                </div>
-                                            </label>
-                                            <label :class="['jp-payment-option', { selected: form.paymentMethod === 'cod' }]" style="cursor:pointer;">
-                                                <input type="radio" name="payment_method" value="cod" v-model="form.paymentMethod">
-                                                <div class="jp-payment-option-icon" style="background:var(--jp-success-subtle);">
-                                                    <i class="fa-solid fa-money-bill-wave" style="color:var(--jp-success);font-size:14px;"></i>
-                                                </div>
-                                                <div class="jp-payment-option-info">
-                                                    <div class="jp-payment-option-name">Bayar di Tempat (COD)</div>
-                                                    <div class="jp-payment-option-desc">Bayar tunai saat produk tiba — area Jakarta saja</div>
-                                                </div>
-                                            </label>
-                                            <label :class="['jp-payment-option', { selected: form.paymentMethod === 'cicilan' }]" style="cursor:pointer;">
-                                                <input type="radio" name="payment_method" value="cicilan" v-model="form.paymentMethod">
-                                                <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);">
-                                                    <i class="fa-solid fa-credit-card" style="color:var(--jp-primary);font-size:14px;"></i>
-                                                </div>
-                                                <div class="jp-payment-option-info">
-                                                    <div class="jp-payment-option-name">Cicilan 0%</div>
-                                                    <div class="jp-payment-option-desc">BCA, Mandiri, BNI, BRI — hingga 24 bulan tanpa bunga</div>
-                                                </div>
-                                            </label>
+                                    <div class="jp-checkout-form-body" style="display:flex;flex-direction:column;gap:var(--jp-space-5);">
+
+                                        <!-- Bank Transfer Info -->
+                                        <div style="background:var(--jp-primary-subtle);border:1px solid var(--jp-primary-200,#bfdbfe);border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
+                                            <i class="fa-solid fa-circle-info" style="color:var(--jp-primary);margin-top:2px;flex-shrink:0;"></i>
+                                            <div style="font-size:var(--jp-text-sm);color:var(--jp-gray-700);line-height:var(--jp-lh-relaxed);">
+                                                Transfer ke salah satu rekening di bawah, lalu upload bukti pembayaran di halaman detail pesanan. Pesanan akan diproses setelah pembayaran dikonfirmasi.
+                                            </div>
                                         </div>
 
-                                        <div class="jp-form-group" style="margin-top:var(--jp-space-5);">
-                                            <label class="jp-form-label" for="orderNote">Catatan Pesanan (Opsional)</label>
-                                            <textarea id="orderNote" class="jp-form-control" rows="3" v-model="form.orderNote" placeholder="Instruksi khusus, waktu pengiriman yang diinginkan, dll..."></textarea>
+                                        <!-- Selectable Bank Cards -->
+                                        <div v-if="bankAccounts.length > 0">
+                                            <p class="jp-form-label" style="margin-bottom:var(--jp-space-2);">Pilih Rekening Tujuan Transfer</p>
+                                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                                <label
+                                                    v-for="bank in bankAccounts"
+                                                    :key="bank.account_number"
+                                                    :style="[
+                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                        selectedBank?.account_number === bank.account_number
+                                                            ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
+                                                            : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);'
+                                                    ]"
+                                                >
+                                                    <input type="radio" name="bank_select" :value="bank" v-model="selectedBank" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
+                                                    <div style="flex:1;min-width:0;">
+                                                        <div style="display:flex;align-items:center;gap:var(--jp-space-2);">
+                                                            <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">{{ bank.bank }}</span>
+                                                            <span style="font-size:var(--jp-text-sm);font-family:monospace;letter-spacing:.04em;color:var(--jp-gray-700);">{{ bank.account_number }}</span>
+                                                        </div>
+                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">a.n. {{ bank.account_name }}</div>
+                                                    </div>
+                                                    <span v-if="selectedBank?.account_number === bank.account_number" style="font-size:var(--jp-text-xs);font-weight:600;color:var(--jp-primary);background:#dbeafe;padding:2px 10px;border-radius:999px;flex-shrink:0;">Dipilih</span>
+                                                </label>
+                                            </div>
                                         </div>
 
-                                        <div style="display:flex;align-items:flex-start;gap:var(--jp-space-3);margin-top:var(--jp-space-4);padding:var(--jp-space-4);background:var(--jp-bg-surface);border-radius:var(--jp-radius-lg);">
-                                            <input type="checkbox" id="agreeTerms" v-model="form.agreeTerms" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0;cursor:pointer;">
+                                        <!-- No bank accounts -->
+                                        <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
+                                            <i class="fa-solid fa-building-columns" style="font-size:1.5rem;display:block;margin-bottom:var(--jp-space-2);color:var(--jp-gray-300);"></i>
+                                            Informasi rekening belum tersedia. Hubungi kami via WhatsApp.
+                                        </div>
+
+                                        <!-- Order Notes -->
+                                        <div class="jp-form-group" style="margin:0;">
+                                            <label class="jp-form-label" for="orderNote">Catatan Pesanan <span style="color:var(--jp-gray-400);font-weight:400;">(Opsional)</span></label>
+                                            <textarea id="orderNote" class="jp-form-control" rows="3" v-model="orderNote" placeholder="Instruksi khusus, warna preferensi, atau informasi tambahan..."></textarea>
+                                        </div>
+
+                                        <!-- Error -->
+                                        <div v-if="submitError" style="padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:#dc2626;display:flex;gap:var(--jp-space-2);align-items:flex-start;">
+                                            <i class="fa-solid fa-triangle-exclamation" style="margin-top:2px;flex-shrink:0;"></i>
+                                            <span>{{ submitError }}</span>
+                                        </div>
+
+                                        <!-- Terms -->
+                                        <div style="display:flex;align-items:flex-start;gap:var(--jp-space-3);padding:var(--jp-space-4);background:var(--jp-bg-surface);border-radius:var(--jp-radius-lg);border:1px solid var(--jp-gray-100);">
+                                            <input type="checkbox" id="agreeTerms" v-model="agreeTerms" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0;cursor:pointer;accent-color:var(--jp-primary);">
                                             <label for="agreeTerms" style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);cursor:pointer;line-height:var(--jp-lh-relaxed);">
                                                 Saya menyetujui <a href="#" style="color:var(--jp-primary);">Syarat &amp; Ketentuan</a> dan <a href="#" style="color:var(--jp-primary);">Kebijakan Privasi</a> Jaya PC. Saya memahami bahwa pesanan yang sudah dibayar tidak dapat dibatalkan.
                                             </label>
                                         </div>
                                     </div>
                                     <div class="jp-checkout-form-body" style="padding-top:0;display:flex;gap:var(--jp-space-3);flex-wrap:wrap;">
-                                        <button type="button" class="jp-btn jp-btn-ghost" @click="goPrev" aria-label="Kembali ke alamat pengiriman">
+                                        <button type="button" class="jp-btn jp-btn-ghost" @click="goPrev">
                                             <i class="fa-solid fa-arrow-left"></i> Kembali
                                         </button>
-                                        <button type="submit" class="jp-btn jp-btn-accent jp-btn-lg" style="flex:1;" :disabled="!form.agreeTerms || submitting" aria-label="Konfirmasi dan bayar pesanan">
+                                        <button type="submit" class="jp-btn jp-btn-accent jp-btn-lg" style="flex:1;" :disabled="!agreeTerms || submitting">
                                             <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                                            {{ submitting ? 'Memproses...' : 'Konfirmasi & Bayar' }}
+                                            {{ submitting ? 'Memproses...' : 'Konfirmasi & Buat Pesanan' }}
                                         </button>
                                     </div>
                                 </div>
@@ -336,11 +546,8 @@ const paymentOptions = [
                                     <h2 class="jp-order-summary-title">Ringkasan Pesanan</h2>
                                 </div>
 
-                                <div class="jp-order-summary-body" aria-live="polite" aria-label="Produk yang dipesan">
-                                    <div v-if="items.length === 0" style="text-align:center;padding:var(--jp-space-6);color:var(--jp-gray-400);font-size:var(--jp-text-sm);">
-                                        Keranjang kosong
-                                    </div>
-                                    <div v-for="item in items" :key="item.id" class="jp-summary-row" style="align-items:flex-start;gap:var(--jp-space-3);">
+                                <div class="jp-order-summary-body" aria-live="polite">
+                                    <div v-for="item in items" :key="item.sku_id" class="jp-summary-row" style="align-items:flex-start;gap:var(--jp-space-3);">
                                         <div style="flex:1;min-width:0;">
                                             <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);line-height:var(--jp-lh-snug);">{{ item.name }}</div>
                                             <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">Qty: {{ item.qty }}</div>
@@ -352,14 +559,63 @@ const paymentOptions = [
                                 <div class="jp-order-summary-body" style="padding-top:0;">
                                     <hr class="jp-summary-divider" style="margin-top:0;">
 
-                                    <!-- Coupon -->
+                                    <!-- Voucher -->
                                     <div style="margin-bottom:var(--jp-space-4);">
-                                        <div class="jp-coupon-input-wrap" style="gap:var(--jp-space-2);">
-                                            <input type="text" class="jp-coupon-input" placeholder="Kode voucher" maxlength="20" style="height:38px;" v-model="couponCode" aria-label="Kode voucher" @keydown.enter.prevent="applyCoupon">
-                                            <button class="jp-btn jp-btn-outline-primary jp-btn-sm" type="button" @click="applyCoupon">Pakai</button>
+                                        <p style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-500);text-transform:uppercase;letter-spacing:.05em;margin-bottom:var(--jp-space-2);">Voucher Saya</p>
+
+                                        <!-- Applied badges -->
+                                        <div v-if="productVoucher || shippingVoucher" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                            <div v-if="productVoucher" style="display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
+                                                <div>
+                                                    <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">Diskon</span>
+                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;">{{ productVoucher.code }}</span>
+                                                    <div style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;">-{{ fmt(productVoucher.discount) }}</div>
+                                                </div>
+                                                <button type="button" @click="removeProductVoucher" style="color:#9ca3af;background:none;border:none;cursor:pointer;font-size:18px;padding:0;" aria-label="Hapus voucher diskon">×</button>
+                                            </div>
+                                            <div v-if="shippingVoucher" style="display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
+                                                <div>
+                                                    <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">Gratis Ongkir</span>
+                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;">{{ shippingVoucher.code }}</span>
+                                                    <div style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;">Ongkos kirim gratis</div>
+                                                </div>
+                                                <button type="button" @click="removeShippingVoucher" style="color:#9ca3af;background:none;border:none;cursor:pointer;font-size:18px;padding:0;" aria-label="Hapus voucher ongkir">×</button>
+                                            </div>
                                         </div>
-                                        <div v-if="couponMsg" aria-live="polite" :style="`margin-top:6px;font-size:var(--jp-text-xs);color:${couponMsg.type === 'success' ? 'var(--jp-success)' : 'var(--jp-danger)'};`">
-                                            {{ couponMsg.text }}
+
+                                        <!-- Voucher list (filtered) -->
+                                        <div v-if="!productVoucher || !shippingVoucher" :style="(productVoucher || shippingVoucher) ? 'margin-top:var(--jp-space-2);' : ''">
+                                            <div v-if="applicableVouchers.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                                <div
+                                                    v-for="v in applicableVouchers"
+                                                    :key="v.code"
+                                                    style="display:flex;align-items:center;justify-content:space-between;gap:var(--jp-space-2);padding:8px 12px;border:1.5px dashed var(--jp-border-color);border-radius:8px;background:var(--jp-bg-surface);"
+                                                >
+                                                    <div style="min-width:0;">
+                                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                            <span style="font-size:var(--jp-text-xs);font-weight:700;color:var(--jp-primary);font-family:monospace;">{{ v.code }}</span>
+                                                            <span style="font-size:10px;background:var(--jp-primary-subtle);color:var(--jp-primary);padding:1px 6px;border-radius:999px;font-weight:600;">{{ voucherLabel(v) }}</span>
+                                                        </div>
+                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ v.name }}</div>
+                                                        <div style="font-size:10px;color:var(--jp-gray-400);margin-top:1px;display:flex;gap:6px;flex-wrap:wrap;">
+                                                            <span v-if="v.min_order">Min. {{ fmt(v.min_order) }}</span>
+                                                            <span v-if="v.end_date">s/d {{ v.end_date }}</span>
+                                                        </div>
+                                                    </div>
+                                                    <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-sm" style="flex-shrink:0;font-size:var(--jp-text-xs);padding:4px 10px;" :disabled="voucherLoading" @click="applyVoucher(v.code, totalPrice)">
+                                                        Pakai
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div v-else style="padding:12px;text-align:center;background:var(--jp-gray-50);border-radius:8px;border:1px solid var(--jp-gray-100);">
+                                                <i class="fa-solid fa-ticket" style="color:var(--jp-gray-300);font-size:1.25rem;display:block;margin-bottom:4px;"></i>
+                                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin:0;">Kamu belum memiliki voucher</p>
+                                            </div>
+                                        </div>
+
+                                        <!-- Both applied — success note -->
+                                        <div v-if="productVoucher && shippingVoucher" style="margin-top:var(--jp-space-2);padding:8px 12px;background:#f0fdf4;border-radius:8px;font-size:var(--jp-text-xs);color:#16a34a;text-align:center;">
+                                            <i class="fa-solid fa-circle-check"></i> Semua voucher telah diterapkan
                                         </div>
                                     </div>
 
@@ -367,13 +623,16 @@ const paymentOptions = [
                                         <span class="jp-summary-label">Subtotal</span>
                                         <span class="jp-summary-value">{{ fmt(totalPrice) }}</span>
                                     </div>
-                                    <div class="jp-summary-row">
-                                        <span class="jp-summary-label">Diskon Voucher</span>
-                                        <span class="jp-summary-value discount">{{ discount > 0 ? '-' + fmt(discount) : '-' }}</span>
+                                    <div v-if="productDiscount > 0" class="jp-summary-row">
+                                        <span class="jp-summary-label">
+                                            Diskon Voucher
+                                            <span style="font-size:10px;display:block;font-family:monospace;color:var(--jp-gray-400);">{{ productVoucher?.code }}</span>
+                                        </span>
+                                        <span class="jp-summary-value discount">-{{ fmt(productDiscount) }}</span>
                                     </div>
                                     <div class="jp-summary-row">
                                         <span class="jp-summary-label">Ongkos Kirim</span>
-                                        <span class="jp-summary-value">{{ shippingCost > 0 ? fmt(shippingCost) : 'GRATIS' }}</span>
+                                        <span class="jp-summary-value">{{ selectedRate ? (shippingCost > 0 ? fmt(shippingCost) : 'GRATIS') : '-' }}</span>
                                     </div>
 
                                     <hr class="jp-summary-divider">
@@ -382,27 +641,20 @@ const paymentOptions = [
                                         <span class="jp-summary-total-label">Total</span>
                                         <span class="jp-summary-total-price">{{ fmt(grandTotal) }}</span>
                                     </div>
-                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:var(--jp-space-2);margin-bottom:0;">Sudah termasuk PPN 11%</p>
                                 </div>
 
                                 <!-- Trust -->
                                 <div class="jp-order-summary-body" style="padding-top:0;">
                                     <div class="jp-summary-trust">
-                                        <div class="jp-summary-trust-item"><i class="fa-solid fa-lock" aria-hidden="true"></i> Pembayaran 100% aman &amp; terenkripsi</div>
+                                        <div class="jp-summary-trust-item"><i class="fa-solid fa-lock" aria-hidden="true"></i> Pembayaran 100% aman</div>
                                         <div class="jp-summary-trust-item"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Garansi resmi distributor</div>
-                                        <div class="jp-summary-trust-item"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Support via WhatsApp 09.00–18.00</div>
+                                        <div class="jp-summary-trust-item"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Support via WhatsApp</div>
                                     </div>
                                 </div>
 
-                                <!-- Payment Badges -->
                                 <div class="jp-order-summary-footer">
-                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);text-align:center;margin-bottom:var(--jp-space-3);">Metode Pembayaran yang Diterima</p>
-                                    <div class="jp-payment-badges" style="justify-content:center;flex-wrap:wrap;">
-                                        <span v-for="b in ['BCA','Mandiri','BNI','BRI','GoPay','OVO','DANA','ShopeePay','COD','0% Cicilan']" :key="b" class="jp-payment-badge">{{ b }}</span>
-                                    </div>
-                                    <div style="margin-top:var(--jp-space-5);text-align:center;">
-                                        <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:var(--jp-space-2);">Butuh bantuan? Hubungi kami</p>
-                                        <a href="https://wa.me/6281280097479" class="jp-btn jp-btn-wa jp-btn-sm jp-btn-block" target="_blank" rel="noopener" aria-label="Chat WhatsApp support">
+                                    <div style="margin-top:var(--jp-space-2);text-align:center;">
+                                        <a href="https://wa.me/6281280097479" class="jp-btn jp-btn-wa jp-btn-sm jp-btn-block" target="_blank" rel="noopener">
                                             <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WhatsApp Support
                                         </a>
                                     </div>

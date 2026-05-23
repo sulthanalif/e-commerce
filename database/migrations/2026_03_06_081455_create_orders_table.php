@@ -14,21 +14,21 @@ return new class extends Migration
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->string('order_number')->unique();
-            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
-            $table->foreignId('address_id')->constrained('addresses')->onDelete('restrict');
+            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('cascade');
+            $table->foreignId('address_id')->nullable()->constrained('addresses')->onDelete('restrict');
             $table->decimal('total_product_price', 15, 2);
             $table->decimal('shipping_cost', 15, 2);
             $table->decimal('grand_total', 15, 2);
-            
+
             $table->enum('status', [
-                'pending', 
-                'paid', 
-                'processing', 
-                'shipping', 
-                'completed', 
+                'pending',
+                'paid',
+                'processing',
+                'shipping',
+                'completed',
                 'cancelled'
             ])->default('pending');
-            
+
             $table->string('payment_method');
             $table->string('tracking_number')->nullable();
             $table->timestamps();

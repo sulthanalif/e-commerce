@@ -3,8 +3,130 @@
 namespace App\Repositories;
 
 use App\Interfaces\OrderRepositoryInterface;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderStatusHistory;
+use App\Models\ProductSku;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class OrderRepository implements OrderRepositoryInterface
 {
-    // 
+    public function adminPaginate(array $filters, int $perPage = 20): LengthAwarePaginator
+    {
+        $query = Order::with(['user', 'items'])->latest();
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
+                $q->where('order_number', 'like', '%' . $filters['search'] . '%')
+                  ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', '%' . $filters['search'] . '%'));
+            });
+        }
+
+        return $query->paginate($perPage)->withQueryString();
+    }
+
+    public function userPaginate(int $userId, int $perPage = 10): LengthAwarePaginator
+    {
+        return Order::where('user_id', $userId)
+            ->with(['items'])
+            ->latest()
+            ->paginate($perPage);
+    }
+
+    public function findById(int $id): ?Order
+    {
+        return Order::with([
+            'user', 'address', 'voucher',
+            'items.productSku.product',
+            'statusHistories.creator',
+        ])->find($id);
+    }
+
+    public function findByOrderNumber(string $orderNumber): ?Order
+    {
+        return Order::with(['items', 'address', 'statusHistories'])
+            ->where('order_number', $orderNumber)
+            ->first();
+    }
+
+    public function create(array $data, array $items): Order
+    {
+        return DB::transaction(function () use ($data, $items) {
+            $order = Order::create($data);
+
+            foreach ($items as $item) {
+                OrderItem::create([
+                    'order_id'          => $order->id,
+                    'product_sku_id'    => $item['sku_id'],
+                    'quantity'          => $item['qty'],
+                    'price_at_purchase' => $item['price'],
+                    'product_name'      => $item['name'],
+                    'sku_code'          => $item['sku_code'] ?? null,
+                    'product_image'     => $item['image'] ?? null,
+                ]);
+
+                ProductSku::where('id', $item['sku_id'])->decrement('stock', $item['qty']);
+            }
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'status'   => 'pending',
+                'note'     => 'Pesanan berhasil dibuat.',
+            ]);
+
+            return $order->fresh(['items']);
+        });
+    }
+
+    public function updateStatus(Order $order, string $status, ?string $note, ?int $adminId): Order
+    {
+        return DB::transaction(function () use ($order, $status, $note, $adminId) {
+            $timestamps = [
+                'paid'       => 'paid_at',
+                'processing' => 'processed_at',
+                'shipping'   => 'shipped_at',
+                'completed'  => 'completed_at',
+                'cancelled'  => 'cancelled_at',
+            ];
+
+            $updateData = ['status' => $status];
+            if (isset($timestamps[$status])) {
+                $updateData[$timestamps[$status]] = now();
+            }
+
+            if ($status === 'cancelled' && $order->status !== 'cancelled') {
+                foreach ($order->items as $item) {
+                    ProductSku::where('id', $item->product_sku_id)->increment('stock', $item->quantity);
+                }
+            }
+
+            $order->update($updateData);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $status,
+                'note'       => $note ?? (Order::STATUSES[$status] ?? $status),
+                'created_by' => $adminId,
+            ]);
+
+            return $order->fresh();
+        });
+    }
+
+    public function uploadPaymentProof(Order $order, string $path): Order
+    {
+        $order->update(['payment_proof' => $path]);
+        return $order->fresh();
+    }
+
+    public function updateShipping(Order $order, array $data): Order
+    {
+        $order->update($data);
+        return $order->fresh();
+    }
 }

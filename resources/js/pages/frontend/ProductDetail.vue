@@ -16,6 +16,7 @@ interface MediaItem { src: string; alt: string; isVideo: boolean }
 
 interface ProductData {
     id: number | string
+    sku_id?: number
     name: string
     brand: string
     category: string
@@ -196,13 +197,27 @@ const increaseQty = () => { if (qty.value < 10) qty.value++ }
 
 const firstImageSrc = product.images.find(m => !m.isVideo)?.src ?? product.images[0]?.src ?? ''
 
+const cartMsg = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
+let cartMsgTimer: ReturnType<typeof setTimeout>
+
 const handleAddToCart = () => {
-    for (let i = 0; i < qty.value; i++) {
-        addToCart({ id: product.id, name: product.name, price: product.price, image: firstImageSrc, brand: product.brand })
+    if (!product.sku_id) {
+        cartMsg.value = { type: 'err', text: 'Produk ini belum tersedia untuk dipesan. Hubungi kami via WhatsApp.' }
+        return
     }
+    for (let i = 0; i < qty.value; i++) {
+        addToCart({ id: product.id, sku_id: product.sku_id, name: product.name, price: product.price, image: firstImageSrc, brand: product.brand })
+    }
+    cartMsg.value = { type: 'ok', text: `${qty.value} item berhasil ditambahkan ke keranjang!` }
+    clearTimeout(cartMsgTimer)
+    cartMsgTimer = setTimeout(() => { cartMsg.value = null }, 3000)
 }
 
 const handleBuyNow = () => {
+    if (!product.sku_id) {
+        cartMsg.value = { type: 'err', text: 'Produk ini belum tersedia untuk dipesan. Hubungi kami via WhatsApp.' }
+        return
+    }
     handleAddToCart()
     window.location.href = '/cart'
 }
@@ -381,14 +396,20 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 </div>
 
                                 <div class="jp-product-action-row">
-                                    <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" aria-label="Tambah ke keranjang" @click="handleAddToCart">
+                                    <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" :disabled="!product.sku_id" aria-label="Tambah ke keranjang" @click="handleAddToCart">
                                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                                         Tambah ke Keranjang
                                     </button>
-                                    <button class="jp-btn jp-btn-accent jp-btn-lg" type="button" aria-label="Beli sekarang" @click="handleBuyNow">
+                                    <button class="jp-btn jp-btn-accent jp-btn-lg" type="button" :disabled="!product.sku_id" aria-label="Beli sekarang" @click="handleBuyNow">
                                         <i class="fa-solid fa-bolt" aria-hidden="true"></i>
                                         Beli Sekarang
                                     </button>
+                                </div>
+
+                                <!-- Cart feedback -->
+                                <div v-if="cartMsg" :style="cartMsg.type === 'ok' ? 'display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-size:var(--jp-text-sm);color:#15803d;' : 'display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:var(--jp-text-sm);color:#dc2626;'">
+                                    <i :class="cartMsg.type === 'ok' ? 'fa-solid fa-circle-check' : 'fa-solid fa-triangle-exclamation'" aria-hidden="true"></i>
+                                    {{ cartMsg.text }}
                                 </div>
 
                                 <a
@@ -739,11 +760,11 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                     </div>
                     <div class="jp-sticky-cart-price">{{ fmt(product.price) }}</div>
                     <div class="jp-sticky-cart-actions">
-                        <button class="jp-btn jp-btn-primary" type="button" aria-label="Tambah ke keranjang" @click="handleAddToCart">
+                        <button class="jp-btn jp-btn-primary" type="button" :disabled="!product.sku_id" aria-label="Tambah ke keranjang" @click="handleAddToCart">
                             <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                             Tambah ke Keranjang
                         </button>
-                        <button class="jp-btn jp-btn-accent" type="button" aria-label="Beli sekarang" @click="handleBuyNow">
+                        <button class="jp-btn jp-btn-accent" type="button" :disabled="!product.sku_id" aria-label="Beli sekarang" @click="handleBuyNow">
                             <i class="fa-solid fa-bolt" aria-hidden="true"></i>
                             Beli Sekarang
                         </button>

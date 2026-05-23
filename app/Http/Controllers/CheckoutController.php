@@ -2,9 +2,266 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreOrderRequest;
+use App\Http\Requests\UploadPaymentProofRequest;
+use App\Mail\OrderPlacedMail;
+use App\Models\Address;
+use App\Models\Order;
+use App\Models\ProductSku;
+use App\Models\Voucher;
+use App\Services\OrderService;
+use App\Services\ShipperService;
+use App\Services\VoucherService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CheckoutController extends Controller
 {
-    //
+    public function __construct(
+        private OrderService   $orderService,
+        private ShipperService $shipperService,
+        private VoucherService $voucherService,
+    ) {}
+
+    public function index(): Response
+    {
+        $user      = auth()->user();
+        $addresses = $user
+            ? Address::where('user_id', $user->id)->orderByDesc('is_default')->get()
+            : collect();
+
+        return Inertia::render('frontend/Checkout', [
+            'addresses'  => $addresses,
+            'bankAccounts' => $this->bankAccounts(),
+        ]);
+    }
+
+    public function availableVouchers(): JsonResponse
+    {
+        $vouchers = Voucher::where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('start_date')->orWhere('start_date', '<=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('end_date')->orWhere('end_date', '>=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('quota')->orWhereColumn('used_count', '<', 'quota');
+            })
+            ->select(['code', 'name', 'description', 'type', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'end_date'])
+            ->get()
+            ->map(fn ($v) => [
+                'code'         => $v->code,
+                'name'         => $v->name,
+                'description'  => $v->description,
+                'type'         => $v->type,
+                'discount_type'=> $v->discount_type,
+                'discount_value'=> (float) $v->discount_value,
+                'max_discount' => $v->max_discount ? (float) $v->max_discount : null,
+                'min_order'    => $v->min_order ? (float) $v->min_order : null,
+                'end_date'     => $v->end_date?->format('d M Y'),
+            ]);
+
+        return response()->json($vouchers);
+    }
+
+    public function getShippingRates(Request $request): JsonResponse
+    {
+        $request->validate([
+            'destination_area_id' => ['nullable', 'string'],
+            'weight'              => ['required', 'numeric', 'min:1'],
+            'item_value'          => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $originAreaId      = $this->shipperService->getOriginAreaId();
+        $destinationAreaId = $request->destination_area_id;
+
+        if (! $originAreaId || ! $destinationAreaId) {
+            return response()->json($this->shipperService->fallbackRates());
+        }
+
+        $rates = $this->shipperService->getRates([
+            'origin_area_id'      => $originAreaId,
+            'destination_area_id' => $destinationAreaId,
+            'weight'              => $request->weight,
+            'item_value'          => $request->item_value,
+        ]);
+
+        return response()->json($rates);
+    }
+
+    public function applyVoucher(Request $request): JsonResponse
+    {
+        $request->validate([
+            'code'     => ['required', 'string'],
+            'subtotal' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $result = $this->voucherService->validate(
+            $request->code,
+            (float) $request->subtotal,
+            auth()->id()
+        );
+
+        if (! $result['valid']) {
+            return response()->json(['valid' => false, 'message' => $result['message']], 422);
+        }
+
+        $voucher  = $result['voucher'];
+        $discount = $voucher->calculateDiscount((float) $request->subtotal);
+
+        return response()->json([
+            'valid'    => true,
+            'message'  => $result['message'],
+            'voucher'  => [
+                'code'          => $voucher->code,
+                'name'          => $voucher->name,
+                'type'          => $voucher->type,
+                'discount'      => $discount,
+            ],
+        ]);
+    }
+
+    public function store(StoreOrderRequest $request): JsonResponse|RedirectResponse
+    {
+        try {
+            $order = $this->orderService->createFromCheckout(
+                $request->validated(),
+                auth()->id()
+            );
+
+            $email = $order->user?->email ?? $order->guest_email;
+            if ($email) {
+                Mail::to($email)->queue(new OrderPlacedMail($order));
+            }
+
+            return response()->json([
+                'success'      => true,
+                'order_number' => $order->order_number,
+                'order_id'     => $order->id,
+                'redirect'     => route('orders.show-user', $order->order_number),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function showUserOrder(string $orderNumber): Response
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        return Inertia::render('frontend/OrderDetail', [
+            'order'        => $this->formatOrderForUser($order),
+            'bankAccounts' => $this->bankAccounts(),
+        ]);
+    }
+
+    public function searchShipperArea(Request $request): JsonResponse
+    {
+        $request->validate(['q' => ['required', 'string', 'min:3', 'max:100']]);
+        $results = $this->shipperService->searchArea($request->q);
+        $areaId  = ! empty($results) ? (string) ($results[0]['id'] ?? '') : '';
+        return response()->json(['area_id' => $areaId]);
+    }
+
+    public function resolveSkus(Request $request): JsonResponse
+    {
+        $request->validate(['product_ids' => ['required', 'array', 'max:50'], 'product_ids.*' => ['integer']]);
+
+        $skuMap = ProductSku::whereIn('product_id', $request->product_ids)
+            ->orderBy('id')
+            ->get()
+            ->unique('product_id')
+            ->pluck('id', 'product_id');
+
+        return response()->json($skuMap);
+    }
+
+    public function uploadPaymentProof(UploadPaymentProofRequest $request, string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if ($order->status !== 'pending') {
+            return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
+        }
+
+        $order = $this->orderService->uploadPaymentProof($order, $request->file('payment_proof'));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Bukti pembayaran berhasil diupload. Kami akan segera memverifikasi.',
+        ]);
+    }
+
+    private function formatOrderForUser(Order $order): array
+    {
+        return [
+            'id'               => $order->id,
+            'order_number'     => $order->order_number,
+            'status'           => $order->status,
+            'status_label'     => $order->status_label,
+            'payment_method'   => $order->payment_method,
+            'payment_proof'    => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
+            'courier'          => $order->courier,
+            'courier_service'  => $order->courier_service,
+            'estimated_days'   => $order->estimated_days,
+            'tracking_number'  => $order->tracking_number,
+            'total_product_price' => (float) $order->total_product_price,
+            'shipping_cost'    => (float) $order->shipping_cost,
+            'voucher_discount' => (float) $order->voucher_discount,
+            'grand_total'      => (float) $order->grand_total,
+            'voucher_code'          => $order->voucher_code,
+            'shipping_voucher_code' => $order->shipping_voucher_code,
+            'notes'                 => $order->notes,
+            'receiver_name'    => $order->receiver_name,
+            'receiver_phone'   => $order->receiver_phone,
+            'created_at'       => $order->created_at->translatedFormat('d F Y, H:i'),
+            'address'          => $order->address ? [
+                'label'        => $order->address->label,
+                'receiver_name'=> $order->address->receiver_name,
+                'phone_number' => $order->address->phone_number,
+                'full_address' => $order->address->full_address,
+                'province'     => $order->address->province,
+                'city'         => $order->address->city,
+                'district'     => $order->address->district,
+                'postal_code'  => $order->address->postal_code,
+            ] : null,
+            'items' => $order->items->map(fn ($item) => [
+                'id'               => $item->id,
+                'product_name'     => $item->product_name,
+                'sku_code'         => $item->sku_code,
+                'product_image'    => $item->product_image,
+                'quantity'         => $item->quantity,
+                'price_at_purchase'=> (float) $item->price_at_purchase,
+                'subtotal'         => (float) $item->price_at_purchase * $item->quantity,
+            ])->toArray(),
+            'status_histories' => $order->statusHistories->map(fn ($h) => [
+                'status'     => $h->status,
+                'status_label' => Order::STATUSES[$h->status] ?? $h->status,
+                'note'       => $h->note,
+                'created_at' => $h->created_at->translatedFormat('d F Y, H:i'),
+            ])->toArray(),
+        ];
+    }
+
+    private function bankAccounts(): array
+    {
+        $raw = \App\Models\StoreSetting::get('bank_accounts', '[]');
+        return is_string($raw) ? json_decode($raw, true) : $raw;
+    }
 }

@@ -81,6 +81,10 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'storeTax' => fn () => [
+                'enabled'    => filter_var(\App\Models\StoreSetting::get('tax_enabled', '0'), FILTER_VALIDATE_BOOLEAN),
+                'percentage' => (float) \App\Models\StoreSetting::get('tax_percentage', 11),
+            ],
         ];
     }
 }

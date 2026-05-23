@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -142,6 +142,33 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.help-support.index'),
                 isActive: route().current('landingpage.help-support.*'),
                 permission: 'landingpage-page',
+            },
+        ],
+    },
+    {
+        title: 'Transaksi',
+        href: '#',
+        icon: ClipboardList,
+        isActive: route().current('transactions.*'),
+        permission: ['order-page', 'voucher-page'],
+        items: [
+            {
+                title: 'Pesanan',
+                href: route('transactions.orders.index'),
+                isActive: route().current('transactions.orders.*'),
+                permission: 'order-page',
+            },
+            {
+                title: 'Voucher',
+                href: route('transactions.vouchers.index'),
+                isActive: route().current('transactions.vouchers.*'),
+                permission: 'voucher-page',
+            },
+            {
+                title: 'Pengaturan Toko',
+                href: route('transactions.store-settings.index'),
+                isActive: route().current('transactions.store-settings.*'),
+                permission: 'order-page',
             },
         ],
     },

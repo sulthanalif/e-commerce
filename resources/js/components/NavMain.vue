@@ -15,27 +15,49 @@ import {
   SidebarMenuSubItem,
 } from '@/components/ui/sidebar'
 import { ChevronRight } from 'lucide-vue-next'
-import { type NavItem } from '@/types' // Sesuaikan path import type Yang Mulia
+import { type NavItem } from '@/types'
 import { Link } from '@inertiajs/vue3'
+import { ref, watch } from 'vue'
 
-
-
-defineProps<{
+const props = defineProps<{
   items: NavItem[]
 }>()
+
+const manualOpen = ref<Record<string, boolean>>({})
+
+const isOpen = (item: NavItem) => item.isActive || (manualOpen.value[item.title] ?? false)
+
+const toggle = (item: NavItem, val: boolean) => {
+  if (!item.isActive) {
+    manualOpen.value[item.title] = val
+  }
+}
+
+// When navigation changes isActive, close groups that became inactive (if not manually kept open)
+watch(
+  () => props.items.map(i => i.isActive),
+  () => {
+    props.items.forEach(item => {
+      if (item.isActive) {
+        manualOpen.value[item.title] = false
+      }
+    })
+  }
+)
 </script>
 
 <template>
   <SidebarGroup>
     <SidebarGroupLabel>Platform</SidebarGroupLabel>
     <SidebarMenu>
-      
+
       <template v-for="item in items" :key="item.title">
-        
-        <Collapsible 
-          v-if="item.items && item.items.length > 0" 
-          as-child 
-          :default-open="item.isActive" 
+
+        <Collapsible
+          v-if="item.items && item.items.length > 0"
+          as-child
+          :open="isOpen(item)"
+          @update:open="(val: boolean) => toggle(item, val)"
           class="group/collapsible"
         >
           <SidebarMenuItem>

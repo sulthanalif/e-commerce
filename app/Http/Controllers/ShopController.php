@@ -36,6 +36,7 @@ class ShopController extends Controller
 
                 return [
                     'id'               => $p->id,
+                    'sku_id'           => $p->skus->first()?->id,
                     'name'             => $p->name,
                     'brand'            => $p->brand?->name ?? '',
                     'brand_slug'       => $p->brand?->slug ?? '',
@@ -167,6 +168,7 @@ class ShopController extends Controller
 
         $product = [
             'id'            => $p->id,
+            'sku_id'        => $firstSku?->id,
             'name'          => $p->name,
             'brand'         => $p->brand?->name ?? '',
             'category'      => $p->category?->name ?? '',

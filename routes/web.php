@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\Master\PcPackageController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
@@ -15,14 +16,18 @@ use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\ProductReviewController;
+use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\StoreSettingController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -34,7 +39,23 @@ Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/product/{id}', [ShopController::class, 'show'])->name('product.detail');
 Route::post('/product/{id}/reviews', [ProductReviewController::class, 'store'])->name('product.review.store')->middleware('throttle:5,1');
 Route::get('/cart', fn() => Inertia::render('frontend/Cart'))->name('cart');
-Route::get('/checkout', fn() => Inertia::render('frontend/Checkout'))->name('checkout');
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
+Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+Route::get('/checkout/vouchers', [CheckoutController::class, 'availableVouchers'])->name('checkout.vouchers');
+Route::post('/checkout/voucher', [CheckoutController::class, 'applyVoucher'])->name('checkout.voucher');
+Route::post('/checkout/shipping-rates', [CheckoutController::class, 'getShippingRates'])->name('checkout.shipping-rates');
+Route::get('/checkout/shipper-area', [CheckoutController::class, 'searchShipperArea'])->name('checkout.shipper-area');
+Route::post('/checkout/resolve-skus', [CheckoutController::class, 'resolveSkus'])->name('checkout.resolve-skus');
+Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])->name('orders.show-user');
+Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');
+
+// Wilayah Indonesia API
+Route::prefix('api/region')->name('region.')->group(function () {
+    Route::get('provinces', [RegionController::class, 'provinces'])->name('provinces');
+    Route::get('regencies/{provinceCode}', [RegionController::class, 'regencies'])->name('regencies');
+    Route::get('districts/{regencyCode}', [RegionController::class, 'districts'])->name('districts');
+    Route::get('villages/{districtCode}', [RegionController::class, 'villages'])->name('villages');
+});
 Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
 Route::get('/blog/{slug}', fn($slug) => Inertia::render('frontend/BlogDetail', ['slug' => $slug]))->name('blog.detail');
 Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
@@ -46,6 +67,15 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
     Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.profile.update');
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
+
+    // Address management
+    Route::post('/account/addresses', [AccountController::class, 'storeAddress'])->name('account.addresses.store');
+    Route::put('/account/addresses/{address}', [AccountController::class, 'updateAddress'])->name('account.addresses.update');
+    Route::delete('/account/addresses/{address}', [AccountController::class, 'destroyAddress'])->name('account.addresses.destroy');
+    Route::patch('/account/addresses/{address}/default', [AccountController::class, 'setDefaultAddress'])->name('account.addresses.set-default');
+
+    // User order history
+    Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
 
     Route::get('dashboard', function () {
         if (auth()->user()->hasRole('user')) {
@@ -76,6 +106,26 @@ Route::middleware(['auth'])->group(function (){
     });
 
     Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
+
+    // Transaksi group (admin)
+    Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
+        // Voucher
+        Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
+        Route::resource('vouchers', VoucherController::class);
+
+        // Orders
+        Route::prefix('orders')->name('orders.')->group(function () {
+            Route::get('/', [OrderController::class, 'index'])->name('index');
+            Route::get('/{id}', [OrderController::class, 'show'])->name('show');
+            Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
+            Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
+        });
+
+        // Store settings
+        Route::get('/store-settings', [StoreSettingController::class, 'index'])->name('store-settings.index');
+        Route::put('/store-settings', [StoreSettingController::class, 'update'])->name('store-settings.update');
+        Route::get('/store-settings/shipper/search-area', [StoreSettingController::class, 'searchShipperArea'])->name('store-settings.search-area');
+    });
 
     Route::prefix('landingpage')->name('landingpage.')->group(function () {
         Route::resource('header', HeaderController::class)->only(['index', 'update']);

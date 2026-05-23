@@ -50,6 +50,7 @@ class RolePermissionSeeder extends Seeder
             'brand-delete',
 
             'order-page',
+            'voucher-page',
 
             //landingpage
             'landingpage-page',

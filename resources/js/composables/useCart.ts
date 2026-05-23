@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue'
 
 export interface CartItem {
-    id: string
+    id: string | number  // product id — kunci utama keranjang
+    sku_id?: number      // ProductSku id — dipakai saat checkout
     name: string
     price: number
     image: string
@@ -18,6 +19,8 @@ const save = () => {
     window.dispatchEvent(new Event('jp-cart-updated'))
 }
 
+const keyOf = (id: string | number) => String(id)
+
 export function useCart() {
     const totalItems = computed(() =>
         items.value.reduce((sum, item) => sum + item.qty, 0)
@@ -28,22 +31,23 @@ export function useCart() {
     )
 
     const addItem = (item: Omit<CartItem, 'qty'>) => {
-        const existing = items.value.find((i) => i.id === item.id)
+        const existing = items.value.find((i) => keyOf(i.id) === keyOf(item.id))
         if (existing) {
             existing.qty = Math.min(existing.qty + 1, 99)
+            if (item.sku_id && !existing.sku_id) existing.sku_id = item.sku_id
         } else {
             items.value.push({ ...item, qty: 1 })
         }
         save()
     }
 
-    const removeItem = (id: string) => {
-        items.value = items.value.filter((i) => i.id !== id)
+    const removeItem = (id: string | number) => {
+        items.value = items.value.filter((i) => keyOf(i.id) !== keyOf(id))
         save()
     }
 
-    const updateQty = (id: string, qty: number) => {
-        const item = items.value.find((i) => i.id === id)
+    const updateQty = (id: string | number, qty: number) => {
+        const item = items.value.find((i) => keyOf(i.id) === keyOf(id))
         if (item) {
             item.qty = Math.max(1, Math.min(qty, 99))
             save()
@@ -59,5 +63,13 @@ export function useCart() {
         items.value = JSON.parse(localStorage.getItem(CART_KEY) || '[]')
     }
 
-    return { items, totalItems, totalPrice, addItem, removeItem, updateQty, clearCart, syncFromStorage }
+    const updateSkuId = (productId: string | number, skuId: number) => {
+        const item = items.value.find(i => keyOf(i.id) === keyOf(productId))
+        if (item) {
+            item.sku_id = skuId
+            save()
+        }
+    }
+
+    return { items, totalItems, totalPrice, addItem, removeItem, updateQty, clearCart, syncFromStorage, updateSkuId }
 }

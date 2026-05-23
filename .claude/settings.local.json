@@ -56,7 +56,22 @@
       "Bash(php -l app/Exports/ProductPriceExport.php)",
       "PowerShell(php artisan tinker --execute=\"use Maatwebsite\\\\Excel\\\\Facades\\\\Excel; use App\\\\Exports\\\\ProductSkuTemplateExport; Excel::store\\(new ProductSkuTemplateExport\\(\\), 'test_sku_export.xlsx'\\); echo 'done';\")",
       "PowerShell($file = \"C:\\\\Projects\\\\e-commerce\\\\storage\\\\app\\\\test_sku_export.xlsx\"; if \\(Test-Path $file\\) { Write-Host \"Found: $file, Size: $\\(\\(Get-Item $file\\).Length\\) bytes\" } else { Write-Host \"NOT FOUND\" })",
-      "PowerShell(php inspect_export.php 2>&1)"
+      "PowerShell(php inspect_export.php 2>&1)",
+      "Bash(Get-ChildItem -Recurse -Directory)",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(dir /s /b \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\js\\\\pages\")",
+      "Bash(findstr \".vue\")",
+      "Bash(Get-ChildItem \"C:\\\\Projects\\\\e-commerce\\\\app\\\\Models\")",
+      "Bash(Select-Object Name)",
+      "PowerShell(Get-ChildItem \"C:\\\\Projects\\\\e-commerce\\\\app\\\\Models\" | Where-Object { $_.Extension -eq '.php' } | Select-Object Name | Sort-Object Name)",
+      "Bash(php -l app/Services/VoucherService.php)",
+      "Bash(php -l app/Http/Controllers/VoucherController.php)",
+      "Bash(php -l app/Repositories/VoucherRepository.php)",
+      "Bash(sed -i \"s/route\\('orders\\\\.index'\\)/route\\('transactions.orders.index'\\)/g; s/route\\('orders\\\\.show',/route\\('transactions.orders.show',/g\" c:/Projects/e-commerce/resources/js/pages/orders/Index.vue)",
+      "Bash(sed -i \"s/route\\('orders\\\\.update-status',/route\\('transactions.orders.update-status',/g; s/route\\('orders\\\\.update-shipping',/route\\('transactions.orders.update-shipping',/g; s/route\\('orders\\\\.index'\\)/route\\('transactions.orders.index'\\)/g\" c:/Projects/e-commerce/resources/js/pages/orders/Show.vue)",
+      "Bash(sed -i \"s/route\\('store-settings\\\\.update'\\)/route\\('transactions.store-settings.update'\\)/g\" c:/Projects/e-commerce/resources/js/pages/settings/Store.vue)",
+      "Bash(sed -i \"s/route\\('vouchers\\\\.update',/route\\('transactions.vouchers.update',/g; s/route\\('vouchers\\\\.store'\\)/route\\('transactions.vouchers.store'\\)/g; s/route\\('vouchers\\\\.bulk-store'\\)/route\\('transactions.vouchers.bulk-store'\\)/g; s/route\\('vouchers\\\\.index'\\)/route\\('transactions.vouchers.index'\\)/g\" c:/Projects/e-commerce/resources/js/pages/vouchers/Form.vue)",
+      "Bash(sed -i \"s/route\\('vouchers\\\\.destroy',/route\\('transactions.vouchers.destroy',/g; s/route\\('vouchers\\\\.create'\\)/route\\('transactions.vouchers.create'\\)/g; s/route\\('vouchers\\\\.edit',/route\\('transactions.vouchers.edit',/g; s/route\\('vouchers\\\\.index'\\)/route\\('transactions.vouchers.index'\\)/g\" c:/Projects/e-commerce/resources/js/pages/vouchers/Index.vue)"
     ]
   }
 }

@@ -29,7 +29,7 @@ class VoucherController extends Controller
     public function store(StoreVoucherRequest $request): RedirectResponse
     {
         $this->service->store($request->validated());
-        return redirect()->route('vouchers.index')->with('success', 'Voucher berhasil dibuat.');
+        return redirect()->route('transactions.vouchers.index')->with('success', 'Voucher berhasil dibuat.');
     }
 
     public function edit(Voucher $voucher): Response
@@ -40,7 +40,7 @@ class VoucherController extends Controller
     public function update(UpdateVoucherRequest $request, Voucher $voucher): RedirectResponse
     {
         $this->service->update($voucher, $request->validated());
-        return redirect()->route('vouchers.index')->with('success', 'Voucher berhasil diperbarui.');
+        return redirect()->route('transactions.vouchers.index')->with('success', 'Voucher berhasil diperbarui.');
     }
 
     public function destroy(Voucher $voucher): RedirectResponse
@@ -74,7 +74,7 @@ class VoucherController extends Controller
 
         $created = $this->service->bulkCreate($shared, $prefix, $quantity);
 
-        return redirect()->route('vouchers.index')
+        return redirect()->route('transactions.vouchers.index')
             ->with('success', "{$created} voucher berhasil dibuat.");
     }
 }

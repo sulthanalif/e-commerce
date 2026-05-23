@@ -19,7 +19,8 @@ class Address extends Model
         'district',
         'postal_code',
         'full_address',
-        'is_default'
+        'is_default',
+        'shipper_area_id',
     ];
 
     public function user(): BelongsTo

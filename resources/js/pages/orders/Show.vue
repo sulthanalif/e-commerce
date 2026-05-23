@@ -45,6 +45,8 @@ interface Order {
     courier_service: string | null
     estimated_days: string | null
     tracking_number: string | null
+    shipper_order_id: string | null
+    shipper_awb: string | null
     payment_proof: string | null
     notes: string | null
     created_at: string
@@ -116,6 +118,15 @@ const shippingForm = useForm({
     courier_service: props.order.courier_service ?? '',
     estimated_days: props.order.estimated_days ?? '',
 })
+
+// Shipper sync
+const syncingShipper = ref(false)
+const syncShipper = () => {
+    syncingShipper.value = true
+    router.post(route('transactions.orders.sync-shipper', props.order.id), {}, {
+        onFinish: () => { syncingShipper.value = false },
+    })
+}
 
 const saveShipping = () => {
     shippingForm.patch(route('transactions.orders.update-shipping', props.order.id), {
@@ -208,9 +219,16 @@ const statusHistoryIcon: Record<string, any> = {
                 <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
                     <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
                         <h2 class="font-semibold text-gray-800">Info Pengiriman</h2>
-                        <Button v-if="order.status === 'processing' || order.status === 'shipping'" variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
-                            {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
-                        </Button>
+                        <div class="flex gap-2">
+                            <Button v-if="order.shipper_order_id && ['processing','shipping'].includes(order.status)"
+                                variant="outline" size="sm" :disabled="syncingShipper" @click="syncShipper">
+                                <Truck class="w-3.5 h-3.5 mr-1" />
+                                {{ syncingShipper ? 'Sinkronisasi...' : 'Sync Shipper' }}
+                            </Button>
+                            <Button v-if="order.status === 'processing' || order.status === 'shipping'" variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
+                                {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
+                            </Button>
+                        </div>
                     </div>
                     <div class="p-4 space-y-3">
                         <div class="grid grid-cols-2 gap-4 text-sm">
@@ -233,8 +251,17 @@ const statusHistoryIcon: Record<string, any> = {
                             <p class="text-gray-700">{{ order.shipping_address }}</p>
                         </div>
                         <div v-if="order.tracking_number" class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                            <p class="text-xs text-blue-500 mb-1">NOMOR RESI</p>
+                            <p class="text-xs text-blue-500 mb-1">NOMOR RESI / AWB</p>
                             <p class="font-mono font-bold text-blue-800 text-lg">{{ order.tracking_number }}</p>
+                        </div>
+                        <div v-if="order.shipper_order_id" class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs text-gray-500 space-y-1">
+                            <p class="font-semibold text-gray-600">Shipper Integration</p>
+                            <p>Order ID: <span class="font-mono text-gray-700">{{ order.shipper_order_id }}</span></p>
+                            <p v-if="order.shipper_awb">AWB: <span class="font-mono text-gray-700">{{ order.shipper_awb }}</span></p>
+                        </div>
+                        <div v-else-if="order.status === 'processing'" class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-700">
+                            <p class="font-semibold mb-0.5">Shipper belum terhubung</p>
+                            <p>Gagal membuat order di Shipper saat status diubah ke Diproses. Pastikan konfigurasi Shipper API benar dan coba lagi.</p>
                         </div>
                         <!-- Edit Shipping Form -->
                         <div v-if="showShippingForm" class="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">

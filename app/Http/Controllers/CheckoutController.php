@@ -230,6 +230,7 @@ class CheckoutController extends Controller
             'notes'                 => $order->notes,
             'receiver_name'    => $order->receiver_name,
             'receiver_phone'   => $order->receiver_phone,
+            'shipping_address' => $order->shipping_address,
             'created_at'       => $order->created_at->translatedFormat('d F Y, H:i'),
             'address'          => $order->address ? [
                 'label'        => $order->address->label,

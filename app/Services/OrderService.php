@@ -116,10 +116,12 @@ class OrderService
             'courier'             => $payload['courier'] ?? null,
             'courier_service'     => $payload['courier_service'] ?? null,
             'estimated_days'      => $payload['estimated_days'] ?? null,
-            'notes'               => $payload['notes'] ?? null,
-            'receiver_name'       => $receiverName,
-            'receiver_phone'      => $receiverPhone,
-            'shipping_address'    => $shippingAddr,
+            'notes'                       => $payload['notes'] ?? null,
+            'receiver_name'               => $receiverName,
+            'receiver_phone'              => $receiverPhone,
+            'shipping_address'            => $shippingAddr,
+            'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
+            'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
         ];
 
         $order = $this->repository->create($orderData, $validated['items']);

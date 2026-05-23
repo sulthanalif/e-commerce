@@ -119,6 +119,7 @@ Route::middleware(['auth'])->group(function (){
             Route::get('/{id}', [OrderController::class, 'show'])->name('show');
             Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
             Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
+            Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
         });
 
         // Store settings

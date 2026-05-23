@@ -794,6 +794,16 @@ onUnmounted(() => {
                 <!-- Menu -->
                 <div style="background:#fff; margin-top:.625rem; border-top:1px solid #e5e7eb; border-bottom:1px solid #e5e7eb;">
                     <button type="button"
+                            @click="navigateFromDrawer(route('orders.user-index'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-box-open" style="color:#16a34a;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Pesanan Saya</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button type="button"
                             @click="navigateFromDrawer(route('track-order'), 'jpLoginDrawer')"
                             style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
                             onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">

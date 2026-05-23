@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -79,11 +80,134 @@ class ShipperService
                 return ['success' => true, 'data' => $response->json()];
             }
 
-            return ['success' => false, 'message' => $response->json('message', 'Gagal membuat order Shipper.')];
+            Log::warning('Shipper createOrder failed', ['status' => $response->status(), 'body' => $response->body()]);
+            return ['success' => false, 'message' => $response->json('metadata.errors.0.message', 'Gagal membuat order Shipper.')];
         } catch (\Exception $e) {
             Log::error('Shipper createOrder exception', ['error' => $e->getMessage()]);
             return ['success' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    public function createOrderForOrder(Order $order): array
+    {
+        $originAreaId = $this->getOriginAreaId();
+        $destAreaId   = $order->shipper_destination_area_id;
+
+        if (! $originAreaId) {
+            return ['success' => false, 'message' => 'Origin area ID belum dikonfigurasi di pengaturan toko.'];
+        }
+
+        if (! $destAreaId) {
+            // Attempt fallback: search Shipper area by district name from saved address
+            $district = $order->address?->district ?? '';
+            if ($district) {
+                $results = $this->searchArea($district);
+                $destAreaId = ! empty($results) ? (string) ($results[0]['id'] ?? '') : '';
+            }
+        }
+
+        if (! $destAreaId) {
+            return ['success' => false, 'message' => 'Destination area ID tidak ditemukan. Isi shipper_destination_area_id pada order atau pastikan alamat memiliki kecamatan yang valid.'];
+        }
+
+        $storeName    = StoreSetting::get('store_name', 'Toko');
+        $storePhone   = StoreSetting::get('store_phone', '00000000000');
+        $storeAddress = StoreSetting::get('store_address', '-');
+
+        $totalWeight = $order->items->sum(fn ($i) => $i->quantity * 500); // 500g per item default
+        $totalWeight = max(1, $totalWeight);
+
+        $payload = [
+            'coverage'     => 'domestic',
+            'payment_type' => 'postpay',
+            'external_id'  => $order->order_number,
+            'consigner'    => [
+                'name'         => $storeName,
+                'phone_number' => preg_replace('/[^0-9]/', '', $storePhone),
+            ],
+            'consignee'    => [
+                'name'         => $order->receiver_name ?? 'Penerima',
+                'phone_number' => preg_replace('/[^0-9]/', '', $order->receiver_phone ?? '00000000000'),
+            ],
+            'origin'       => [
+                'address' => $storeAddress,
+                'area_id' => (int) $originAreaId,
+            ],
+            'destination'  => [
+                'address' => $order->shipping_address ?? $order->address?->full_address ?? '-',
+                'area_id' => (int) $destAreaId,
+            ],
+            'package'      => [
+                'weight'       => (float) ($totalWeight / 1000), // convert gram to kg
+                'height'       => 10,
+                'length'       => 10,
+                'width'        => 10,
+                'package_type' => 2,
+                'price'        => (int) $order->total_product_price,
+                'items'        => $order->items->map(fn ($i) => [
+                    'name'  => $i->product_name,
+                    'price' => (int) $i->price_at_purchase,
+                    'qty'   => $i->quantity,
+                ])->toArray(),
+            ],
+            'courier' => ['cod' => false, 'use_insurance' => false],
+            'service_type' => 1,
+        ];
+
+        if ($order->shipper_rate_id) {
+            $payload['courier']['rate_id'] = (int) $order->shipper_rate_id;
+        }
+
+        $result = $this->createOrder($payload);
+
+        if ($result['success']) {
+            $orderId = $result['data']['data']['order_id'] ?? null;
+            if ($orderId) {
+                // Fetch AWB from Get Order
+                $detail = $this->getOrderDetail($orderId);
+                $awb    = $detail['awb_number'] ?? null;
+                return ['success' => true, 'order_id' => $orderId, 'awb' => $awb];
+            }
+        }
+
+        return $result;
+    }
+
+    public function getOrderDetail(string $shipperOrderId): array
+    {
+        try {
+            $response = Http::withHeaders(['X-API-Key' => $this->apiKey()])
+                ->get("{$this->baseUrl}/order/{$shipperOrderId}");
+
+            if ($response->successful()) {
+                return $response->json('data.order', []);
+            }
+
+            Log::warning('Shipper getOrderDetail failed', ['id' => $shipperOrderId, 'status' => $response->status()]);
+            return [];
+        } catch (\Exception $e) {
+            Log::error('Shipper getOrderDetail exception', ['error' => $e->getMessage()]);
+            return [];
+        }
+    }
+
+    /**
+     * Returns our order status based on the latest Shipper tracking entry, or null if no change.
+     * shipper_status codes: 0=pending, 100=pickup, 200-299=in_transit, 300=delivered, 400+=failed/returned
+     */
+    public function resolveStatusFromTracking(array $orderDetail): ?string
+    {
+        $trackings = $orderDetail['trackings'] ?? [];
+        if (empty($trackings)) return null;
+
+        $latest = end($trackings);
+        $code   = $latest['shipper_status']['code'] ?? $latest['logistic_status']['code'] ?? 0;
+        $code   = (int) $code;
+
+        if ($code >= 300) return 'completed';
+        if ($code >= 100) return 'shipping';
+
+        return null;
     }
 
     private function formatRates(array $response): array

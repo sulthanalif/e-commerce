@@ -238,6 +238,10 @@ const submitOrder = async () => {
         return
     }
 
+    const destAreaId = hasAddresses.value
+        ? (selectedAddress.value?.shipper_area_id ?? '')
+        : manualAreaId.value
+
     const payload: Record<string, unknown> = {
         cart_items: cartItems,
         payment_method: paymentMethod.value,
@@ -249,6 +253,8 @@ const submitOrder = async () => {
         voucher_code: productVoucher.value?.code ?? null,
         shipping_voucher_code: shippingVoucher.value?.code ?? null,
         guest_email: guestEmail.value || null,
+        destination_area_id: destAreaId || null,
+        shipper_rate_id: selectedRate.value?.service_code ?? null,
     }
 
     if (hasAddresses.value && selectedAddressId.value) {

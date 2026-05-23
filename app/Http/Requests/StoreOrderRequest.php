@@ -27,9 +27,11 @@ class StoreOrderRequest extends FormRequest
             'shipping_cost'       => ['required', 'numeric', 'min:0'],
             'estimated_days'      => ['nullable', 'string', 'max:50'],
             'payment_method'      => ['required', 'string', 'max:50'],
-            'voucher_code'          => ['nullable', 'string', 'max:50'],
-            'shipping_voucher_code' => ['nullable', 'string', 'max:50'],
-            'notes'                 => ['nullable', 'string', 'max:500'],
+            'voucher_code'                => ['nullable', 'string', 'max:50'],
+            'shipping_voucher_code'       => ['nullable', 'string', 'max:50'],
+            'notes'                       => ['nullable', 'string', 'max:500'],
+            'destination_area_id'         => ['nullable', 'string', 'max:50'],
+            'shipper_rate_id'             => ['nullable', 'string', 'max:50'],
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncShipperOrderStatus;
 use App\Mail\OrderCancelledMail;
 use App\Mail\OrderCompletedMail;
 use App\Mail\OrderProcessingMail;
@@ -9,16 +10,21 @@ use App\Mail\OrderShippedMail;
 use App\Mail\PaymentConfirmedMail;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Services\ShipperService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OrderController extends Controller
 {
-    public function __construct(private OrderService $service) {}
+    public function __construct(
+        private OrderService   $service,
+        private ShipperService $shipper,
+    ) {}
 
     // ── Admin ─────────────────────────────────────────────────────────
 
@@ -70,7 +76,30 @@ class OrderController extends Controller
 
         $this->service->updateStatus($order, $request->status, $request->note, auth()->id());
 
-        if ($email = $order->user?->email) {
+        // Auto-create Shipper shipment when order moves to processing
+        $shipperWarning = null;
+        if ($request->status === 'processing' && ! $order->shipper_order_id) {
+            $order->load('items', 'address');
+            $result = $this->shipper->createOrderForOrder($order);
+            if ($result['success']) {
+                $order->update([
+                    'shipper_order_id' => $result['order_id'],
+                    'shipper_awb'      => $result['awb'] ?? null,
+                    'tracking_number'  => $result['awb'] ?? $order->tracking_number,
+                ]);
+            } else {
+                $shipperWarning = 'Pesanan diproses, tapi gagal membuat pengiriman di Shipper: ' . $result['message'];
+                Log::warning('Shipper createOrderForOrder failed', ['order' => $order->order_number, 'reason' => $result['message']]);
+            }
+        }
+
+        // Dispatch Shipper sync job when order is in shipping status
+        if ($request->status === 'shipping' && $order->shipper_order_id) {
+            SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
+        }
+
+        $email = $order->user?->email ?? $order->guest_email;
+        if ($email) {
             match ($request->status) {
                 'paid'       => Mail::to($email)->queue(new PaymentConfirmedMail($order)),
                 'processing' => Mail::to($email)->queue(new OrderProcessingMail($order)),
@@ -81,7 +110,8 @@ class OrderController extends Controller
             };
         }
 
-        return back()->with('success', 'Status pesanan berhasil diperbarui.');
+        $message = $shipperWarning ?? 'Status pesanan berhasil diperbarui.';
+        return back()->with($shipperWarning ? 'error' : 'success', $message);
     }
 
     public function updateShipping(Request $request, int $id): RedirectResponse
@@ -102,6 +132,20 @@ class OrderController extends Controller
         ]));
 
         return back()->with('success', 'Informasi pengiriman berhasil disimpan.');
+    }
+
+    public function syncShipper(int $id): RedirectResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order, 404);
+
+        if (! $order->shipper_order_id) {
+            return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
+        }
+
+        SyncShipperOrderStatus::dispatchSync($order->id);
+
+        return back()->with('success', 'Sinkronisasi status dari Shipper selesai.');
     }
 
     // ── User (order history) ──────────────────────────────────────────
@@ -140,6 +184,7 @@ class OrderController extends Controller
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,
             'tracking_number'  => $order->tracking_number,
+            'shipper_order_id' => $order->shipper_order_id,
             'shipper_awb'      => $order->shipper_awb,
             'total_product_price' => (float) $order->total_product_price,
             'shipping_cost'    => (float) $order->shipping_cost,

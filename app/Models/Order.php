@@ -16,6 +16,7 @@ class Order extends Model
         'status', 'payment_method', 'tracking_number',
         'courier', 'courier_service', 'estimated_days',
         'shipper_order_id', 'shipper_awb',
+        'shipper_destination_area_id', 'shipper_rate_id',
         'payment_proof', 'notes',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3'
-import { ref } from 'vue'
-import { ArrowLeft, Package, Truck, CheckCircle, AlertCircle, Upload, XCircle, Clock } from 'lucide-vue-next'
+import { Head, Link, usePage } from '@inertiajs/vue3'
+import { ref, computed } from 'vue'
+import LandingLayout from '@/layouts/LandingLayout.vue'
+import { ArrowLeft, Package, Truck, CheckCircle, AlertCircle, Upload, XCircle, Clock, MapPin, CreditCard, FileText } from 'lucide-vue-next'
 import axios from 'axios'
 
 interface OrderItem {
@@ -43,9 +44,11 @@ interface Order {
     voucher_discount: number
     grand_total: number
     voucher_code: string | null
+    shipping_voucher_code: string | null
     notes: string | null
     receiver_name: string
     receiver_phone: string
+    shipping_address: string | null
     created_at: string
     address: {
         label: string
@@ -66,44 +69,47 @@ const props = defineProps<{
     bankAccounts: BankAccount[]
 }>()
 
-const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
+const page   = usePage()
+const isAuth = computed(() => !!(page.props as any).auth?.user)
+const backHref = computed(() => isAuth.value ? '/my-orders' : '/')
+const backLabel = computed(() => isAuth.value ? 'Riwayat Pesanan' : 'Kembali ke Beranda')
 
-const STATUS_COLORS: Record<string, string> = {
-    pending: 'bg-yellow-100 text-yellow-700',
-    paid: 'bg-blue-100 text-blue-700',
-    processing: 'bg-purple-100 text-purple-700',
-    shipping: 'bg-cyan-100 text-cyan-700',
-    completed: 'bg-green-100 text-green-700',
-    cancelled: 'bg-red-100 text-red-500',
+const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+
+const STATUS_CONFIG: Record<string, { bg: string; text: string; icon: any }> = {
+    pending:    { bg: 'bg-amber-100',  text: 'text-amber-700',  icon: Clock },
+    paid:       { bg: 'bg-blue-100',   text: 'text-blue-700',   icon: CheckCircle },
+    processing: { bg: 'bg-purple-100', text: 'text-purple-700', icon: Package },
+    shipping:   { bg: 'bg-cyan-100',   text: 'text-cyan-700',   icon: Truck },
+    completed:  { bg: 'bg-green-100',  text: 'text-green-700',  icon: CheckCircle },
+    cancelled:  { bg: 'bg-red-100',    text: 'text-red-600',    icon: XCircle },
 }
 
-const STATUS_ICONS: Record<string, any> = {
-    pending: Clock,
-    paid: CheckCircle,
-    processing: Package,
-    shipping: Truck,
-    completed: CheckCircle,
-    cancelled: XCircle,
-}
+// Status steps for progress bar
+const STEPS = ['pending', 'paid', 'processing', 'shipping', 'completed']
+const currentStepIndex = computed(() => {
+    if (props.order.status === 'cancelled') return -1
+    return STEPS.indexOf(props.order.status)
+})
 
 // Payment proof upload
-const proofFile = ref<File | null>(null)
+const proofFile    = ref<File | null>(null)
 const proofPreview = ref<string | null>(null)
-const uploadError = ref<string | null>(null)
+const uploadError  = ref<string | null>(null)
 const uploadSuccess = ref(false)
-const uploading = ref(false)
+const uploading    = ref(false)
 
 const onFileChange = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
-    proofFile.value = file
+    proofFile.value    = file
     proofPreview.value = file.type.startsWith('image/') ? URL.createObjectURL(file) : null
-    uploadError.value = null
+    uploadError.value  = null
 }
 
 const uploadProof = async () => {
     if (!proofFile.value) return
-    uploading.value = true
+    uploading.value   = true
     uploadError.value = null
 
     const form = new FormData()
@@ -111,7 +117,7 @@ const uploadProof = async () => {
 
     try {
         await axios.post(route('orders.upload-proof', props.order.order_number), form, {
-            headers: { 'Content-Type': 'multipart/form-data' }
+            headers: { 'Content-Type': 'multipart/form-data' },
         })
         uploadSuccess.value = true
     } catch (err: any) {
@@ -120,157 +126,275 @@ const uploadProof = async () => {
         uploading.value = false
     }
 }
+
+const shippingDisplay = computed(() => {
+    if (props.order.address) {
+        const a = props.order.address
+        return `${a.full_address}, ${a.district}, ${a.city}, ${a.province} ${a.postal_code}`
+    }
+    return props.order.shipping_address ?? null
+})
 </script>
 
 <template>
-    <Head :title="`Pesanan ${order.order_number}`" />
+    <LandingLayout>
+        <Head :title="`Pesanan ${order.order_number}`" />
 
-    <div class="max-w-3xl mx-auto px-4 py-8">
-        <!-- Back -->
-        <Link href="/account" class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 mb-6 transition-colors">
-            <ArrowLeft class="w-4 h-4" /> Kembali ke Akun
-        </Link>
+        <main id="jp-main-content" class="jp-page-main">
 
-        <!-- Header -->
-        <div class="flex flex-wrap items-start justify-between gap-3 mb-6">
-            <div>
-                <h1 class="text-xl font-bold text-gray-900 font-mono">{{ order.order_number }}</h1>
-                <p class="text-sm text-gray-500 mt-0.5">{{ order.created_at }}</p>
+            <!-- Breadcrumb -->
+            <div class="jp-breadcrumb-wrap">
+                <div class="jp-container">
+                    <ol class="jp-breadcrumb-list">
+                        <li class="jp-breadcrumb-item"><Link href="/">Home</Link></li>
+                        <li v-if="isAuth" class="jp-breadcrumb-item"><Link href="/my-orders">Pesanan Saya</Link></li>
+                        <li class="jp-breadcrumb-item active">{{ order.order_number }}</li>
+                    </ol>
+                </div>
             </div>
-            <span :class="['px-3 py-1 rounded-full text-sm font-semibold', STATUS_COLORS[order.status] ?? 'bg-gray-100']">
-                {{ order.status_label }}
-            </span>
-        </div>
 
-        <div class="space-y-4">
+            <section class="jp-section jp-section-sm">
+                <div class="jp-container" style="max-width:860px;">
 
-            <!-- Status Timeline -->
-            <div class="bg-white rounded-xl border border-gray-200 p-4">
-                <h2 class="font-semibold text-gray-800 mb-3">Status Pesanan</h2>
-                <div class="space-y-3">
-                    <div v-for="h in order.status_histories" :key="h.created_at" class="flex gap-3 items-start">
-                        <div :class="['w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0', STATUS_COLORS[h.status] ?? 'bg-gray-100']">
-                            <component :is="STATUS_ICONS[h.status] ?? AlertCircle" class="w-3.5 h-3.5" />
-                        </div>
-                        <div class="text-sm">
-                            <p class="font-medium text-gray-800">{{ h.status_label }}</p>
-                            <p v-if="h.note" class="text-gray-500 text-xs">{{ h.note }}</p>
-                            <p class="text-gray-400 text-xs">{{ h.created_at }}</p>
+                    <!-- Back + Header -->
+                    <div style="margin-bottom:var(--jp-space-6);">
+                        <Link :href="backHref" style="display:inline-flex;align-items:center;gap:6px;font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-decoration:none;margin-bottom:var(--jp-space-4);transition:color .15s;" class="hover:text-gray-800">
+                            <ArrowLeft style="width:16px;height:16px;" />
+                            {{ backLabel }}
+                        </Link>
+                        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;">
+                            <div>
+                                <h1 style="font-size:var(--jp-text-2xl);font-weight:var(--jp-fw-bold);color:var(--jp-gray-900);font-family:monospace;letter-spacing:.02em;">{{ order.order_number }}</h1>
+                                <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:2px;">{{ order.created_at }}</p>
+                            </div>
+                            <span :class="[STATUS_CONFIG[order.status]?.bg ?? 'bg-gray-100', STATUS_CONFIG[order.status]?.text ?? 'text-gray-700']"
+                                style="padding:4px 16px;border-radius:999px;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);">
+                                {{ order.status_label }}
+                            </span>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <!-- Tracking Info -->
-            <div v-if="order.tracking_number" class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <div class="flex items-center gap-2 mb-2">
-                    <Truck class="w-5 h-5 text-blue-600" />
-                    <h2 class="font-semibold text-blue-800">Informasi Pengiriman</h2>
-                </div>
-                <p class="text-sm text-blue-600">{{ order.courier }} {{ order.courier_service }}
-                    <span v-if="order.estimated_days"> · {{ order.estimated_days }}</span>
-                </p>
-                <p class="text-xs text-blue-500 mt-2 mb-1">NOMOR RESI</p>
-                <p class="font-mono font-bold text-blue-900 text-xl">{{ order.tracking_number }}</p>
-            </div>
+                    <!-- Progress Steps (only non-cancelled) -->
+                    <div v-if="order.status !== 'cancelled'" style="background:#fff;border:1px solid var(--jp-gray-100);border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);margin-bottom:var(--jp-space-4);">
+                        <div style="display:flex;align-items:center;justify-content:space-between;position:relative;">
+                            <!-- connecting line -->
+                            <div style="position:absolute;top:14px;left:14px;right:14px;height:2px;background:var(--jp-gray-100);z-index:0;"></div>
+                            <div style="position:absolute;top:14px;left:14px;height:2px;background:var(--jp-primary);z-index:1;transition:width .4s;"
+                                :style="`width: calc(${Math.max(0, currentStepIndex) / (STEPS.length - 1) * 100}% - 0px)`">
+                            </div>
+                            <div v-for="(step, i) in STEPS" :key="step"
+                                style="display:flex;flex-direction:column;align-items:center;gap:6px;z-index:2;flex:1;">
+                                <div :style="[
+                                    'width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;transition:all .3s;',
+                                    i <= currentStepIndex
+                                        ? 'background:var(--jp-primary);color:#fff;'
+                                        : 'background:var(--jp-gray-100);color:var(--jp-gray-400);'
+                                ]">
+                                    <component :is="STATUS_CONFIG[step]?.icon ?? AlertCircle" style="width:13px;height:13px;" />
+                                </div>
+                                <span style="font-size:10px;text-align:center;line-height:1.3;max-width:60px;"
+                                    :style="i <= currentStepIndex ? 'color:var(--jp-primary);font-weight:600;' : 'color:var(--jp-gray-400);'">
+                                    {{ { pending:'Menunggu', paid:'Dikonfirmasi', processing:'Diproses', shipping:'Dikirim', completed:'Selesai' }[step] }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
 
-            <!-- Payment Proof Upload -->
-            <div v-if="order.status === 'pending'" class="bg-white rounded-xl border border-gray-200 p-4">
-                <h2 class="font-semibold text-gray-800 mb-1">Upload Bukti Pembayaran</h2>
-                <p class="text-sm text-gray-500 mb-3">Transfer ke salah satu rekening berikut, lalu upload bukti transfer.</p>
-
-                <!-- Bank Accounts -->
-                <div v-if="bankAccounts.length > 0" class="space-y-2 mb-4">
-                    <div v-for="bank in bankAccounts" :key="bank.account_number"
-                        class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
+                    <!-- Cancelled banner -->
+                    <div v-if="order.status === 'cancelled'"
+                        style="background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-xl);padding:var(--jp-space-4);margin-bottom:var(--jp-space-4);display:flex;align-items:center;gap:12px;">
+                        <XCircle style="width:22px;height:22px;color:#dc2626;flex-shrink:0;" />
                         <div>
-                            <span class="font-bold text-gray-800">{{ bank.bank }}</span>
-                            <span class="mx-2 text-gray-300">|</span>
-                            <span class="font-mono text-gray-700">{{ bank.account_number }}</span>
+                            <p style="font-weight:var(--jp-fw-semibold);color:#991b1b;font-size:var(--jp-text-sm);">Pesanan Dibatalkan</p>
+                            <p style="font-size:var(--jp-text-xs);color:#b91c1c;margin-top:2px;">
+                                {{ order.status_histories.find(h => h.status === 'cancelled')?.note ?? 'Pesanan ini telah dibatalkan.' }}
+                            </p>
                         </div>
-                        <span class="text-gray-500">a.n. {{ bank.account_name }}</span>
                     </div>
-                </div>
 
-                <div v-if="uploadSuccess" class="bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-700 flex items-center gap-2">
-                    <CheckCircle class="w-4 h-4 flex-shrink-0" />
-                    Bukti pembayaran berhasil diupload. Kami akan segera memverifikasi.
-                </div>
-                <div v-else>
-                    <div v-if="order.payment_proof" class="text-sm text-gray-500 mb-2">
-                        Bukti sudah diupload. Upload ulang untuk mengganti.
-                    </div>
-                    <label class="block cursor-pointer">
-                        <div :class="['border-2 border-dashed rounded-lg p-6 text-center transition-colors', proofFile ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300']">
-                            <img v-if="proofPreview" :src="proofPreview" class="max-h-40 mx-auto mb-2 rounded" />
-                            <Upload v-else class="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                            <p class="text-sm text-gray-500">{{ proofFile ? proofFile.name : 'Klik untuk pilih foto/PDF bukti transfer' }}</p>
-                            <p class="text-xs text-gray-400 mt-1">JPG, PNG, PDF · Maks. 5MB</p>
+                    <!-- Tracking Info -->
+                    <div v-if="order.tracking_number"
+                        style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);margin-bottom:var(--jp-space-4);">
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:var(--jp-space-3);">
+                            <Truck style="width:20px;height:20px;color:#1d4ed8;" />
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:#1e3a8a;font-size:var(--jp-text-base);">Paket Sedang Dikirim</h2>
                         </div>
-                        <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="onFileChange" />
-                    </label>
-                    <p v-if="uploadError" class="text-xs text-red-500 mt-2">{{ uploadError }}</p>
-                    <button v-if="proofFile" @click="uploadProof" :disabled="uploading"
-                        class="mt-3 w-full py-2 bg-primary text-white rounded-lg text-sm font-semibold disabled:opacity-60 hover:bg-primary/90 transition-colors">
-                        {{ uploading ? 'Mengupload...' : 'Kirim Bukti Pembayaran' }}
-                    </button>
-                </div>
-            </div>
+                        <p style="font-size:var(--jp-text-sm);color:#1d4ed8;margin-bottom:var(--jp-space-3);">
+                            {{ order.courier }} {{ order.courier_service }}
+                            <span v-if="order.estimated_days"> · Estimasi {{ order.estimated_days }}</span>
+                        </p>
+                        <div style="background:#fff;border-radius:var(--jp-radius-lg);padding:12px 16px;">
+                            <p style="font-size:10px;font-weight:600;color:#93c5fd;letter-spacing:.08em;margin-bottom:4px;">NOMOR RESI</p>
+                            <p style="font-family:monospace;font-size:var(--jp-text-xl);font-weight:var(--jp-fw-bold);color:#1e3a8a;letter-spacing:.04em;">{{ order.tracking_number }}</p>
+                        </div>
+                    </div>
 
-            <!-- Items -->
-            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
-                    <h2 class="font-semibold text-gray-800">Item Pesanan</h2>
-                </div>
-                <div class="divide-y divide-gray-100">
-                    <div v-for="item in order.items" :key="item.id" class="flex items-center gap-3 px-4 py-3">
-                        <img v-if="item.product_image" :src="item.product_image" :alt="item.product_name" class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0" />
-                        <div v-else class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-                            <Package class="w-5 h-5 text-gray-400" />
+                    <!-- Payment Proof Upload (pending only) -->
+                    <div v-if="order.status === 'pending'"
+                        style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);background:var(--jp-gray-50);">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;">
+                                <CreditCard style="width:18px;height:18px;color:var(--jp-primary);" />
+                                Upload Bukti Pembayaran
+                            </h2>
+                            <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:4px;">Transfer ke salah satu rekening berikut, lalu upload bukti transfer.</p>
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="font-medium text-gray-800 text-sm truncate">{{ item.product_name }}</p>
-                            <p class="text-xs text-gray-400 font-mono">{{ item.sku_code }}</p>
-                        </div>
-                        <div class="text-right flex-shrink-0">
-                            <p class="font-semibold text-sm text-gray-800">{{ fmt(item.subtotal) }}</p>
-                            <p class="text-xs text-gray-400">{{ item.quantity }} × {{ fmt(item.price_at_purchase) }}</p>
-                        </div>
-                    </div>
-                </div>
-                <!-- Totals -->
-                <div class="border-t border-gray-200 px-4 py-3 space-y-1.5 bg-gray-50 text-sm">
-                    <div class="flex justify-between text-gray-600">
-                        <span>Subtotal</span>
-                        <span>{{ fmt(order.total_product_price) }}</span>
-                    </div>
-                    <div v-if="order.voucher_discount > 0" class="flex justify-between text-green-600">
-                        <span>Diskon <span class="font-mono text-xs">({{ order.voucher_code }})</span></span>
-                        <span>-{{ fmt(order.voucher_discount) }}</span>
-                    </div>
-                    <div class="flex justify-between text-gray-600">
-                        <span>Ongkos Kirim</span>
-                        <span>{{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}</span>
-                    </div>
-                    <div class="flex justify-between font-bold text-gray-900 text-base pt-1 border-t border-gray-200 mt-1">
-                        <span>Total</span>
-                        <span class="text-primary">{{ fmt(order.grand_total) }}</span>
-                    </div>
-                </div>
-            </div>
+                        <div style="padding:var(--jp-space-5);">
 
-            <!-- Address -->
-            <div v-if="order.address" class="bg-white rounded-xl border border-gray-200 p-4 text-sm">
-                <h2 class="font-semibold text-gray-800 mb-2">Alamat Pengiriman</h2>
-                <p class="font-medium text-gray-800">{{ order.address.receiver_name }} · {{ order.address.phone_number }}</p>
-                <p class="text-gray-600 mt-0.5">{{ order.address.full_address }}, {{ order.address.district }}, {{ order.address.city }}, {{ order.address.province }} {{ order.address.postal_code }}</p>
-            </div>
+                            <!-- Bank Accounts -->
+                            <div v-if="bankAccounts.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-4);">
+                                <div v-for="bank in bankAccounts" :key="bank.account_number"
+                                    style="display:flex;align-items:center;justify-content:space-between;background:var(--jp-gray-50);border:1px solid var(--jp-gray-100);border-radius:var(--jp-radius-lg);padding:12px 16px;">
+                                    <div style="display:flex;align-items:center;gap:10px;">
+                                        <span style="font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);font-size:var(--jp-text-sm);min-width:60px;">{{ bank.bank }}</span>
+                                        <span style="width:1px;height:20px;background:var(--jp-gray-200);"></span>
+                                        <span style="font-family:monospace;font-size:var(--jp-text-sm);color:var(--jp-gray-700);letter-spacing:.04em;">{{ bank.account_number }}</span>
+                                    </div>
+                                    <span style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);">a.n. {{ bank.account_name }}</span>
+                                </div>
+                            </div>
 
-            <!-- Notes -->
-            <div v-if="order.notes" class="bg-white rounded-xl border border-gray-200 p-4 text-sm">
-                <p class="font-semibold text-gray-800 mb-1">Catatan</p>
-                <p class="text-gray-600">{{ order.notes }}</p>
-            </div>
-        </div>
-    </div>
+                            <!-- Upload area -->
+                            <div v-if="uploadSuccess" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;align-items:center;gap:10px;">
+                                <CheckCircle style="width:20px;height:20px;color:#16a34a;flex-shrink:0;" />
+                                <p style="font-size:var(--jp-text-sm);color:#15803d;font-weight:var(--jp-fw-medium);">Bukti pembayaran berhasil diupload. Kami akan segera memverifikasi.</p>
+                            </div>
+                            <template v-else>
+                                <p v-if="order.payment_proof" style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-bottom:var(--jp-space-2);">Bukti sudah diupload. Upload ulang untuk mengganti.</p>
+                                <label style="display:block;cursor:pointer;">
+                                    <div :style="[
+                                        'border:2px dashed;border-radius:var(--jp-radius-lg);padding:var(--jp-space-8) var(--jp-space-5);text-align:center;transition:all .2s;',
+                                        proofFile ? 'border-color:var(--jp-primary);background:var(--jp-primary-subtle);' : 'border-color:var(--jp-gray-200);background:var(--jp-gray-50);'
+                                    ]">
+                                        <img v-if="proofPreview" :src="proofPreview" style="max-height:160px;margin:0 auto var(--jp-space-3);border-radius:8px;display:block;" />
+                                        <Upload v-else style="width:36px;height:36px;color:var(--jp-gray-300);margin:0 auto var(--jp-space-3);display:block;" />
+                                        <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);font-weight:var(--jp-fw-medium);">
+                                            {{ proofFile ? proofFile.name : 'Klik untuk pilih foto/PDF bukti transfer' }}
+                                        </p>
+                                        <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:4px;">JPG, PNG, PDF · Maks. 5MB</p>
+                                    </div>
+                                    <input type="file" style="display:none;" accept=".jpg,.jpeg,.png,.pdf" @change="onFileChange" />
+                                </label>
+                                <p v-if="uploadError" style="font-size:var(--jp-text-xs);color:#dc2626;margin-top:8px;">{{ uploadError }}</p>
+                                <button v-if="proofFile" @click="uploadProof" :disabled="uploading"
+                                    class="jp-btn jp-btn-primary"
+                                    style="width:100%;margin-top:var(--jp-space-3);">
+                                    {{ uploading ? 'Mengupload...' : 'Kirim Bukti Pembayaran' }}
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Items + Summary -->
+                    <div style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);background:var(--jp-gray-50);">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;">
+                                <Package style="width:18px;height:18px;color:var(--jp-primary);" />
+                                Item Pesanan
+                            </h2>
+                        </div>
+                        <div style="divide-y:1px solid var(--jp-gray-100);">
+                            <div v-for="item in order.items" :key="item.id"
+                                style="display:flex;align-items:center;gap:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-50);">
+                                <img v-if="item.product_image" :src="item.product_image" :alt="item.product_name"
+                                    style="width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--jp-gray-100);flex-shrink:0;" />
+                                <div v-else style="width:56px;height:56px;border-radius:10px;background:var(--jp-gray-100);flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                                    <Package style="width:22px;height:22px;color:var(--jp-gray-300);" />
+                                </div>
+                                <div style="flex:1;min-width:0;">
+                                    <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.product_name }}</p>
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);font-family:monospace;margin-top:2px;">{{ item.sku_code }}</p>
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ item.quantity }} × {{ fmt(item.price_at_purchase) }}</p>
+                                </div>
+                                <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);flex-shrink:0;">{{ fmt(item.subtotal) }}</p>
+                            </div>
+                        </div>
+                        <!-- Totals -->
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);background:var(--jp-gray-50);border-top:1px solid var(--jp-gray-100);">
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                <div style="display:flex;justify-content:space-between;font-size:var(--jp-text-sm);color:var(--jp-gray-600);">
+                                    <span>Subtotal Produk</span><span>{{ fmt(order.total_product_price) }}</span>
+                                </div>
+                                <div v-if="order.voucher_discount > 0" style="display:flex;justify-content:space-between;font-size:var(--jp-text-sm);color:#16a34a;">
+                                    <span>Diskon Voucher <span v-if="order.voucher_code" style="font-family:monospace;font-size:11px;">({{ order.voucher_code }})</span></span>
+                                    <span>-{{ fmt(order.voucher_discount) }}</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;font-size:var(--jp-text-sm);color:var(--jp-gray-600);">
+                                    <span>Ongkos Kirim
+                                        <span v-if="order.shipping_voucher_code" style="font-size:11px;color:#16a34a;font-family:monospace;">({{ order.shipping_voucher_code }})</span>
+                                    </span>
+                                    <span :style="order.shipping_cost === 0 ? 'color:#16a34a;font-weight:600;' : ''">
+                                        {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                    </span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:var(--jp-gray-900);padding-top:var(--jp-space-2);border-top:1px solid var(--jp-gray-200);margin-top:var(--jp-space-1);">
+                                    <span>Total Pembayaran</span>
+                                    <span style="color:var(--jp-primary);">{{ fmt(order.grand_total) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Delivery & Notes row -->
+                    <div style="display:grid;grid-template-columns:1fr;gap:var(--jp-space-4);margin-bottom:var(--jp-space-4);">
+
+                        <!-- Shipping Address -->
+                        <div v-if="shippingDisplay || order.receiver_name"
+                            style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;margin-bottom:var(--jp-space-3);font-size:var(--jp-text-sm);">
+                                <MapPin style="width:16px;height:16px;color:var(--jp-primary);flex-shrink:0;" />
+                                Alamat Pengiriman
+                            </h2>
+                            <p style="font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);font-size:var(--jp-text-sm);">
+                                {{ order.address?.receiver_name ?? order.receiver_name }}
+                                <span v-if="order.address?.phone_number ?? order.receiver_phone" style="font-weight:400;color:var(--jp-gray-500);"> · {{ order.address?.phone_number ?? order.receiver_phone }}</span>
+                            </p>
+                            <p v-if="shippingDisplay" style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);margin-top:4px;line-height:1.5;">{{ shippingDisplay }}</p>
+                            <div v-if="order.courier" style="margin-top:var(--jp-space-3);padding-top:var(--jp-space-3);border-top:1px solid var(--jp-gray-100);font-size:var(--jp-text-xs);color:var(--jp-gray-500);">
+                                <Truck style="width:12px;height:12px;display:inline;margin-right:4px;" />
+                                {{ order.courier }} {{ order.courier_service }}
+                                <span v-if="order.estimated_days"> · Estimasi {{ order.estimated_days }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div v-if="order.notes"
+                            style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;margin-bottom:var(--jp-space-2);font-size:var(--jp-text-sm);">
+                                <FileText style="width:16px;height:16px;color:var(--jp-primary);" />
+                                Catatan
+                            </h2>
+                            <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);line-height:1.5;">{{ order.notes }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Status History -->
+                    <div style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);overflow:hidden;">
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);background:var(--jp-gray-50);">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);font-size:var(--jp-text-sm);">Riwayat Status</h2>
+                        </div>
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);">
+                            <div v-for="(h, i) in [...order.status_histories].reverse()" :key="h.created_at"
+                                style="display:flex;gap:var(--jp-space-3);align-items:flex-start;position:relative;"
+                                :style="i < order.status_histories.length - 1 ? 'padding-bottom:var(--jp-space-4);' : ''">
+                                <!-- line -->
+                                <div v-if="i < order.status_histories.length - 1"
+                                    style="position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--jp-gray-100);z-index:0;"></div>
+                                <div :class="[STATUS_CONFIG[h.status]?.bg ?? 'bg-gray-100', STATUS_CONFIG[h.status]?.text ?? 'text-gray-600']"
+                                    style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;z-index:1;">
+                                    <component :is="STATUS_CONFIG[h.status]?.icon ?? AlertCircle" style="width:13px;height:13px;" />
+                                </div>
+                                <div style="flex:1;padding-top:4px;">
+                                    <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);">{{ h.status_label }}</p>
+                                    <p v-if="h.note" style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ h.note }}</p>
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:2px;">{{ h.created_at }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </main>
+    </LandingLayout>
 </template>

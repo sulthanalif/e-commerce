@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('headers', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('number');
             $table->string('email');
             $table->string('day_open');

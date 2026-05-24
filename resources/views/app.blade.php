@@ -54,7 +54,13 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
-        @php $isFrontend = isset($page['component']) && str_starts_with($page['component'], 'frontend/'); @endphp
+        @php
+            $frontendAuthPages = ['auth/ForgotPassword', 'auth/ResetPassword', 'auth/VerifyEmail'];
+            $isFrontend = isset($page['component']) && (
+                str_starts_with($page['component'], 'frontend/') ||
+                in_array($page['component'], $frontendAuthPages)
+            );
+        @endphp
         @if($isFrontend)
             {{-- Google Fonts --}}
             <link rel="preconnect" href="https://fonts.googleapis.com">

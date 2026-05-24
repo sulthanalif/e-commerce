@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
+    use HasUlids;
+
     protected $fillable = [
         'order_id', 'product_sku_id', 'quantity',
         'price_at_purchase', 'product_name', 'sku_code', 'product_image',

@@ -1,37 +1,37 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 
-defineOptions({
-    inheritAttrs: false,
-});
+defineOptions({ inheritAttrs: false });
 
-interface Props {
+defineProps<{
     logo?: string | undefined;
     className?: HTMLAttributes['class'];
-}
-
-defineProps<Props>();
+}>();
 </script>
 
 <template>
-    <img
-        v-if="logo"
-        :src="logo"
-        :class="className"
-        v-bind="$attrs"
-    />
+    <img v-if="logo" :src="logo" :class="className" v-bind="$attrs" />
+
     <svg
-        v-if="!logo"
+        v-else
+        viewBox="0 0 40 40"
+        fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 40 42"
         :class="className"
         v-bind="$attrs"
     >
-        <path
-            fill="currentColor"
-            fill-rule="evenodd"
-            clip-rule="evenodd"
-            d="M17.2 5.633 8.6.855 0 5.633v26.51l16.2 9 16.2-9v-8.442l7.6-4.223V9.856l-8.6-4.777-8.6 4.777V18.3l-5.6 3.111V5.633ZM38 18.301l-5.6 3.11v-6.157l5.6-3.11V18.3Zm-1.06-7.856-5.54 3.078-5.54-3.079 5.54-3.078 5.54 3.079ZM24.8 18.3v-6.157l5.6 3.111v6.158L24.8 18.3Zm-1 1.732 5.54 3.078-13.14 7.302-5.54-3.078 13.14-7.3v-.002Zm-16.2 7.89 7.6 4.222V38.3L2 30.966V7.92l5.6 3.111v16.892ZM8.6 9.3 3.06 6.222 8.6 3.143l5.54 3.08L8.6 9.3Zm21.8 15.51-13.2 7.334V38.3l13.2-7.334v-6.156ZM9.6 11.034l5.6-3.11v14.6l-5.6 3.11v-14.6Z"
-        />
+        <!-- Monitor body -->
+        <rect x="2" y="3" width="36" height="24" rx="5" fill="currentColor" />
+        <!-- Screen area -->
+        <rect x="5" y="6" width="30" height="18" rx="3" fill="white" fill-opacity="0.18" />
+        <!-- JP text paths (J) -->
+        <path d="M13 11 H18 V20 C18 22.2 16.5 23.5 14.5 23.5 C12.8 23.5 11.5 22.5 11 21" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        <!-- JP text paths (P) -->
+        <path d="M21 11 H25 C27.2 11 29 12.8 29 15 C29 17.2 27.2 19 25 19 H21 V11" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        <line x1="21" y1="19" x2="21" y2="23" stroke="white" stroke-width="2" stroke-linecap="round" />
+        <!-- Stand -->
+        <path d="M16 27 L14.5 35" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M24 27 L25.5 35" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+        <rect x="11" y="33.5" width="18" height="2.5" rx="1.25" fill="currentColor" />
     </svg>
 </template>

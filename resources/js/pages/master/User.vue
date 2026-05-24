@@ -18,14 +18,14 @@ import { Card } from '@/components/ui/card';
 import { useDataTable } from '@/composables/useDataTable'; 
 // Interfaces
 interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
-    roles: { id: number; name: string }[];
+    roles: { id: string; name: string }[];
 }
 
 interface Role {
-    id: number;
+    id: string;
     name: string;
 }
 
@@ -59,7 +59,7 @@ const userFormRef = ref<InstanceType<typeof UserForm> | null>(null);
 
 // --- DELETE LOGIC (Parent) ---
 const deleteForm = useForm({
-    id: 0,
+    id: '',
     name: ''
 });
 const isDeleteOpen = ref(false);

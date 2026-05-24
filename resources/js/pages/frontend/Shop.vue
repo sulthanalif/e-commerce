@@ -10,7 +10,7 @@ const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
 // ─── Types ────────────────────────────────────────────────────
 interface ProductProp {
-    id: number
+    id: string
     sku_id?: number
     name: string
     brand: string
@@ -25,14 +25,14 @@ interface ProductProp {
 }
 
 interface CategoryProp {
-    id: number
+    id: string
     name: string
     slug: string
-    children?: { id: number; name: string; slug: string }[]
+    children?: { id: string; name: string; slug: string }[]
 }
 
 interface BrandProp {
-    id: number
+    id: string
     name: string
     slug: string
 }

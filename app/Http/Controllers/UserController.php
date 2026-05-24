@@ -52,7 +52,7 @@ class UserController extends Controller implements HasMiddleware
         }
     }
 
-    public function update(UpdateUserRequest $request, int $id)
+    public function update(UpdateUserRequest $request, string $id)
     {
         try {
             $this->service->update($request->toDto(), $id);
@@ -63,7 +63,7 @@ class UserController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         try {
             $this->service->delete($id);

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->foreignId('shipping_voucher_id')
+            $table->foreignUlid('shipping_voucher_id')
                 ->nullable()
                 ->after('voucher_discount')
                 ->constrained('vouchers')

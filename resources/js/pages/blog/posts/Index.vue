@@ -1,0 +1,191 @@
+<script setup lang="ts">
+import { h, ref, computed } from 'vue';
+import { Head, usePage, useForm, router } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
+import { type ColumnDef } from '@tanstack/vue-table';
+import { Plus, Pencil, Trash2, Eye } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import ConfirmDialog from '@/components/AlertDialog.vue';
+import { type PaginatedResponse } from '@/types';
+import { useDataTable } from '@/composables/useDataTable';
+
+interface BlogCategory {
+    id: string;
+    name: string;
+}
+
+interface BlogPost {
+    id: string;
+    title: string;
+    slug: string;
+    status: 'draft' | 'published';
+    is_featured: boolean;
+    published_at: string | null;
+    categories: BlogCategory[];
+    author: { id: string; name: string } | null;
+    created_at: string;
+}
+
+const page = usePage();
+const authPermissions = page.props.auth.permissions as string[];
+const canCreate = computed(() => authPermissions.includes('blog-post-create'));
+const canEdit   = computed(() => authPermissions.includes('blog-post-edit'));
+const canDelete = computed(() => authPermissions.includes('blog-post-delete'));
+
+const props = defineProps<{
+    posts: PaginatedResponse<BlogPost>;
+    filters: { search?: string; status?: string };
+}>();
+
+const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
+    routeName: 'blog.posts.index',
+    componentKey: 'posts',
+});
+
+// Delete
+const deleteForm      = useForm({ id: '', title: '' });
+const isDeleteOpen    = ref(false);
+const isDeleteLoading = ref(false);
+
+const openDelete = (post: BlogPost) => {
+    deleteForm.id    = post.id;
+    deleteForm.title = post.title;
+    isDeleteOpen.value = true;
+};
+
+const onDelete = () => {
+    isDeleteLoading.value = true;
+    deleteForm.delete(route('blogs.posts.destroy', deleteForm.id), {
+        preserveScroll: true,
+        onSuccess: () => { isDeleteOpen.value = false; },
+        onFinish:  () => { isDeleteLoading.value = false; },
+    });
+};
+
+const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const columns: ColumnDef<BlogPost>[] = [
+    {
+        accessorKey: 'title',
+        header: 'Judul',
+        cell: ({ row }) => h('div', { class: 'max-w-xs' }, [
+            h('div', { class: 'font-medium line-clamp-2' }, row.getValue('title')),
+            row.original.categories.length > 0
+                ? h('div', { class: 'flex gap-1 mt-1 flex-wrap' }, row.original.categories.map(c =>
+                    h('span', { class: 'text-xs text-muted-foreground' }, c.name)))
+                : null,
+        ]),
+    },
+    {
+        accessorKey: 'author',
+        header: 'Penulis',
+        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground' }, row.original.author?.name ?? '—'),
+    },
+    {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ row }) => {
+            const status = row.original.status;
+            const isLive = status === 'published' && row.original.published_at
+                && new Date(row.original.published_at) <= new Date();
+
+            return h('div', { class: 'flex flex-col gap-1' }, [
+                h(Badge, {
+                    variant: 'outline',
+                    class: isLive
+                        ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                        : status === 'published'
+                            ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                            : 'bg-slate-100 text-slate-500 border-slate-200',
+                }, () => isLive ? 'Published' : status === 'published' ? 'Terjadwal' : 'Draft'),
+            ]);
+        },
+    },
+    {
+        accessorKey: 'published_at',
+        header: 'Tanggal Post',
+        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground whitespace-nowrap' }, formatDate(row.original.published_at)),
+    },
+    {
+        accessorKey: 'is_featured',
+        header: 'Unggulan',
+        cell: ({ row }) => row.original.is_featured
+            ? h(Badge, { variant: 'outline', class: 'bg-blue-100 text-blue-700 border-blue-200' }, () => 'Ya')
+            : h('span', { class: 'text-muted-foreground text-sm' }, '—'),
+    },
+];
+
+const actionList = computed<ActionItem<BlogPost>[]>(() => [
+    ...(canEdit.value ? [{
+        label: 'Edit Post',
+        icon: Pencil,
+        onClick: (post: BlogPost) => router.visit(route('blogs.posts.edit', post.id)),
+    }] : []),
+    {
+        label: 'Lihat di FE',
+        icon: Eye,
+        onClick: (post: BlogPost) => window.open(route('blog.detail', post.slug), '_blank'),
+    },
+    ...(canDelete.value ? [{
+        label: 'Hapus Post',
+        icon: Trash2,
+        class: 'text-destructive focus:text-destructive',
+        onClick: (post: BlogPost) => openDelete(post),
+    }] : []),
+]);
+
+const breadcrumbs = [
+    { title: 'Blog', href: route('blogs.posts.index') },
+    { title: 'Post', href: route('blogs.posts.index') },
+];
+</script>
+
+<template>
+    <Head title="Post Blog" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex flex-1 flex-col gap-6 p-6">
+
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">Post Blog</h1>
+                    <p class="text-sm text-muted-foreground mt-1">Kelola artikel dan publikasi blog.</p>
+                </div>
+                <Button v-if="canCreate" class="gap-2" @click="router.visit(route('blogs.posts.create'))">
+                    <Plus class="h-4 w-4" /> Tulis Post
+                </Button>
+            </div>
+
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+                <DataTable
+                    :data="props.posts.data"
+                    :columns="columns"
+                    :total="props.posts.total"
+                    :per-page="props.posts.per_page"
+                    :current-page="props.posts.current_page"
+                    :actions="actionList.length > 0"
+                    :action-list="actionList"
+                    search-placeholder="Cari post..."
+                    @page-change="handlePageChange"
+                    @per-page-change="handlePerPageChange"
+                    @search-change="handleSearchChange"
+                />
+            </div>
+
+        </div>
+
+        <ConfirmDialog
+            v-model:open="isDeleteOpen"
+            title="Hapus Post?"
+            :description="`Post '${deleteForm.title}' akan dihapus. Lanjutkan?`"
+            confirm-text="Ya, Hapus"
+            variant="destructive"
+            :is-loading="isDeleteLoading"
+            @confirm="onDelete"
+        />
+    </AppLayout>
+</template>

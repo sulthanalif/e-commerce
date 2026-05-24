@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\Log;
 
 class ShipperService
 {
-    private string $baseUrl = 'https://merchant-api.shipper.id/v3';
+    private function baseUrl(): string
+    {
+        return rtrim(config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
+    }
 
     private function apiKey(): string
     {
@@ -19,14 +22,25 @@ class ShipperService
         return StoreSetting::get('shipper_api_key', '');
     }
 
+    private function http(): \Illuminate\Http\Client\PendingRequest
+    {
+        $request = Http::withHeaders([
+            'X-API-Key'    => $this->apiKey(),
+            'Content-Type' => 'application/json',
+        ]);
+
+        if (! config('services.shipper.verify_ssl', true)) {
+            $request = $request->withoutVerifying();
+        }
+
+        return $request;
+    }
+
     public function getRates(array $params): array
     {
         // $params: origin_area_id, destination_area_id, weight, height, length, width, item_value
         try {
-            $response = Http::withHeaders([
-                'X-API-Key' => $this->apiKey(),
-                'Content-Type' => 'application/json',
-            ])->post("{$this->baseUrl}/pricing/domestic/regular", [
+            $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/regular", [
                 'origin'      => ['area_id' => (int) $params['origin_area_id']],
                 'destination' => ['area_id' => (int) $params['destination_area_id']],
                 'weight'      => (float) ($params['weight'] ?? 1),
@@ -54,13 +68,13 @@ class ShipperService
     public function searchArea(string $query): array
     {
         try {
-            $response = Http::withHeaders(['X-API-Key' => $this->apiKey()])
-                ->get("{$this->baseUrl}/location", ['keyword' => $query]);
+            $response = $this->http()->get("{$this->baseUrl()}/location", ['keyword' => $query]);
 
             if ($response->successful()) {
                 return $response->json('data', []);
             }
 
+            Log::warning('Shipper searchArea failed', ['status' => $response->status(), 'body' => $response->body()]);
             return [];
         } catch (\Exception $e) {
             Log::error('Shipper searchArea exception', ['error' => $e->getMessage()]);
@@ -71,10 +85,7 @@ class ShipperService
     public function createOrder(array $data): array
     {
         try {
-            $response = Http::withHeaders([
-                'X-API-Key' => $this->apiKey(),
-                'Content-Type' => 'application/json',
-            ])->post("{$this->baseUrl}/order", $data);
+            $response = $this->http()->post("{$this->baseUrl()}/order", $data);
 
             if ($response->successful()) {
                 return ['success' => true, 'data' => $response->json()];
@@ -176,8 +187,7 @@ class ShipperService
     public function getOrderDetail(string $shipperOrderId): array
     {
         try {
-            $response = Http::withHeaders(['X-API-Key' => $this->apiKey()])
-                ->get("{$this->baseUrl}/order/{$shipperOrderId}");
+            $response = $this->http()->get("{$this->baseUrl()}/order/{$shipperOrderId}");
 
             if ($response->successful()) {
                 return $response->json('data.order', []);

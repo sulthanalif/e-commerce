@@ -30,7 +30,7 @@ class BrandService
         return $this->repository->storeBrand($dto, $slug, $logoPath);
     }
 
-    public function updateBrand(BrandDto $dto, int $id)
+    public function updateBrand(BrandDto $dto, string $id)
     {
         $brand = $this->repository->findById($id);
         $slug = Str::slug($dto->name);
@@ -43,7 +43,7 @@ class BrandService
         return $this->repository->updateBrand($dto, $id, $slug, $logoPath);
     }
 
-    public function deleteBrand(int $id)
+    public function deleteBrand(string $id)
     {
         $brand = $this->repository->findById($id);
 

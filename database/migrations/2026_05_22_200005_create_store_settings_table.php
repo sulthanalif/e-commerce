@@ -3,13 +3,14 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::create('store_settings', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('key')->unique();
             $table->text('value')->nullable();
             $table->timestamps();
@@ -33,6 +34,7 @@ return new class extends Migration
 
         foreach ($defaults as $setting) {
             \DB::table('store_settings')->insert(array_merge($setting, [
+                'id'         => (string) Str::ulid(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]));

@@ -36,7 +36,9 @@ return [
     ],
 
     'shipper' => [
-        'api_key' => env('SHIPPER_API_KEY', ''),
+        'api_key'    => env('SHIPPER_API_KEY', ''),
+        'base_url'   => env('SHIPPER_BASE_URL', 'https://merchant-api.shipper.id/v3'),
+        'verify_ssl' => env('SHIPPER_VERIFY_SSL', true),
     ],
 
 ];

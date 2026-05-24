@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch';
 
 // --- Interfaces ---
 interface Brand {
-    id: number;
+    id: string;
     name: string;
     logo: string | null;
     description: string;
@@ -28,7 +28,7 @@ interface Brand {
 }
 
 interface BrandFormState {
-    id: number;
+    id: string;
     name: string;
     logo: File | string | null;
     description: string;
@@ -45,7 +45,7 @@ const isLoading = ref(false);
 const logoPreview = ref<string | null>(null);
 
 const form = useForm<BrandFormState>({
-    id: 0,
+    id: '',
     name: '',
     logo: null,
     description: '',
@@ -98,7 +98,7 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0;
+    form.id = '';
     logoPreview.value = null;
     titleSheet.value = 'Tambah Brand Partner';
     descriptionSheet.value = 'Daftarkan produsen komponen baru ke dalam istana digital.';

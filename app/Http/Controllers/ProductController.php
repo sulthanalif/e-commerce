@@ -69,7 +69,7 @@ class ProductController extends Controller implements HasMiddleware
         }
     }
 
-    public function show(int $id)
+    public function show(string $id)
     {
         try {
             $product = $this->service->findById($id);
@@ -83,7 +83,7 @@ class ProductController extends Controller implements HasMiddleware
         }
     }
 
-    public function edit(int $id)
+    public function edit(string $id)
     {
         try {
             $product    = $this->service->editProduct($id);
@@ -116,7 +116,7 @@ class ProductController extends Controller implements HasMiddleware
             ->toArray();
     }
 
-    public function update(StoreProductRequest $request, int $id)
+    public function update(StoreProductRequest $request, string $id)
     {
         try {
             $this->service->updateProduct($request->toDto(), $id);
@@ -128,7 +128,7 @@ class ProductController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         try {
             $this->service->deleteProduct($id);

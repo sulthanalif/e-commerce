@@ -4,7 +4,7 @@ import LandingLayout from '@/layouts/LandingLayout.vue'
 import { ShoppingBag, Package, ArrowRight, Clock, CheckCircle, Truck, XCircle } from 'lucide-vue-next'
 
 interface Order {
-    id: number
+    id: string
     order_number: string
     status: string
     status_label: string

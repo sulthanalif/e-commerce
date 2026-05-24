@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('product_skus', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('product_id')->constrained('products')->onDelete('cascade');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('product_id')->constrained('products')->onDelete('cascade');
             $table->string('sku_code')->unique();
             $table->decimal('price', 15, 2);
             $table->integer('stock');

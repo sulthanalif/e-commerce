@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('vouchers', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('code')->unique();
             $table->string('name');
             $table->text('description')->nullable();

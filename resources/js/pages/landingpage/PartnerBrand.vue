@@ -11,13 +11,13 @@ import { Separator } from '@/components/ui/separator'
 import { Save, Store, Calendar, Eye, EyeOff, CheckSquare, Square, ChevronDown, Image, Megaphone, ExternalLink } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
-interface Brand   { id: number; name: string; slug: string }
-interface Product { id: number; name: string; brand_id: number; brand: string; image: string; min_price: number }
+interface Brand   { id: string; name: string; slug: string }
+interface Product { id: string; name: string; brand_id: string; brand: string; image: string; min_price: number }
 
 interface PartnerBrandData {
-    id?: number
-    brand_id: number | null
-    product_ids: number[]
+    id?: string
+    brand_id: string | null
+    product_ids: string[]
     start_date: string | null
     end_date: string | null
     is_active: boolean
@@ -39,8 +39,8 @@ const props = defineProps<{
 
 const form = useForm({
     _method:          'PUT',
-    brand_id:         props.partnerBrand?.brand_id    ?? null as number | null,
-    product_ids:      (props.partnerBrand?.product_ids ?? []).map(Number),
+    brand_id:         props.partnerBrand?.brand_id    ?? null as string | null,
+    product_ids:      props.partnerBrand?.product_ids ?? [] as string[],
     start_date:       props.partnerBrand?.start_date  ?? '',
     end_date:         props.partnerBrand?.end_date    ?? '',
     is_active:        props.partnerBrand?.is_active   ?? true,
@@ -71,7 +71,7 @@ const removeBannerImage = () => {
 // ── Produk yang tersedia berdasarkan brand yang dipilih ──────────
 const brandProducts = computed(() =>
     form.brand_id
-        ? props.products.filter(p => p.brand_id === Number(form.brand_id))
+        ? props.products.filter(p => p.brand_id === form.brand_id)
         : []
 )
 
@@ -81,11 +81,10 @@ watch(() => form.brand_id, () => {
 })
 
 // ── Helpers ──────────────────────────────────────────────────────
-const isSelected    = (id: number) => form.product_ids.includes(Number(id))
-const toggleProduct = (id: number) => {
-    const nid = Number(id)
-    if (form.product_ids.includes(nid)) form.product_ids = form.product_ids.filter(x => x !== nid)
-    else form.product_ids = [...form.product_ids, nid]
+const isSelected    = (id: string) => form.product_ids.includes(id)
+const toggleProduct = (id: string) => {
+    if (form.product_ids.includes(id)) form.product_ids = form.product_ids.filter(x => x !== id)
+    else form.product_ids = [...form.product_ids, id]
 }
 const selectAllProducts = () => { form.product_ids = brandProducts.value.map(p => p.id) }
 const clearProducts     = () => { form.product_ids = [] }
@@ -125,7 +124,7 @@ const showBanner = computed(() =>
 )
 
 // product lookup helper
-const getProduct = (id: number) => props.products.find(p => p.id === id)
+const getProduct = (id: string) => props.products.find(p => p.id === id)
 
 const submit = () => {
     form.post(route('landingpage.partner-brand.update', 1), {

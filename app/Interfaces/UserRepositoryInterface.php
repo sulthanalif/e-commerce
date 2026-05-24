@@ -9,6 +9,6 @@ interface UserRepositoryInterface
 {
     public function getUsers(string $search = null, int $perPage);
     public function storeUser(StoreUserDto $dto);
-    public function updateUser(UpdateUserDto $dto, int $id);
-    public function deleteUser(int $id);
+    public function updateUser(UpdateUserDto $dto, string $id);
+    public function deleteUser(string $id);
 }

@@ -17,7 +17,9 @@ const {
 } = useVoucher()
 const couponCode = ref('')
 
-const handleApplyCoupon = () => applyVoucher(couponCode.value, totalPrice.value)
+const cartItemsPayload = () => items.value.map(i => ({ product_id: i.id, price: i.price, qty: i.qty }))
+
+const handleApplyCoupon = () => applyVoucher(couponCode.value, totalPrice.value, cartItemsPayload())
 
 // ─── Available Vouchers ───────────────────────────────────────
 interface AvailableVoucher {
@@ -45,7 +47,7 @@ const applicableVouchers = computed(() =>
 
 const selectVoucher = (code: string) => {
     couponCode.value = code
-    applyVoucher(code, totalPrice.value)
+    applyVoucher(code, totalPrice.value, cartItemsPayload())
 }
 
 const voucherLabel = (v: AvailableVoucher): string => {
@@ -179,7 +181,16 @@ const stars = (rating: number) => {
                                                 <button class="jp-qty-btn" type="button" aria-label="Tambah jumlah" @click="updateQty(item.id, item.qty + 1)">+</button>
                                             </div>
                                         </div>
-                                        <div class="jp-cart-item-subtotal">{{ fmt(item.price * item.qty) }}</div>
+                                        <div class="jp-cart-item-subtotal">
+                                            {{ fmt(item.price * item.qty) }}
+                                            <div
+                                                v-if="productVoucher?.eligible_product_ids?.length && productVoucher.eligible_product_ids.includes(item.id)"
+                                                style="font-size:var(--jp-text-xs);color:var(--jp-success);font-weight:600;margin-top:2px;white-space:nowrap;"
+                                            >
+                                                <i class="fa-solid fa-ticket" style="font-size:10px;"></i>
+                                                -{{ fmt(productVoucher.product_discounts?.[String(item.id)] ?? 0) }}
+                                            </div>
+                                        </div>
                                         <button class="jp-cart-item-remove" type="button" :aria-label="`Hapus ${item.name}`" @click="removeItem(item.id)">
                                             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                         </button>

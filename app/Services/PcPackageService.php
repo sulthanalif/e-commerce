@@ -17,7 +17,7 @@ class PcPackageService
         return $this->repository->getAll($search, $perPage);
     }
 
-    public function findById(int $id): PcPackage
+    public function findById(string $id): PcPackage
     {
         return $this->repository->findById($id);
     }

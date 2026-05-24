@@ -16,6 +16,7 @@ class RolePermissionSeeder extends Seeder
     {
         $sa = Role::create(['name' => 'superadmin']);
         $a = Role::create(['name' => 'admin']);
+        $s = Role::create(['name' => 'sales']);
         $u = Role::create(['name' => 'user']);
 
 
@@ -55,6 +56,18 @@ class RolePermissionSeeder extends Seeder
             //landingpage
             'landingpage-page',
 
+            //blog
+            'blog-page',
+            'blog-post-create',
+            'blog-post-edit',
+            'blog-post-delete',
+            'blog-category-create',
+            'blog-category-edit',
+            'blog-category-delete',
+            'blog-tag-create',
+            'blog-tag-edit',
+            'blog-tag-delete',
+
         ];
 
         $aPermissions = [
@@ -62,6 +75,19 @@ class RolePermissionSeeder extends Seeder
             'user-page',
             'user-create',
             'user-edit',
+
+            'blog-page',
+            'blog-post-create',
+            'blog-post-edit',
+            'blog-category-create',
+            'blog-category-edit',
+            'blog-tag-create',
+            'blog-tag-edit',
+        ];
+
+        $sPermissions = [
+            'dashboard',
+            'order-page',
         ];
 
         $uPermissions = [
@@ -74,6 +100,7 @@ class RolePermissionSeeder extends Seeder
 
        $sa->givePermissionTo($saPermissions);
        $a->givePermissionTo($aPermissions);
+       $s->givePermissionTo($sPermissions);
        $u->givePermissionTo($uPermissions);
     }
 }

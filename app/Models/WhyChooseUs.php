@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 
 class WhyChooseUs extends Model
 {
+    use HasUlids;
     // Tabel tunggal untuk pengaturan seksi ini
     protected $table = 'why_choose_us';
 

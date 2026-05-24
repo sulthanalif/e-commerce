@@ -28,7 +28,7 @@ interface StatItem {
 }
 
 interface TestimonialData {
-    id: number;
+    id: string;
     subtitle: string;
     title: string;
     list: TestimonialItem[];

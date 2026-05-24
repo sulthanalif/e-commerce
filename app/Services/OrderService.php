@@ -21,12 +21,12 @@ class OrderService
         return $this->repository->adminPaginate($filters, $perPage);
     }
 
-    public function userPaginate(int $userId, int $perPage = 10): LengthAwarePaginator
+    public function userPaginate(string $userId, int $perPage = 10): LengthAwarePaginator
     {
         return $this->repository->userPaginate($userId, $perPage);
     }
 
-    public function findById(int $id): ?Order
+    public function findById(string $id): ?Order
     {
         return $this->repository->findById($id);
     }
@@ -41,7 +41,7 @@ class OrderService
      *
      * $cartItems: [{ sku_id, qty }]
      */
-    public function createFromCheckout(array $payload, ?int $userId): Order
+    public function createFromCheckout(array $payload, ?string $userId): Order
     {
         $cartItems = $payload['cart_items'];
         $validated = $this->validateAndPriceItems($cartItems);
@@ -151,7 +151,80 @@ class OrderService
         return $order;
     }
 
-    public function updateStatus(Order $order, string $status, ?string $note = null, ?int $adminId = null): Order
+    public function createManualOrder(array $payload, string $creatorId): Order
+    {
+        $validated    = $this->validateAndPriceItems($payload['items']);
+        $subtotal     = $validated['subtotal'];
+        $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
+
+        $voucherId       = null;
+        $voucherCode     = null;
+        $voucherDiscount = 0;
+
+        if (! empty($payload['voucher_code'])) {
+            $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null);
+            if ($result['valid'] && $result['voucher']->type === 'product_discount') {
+                $voucher         = $result['voucher'];
+                $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                $voucherId       = $voucher->id;
+                $voucherCode     = $voucher->code;
+            }
+        }
+
+        $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+
+        $shippingAddr = implode(', ', array_filter([
+            $payload['full_address'],
+            $payload['village'] ?? null,
+            $payload['district'],
+            $payload['city'],
+            $payload['province'],
+            $payload['postal_code'] ?? null,
+        ]));
+
+        $orderData = [
+            'order_number'                => $this->generateOrderNumber(),
+            'user_id'                     => null,
+            'sales_id'                    => $payload['sales_id'] ?? null,
+            'guest_email'                 => $payload['customer_email'] ?? null,
+            'address_id'                  => null,
+            'voucher_id'                  => $voucherId,
+            'voucher_code'                => $voucherCode,
+            'voucher_discount'            => $voucherDiscount,
+            'shipping_voucher_id'         => null,
+            'shipping_voucher_code'       => null,
+            'total_product_price'         => $subtotal,
+            'shipping_cost'               => $shippingCost,
+            'grand_total'                 => $grandTotal,
+            'status'                      => 'pending',
+            'payment_method'              => $payload['payment_method'] ?? 'bank_transfer',
+            'courier'                     => $payload['courier'] ?? null,
+            'courier_service'             => $payload['courier_service'] ?? null,
+            'estimated_days'              => $payload['estimated_days'] ?? null,
+            'notes'                       => $payload['notes'] ?? null,
+            'receiver_name'               => $payload['customer_name'],
+            'receiver_phone'              => $payload['customer_phone'],
+            'shipping_address'            => $shippingAddr,
+            'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
+            'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
+        ];
+
+        $order = $this->repository->create($orderData, $validated['items']);
+
+        if ($voucherId) {
+            VoucherUsage::create([
+                'voucher_id'       => $voucherId,
+                'user_id'          => null,
+                'order_id'         => $order->id,
+                'discount_applied' => $voucherDiscount,
+            ]);
+            $order->voucher()->increment('used_count');
+        }
+
+        return $order;
+    }
+
+    public function updateStatus(Order $order, string $status, ?string $note = null, ?string $adminId = null): Order
     {
         return $this->repository->updateStatus($order, $status, $note, $adminId);
     }

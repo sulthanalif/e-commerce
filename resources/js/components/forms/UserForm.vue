@@ -23,14 +23,14 @@ const props = defineProps<{
 }>();
 
 interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
-    roles: { id: number; name: string }[];
+    roles: { id: string; name: string }[];
 }
 
 interface UserForm {
-    id: number;
+    id: string;
     name: string;
     email: string;
     password: string;
@@ -38,7 +38,7 @@ interface UserForm {
 }
 
 const form = useForm<UserForm>({
-    id: 0,
+    id: '',
     name: '',
     email: '',
     password: '',
@@ -79,7 +79,7 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0;
+    form.id = '';
     titleSheet.value = 'Tambah Pengguna';
     descriptionSheet.value = 'Tambah pengguna baru ke sistem dan tetapkan peran.';
     isSheetOpen.value = true;

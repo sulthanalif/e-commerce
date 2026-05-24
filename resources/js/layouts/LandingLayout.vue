@@ -98,6 +98,7 @@ const removeBootstrapArtifacts = () => {
     document.body.style.removeProperty('padding-right')
 }
 
+// Navigasi SPA — hanya untuk sesama halaman frontend (LandingLayout)
 const navigateFromDrawer = (url: string, drawerId: string) => {
     const el = document.getElementById(drawerId)
     if (el) {
@@ -108,20 +109,31 @@ const navigateFromDrawer = (url: string, drawerId: string) => {
     router.visit(url)
 }
 
+// Hard reload — untuk pindah ke halaman admin/auth (Tailwind/shadcn, beda layout)
+const hardNavigateFromDrawer = (url: string, drawerId: string) => {
+    const el = document.getElementById(drawerId)
+    if (el) {
+        el.style.transition = 'none'
+        el.classList.remove('show')
+    }
+    removeBootstrapArtifacts()
+    window.location.href = url
+}
+
 const helpWaLink = computed(() => {
     const num = helpSupport.value?.whatsapp_number ?? '6281288977479'
     const msg = encodeURIComponent(helpSupport.value?.whatsapp_message ?? 'Halo Jaya PC, saya ingin bertanya.')
     return `https://wa.me/${num}?text=${msg}`
 })
 
-const authUser = computed(() => (page.props as any).auth?.user as { id: number; name: string; email: string } | null)
+const authUser = computed(() => (page.props as any).auth?.user as { id: string; name: string; email: string } | null)
 
 const userInitials = computed(() => {
     const name = authUser.value?.name ?? ''
     return name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()
 })
 
-interface ToastItem { id: number; message: string; type: 'success' | 'error' }
+interface ToastItem { id: string; message: string; type: 'success' | 'error' }
 const toasts = ref<ToastItem[]>([])
 let _toastId = 0
 
@@ -130,7 +142,7 @@ const addToast = (message: string, type: ToastItem['type'] = 'success') => {
     toasts.value.push({ id, message, type })
     setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id) }, 4000)
 }
-const removeToast = (id: number) => { toasts.value = toasts.value.filter(t => t.id !== id) }
+const removeToast = (id: string) => { toasts.value = toasts.value.filter(t => t.id !== id) }
 
 watch(() => (page.props as any).flash?.success, (msg: string | null) => { if (msg) addToast(msg, 'success') }, { immediate: true })
 watch(() => (page.props as any).flash?.error,   (msg: string | null) => { if (msg) addToast(msg, 'error') },   { immediate: true })
@@ -212,12 +224,22 @@ const socialIconClass = (icon: string): string => {
     return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`
 }
 
+const TOPBAR_H = 36 // matches --jp-topbar-height: 36px
+
+const scrollY = ref(0)
 const isScrolled = ref(false)
 const showBackToTop = ref(false)
 
+// Smoothly slide the navbar up as the topbar scrolls away, then fix at top:0
+const navbarStyle = computed(() => {
+    const top = Math.max(0, TOPBAR_H - scrollY.value)
+    return { position: 'fixed' as const, top: `${top}px`, left: '0', right: '0', width: '100%' }
+})
+
 const handleScroll = () => {
-    isScrolled.value = window.scrollY > 100
-    showBackToTop.value = window.scrollY > 500
+    scrollY.value = window.scrollY
+    isScrolled.value = window.scrollY > TOPBAR_H
+    showBackToTop.value = window.scrollY > 300
 }
 
 const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -325,7 +347,7 @@ onUnmounted(() => {
     <!-- ═══════════════════════════════════════
          NAVBAR
     ═══════════════════════════════════════ -->
-    <nav :class="['jp-navbar', { scrolled: isScrolled }]" role="navigation" aria-label="Navigasi utama" id="jpNavbar">
+    <nav :class="['jp-navbar', { scrolled: isScrolled }]" :style="navbarStyle" role="navigation" aria-label="Navigasi utama" id="jpNavbar">
         <div class="jp-container">
             <div class="jp-navbar-inner">
 
@@ -685,11 +707,11 @@ onUnmounted(() => {
                         <p v-if="loginForm.errors.password" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ loginForm.errors.password }}</p>
                     </div>
                     <div style="display:flex;justify-content:flex-end;">
-                        <Link href="/forgot-password"
-                              style="font-size:.775rem;color:var(--jp-accent,#0ea5e9);text-decoration:none;"
-                              data-bs-dismiss="offcanvas">
+                        <button type="button"
+                                style="background:none;border:none;cursor:pointer;padding:0;font-size:.775rem;color:var(--jp-accent,#0ea5e9);"
+                                @click="hardNavigateFromDrawer('/forgot-password', 'jpLoginDrawer')">
                             Lupa password?
-                        </Link>
+                        </button>
                     </div>
                     <button type="submit" :disabled="loginForm.processing"
                             style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
@@ -851,8 +873,10 @@ onUnmounted(() => {
 
     </div>
 
-    <!-- Main Content -->
-    <slot />
+    <!-- Main Content — padding-top reserves space for the fixed navbar (64px) -->
+    <div style="padding-top: var(--jp-navbar-height);">
+        <slot />
+    </div>
 
     <!-- ═══════════════════════════════════════
          BRAND PARTNER MARQUEE
@@ -1077,7 +1101,7 @@ onUnmounted(() => {
     </a>
 
     <!-- Back to Top -->
-    <button v-show="showBackToTop" class="jp-back-to-top"
+    <button :class="['jp-back-to-top', { visible: showBackToTop }]"
             type="button" aria-label="Kembali ke atas" @click="scrollToTop">
         <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
     </button>

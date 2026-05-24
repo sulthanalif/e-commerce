@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, useForm, usePage, Link, router } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
+import WilayahSelector, { type WilayahSelection } from '@/components/forms/WilayahSelector.vue'
 import { computed, ref } from 'vue'
 
 interface Address {
-    id: number
+    id: string
     label: string
     receiver_name: string
     phone_number: string
@@ -17,7 +18,7 @@ interface Address {
 }
 
 interface Order {
-    id: number
+    id: string
     order_number: string
     status: string
     status_label: string
@@ -35,7 +36,7 @@ interface Paginated<T> {
 }
 
 const props = defineProps<{
-    user: { name: string; email: string }
+    user: { name: string; email: string; email_verified_at: string | null }
     addresses: Address[]
     orders: Paginated<Order>
 }>()
@@ -66,6 +67,10 @@ const passwordForm = useForm({
 })
 
 const activeTab = ref<'profil' | 'password' | 'alamat' | 'pesanan'>('profil')
+
+const isVerified  = computed(() => !!props.user.email_verified_at)
+const resendForm  = useForm({})
+const resendEmail = () => resendForm.post('/email/verification-notification', { preserveScroll: true })
 
 const userInitials = computed(() =>
     props.user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
@@ -134,13 +139,20 @@ const submitAddress = () => {
     }
 }
 
-const deleteAddress = (id: number) => {
+const deleteAddress = (id: string) => {
     if (!confirm('Hapus alamat ini?')) return
     router.delete(route('account.addresses.destroy', id), { preserveScroll: true })
 }
 
-const setDefault = (id: number) => {
+const setDefault = (id: string) => {
     router.patch(route('account.addresses.set-default', id), {}, { preserveScroll: true })
+}
+
+const onAddressWilayahChange = (sel: WilayahSelection) => {
+    addressForm.province    = sel.province
+    addressForm.city        = sel.city
+    addressForm.district    = sel.district
+    addressForm.postal_code = sel.postalCode
 }
 
 // Inline style helpers
@@ -173,13 +185,37 @@ const s = {
                 </div>
 
                 <!-- Avatar & User Info -->
-                <div :style="s.card + 'display:flex;align-items:center;gap:1.25rem;'">
+                <div :style="s.card + 'display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;'">
                     <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#0284c7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.4rem;font-weight:700;flex-shrink:0;">
                         {{ userInitials }}
                     </div>
-                    <div>
+                    <div style="flex:1;min-width:0;">
                         <h1 style="font-size:1.2rem;font-weight:700;color:#111827;margin:0 0 .2rem;">{{ user.name }}</h1>
-                        <p style="font-size:.875rem;color:#6b7280;margin:0;">{{ user.email }}</p>
+                        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+                            <p style="font-size:.875rem;color:#6b7280;margin:0;">{{ user.email }}</p>
+                            <!-- Verified badge -->
+                            <span v-if="isVerified" style="display:inline-flex;align-items:center;gap:.3rem;background:#dcfce7;color:#166534;border-radius:999px;padding:.15rem .625rem;font-size:.7rem;font-weight:700;white-space:nowrap;">
+                                <i class="fa-solid fa-circle-check" style="font-size:.65rem;"></i> Terverifikasi
+                            </span>
+                        </div>
+
+                        <!-- Unverified warning -->
+                        <div v-if="!isVerified" style="margin-top:.75rem;display:flex;align-items:center;gap:.875rem;background:#fffbeb;border:1px solid #fde68a;border-radius:.625rem;padding:.625rem .875rem;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:center;gap:.5rem;flex:1;min-width:0;">
+                                <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;flex-shrink:0;"></i>
+                                <span style="font-size:.8rem;color:#92400e;">Email belum diverifikasi. Beberapa fitur akun terbatas.</span>
+                            </div>
+                            <button
+                                type="button"
+                                :disabled="resendForm.processing"
+                                @click="resendEmail"
+                                style="display:inline-flex;align-items:center;gap:.375rem;background:#f59e0b;color:#fff;border:none;border-radius:.4rem;padding:.4rem .875rem;font-size:.75rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;"
+                            >
+                                <span v-if="resendForm.processing" class="spinner-border spinner-border-sm" style="width:.8rem;height:.8rem;border-width:2px;" role="status"></span>
+                                <i v-else class="fa-solid fa-envelope"></i>
+                                {{ resendForm.processing ? 'Mengirim...' : 'Kirim Verifikasi' }}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -333,26 +369,21 @@ const s = {
                                 <p v-if="addressForm.errors.full_address" :style="s.err">{{ addressForm.errors.full_address }}</p>
                             </div>
 
-                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
-                                <div>
-                                    <label :style="s.label">Provinsi <span style="color:#ef4444;">*</span></label>
-                                    <input v-model="addressForm.province" type="text" :style="s.input" placeholder="DKI Jakarta">
-                                    <p v-if="addressForm.errors.province" :style="s.err">{{ addressForm.errors.province }}</p>
-                                </div>
-                                <div>
-                                    <label :style="s.label">Kota / Kabupaten <span style="color:#ef4444;">*</span></label>
-                                    <input v-model="addressForm.city" type="text" :style="s.input" placeholder="Jakarta Selatan">
-                                    <p v-if="addressForm.errors.city" :style="s.err">{{ addressForm.errors.city }}</p>
-                                </div>
-                                <div>
-                                    <label :style="s.label">Kecamatan</label>
-                                    <input v-model="addressForm.district" type="text" :style="s.input" placeholder="Kebayoran Baru">
-                                </div>
-                                <div>
-                                    <label :style="s.label">Kode Pos <span style="color:#ef4444;">*</span></label>
-                                    <input v-model="addressForm.postal_code" type="text" :style="s.input" placeholder="12160" maxlength="5">
-                                    <p v-if="addressForm.errors.postal_code" :style="s.err">{{ addressForm.errors.postal_code }}</p>
-                                </div>
+                            <!-- Wilayah cascading -->
+                            <WilayahSelector
+                                :key="editingAddress?.id ?? 'new'"
+                                :initial-values="editingAddress ? {
+                                    province:   editingAddress.province,
+                                    city:       editingAddress.city,
+                                    district:   editingAddress.district,
+                                    postalCode: editingAddress.postal_code,
+                                } : undefined"
+                                @change="onAddressWilayahChange"
+                            />
+                            <div v-if="addressForm.errors.province || addressForm.errors.city || addressForm.errors.postal_code" style="display:flex;flex-direction:column;gap:.25rem;">
+                                <p v-if="addressForm.errors.province" :style="s.err">{{ addressForm.errors.province }}</p>
+                                <p v-if="addressForm.errors.city" :style="s.err">{{ addressForm.errors.city }}</p>
+                                <p v-if="addressForm.errors.postal_code" :style="s.err">{{ addressForm.errors.postal_code }}</p>
                             </div>
 
                             <label style="display:flex;align-items:center;gap:.75rem;cursor:pointer;font-size:.875rem;color:#374151;">

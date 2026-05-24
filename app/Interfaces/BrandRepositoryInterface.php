@@ -10,13 +10,13 @@ interface BrandRepositoryInterface
 {
     public function getBrands(?string $search, int $perPage);
 
-    public function findById(int $id);
+    public function findById(string $id);
 
     public function storeBrand(BrandDto $dto, string $slug, ?string $logoPath);
 
-    public function updateBrand(BrandDto $dto, int $id, string $slug, ?string $logoPath);
+    public function updateBrand(BrandDto $dto, string $id, string $slug, ?string $logoPath);
 
-    public function deleteBrand(int $id);
+    public function deleteBrand(string $id);
 
     public function getAllBrands();
 }

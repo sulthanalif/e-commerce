@@ -14,7 +14,7 @@ interface AttributeValue {
 }
 
 interface SKU {
-    id: number;
+    id: string;
     sku_code: string;
     price: number;
     stock: number;
@@ -23,7 +23,7 @@ interface SKU {
 }
 
 interface Product {
-    id: number;
+    id: string;
     name: string;
     brand: string;
     description: string;

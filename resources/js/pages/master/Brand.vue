@@ -13,7 +13,7 @@ import { useDataTable } from '@/composables/useDataTable';
 import BrandForm from '../../components/forms/BrandForm.vue';
 
 interface Brand {
-    id: number;
+    id: string;
     name: string;
     slug: string;
     logo: string | null;
@@ -37,7 +37,7 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 
 const brandFormRef = ref<InstanceType<typeof BrandForm> | null>(null);
 
-const deleteForm = useForm({ id: 0, name: '' });
+const deleteForm = useForm({ id: '', name: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 

@@ -21,7 +21,7 @@ class BrandRepository implements BrandRepositoryInterface
         return $query->paginate($perPage);
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return Brand::findOrFail($id);
     }
@@ -40,7 +40,7 @@ class BrandRepository implements BrandRepositoryInterface
         });
     }
 
-    public function updateBrand(BrandDto $dto, int $id, string $slug, ?string $logoPath)
+    public function updateBrand(BrandDto $dto, string $id, string $slug, ?string $logoPath)
     {
         return DB::transaction(function () use ($dto, $id, $slug, $logoPath) {
             $brand = $this->findById($id);
@@ -58,7 +58,7 @@ class BrandRepository implements BrandRepositoryInterface
         });
     }
 
-    public function deleteBrand(int $id)
+    public function deleteBrand(string $id)
     {
         $brand = $this->findById($id);
         return $brand->delete();

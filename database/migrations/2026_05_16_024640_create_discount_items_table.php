@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('discount_items', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('discount_id')->constrained('discounts')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
+            $table->ulid('id')->primary();
+            $table->foreignUlid('discount_id')->constrained('discounts')->cascadeOnDelete();
+            $table->foreignUlid('product_id')->constrained('products')->cascadeOnDelete();
             $table->enum('type', ['percentage', 'fixed']);
             $table->decimal('value', 12, 2);
             $table->timestamps();

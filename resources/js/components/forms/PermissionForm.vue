@@ -18,19 +18,19 @@ import Spinner from '../ui/spinner/Spinner.vue';
 
 // Interface Data
 interface Permission {
-    id: number;
+    id: string;
     name: string;
 }
 
 // Interface Form
 interface PermissionForm {
-    id: number;
+    id: string;
     name: string;
 }
 
 // State Form
 const form = useForm<PermissionForm>({
-    id: 0,
+    id: '',
     name: '',
 });
 
@@ -83,7 +83,7 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0;
+    form.id = '';
     titleSheet.value = 'Tambah Izin';
     descriptionSheet.value = 'Tambah izin baru ke sistem.';
     isSheetOpen.value = true;

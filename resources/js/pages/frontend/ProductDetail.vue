@@ -15,7 +15,7 @@ interface SpecSection { section: string; rows: SpecRow[] }
 interface MediaItem { src: string; alt: string; isVideo: boolean }
 
 interface ProductData {
-    id: number | string
+    id: string
     sku_id?: number
     name: string
     brand: string
@@ -31,7 +31,7 @@ interface ProductData {
     description?: string
     keySpecs: { icon: string; label: string }[]
     specs: SpecSection[]
-    reviewList: { id: number; initials: string; name: string; date: string; rating: number; text: string }[]
+    reviewList: { id: string; initials: string; name: string; date: string; rating: number; text: string }[]
     ratingBars: { star: string; width: number; count: number }[]
     rating: number
     reviews: number
@@ -39,7 +39,7 @@ interface ProductData {
 }
 
 interface RelatedProduct {
-    id: number | string
+    id: string
     name: string
     brand: string
     price: number

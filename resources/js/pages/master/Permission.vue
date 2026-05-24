@@ -16,7 +16,7 @@ import PermissionForm from '../../components/forms/PermissionForm.vue';
 import { Card } from '@/components/ui/card';
 
 interface Permission {
-    id: number
+    id: string
     name: string
 }
 
@@ -43,7 +43,7 @@ const permissionFormRef = ref<InstanceType<typeof PermissionForm> | null>(null);
 
 // --- DELETE LOGIC (Di Parent) ---
 const deleteForm = useForm({
-    id: 0,
+    id: '',
     name: ''
 });
 const isDeleteOpen = ref(false);

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('searching_categories', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
 
             // Pengaturan Teks (Sesuai gambar referensi)
             $table->string('subtitle')->default('JELAJAHI PRODUK');

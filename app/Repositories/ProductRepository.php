@@ -57,7 +57,7 @@ class ProductRepository implements ProductRepositoryInterface
             ]);
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return $this->model
             ->with(['category', 'skus.attributeValues.attribute', 'brand',
@@ -65,7 +65,7 @@ class ProductRepository implements ProductRepositoryInterface
             ->findOrFail($id);
     }
 
-    public function findByIdForEdit(int $id)
+    public function findByIdForEdit(string $id)
     {
         $product = $this->findById($id);
 
@@ -148,7 +148,7 @@ class ProductRepository implements ProductRepositoryInterface
         return $product->load(['skus.attributeValues', 'images', 'category']);
     }
 
-    public function updateProduct(int $id, StoreProductDto $dto, string $slug, array $uploadedImages): Product
+    public function updateProduct(string $id, StoreProductDto $dto, string $slug, array $uploadedImages): Product
     {
         $product = $this->model->findOrFail($id);
 
@@ -199,7 +199,7 @@ class ProductRepository implements ProductRepositoryInterface
         return $product->load(['skus.attributeValues', 'images', 'category']);
     }
 
-    public function deleteProduct(int $id)
+    public function deleteProduct(string $id)
     {
         $product = $this->model->findOrFail($id);
 

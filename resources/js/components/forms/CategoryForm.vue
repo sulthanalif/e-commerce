@@ -20,10 +20,10 @@ import { Switch } from '@/components/ui/switch';
 
 // --- Interfaces ---
 interface Category {
-    id: number;
+    id: string;
     name: string;
     slug: string;
-    parent?: { id: number; name: string } | null;
+    parent?: { id: string; name: string } | null;
     image: string | null;
     icon: string;
     description: string;
@@ -31,9 +31,9 @@ interface Category {
 }
 
 interface CategoryForm {
-    id: number;
+    id: string;
     name: string;
-    parent_id: number | null;
+    parent_id: string | null;
     image: File | string | null;
     icon: string;
     description: string;
@@ -54,7 +54,7 @@ const isLoading = ref(false);
 const iconPreview = ref<string | null>(null);
 
 const form = useForm<CategoryForm>({
-    id: 0,
+    id: '',
     name: '',
     parent_id: null,
     image: null,
@@ -122,7 +122,7 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0;
+    form.id = '';
     iconPreview.value = null;
     titleSheet.value = 'Buat Kategori Baru';
     descriptionSheet.value = 'Tambahkan kategori baru untuk mengorganisir produk kerajaan.';

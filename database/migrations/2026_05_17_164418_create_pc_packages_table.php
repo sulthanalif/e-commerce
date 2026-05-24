@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('pc_packages', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('name');
             $table->string('type');        // gaming, kreator, office, workstation
             $table->string('budget_tier'); // 3-5jt, 5-10jt, 10-20jt, 20jt+

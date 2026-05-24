@@ -16,7 +16,7 @@ interface FaqItem {
 }
 
 interface HelpSupportData {
-    id: number;
+    id: string;
     hero_title: string;
     hero_subtitle: string;
     is_team_online: boolean;

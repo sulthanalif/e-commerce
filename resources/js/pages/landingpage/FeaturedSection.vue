@@ -13,18 +13,18 @@ import {
 import { toast } from 'vue-sonner';
 
 interface Category {
-    id: number;
+    id: string;
     name: string;
     products_count: number;
 }
 
 interface FeaturedSectionData {
-    id: number;
+    id: string;
     subtitle: string;
     title: string;
     button_text: string;
     button_link: string;
-    category_ids: any[]; // Ubah ke any sementara untuk handle string/number dari DB
+    category_ids: string[];
     max_display: number;
     is_active: boolean;
 }
@@ -40,26 +40,16 @@ const form = useForm({
     title: props.featuredSection?.title ?? 'PRODUK UNGGULAN',
     button_text: props.featuredSection?.button_text ?? 'LIHAT SEMUA PRODUK',
     button_link: props.featuredSection?.button_link ?? '/products',
-    // PASTIKAN: Data dari props dipaksa menjadi array angka agar singkron dengan ID kategori
-    category_ids: props.featuredSection?.category_ids ? props.featuredSection.category_ids.map(Number) : [],
+    category_ids: props.featuredSection?.category_ids ?? [],
     max_display: props.featuredSection?.max_display ?? 8,
     is_active: props.featuredSection?.is_active ?? true,
 });
 
-// --- PERBAIKAN TOGGLE CATEGORY ---
-const toggleCategory = (id: number) => {
-    const categoryId = Number(id); // Paksa ke Number
-    const currentIds = [...form.category_ids].map(Number); // Salin dan pastikan semua Number
-
-    const index = currentIds.indexOf(categoryId);
-
-    if (index === -1) {
-        currentIds.push(categoryId);
-    } else {
-        currentIds.splice(index, 1);
-    }
-
-    // Timpa ulang form state agar Vue & Checkbox sadar ada perubahan
+const toggleCategory = (id: string) => {
+    const currentIds = [...form.category_ids];
+    const index = currentIds.indexOf(id);
+    if (index === -1) currentIds.push(id);
+    else currentIds.splice(index, 1);
     form.category_ids = currentIds;
 };
 
@@ -144,12 +134,12 @@ const breadcrumbs = [
                                 >
                                     <div
                                         class="w-4 h-4 flex-shrink-0 mt-0.5 rounded border-2 flex items-center justify-center transition-colors"
-                                        :class="form.category_ids.map(Number).includes(Number(cat.id))
+                                        :class="form.category_ids.includes(cat.id)
                                             ? 'bg-blue-600 border-blue-600'
                                             : 'bg-white border-slate-300'"
                                         @click.stop
                                     >
-                                        <svg v-if="form.category_ids.map(Number).includes(Number(cat.id))"
+                                        <svg v-if="form.category_ids.includes(cat.id)"
                                              xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white"
                                              viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                              stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
@@ -163,7 +153,7 @@ const breadcrumbs = [
                                                 {{ cat.name }}
                                             </p>
                                             <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                                                  :class="form.category_ids.map(Number).includes(Number(cat.id))
+                                                  :class="form.category_ids.includes(cat.id)
                                                       ? 'bg-blue-100 text-blue-700'
                                                       : 'bg-slate-100 text-slate-500'">
                                                 {{ cat.products_count }} produk
@@ -249,9 +239,9 @@ const breadcrumbs = [
                                 <span style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:700;background:#1d4ed8;color:#fff;">Semua</span>
                                 <span v-for="id in form.category_ids.slice(0,5)" :key="id"
                                       style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:600;border:1.5px solid #e2e8f0;color:#374151;">
-                                    {{ categories.find(c => Number(c.id) === Number(id))?.name || '—' }}
+                                    {{ categories.find(c => c.id === id)?.name || '—' }}
                                     <span style="font-size:.55rem;color:#9ca3af;margin-left:.2rem;">
-                                        ({{ categories.find(c => Number(c.id) === Number(id))?.products_count ?? 0 }})
+                                        ({{ categories.find(c => c.id === id)?.products_count ?? 0 }})
                                     </span>
                                 </span>
                             </div>

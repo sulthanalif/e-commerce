@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    use HasUlids;
+
     protected $fillable = [
-        'order_number', 'user_id', 'guest_email', 'address_id',
+        'order_number', 'user_id', 'sales_id', 'guest_email', 'address_id',
         'voucher_id', 'voucher_code', 'voucher_discount',
         'shipping_voucher_id', 'shipping_voucher_code',
         'total_product_price', 'shipping_cost', 'grand_total',
@@ -48,6 +51,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function sales(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sales_id');
     }
 
     public function address(): BelongsTo

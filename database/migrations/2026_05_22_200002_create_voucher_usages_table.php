@@ -9,10 +9,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('voucher_usages', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('voucher_id')->constrained('vouchers')->onDelete('cascade');
-            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
-            $table->foreignId('order_id')->nullable()->constrained('orders')->onDelete('set null');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('voucher_id')->constrained('vouchers')->onDelete('cascade');
+            $table->foreignUlid('user_id')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignUlid('order_id')->nullable()->constrained('orders')->onDelete('set null');
             $table->decimal('discount_applied', 15, 2)->default(0);
             $table->timestamps();
         });

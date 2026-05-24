@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('partner_brand_sections', function (Blueprint $table) {
             $table->dropColumn('brand_ids');
-            $table->foreignId('brand_id')->nullable()->constrained('brands')->nullOnDelete()->after('id');
+            $table->foreignUlid('brand_id')->nullable()->constrained('brands')->nullOnDelete()->after('id');
             $table->json('product_ids')->nullable()->after('brand_id');
         });
     }

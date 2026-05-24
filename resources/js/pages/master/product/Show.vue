@@ -13,7 +13,7 @@ import {
 import { route } from 'ziggy-js';
 
 interface Sku {
-    id: number;
+    id: string;
     sku_code: string;
     warehouse_sku: string | null;
     price: number;
@@ -27,7 +27,7 @@ interface Sku {
 }
 
 interface Product {
-    id: number;
+    id: string;
     product_code: string | null;
     online_code: string | null;
     name: string;

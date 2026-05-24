@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('pc_package_items', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('package_id')->constrained('pc_packages')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
+            $table->ulid('id')->primary();
+            $table->foreignUlid('package_id')->constrained('pc_packages')->cascadeOnDelete();
+            $table->foreignUlid('product_id')->constrained('products')->cascadeOnDelete();
             $table->string('component_slot'); // cpu, gpu, ram, ssd, psu, mobo, case, cooling
             $table->timestamps();
         });

@@ -17,8 +17,8 @@ const props = defineProps<{
         }[]
     }
     categories?: {
-        id: number; name: string; slug: string; icon: string
-        children?: { id: number; name: string; slug: string; icon: string; description?: string }[]
+        id: string; name: string; slug: string; icon: string
+        children?: { id: string; name: string; slug: string; icon: string; description?: string }[]
     }[]
     whyChoose?: {
         subtitle?: string; title?: string; description?: string
@@ -32,7 +32,7 @@ const props = defineProps<{
     partnerBrand?: {
         brand_name: string; brand_slug: string
         products: {
-            id: number; name: string; image: string; min_price: number
+            id: string; name: string; image: string; min_price: number
             discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
         }[]
         banner_badge?: string | null
@@ -46,14 +46,14 @@ const props = defineProps<{
     } | null
     featured?: { subtitle?: string; title?: string; max_display?: number }
     featured_products?: {
-        id: number; name: string; slug: string; category: string; image: string
+        id: string; name: string; slug: string; category: string; image: string
         min_price: number
         category_id?: number | null
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null
     }[]
-    tab_categories?: { id: number; name: string }[]
+    tab_categories?: { id: string; name: string }[]
 }>()
 
 const { addItem: addToCart } = useCart()

@@ -8,8 +8,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
+interface Product {
+    id: string
+    name: string
+}
+
 interface Voucher {
-    id: number
+    id: string
     code: string
     name: string
     description: string | null
@@ -23,9 +28,12 @@ interface Voucher {
     start_date: string | null
     end_date: string | null
     is_active: boolean
+    product_ids: string[]
+    never_ordered: boolean
+    max_registration_days: number | null
 }
 
-const props = defineProps<{ voucher?: Voucher }>()
+const props = defineProps<{ voucher?: Voucher; products?: Product[] }>()
 
 const isEdit = computed(() => !!props.voucher)
 
@@ -37,6 +45,13 @@ const generateCode = () => {
     const suffix = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
     singleForm.code = 'VOUCHER-' + suffix
 }
+
+// ── Product search filter ─────────────────────────────────────────────────────
+const productSearch = ref('')
+const filteredProducts = computed(() => {
+    const q = productSearch.value.toLowerCase().trim()
+    return q ? (props.products ?? []).filter(p => p.name.toLowerCase().includes(q)) : (props.products ?? [])
+})
 
 // ── Shared fields (used by both modes) ───────────────────────────────────────
 const sharedDefaults = () => ({
@@ -52,6 +67,9 @@ const sharedDefaults = () => ({
     start_date: props.voucher?.start_date ?? '',
     end_date: props.voucher?.end_date ?? '',
     is_active: props.voucher?.is_active ?? true,
+    product_ids: props.voucher?.product_ids ?? [] as string[],
+    never_ordered: props.voucher?.never_ordered ?? false,
+    max_registration_days: props.voucher?.max_registration_days ?? ('' as unknown as number),
 })
 
 // ── Single-voucher form ───────────────────────────────────────────────────────
@@ -84,6 +102,12 @@ const isShippingDiscount = computed(() =>
 )
 
 const activeForm = computed(() => mode.value === 'single' ? singleForm : bulkForm)
+
+const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) => {
+    const idx = form.product_ids.indexOf(id)
+    if (idx === -1) form.product_ids.push(id)
+    else form.product_ids.splice(idx, 1)
+}
 </script>
 
 <template>
@@ -262,6 +286,83 @@ const activeForm = computed(() => mode.value === 'single' ? singleForm : bulkFor
                 </div>
             </div>
 
+            <!-- Produk Tertentu (only for product_discount) -->
+            <div v-if="singleForm.type === 'product_discount'" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div>
+                    <h2 class="font-semibold text-gray-800">Batasi ke Produk Tertentu</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Opsional — kosongkan jika voucher berlaku untuk semua produk</p>
+                </div>
+
+                <div class="space-y-2">
+                    <Input
+                        v-model="productSearch"
+                        placeholder="Cari nama produk..."
+                        class="text-sm"
+                    />
+                    <div class="border border-gray-200 rounded-lg max-h-52 overflow-y-auto divide-y divide-gray-100">
+                        <div v-if="filteredProducts.length === 0" class="p-3 text-sm text-gray-400 text-center">Tidak ada produk ditemukan</div>
+                        <label
+                            v-for="p in filteredProducts"
+                            :key="p.id"
+                            class="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                        >
+                            <input
+                                type="checkbox"
+                                :value="p.id"
+                                :checked="singleForm.product_ids.includes(p.id)"
+                                @change="toggleProduct(singleForm, p.id)"
+                                class="rounded border-gray-300 text-primary"
+                            />
+                            <span class="text-sm text-gray-700 truncate">{{ p.name }}</span>
+                        </label>
+                    </div>
+                    <p v-if="singleForm.product_ids.length > 0" class="text-xs text-primary font-semibold">
+                        {{ singleForm.product_ids.length }} produk dipilih
+                    </p>
+                </div>
+            </div>
+
+            <!-- Pengguna Baru -->
+            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div>
+                    <h2 class="font-semibold text-gray-800">Syarat Pengguna Baru</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Opsional — biarkan kosong jika voucher berlaku untuk semua pengguna</p>
+                </div>
+
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        v-model="singleForm.never_ordered"
+                        class="mt-0.5 rounded border-gray-300 text-primary"
+                    />
+                    <div>
+                        <p class="text-sm font-medium text-gray-700">Hanya untuk yang belum pernah bertransaksi</p>
+                        <p class="text-xs text-gray-400 mt-0.5">Voucher hanya bisa dipakai user yang belum punya order terkonfirmasi</p>
+                    </div>
+                </label>
+
+                <div class="space-y-1.5">
+                    <Label for="s_max_reg_days">
+                        Maks. hari sejak registrasi
+                        <span class="text-gray-400 font-normal">opsional</span>
+                    </Label>
+                    <div class="flex items-center gap-2">
+                        <Input
+                            id="s_max_reg_days"
+                            v-model="singleForm.max_registration_days"
+                            type="number"
+                            min="1"
+                            max="3650"
+                            placeholder="Tidak dibatasi"
+                            class="max-w-xs"
+                        />
+                        <span class="text-sm text-gray-500">hari</span>
+                    </div>
+                    <p class="text-xs text-gray-400">Contoh: 30 → hanya user yang daftar dalam 30 hari terakhir</p>
+                    <p v-if="singleForm.errors.max_registration_days" class="text-xs text-red-500">{{ singleForm.errors.max_registration_days }}</p>
+                </div>
+            </div>
+
             <!-- Actions -->
             <div class="flex items-center gap-3">
                 <Button type="submit" :disabled="singleForm.processing">
@@ -425,6 +526,60 @@ const activeForm = computed(() => mode.value === 'single' ? singleForm : bulkFor
                         <Label for="b_end_date">Tanggal Berakhir <span class="text-gray-400 font-normal">opsional</span></Label>
                         <Input id="b_end_date" v-model="bulkForm.end_date" type="date" />
                     </div>
+                </div>
+            </div>
+
+            <!-- Produk Tertentu bulk (only for product_discount) -->
+            <div v-if="bulkForm.type === 'product_discount'" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div>
+                    <h2 class="font-semibold text-gray-800">Batasi ke Produk Tertentu</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Opsional — kosongkan jika voucher berlaku untuk semua produk</p>
+                </div>
+                <div class="space-y-2">
+                    <Input v-model="productSearch" placeholder="Cari nama produk..." class="text-sm" />
+                    <div class="border border-gray-200 rounded-lg max-h-52 overflow-y-auto divide-y divide-gray-100">
+                        <div v-if="filteredProducts.length === 0" class="p-3 text-sm text-gray-400 text-center">Tidak ada produk ditemukan</div>
+                        <label
+                            v-for="p in filteredProducts"
+                            :key="p.id"
+                            class="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                        >
+                            <input
+                                type="checkbox"
+                                :value="p.id"
+                                :checked="bulkForm.product_ids.includes(p.id)"
+                                @change="toggleProduct(bulkForm, p.id)"
+                                class="rounded border-gray-300 text-primary"
+                            />
+                            <span class="text-sm text-gray-700 truncate">{{ p.name }}</span>
+                        </label>
+                    </div>
+                    <p v-if="bulkForm.product_ids.length > 0" class="text-xs text-primary font-semibold">
+                        {{ bulkForm.product_ids.length }} produk dipilih
+                    </p>
+                </div>
+            </div>
+
+            <!-- Pengguna Baru bulk -->
+            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div>
+                    <h2 class="font-semibold text-gray-800">Syarat Pengguna Baru</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Opsional — biarkan kosong jika voucher berlaku untuk semua pengguna</p>
+                </div>
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" v-model="bulkForm.never_ordered" class="mt-0.5 rounded border-gray-300 text-primary" />
+                    <div>
+                        <p class="text-sm font-medium text-gray-700">Hanya untuk yang belum pernah bertransaksi</p>
+                        <p class="text-xs text-gray-400 mt-0.5">Voucher hanya bisa dipakai user yang belum punya order terkonfirmasi</p>
+                    </div>
+                </label>
+                <div class="space-y-1.5">
+                    <Label for="b_max_reg_days">Maks. hari sejak registrasi <span class="text-gray-400 font-normal">opsional</span></Label>
+                    <div class="flex items-center gap-2">
+                        <Input id="b_max_reg_days" v-model="bulkForm.max_registration_days" type="number" min="1" max="3650" placeholder="Tidak dibatasi" class="max-w-xs" />
+                        <span class="text-sm text-gray-500">hari</span>
+                    </div>
+                    <p class="text-xs text-gray-400">Contoh: 30 → hanya user yang daftar dalam 30 hari terakhir</p>
                 </div>
             </div>
 

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('partner_brand_sections', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->json('brand_ids')->nullable();
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();

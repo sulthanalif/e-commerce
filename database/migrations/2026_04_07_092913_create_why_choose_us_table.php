@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('why_choose_us', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             // Konten Utama (Kiri)
             $table->string('subtitle')->default('KEUNGGULAN KAMI');
             $table->string('title')->default('KENAPA PILIH JAYA PC?');

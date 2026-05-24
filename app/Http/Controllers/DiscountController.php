@@ -44,7 +44,7 @@ class DiscountController extends Controller
         }
     }
 
-    public function edit(int $id)
+    public function edit(string $id)
     {
         $discount = $this->service->findById($id);
 
@@ -69,7 +69,7 @@ class DiscountController extends Controller
         ]);
     }
 
-    public function update(UpdateDiscountRequest $request, int $id)
+    public function update(UpdateDiscountRequest $request, string $id)
     {
         try {
             $this->service->update($id, $request->toDto());
@@ -80,7 +80,7 @@ class DiscountController extends Controller
         }
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         try {
             $this->service->delete($id);

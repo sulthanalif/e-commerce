@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->foreignId('voucher_id')->nullable()->after('address_id')->constrained('vouchers')->onDelete('set null');
+            $table->foreignUlid('voucher_id')->nullable()->after('address_id')->constrained('vouchers')->onDelete('set null');
             $table->string('voucher_code')->nullable()->after('voucher_id');
             $table->decimal('voucher_discount', 15, 2)->default(0)->after('voucher_code');
 

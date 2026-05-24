@@ -26,7 +26,11 @@ class AccountController extends Controller
         $orders = $this->orderService->userPaginate($user->id, 5);
 
         return Inertia::render('frontend/Account', [
-            'user'      => $user->only('name', 'email'),
+            'user'      => [
+                'name'              => $user->name,
+                'email'             => $user->email,
+                'email_verified_at' => $user->email_verified_at?->toISOString(),
+            ],
             'addresses' => $addresses,
             'orders'    => $orders->through(fn ($o) => [
                 'id'           => $o->id,

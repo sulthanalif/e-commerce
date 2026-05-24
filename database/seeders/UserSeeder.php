@@ -21,6 +21,14 @@ class UserSeeder extends Seeder
 
         $superadmin->assignRole('superadmin');
 
+        $sales = User::create([
+            'name' => 'Sales',
+            'email' => 'sales@gmail.com',
+            'password' => bcrypt('password'),
+        ]);
+
+        $sales->assignRole('sales');
+
         $user = User::create([
             'name' => 'Regular User',
             'email' => 'user@gmail.com',

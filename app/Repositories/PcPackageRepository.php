@@ -19,7 +19,7 @@ class PcPackageRepository implements PcPackageRepositoryInterface
             ->withQueryString();
     }
 
-    public function findById(int $id): PcPackage
+    public function findById(string $id): PcPackage
     {
         return PcPackage::with([
             'items.product.images',

@@ -53,7 +53,7 @@ class CategoryController extends Controller implements HasMiddleware
         }
     }
 
-    public function update(UpdateCategoryRequest $request, int $id)
+    public function update(UpdateCategoryRequest $request, string $id)
     {
         try {
             $this->service->updateCategory($request->toDto(), $id);
@@ -65,7 +65,7 @@ class CategoryController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         try {
             $this->service->deleteCategory($id);

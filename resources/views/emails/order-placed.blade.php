@@ -3,115 +3,148 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pesanan Berhasil</title>
-    <style>
-        body { font-family: Arial, sans-serif; background: #f9fafb; color: #111827; margin: 0; padding: 0; }
-        .wrap { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-        .header { background: #0ea5e9; padding: 32px; text-align: center; color: #fff; }
-        .header h1 { margin: 0; font-size: 22px; }
-        .body { padding: 32px; }
-        .status-badge { display: inline-block; background: #fef3c7; color: #92400e; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; margin-bottom: 16px; }
-        .order-info { background: #f9fafb; border-radius: 8px; padding: 16px; margin: 20px 0; }
-        .order-info p { margin: 6px 0; font-size: 14px; }
-        .order-info strong { color: #374151; }
-        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-        th { background: #f3f4f6; padding: 10px; text-align: left; font-size: 13px; color: #6b7280; }
-        td { padding: 10px; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
-        .total-row td { font-weight: 700; background: #f0f9ff; color: #0ea5e9; }
-        .bank-card { background: #eff6ff; border-radius: 8px; padding: 16px; margin: 20px 0; }
-        .bank-card h3 { margin: 0 0 12px; font-size: 15px; color: #1e40af; }
-        .bank-item { margin: 8px 0; font-size: 14px; }
-        .btn { display: block; width: fit-content; margin: 24px auto 0; background: #0ea5e9; color: #fff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px; }
-        .footer { text-align: center; padding: 20px; font-size: 12px; color: #9ca3af; border-top: 1px solid #f3f4f6; }
-    </style>
+    <title>Pesanan Berhasil Dibuat</title>
 </head>
-<body>
-<div class="wrap">
-    <div class="header">
-        <h1>✅ Pesanan Berhasil Dibuat!</h1>
-        <p style="margin:8px 0 0;opacity:.9;font-size:14px;">Terima kasih telah berbelanja di Jaya PC</p>
-    </div>
-    <div class="body">
-        <span class="status-badge">Menunggu Pembayaran</span>
-        <p>Halo <strong>{{ $order->user?->name ?? $order->receiver_name }}</strong>,</p>
-        <p>Pesananmu telah berhasil dibuat. Silakan lakukan pembayaran sesuai informasi di bawah agar pesananmu segera diproses.</p>
+<body style="margin:0;padding:0;background:#eef2ff;font-family:'Segoe UI',-apple-system,Arial,sans-serif;color:#1e293b;">
 
-        <div class="order-info">
-            <p><strong>No. Pesanan:</strong> {{ $order->order_number }}</p>
-            <p><strong>Tanggal:</strong> {{ $order->created_at->translatedFormat('d F Y, H:i') }} WIB</p>
-            <p><strong>Metode Pembayaran:</strong> {{ $order->payment_method }}</p>
-            @if($order->courier)
-            <p><strong>Kurir:</strong> {{ $order->courier }} {{ $order->courier_service }} (estimasi {{ $order->estimated_days }})</p>
-            @endif
+<div style="max-width:620px;margin:0 auto;padding:32px 16px 48px;">
+
+    <!-- Brand -->
+    <div style="text-align:center;padding-bottom:20px;">
+        <span style="font-size:20px;font-weight:800;color:#2563eb;letter-spacing:-0.5px;">Jaya PC</span><span style="font-size:20px;font-weight:400;color:#475569;"> Jakarta</span>
+    </div>
+
+    <!-- Card -->
+    <div style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 32px rgba(37,99,235,0.10);border:1px solid #dde4f8;">
+
+        <!-- Header -->
+        <div style="background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);padding:36px 40px;text-align:center;">
+            <div style="width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,0.2);display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:28px;line-height:60px;">🛍️</div>
+            <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;">Pesanan Berhasil Dibuat!</h1>
+            <p style="margin:8px 0 0;color:rgba(255,255,255,0.82);font-size:14px;">Terima kasih telah berbelanja di Jaya PC Jakarta</p>
         </div>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Produk</th>
-                    <th style="text-align:center">Qty</th>
-                    <th style="text-align:right">Harga</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($order->items as $item)
-                <tr>
-                    <td>{{ $item->product_name }}<br><small style="color:#9ca3af">{{ $item->sku_code }}</small></td>
-                    <td style="text-align:center">{{ $item->quantity }}</td>
-                    <td style="text-align:right">Rp {{ number_format($item->price_at_purchase * $item->quantity, 0, ',', '.') }}</td>
-                </tr>
-                @endforeach
-                <tr>
-                    <td colspan="2">Subtotal Produk</td>
-                    <td style="text-align:right">Rp {{ number_format($order->total_product_price, 0, ',', '.') }}</td>
-                </tr>
-                @if($order->voucher_discount > 0)
-                <tr>
-                    <td colspan="2">Diskon Voucher ({{ $order->voucher_code }})</td>
-                    <td style="text-align:right;color:#16a34a">-Rp {{ number_format($order->voucher_discount, 0, ',', '.') }}</td>
-                </tr>
-                @endif
-                <tr>
-                    <td colspan="2">
-                        Ongkos Kirim
-                        @if($order->shipping_voucher_code && $order->shipping_cost == 0)
-                            <small style="color:#16a34a;display:block;">Gratis via {{ $order->shipping_voucher_code }}</small>
-                        @endif
-                    </td>
-                    <td style="text-align:right{{ $order->shipping_cost == 0 ? ';color:#16a34a' : '' }}">
-                        {{ $order->shipping_cost > 0 ? 'Rp ' . number_format($order->shipping_cost, 0, ',', '.') : 'GRATIS' }}
-                    </td>
-                </tr>
-                <tr class="total-row">
-                    <td colspan="2">TOTAL</td>
-                    <td style="text-align:right">Rp {{ number_format($order->grand_total, 0, ',', '.') }}</td>
-                </tr>
-            </tbody>
-        </table>
+        <!-- Status badge -->
+        <div style="background:#fffbeb;border-bottom:1px solid #fde68a;padding:10px 40px;text-align:center;">
+            <span style="display:inline-block;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700;padding:4px 14px;border-radius:999px;letter-spacing:0.3px;">⏳ MENUNGGU PEMBAYARAN</span>
+        </div>
 
-        @php
-            $bankAccounts = json_decode(\App\Models\StoreSetting::get('bank_accounts', '[]'), true) ?? [];
-        @endphp
-        @if(count($bankAccounts) > 0)
-        <div class="bank-card">
-            <h3>💳 Informasi Pembayaran</h3>
-            @foreach($bankAccounts as $bank)
-            <div class="bank-item">
-                <strong>{{ $bank['bank'] }}</strong>: {{ $bank['account_number'] }} a.n. {{ $bank['account_name'] }}
+        <!-- Body -->
+        <div style="padding:32px 40px;">
+            <p style="margin:0 0 6px;font-size:15px;">Halo <strong>{{ $order->user?->name ?? $order->receiver_name }}</strong>,</p>
+            <p style="margin:0 0 24px;font-size:14px;color:#475569;line-height:1.6;">Pesananmu telah berhasil dibuat. Silakan lakukan pembayaran sesuai informasi di bawah agar pesananmu segera diproses.</p>
+
+            <!-- Order Info -->
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px 24px;margin-bottom:24px;">
+                <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#94a3b8;letter-spacing:0.5px;text-transform:uppercase;">Detail Pesanan</p>
+                <table style="width:100%;border-collapse:collapse;">
+                    <tr>
+                        <td style="padding:5px 0;font-size:14px;color:#64748b;width:45%;">No. Pesanan</td>
+                        <td style="padding:5px 0;font-size:14px;font-weight:600;color:#1e293b;">{{ $order->order_number }}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:5px 0;font-size:14px;color:#64748b;">Tanggal</td>
+                        <td style="padding:5px 0;font-size:14px;color:#1e293b;">{{ $order->created_at->translatedFormat('d F Y, H:i') }} WIB</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:5px 0;font-size:14px;color:#64748b;">Pembayaran</td>
+                        <td style="padding:5px 0;font-size:14px;color:#1e293b;">{{ $order->payment_method }}</td>
+                    </tr>
+                    @if($order->courier)
+                    <tr>
+                        <td style="padding:5px 0;font-size:14px;color:#64748b;">Kurir</td>
+                        <td style="padding:5px 0;font-size:14px;color:#1e293b;">{{ $order->courier }} {{ $order->courier_service }} <span style="color:#64748b;">(est. {{ $order->estimated_days }})</span></td>
+                    </tr>
+                    @endif
+                </table>
             </div>
-            @endforeach
-            <p style="font-size:13px;color:#6b7280;margin:12px 0 0;">
-                Harap transfer tepat sesuai nominal dan upload bukti pembayaran melalui link di bawah.
+
+            <!-- Product Table -->
+            <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#94a3b8;letter-spacing:0.5px;text-transform:uppercase;">Produk</p>
+            <table style="width:100%;border-collapse:collapse;margin-bottom:4px;">
+                <thead>
+                    <tr style="background:#f1f5f9;">
+                        <th style="padding:10px 12px;text-align:left;font-size:12px;font-weight:600;color:#64748b;border-radius:6px 0 0 6px;">Produk</th>
+                        <th style="padding:10px 8px;text-align:center;font-size:12px;font-weight:600;color:#64748b;white-space:nowrap;">Qty</th>
+                        <th style="padding:10px 12px;text-align:right;font-size:12px;font-weight:600;color:#64748b;border-radius:0 6px 6px 0;white-space:nowrap;">Harga</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($order->items as $item)
+                    <tr>
+                        <td style="padding:10px 12px;font-size:14px;border-bottom:1px solid #f1f5f9;">
+                            {{ $item->product_name }}<br>
+                            <span style="font-size:12px;color:#94a3b8;">{{ $item->sku_code }}</span>
+                        </td>
+                        <td style="padding:10px 8px;text-align:center;font-size:14px;border-bottom:1px solid #f1f5f9;">{{ $item->quantity }}</td>
+                        <td style="padding:10px 12px;text-align:right;font-size:14px;border-bottom:1px solid #f1f5f9;white-space:nowrap;">Rp {{ number_format($item->price_at_purchase * $item->quantity, 0, ',', '.') }}</td>
+                    </tr>
+                    @endforeach
+                    <!-- Subtotal -->
+                    <tr>
+                        <td colspan="2" style="padding:8px 12px;font-size:13px;color:#64748b;">Subtotal Produk</td>
+                        <td style="padding:8px 12px;text-align:right;font-size:13px;color:#64748b;white-space:nowrap;">Rp {{ number_format($order->total_product_price, 0, ',', '.') }}</td>
+                    </tr>
+                    @if($order->voucher_discount > 0)
+                    <tr>
+                        <td colspan="2" style="padding:8px 12px;font-size:13px;color:#16a34a;">Diskon ({{ $order->voucher_code }})</td>
+                        <td style="padding:8px 12px;text-align:right;font-size:13px;color:#16a34a;white-space:nowrap;">-Rp {{ number_format($order->voucher_discount, 0, ',', '.') }}</td>
+                    </tr>
+                    @endif
+                    <tr>
+                        <td colspan="2" style="padding:8px 12px;font-size:13px;color:#64748b;">
+                            Ongkos Kirim
+                            @if($order->shipping_voucher_code && $order->shipping_cost == 0)
+                                <span style="color:#16a34a;font-size:11px;display:block;">Gratis via {{ $order->shipping_voucher_code }}</span>
+                            @endif
+                        </td>
+                        <td style="padding:8px 12px;text-align:right;font-size:13px;color:{{ $order->shipping_cost == 0 ? '#16a34a' : '#64748b' }};white-space:nowrap;">
+                            {{ $order->shipping_cost > 0 ? 'Rp ' . number_format($order->shipping_cost, 0, ',', '.') : 'GRATIS' }}
+                        </td>
+                    </tr>
+                    <!-- Grand Total -->
+                    <tr style="background:#eff6ff;">
+                        <td colspan="2" style="padding:12px 12px;font-size:15px;font-weight:700;color:#1e40af;border-radius:8px 0 0 8px;">TOTAL</td>
+                        <td style="padding:12px 12px;text-align:right;font-size:15px;font-weight:700;color:#1e40af;border-radius:0 8px 8px 0;white-space:nowrap;">Rp {{ number_format($order->grand_total, 0, ',', '.') }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            @php
+                $bankAccounts = json_decode(\App\Models\StoreSetting::get('bank_accounts', '[]'), true) ?? [];
+            @endphp
+            @if(count($bankAccounts) > 0)
+            <!-- Payment Info -->
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">💳 INFORMASI PEMBAYARAN</p>
+                @foreach($bankAccounts as $bank)
+                <div style="background:#fff;border-radius:8px;padding:12px 16px;margin-bottom:8px;border:1px solid #dbeafe;">
+                    <p style="margin:0;font-size:13px;font-weight:700;color:#1e293b;">{{ $bank['bank'] }}</p>
+                    <p style="margin:4px 0 0;font-size:16px;font-weight:800;color:#2563eb;letter-spacing:1px;">{{ $bank['account_number'] }}</p>
+                    <p style="margin:2px 0 0;font-size:12px;color:#64748b;">a.n. {{ $bank['account_name'] }}</p>
+                </div>
+                @endforeach
+                <p style="margin:12px 0 0;font-size:12px;color:#3b82f6;line-height:1.5;">Transfer tepat sesuai nominal dan upload bukti pembayaran melalui tombol di bawah.</p>
+            </div>
+            @endif
+
+            <!-- CTA -->
+            <div style="text-align:center;margin-top:32px;">
+                <a href="{{ url('/order/' . $order->order_number) }}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;">Lihat Pesanan &amp; Upload Bukti Bayar</a>
+            </div>
+        </div>
+
+        <!-- Footer inside card -->
+        <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:20px 40px;text-align:center;">
+            <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.6;">
+                Email ini dikirim otomatis oleh sistem Jaya PC Jakarta.<br>
+                Mohon tidak membalas email ini.
             </p>
         </div>
-        @endif
+    </div>
 
-        <a href="{{ url('/order/' . $order->order_number) }}" class="btn">Lihat Detail Pesanan & Upload Bukti Bayar</a>
-    </div>
-    <div class="footer">
-        &copy; {{ date('Y') }} Jaya PC Jakarta — Jl. Raya Jakarta, DKI Jakarta<br>
-        Email ini dikirim otomatis, mohon tidak membalas.
-    </div>
+    <!-- Outside footer -->
+    <p style="text-align:center;font-size:12px;color:#94a3b8;margin:20px 0 0;">&copy; {{ date('Y') }} Jaya PC Jakarta. All rights reserved.</p>
 </div>
 </body>
 </html>

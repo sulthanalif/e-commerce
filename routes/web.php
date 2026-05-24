@@ -16,6 +16,7 @@ use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\ManualOrderController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\ProductReviewController;
@@ -28,6 +29,10 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StoreSettingController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VoucherController;
+use App\Http\Controllers\Blog\BlogPostController;
+use App\Http\Controllers\Blog\BlogCategoryController;
+use App\Http\Controllers\Blog\BlogTagController;
+use App\Http\Controllers\BlogController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -47,6 +52,7 @@ Route::post('/checkout/shipping-rates', [CheckoutController::class, 'getShipping
 Route::get('/checkout/shipper-area', [CheckoutController::class, 'searchShipperArea'])->name('checkout.shipper-area');
 Route::post('/checkout/resolve-skus', [CheckoutController::class, 'resolveSkus'])->name('checkout.resolve-skus');
 Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])->name('orders.show-user');
+Route::get('/order/{orderNumber}/invoice', [CheckoutController::class, 'invoiceUser'])->name('orders.invoice-user');
 Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');
 
 // Wilayah Indonesia API
@@ -56,8 +62,8 @@ Route::prefix('api/region')->name('region.')->group(function () {
     Route::get('districts/{regencyCode}', [RegionController::class, 'districts'])->name('districts');
     Route::get('villages/{districtCode}', [RegionController::class, 'villages'])->name('villages');
 });
-Route::get('/blog', fn() => Inertia::render('frontend/Blog'))->name('blog');
-Route::get('/blog/{slug}', fn($slug) => Inertia::render('frontend/BlogDetail', ['slug' => $slug]))->name('blog.detail');
+Route::get('/blog', [BlogController::class, 'index'])->name('blog');
+Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail');
 Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
 Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
@@ -65,14 +71,18 @@ Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('tra
 
 Route::middleware(['auth'])->group(function (){
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
-    Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.profile.update');
-    Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
 
-    // Address management
-    Route::post('/account/addresses', [AccountController::class, 'storeAddress'])->name('account.addresses.store');
-    Route::put('/account/addresses/{address}', [AccountController::class, 'updateAddress'])->name('account.addresses.update');
-    Route::delete('/account/addresses/{address}', [AccountController::class, 'destroyAddress'])->name('account.addresses.destroy');
-    Route::patch('/account/addresses/{address}/default', [AccountController::class, 'setDefaultAddress'])->name('account.addresses.set-default');
+    // Verified email required for profile/password edits and address management
+    Route::middleware(['verified'])->group(function () {
+        Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.profile.update');
+        Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
+
+        // Address management
+        Route::post('/account/addresses', [AccountController::class, 'storeAddress'])->name('account.addresses.store');
+        Route::put('/account/addresses/{address}', [AccountController::class, 'updateAddress'])->name('account.addresses.update');
+        Route::delete('/account/addresses/{address}', [AccountController::class, 'destroyAddress'])->name('account.addresses.destroy');
+        Route::patch('/account/addresses/{address}/default', [AccountController::class, 'setDefaultAddress'])->name('account.addresses.set-default');
+    });
 
     // User order history
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
@@ -116,7 +126,12 @@ Route::middleware(['auth'])->group(function (){
         // Orders
         Route::prefix('orders')->name('orders.')->group(function () {
             Route::get('/', [OrderController::class, 'index'])->name('index');
+            Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
+            Route::post('/', [ManualOrderController::class, 'store'])->name('store');
+            Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
+            Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
             Route::get('/{id}', [OrderController::class, 'show'])->name('show');
+            Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
             Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
             Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
             Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
@@ -126,6 +141,14 @@ Route::middleware(['auth'])->group(function (){
         Route::get('/store-settings', [StoreSettingController::class, 'index'])->name('store-settings.index');
         Route::put('/store-settings', [StoreSettingController::class, 'update'])->name('store-settings.update');
         Route::get('/store-settings/shipper/search-area', [StoreSettingController::class, 'searchShipperArea'])->name('store-settings.search-area');
+    });
+
+    // Blog admin
+    Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
+        Route::resource('posts', BlogPostController::class)->except(['show']);
+        Route::resource('categories', BlogCategoryController::class)->except(['show', 'create', 'edit']);
+        Route::resource('tags', BlogTagController::class)->except(['show', 'create', 'edit']);
+        Route::post('upload-image', [BlogPostController::class, 'uploadImage'])->name('upload-image');
     });
 
     Route::prefix('landingpage')->name('landingpage.')->group(function () {

@@ -12,7 +12,7 @@ import { PaginatedResponse } from '@/types';
 import { useDataTable } from '@/composables/useDataTable';
 
 interface PcPackage {
-    id: number;
+    id: string;
     name: string;
     type: string;
     budget_tier: string;
@@ -35,7 +35,7 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
     componentKey: 'packages',
 });
 
-const deleteForm = useForm({ id: 0, name: '' });
+const deleteForm = useForm({ id: '', name: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 

@@ -17,14 +17,14 @@ import { Card } from '@/components/ui/card';
 
 // Interfaces
 interface Permission {
-    id: number
+    id: string
     name: string
     guard_name: string
 }
 interface Role {
-    id: number
+    id: string
     name: string
-    permissions: { id: number; name: string }[]
+    permissions: { id: string; name: string }[]
 }
 
 // Props & Page Data
@@ -57,7 +57,7 @@ const permissionsOptions = computed(() => props.permissions.map(permission => ({
 // --- LOGIKA DELETE (Tetap di Parent) ---
 // Kita buat form khusus delete agar terpisah dari form create/edit
 const deleteForm = useForm({
-    id: 0,
+    id: '',
     name: '' // Hanya untuk display di dialog
 });
 const isDeleteOpen = ref(false);

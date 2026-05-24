@@ -35,7 +35,7 @@ class UserRepository implements UserRepositoryInterface
         });
     }
 
-    public function updateUser(UpdateUserDto $dto, int $id)
+    public function updateUser(UpdateUserDto $dto, string $id)
     {
         return DB::transaction(function () use ($dto, $id) {
             $user = User::findOrFail($id);
@@ -50,7 +50,7 @@ class UserRepository implements UserRepositoryInterface
         });
     }
 
-    public function deleteUser(int $id)
+    public function deleteUser(string $id)
     {
         return DB::transaction(function () use ($id) {
             $user = User::findOrFail($id);

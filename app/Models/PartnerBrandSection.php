@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PartnerBrandSection extends Model
 {
+    use HasUlids;
+
     protected $fillable = [
         'brand_id', 'product_ids', 'start_date', 'end_date', 'is_active',
         'banner_badge', 'banner_title', 'banner_subtitle',

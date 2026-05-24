@@ -20,7 +20,7 @@ class DiscountService
         );
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return $this->repository->findById($id);
     }
@@ -30,17 +30,17 @@ class DiscountService
         return $this->repository->store($dto);
     }
 
-    public function update(int $id, StoreDiscountDto $dto): void
+    public function update(string $id, StoreDiscountDto $dto): void
     {
         $this->repository->update($id, $dto);
     }
 
-    public function delete(int $id): void
+    public function delete(string $id): void
     {
         $this->repository->delete($id);
     }
 
-    public function getActiveDiscountForProduct(int $productId): ?array
+    public function getActiveDiscountForProduct(string $productId): ?array
     {
         return $this->repository->getActiveDiscountForProduct($productId);
     }

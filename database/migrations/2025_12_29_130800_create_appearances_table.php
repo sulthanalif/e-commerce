@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('appearances', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('edited_by')->constrained('users');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('edited_by')->constrained('users');
             $table->string('name_app')->nullable();
             $table->string('icon_app')->nullable();
             $table->string('logo_app')->nullable();

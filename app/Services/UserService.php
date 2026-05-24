@@ -33,12 +33,12 @@ class UserService
         return $this->repository->storeUser($dto);
     }
 
-    public function update(UpdateUserDto $dto, int $id)
+    public function update(UpdateUserDto $dto, string $id)
     {
         return $this->repository->updateUser($dto, $id);
     }
 
-    public function delete(int $id)
+    public function delete(string $id)
     {
         return $this->repository->deleteUser($id);
     }

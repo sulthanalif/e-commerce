@@ -97,13 +97,18 @@ resources/js/
 
 ---
 
-## Models (21 total)
+## Models (24 total)
 
 **E-Commerce core:**
 - `User`, `Product`, `Category`, `Brand`
 - `ProductSku` (variants), `ProductAttribute`, `ProductAttributeValue`
 - `ProductImage`, `Order`, `OrderItem`, `Address`
 - `Voucher`, `VoucherUsage`
+
+**Blog:**
+- `BlogPost` — post dengan soft delete, scheduling, `reading_time` & `is_live` accessor
+- `BlogCategory` — kategori blog (terpisah dari kategori produk)
+- `BlogTag` — tag blog
 
 **Landing page CMS:**
 - `Header`, `GamingPc`, `SearchingCategory`, `FeaturedSection`
@@ -141,6 +146,12 @@ resources/js/
 | `/transactions/vouchers` | Admin: CRUD voucher |
 | `/transactions/orders` | Admin: manajemen pesanan |
 | `/transactions/store-settings` | Admin: pengaturan toko |
+| `/blog` | Public: daftar artikel blog |
+| `/blog/{slug}` | Public: detail artikel blog |
+| `/blogs/posts` | Admin: CRUD post blog |
+| `/blogs/categories` | Admin: CRUD kategori blog (API-style, modal inline) |
+| `/blogs/tags` | Admin: CRUD tag blog (API-style, modal inline) |
+| `POST /blogs/upload-image` | Upload gambar inline untuk TiptapEditor |
 | `/landingpage/*` | CMS: 7 landing page sections |
 | `/settings/*` | Profile, Password, Appearance, 2FA |
 
@@ -209,38 +220,223 @@ Props berikut tersedia di semua halaman via `usePage().props`:
 ### Tipe Voucher
 | Tipe | Nilai `type` | Keterangan |
 |---|---|---|
-| Diskon Produk | `product_discount` | Potongan dari subtotal item |
-| Gratis Ongkir | `shipping_discount` | Menghapus biaya pengiriman |
+| Diskon Produk | `product_discount` | Potongan dari subtotal item (atau subtotal produk eligible saja) |
+| Gratis Ongkir | `shipping_discount` | Menghapus seluruh biaya pengiriman |
 
-### Aturan Voucher (Model `Voucher`)
-- `discount_type`: `percentage` atau `fixed`
-- `discount_value`: nilai diskon
-- `max_discount`: batas maksimal potongan (untuk tipe percentage)
-- `min_order`: minimum pembelian
-- `quota`: kuota total pemakaian (null = unlimited)
-- `per_user_limit`: batas pemakaian per user (0 = unlimited)
-- `start_date` / `end_date`: masa berlaku
-- `is_active`: status aktif
+### Pengaturan Voucher (kolom tabel `vouchers`)
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `code` | string | Kode unik (uppercase) |
+| `name` | string | Nama tampilan voucher |
+| `description` | string\|null | Deskripsi singkat |
+| `type` | enum | `product_discount` atau `shipping_discount` |
+| `discount_type` | enum | `percentage` atau `fixed` |
+| `discount_value` | decimal | Nilai diskon (persen atau nominal Rp) |
+| `max_discount` | decimal\|null | Batas maksimal potongan — hanya untuk `percentage` |
+| `min_order` | decimal\|null | Minimum subtotal produk eligible (null = tidak ada minimum) |
+| `quota` | int\|null | Kuota total pemakaian (null = tidak terbatas) |
+| `used_count` | int | Counter pemakaian, di-increment tiap order |
+| `per_user_limit` | int | Batas pemakaian per user (0 = tidak terbatas) |
+| `start_date` | date\|null | Tanggal mulai berlaku |
+| `end_date` | date\|null | Tanggal berakhir |
+| `is_active` | boolean | Toggle aktif/nonaktif |
+| `never_ordered` | boolean | Hanya untuk user yang **belum pernah** punya order berstatus paid/processing/shipping/completed |
+| `max_registration_days` | int\|null | Hanya untuk user yang daftar dalam N hari terakhir (null = tidak dibatasi) |
+
+### Aturan Validasi Voucher (`VoucherService::validate()`)
+
+Urutan pengecekan saat `POST /checkout/voucher`:
+
+1. **Kode ditemukan** — `Voucher::where('code', $code)->first()`
+2. **isValid()** — aktif, dalam rentang tanggal, kuota belum habis
+3. **Syarat pengguna baru** (jika dikonfigurasi):
+   - Jika `never_ordered` atau `max_registration_days` → wajib login (guest ditolak)
+   - `never_ordered = true` → cek tidak ada order dengan status `paid/processing/shipping/completed`
+   - `max_registration_days` → cek `user->created_at->diffInDays(now()) <= max_registration_days`
+4. **Product eligibility** (jika voucher punya `product_ids` di pivot `voucher_products`):
+   - Hitung `eligible_subtotal` = sum(price × qty) dari item di keranjang yang `product_id`-nya masuk pivot
+   - Jika `eligible_subtotal == 0` → tolak ("produk tidak ada di keranjang")
+   - `min_order` dicek terhadap `eligible_subtotal`, bukan total subtotal
+5. **min_order** — jika voucher universal, dicek terhadap total subtotal
+6. **per_user_limit** — cek `VoucherUsage` per user
+7. Return data:
+   ```php
+   [
+       'valid'                => true,
+       'voucher'              => $voucher,
+       'message'              => '...',
+       'discount'             => float,           // total diskon (Rp)
+       'eligible_product_ids' => int[],           // kosong jika voucher universal
+       'product_discounts'    => ['pid' => float] // share diskon per produk (proporsional)
+   ]
+   ```
+
+### Perhitungan Diskon
+
+**Voucher universal** (tidak ada produk spesifik):
+- `percentage`: `subtotal × (discount_value / 100)`, di-cap oleh `max_discount`
+- `fixed`: `min(discount_value, subtotal)`
+
+**Voucher produk spesifik** (ada entri di `voucher_products`):
+- Hitung `eligible_subtotal` dari item yang eligible saja
+- Terapkan formula di atas terhadap `eligible_subtotal`
+- Distribusi per-item: `item_subtotal / eligible_subtotal × total_discount`
+- Frontend menampilkan potongan di bawah masing-masing produk eligible di keranjang
+
+**Voucher gratis ongkir**:
+- `calculateDiscount(subtotal, shippingCost)` mengembalikan `shippingCost` (seluruh ongkir = 0)
+
+### Tabel Pivot `voucher_products`
+
+```
+voucher_products
+├── voucher_id  (FK → vouchers, cascade delete)
+└── product_id  (FK → products, cascade delete)
+```
+
+- Jika kosong → voucher berlaku untuk semua produk
+- Dikelola via `$voucher->products()->sync($productIds)` di repository
 
 ### Alur Voucher di Frontend
-1. User input kode voucher di **halaman keranjang** (`Cart.vue`) → API `POST /checkout/voucher`
-2. API mengembalikan `type` voucher → `useVoucher` menyimpan ke slot yang sesuai (`product` atau `shipping`)
-3. Keduanya dapat aktif bersamaan — voucher list otomatis memfilter tipe yang sudah terapkan
-4. Di **halaman checkout** (`Checkout.vue`) → kedua slot ditampilkan (bisa pakai/hapus masing-masing)
-5. Daftar voucher tersedia: `GET /checkout/vouchers` — ditampilkan di keranjang & checkout
-6. Submit order mengirim dua field: `voucher_code` + `shipping_voucher_code`
-7. Setelah order berhasil → `removeVoucher()` menghapus keduanya bersama `clearCart()`
+
+1. User input kode voucher di **halaman keranjang** (`Cart.vue`) → `POST /checkout/voucher` dengan `cart_items: [{product_id, price, qty}]`
+2. API mengembalikan `type`, `discount`, `eligible_product_ids`, `product_discounts`
+3. `useVoucher` menyimpan ke slot yang sesuai (`product` atau `shipping`) di `localStorage`
+4. Jika voucher punya `eligible_product_ids` → Cart.vue menampilkan badge diskon `-Rp X` di bawah setiap produk eligible
+5. Keduanya dapat aktif bersamaan — voucher list memfilter tipe yang sudah terapkan
+6. Di **halaman checkout** (`Checkout.vue`) → kedua slot ditampilkan; tombol "Pakai" juga pass `cart_items`
+7. Daftar voucher tersedia: `GET /checkout/vouchers` — ditampilkan di keranjang & checkout
+8. Submit order mengirim dua field: `voucher_code` + `shipping_voucher_code`
+9. Setelah order berhasil → `removeVoucher()` menghapus keduanya bersama `clearCart()`
+
+### `useVoucher` Composable (ringkasan)
+
+```typescript
+interface AppliedVoucher {
+    code: string
+    name: string
+    type: string
+    discount: number
+    eligible_product_ids: number[]        // kosong jika voucher universal
+    product_discounts: Record<string, number>  // product_id (string) → Rp diskon
+}
+
+applyVoucher(code, subtotal, cartItems?)  // cartItems: {product_id, price, qty}[]
+```
+
+Disimpan di `localStorage` dengan key `jp_vouchers` (format `{ product: AppliedVoucher|null, shipping: AppliedVoucher|null }`).
 
 ### Dual Voucher di Backend (Order)
+
 - Tabel `orders`: kolom `voucher_id`/`voucher_code`/`voucher_discount` untuk produk, `shipping_voucher_id`/`shipping_voucher_code` untuk ongkir
 - `OrderService::createFromCheckout()`: validasi & terapkan masing-masing secara terpisah
 - `VoucherUsage` dicatat dua baris jika dua voucher digunakan
 - `Voucher::used_count` di-increment untuk keduanya
 
 ### Admin Voucher
+
 - CRUD di `/transactions/vouchers`
 - Bulk create dengan prefix kode: `POST /transactions/vouchers/bulk`
+- Form mendukung: pilih produk eligible (multi-select + search), syarat pengguna baru
 - Permission: `voucher-page`
+
+---
+
+## Blog — Implementasi Lengkap
+
+### Models
+
+| Model | Keterangan |
+|---|---|
+| `BlogPost` | Post dengan soft delete, scheduling via `published_at`, dan dua accessor: `reading_time` (int, menit) & `is_live` (bool) |
+| `BlogCategory` | Kategori blog — **terpisah** dari `Category` produk. Kolom: `name`, `slug`, `description`, `order` |
+| `BlogTag` | Tag blog. Kolom: `name`, `slug`, `order` |
+
+Relasi many-to-many via pivot `blog_post_category` dan `blog_post_tag`.
+
+### Kolom Tabel `blog_posts`
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `user_id` | foreignUlid | Author (relasi ke `users`) |
+| `title` | string | Judul post |
+| `slug` | string (unique) | URL-friendly identifier |
+| `excerpt` | text\|null | Ringkasan singkat |
+| `content` | longText | Konten HTML dari TiptapEditor |
+| `featured_image` | string\|null | Path gambar utama (via ImageHandler → WebP) |
+| `is_featured` | boolean | Tampil sebagai post unggulan di frontend |
+| `meta_title` | string\|null | SEO title |
+| `meta_description` | text\|null | SEO description |
+| `status` | enum: `draft`\|`published` | Status publikasi |
+| `published_at` | timestamp\|null | Waktu publikasi — jika di masa depan = terjadwal |
+| `deleted_at` | timestamp\|null | Soft delete |
+
+### Scheduling Logic
+
+Post dianggap **live** jika: `status = 'published'` **DAN** `published_at <= now()`.  
+Jika `published_at` di masa depan → ditampilkan sebagai badge **"Terjadwal"** di admin.  
+`scopePublished()` pada model memfilter keduanya untuk query frontend.
+
+### Permissions
+
+| Permission | Superadmin | Admin |
+|---|---|---|
+| `blog-page` | ✅ | ✅ |
+| `blog-post-create` | ✅ | ✅ |
+| `blog-post-edit` | ✅ | ✅ |
+| `blog-post-delete` | ✅ | ❌ |
+| `blog-category-create` | ✅ | ✅ |
+| `blog-category-edit` | ✅ | ✅ |
+| `blog-category-delete` | ✅ | ❌ |
+| `blog-tag-create` | ✅ | ✅ |
+| `blog-tag-edit` | ✅ | ✅ |
+| `blog-tag-delete` | ✅ | ❌ |
+
+### Routes
+
+| Route Name | Method | URL | Keterangan |
+|---|---|---|---|
+| `blog` | GET | `/blog` | Public: daftar post (paginated) |
+| `blog.detail` | GET | `/blog/{slug}` | Public: detail post |
+| `blogs.posts.index` | GET | `/blogs/posts` | Admin: list post |
+| `blogs.posts.create` | GET | `/blogs/posts/create` | Admin: form buat post |
+| `blogs.posts.store` | POST | `/blogs/posts` | Admin: simpan post baru |
+| `blogs.posts.edit` | GET | `/blogs/posts/{post}/edit` | Admin: form edit post |
+| `blogs.posts.update` | PUT | `/blogs/posts/{post}` | Admin: update post |
+| `blogs.posts.destroy` | DELETE | `/blogs/posts/{post}` | Admin: hapus post |
+| `blogs.categories.index` | GET | `/blogs/categories` | Admin: list + modal CRUD |
+| `blogs.tags.index` | GET | `/blogs/tags` | Admin: list + modal CRUD |
+| `blogs.upload-image` | POST | `/blogs/upload-image` | Upload gambar inline editor |
+
+> **Penting:** Route nama public `blog` dan `blog.detail` **tidak pakai `s`**. Route admin semua pakai `blogs.*`. Jangan tertukar.
+
+### TiptapEditor — Fitur Media
+
+Komponen di `resources/js/components/ui/tiptap/TiptapEditor.vue`.
+
+Props:
+- `modelValue: string` — konten HTML (v-model)
+- `placeholder?: string`
+- `uploadUrl?: string` — URL endpoint upload gambar. Jika tidak diisi, fallback ke base64.
+
+Toolbar media yang tersedia:
+- **Gambar (upload)** — buka file picker, upload ke `uploadUrl`, insert `<img>` dengan URL hasil server
+- **URL Gambar** — modal custom, insert gambar via URL eksternal
+- **YouTube** — modal custom, embed video YouTube via `@tiptap/extension-youtube`. Format yang didukung: `watch?v=`, `youtu.be/`, `shorts/`
+
+Semua modal menggunakan `<Teleport to="body">` dengan animasi fade+scale. Keyboard: Enter = konfirm, Escape = tutup.
+
+Untuk blog post form, selalu pass `:upload-url="route('blogs.upload-image')"`:
+```vue
+<TiptapEditor v-model="form.content" :upload-url="route('blogs.upload-image')" />
+```
+
+### Seeder
+
+`BlogSeeder` — dijalankan via `php artisan db:seed --class=BlogSeeder`.  
+Mengisi: 4 kategori, 10 tag, 6 post published dengan konten lengkap berbahasa Indonesia.  
+Sudah terdaftar di `DatabaseSeeder`.
 
 ---
 
@@ -265,14 +461,28 @@ Dikelola via `/transactions/store-settings`. Disimpan di tabel `store_settings` 
 
 ## Integrasi Shipper API v3
 
-Base URL: `https://merchant-api.shipper.id/v3`  
-Auth: header `X-API-Key`
+Base URL dikonfigurasi via `.env` — default production, bisa diganti sandbox:
 
-| Endpoint | Method | Keterangan |
-|---|---|---|
-| `/pricing/domestic/regular` | POST | Kalkulasi ongkir |
-| `/location` | GET | Cari area (param: `keyword`) |
-| `/order` | POST | Buat order pengiriman |
+```env
+# Production (default)
+SHIPPER_BASE_URL=https://merchant-api.shipper.id/v3
+SHIPPER_VERIFY_SSL=true
+
+# Sandbox
+SHIPPER_BASE_URL=https://api.sandbox.shipper.id/v3
+SHIPPER_VERIFY_SSL=false
+```
+
+Auth: header `X-API-Key` — diambil dari `SHIPPER_API_KEY` di `.env` (prioritas) atau `StoreSetting::get('shipper_api_key')`.
+
+| Endpoint | Method | Keterangan | Sandbox? |
+|---|---|---|---|
+| `/pricing/domestic/regular` | POST | Kalkulasi ongkir | ✅ tersedia |
+| `/location` | GET | Cari area (param: `keyword`) | ❌ tidak ada di sandbox |
+| `/order` | POST | Buat order pengiriman | ✅ tersedia |
+
+> **Catatan Sandbox:** Endpoint `/location` (pencarian area) tidak tersedia di sandbox Shipper.
+> Untuk mendapatkan Origin Area ID saat development: ganti sementara ke URL production, cari area via tombol "Cari Area" di store settings, catat ID-nya, lalu balik ke sandbox. Tombol "Cari Area" otomatis disembunyikan saat `isShipperSandbox = true`.
 
 **Request body kalkulasi ongkir:**
 ```json
@@ -325,6 +535,9 @@ Menu sidebar difilter berdasarkan permission user. Selalu tambahkan entry sideba
 | Katalog > Brand | `brand-page` |
 | Katalog > Paket PC Builder | `brand-page` |
 | Katalog > Diskon | — |
+| Blog > Post | `blog-page` |
+| Blog > Kategori | `blog-page` |
+| Blog > Tag | `blog-page` |
 | Halaman Depan | `landingpage-page` |
 | Transaksi > Pesanan | `order-page` |
 | Transaksi > Voucher | `voucher-page` |
@@ -332,6 +545,8 @@ Menu sidebar difilter berdasarkan permission user. Selalu tambahkan entry sideba
 | Manajemen Akses > Pengguna | `user-page` |
 | Manajemen Akses > Hak Akses | `role-page` |
 | Manajemen Akses > Izin | `permission-page` |
+
+Blog admin routes menggunakan prefix `blogs.*` sehingga `isActive` cek `route().current('blogs.*')`. Public blog routes (`blog`, `blog.detail`) tetap tanpa `s` — jangan tertukar.
 
 Semua route Transaksi menggunakan prefix `transactions.*` sehingga `isActive` cukup cek `route().current('transactions.*')`.
 

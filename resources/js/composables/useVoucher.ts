@@ -6,6 +6,14 @@ export interface AppliedVoucher {
     name: string
     type: string       // 'product_discount' | 'shipping_discount'
     discount: number
+    eligible_product_ids: number[]
+    product_discounts: Record<string, number>   // product_id (string) => discount amount
+}
+
+export interface CartItem {
+    product_id: string
+    price: number
+    qty: number
 }
 
 interface VoucherSlots {
@@ -25,11 +33,16 @@ const parseStored = (): VoucherSlots => {
         if (!parsed) return emptySlots()
         // backward compat: old format stored a single AppliedVoucher object with 'code' at root
         if ('code' in parsed) {
+            const v: AppliedVoucher = { eligible_product_ids: [], product_discounts: {}, ...parsed }
             return parsed.type === 'shipping_discount'
-                ? { product: null, shipping: parsed }
-                : { product: parsed, shipping: null }
+                ? { product: null, shipping: v }
+                : { product: v, shipping: null }
         }
-        return { product: parsed.product ?? null, shipping: parsed.shipping ?? null }
+        const normalise = (v: any): AppliedVoucher | null => {
+            if (!v) return null
+            return { eligible_product_ids: [], product_discounts: {}, ...v }
+        }
+        return { product: normalise(parsed.product), shipping: normalise(parsed.shipping) }
     } catch {
         return emptySlots()
     }
@@ -53,7 +66,7 @@ export function useVoucher() {
     // `discount` = product discount only; shipping effect is via isFreeShipping + shippingCost=0
     const discount = productDiscount
 
-    const applyVoucher = async (code: string, subtotal: number) => {
+    const applyVoucher = async (code: string, subtotal: number, cartItems: CartItem[] = []) => {
         const trimmed = code.trim().toUpperCase()
         if (!trimmed) {
             voucherMsg.value = { type: 'error', text: 'Masukkan kode voucher.' }
@@ -62,8 +75,16 @@ export function useVoucher() {
         voucherLoading.value = true
         voucherMsg.value = null
         try {
-            const res = await axios.post(route('checkout.voucher'), { code: trimmed, subtotal })
-            const v: AppliedVoucher = res.data.voucher
+            const res = await axios.post(route('checkout.voucher'), {
+                code: trimmed,
+                subtotal,
+                cart_items: cartItems,
+            })
+            const v: AppliedVoucher = {
+                eligible_product_ids: [],
+                product_discounts: {},
+                ...res.data.voucher,
+            }
             if (v.type === 'shipping_discount') {
                 vouchers.value = { ...vouchers.value, shipping: v }
             } else {

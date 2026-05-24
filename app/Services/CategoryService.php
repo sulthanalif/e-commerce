@@ -63,7 +63,7 @@ class CategoryService
         $this->repository->storeCategory($dto, $slug, $imagePath);
     }
 
-    public function updateCategory(UpdateCategoryDto $dto, int $id)
+    public function updateCategory(UpdateCategoryDto $dto, string $id)
     {
         //find category
         $category = $this->repository->findById($id);
@@ -85,7 +85,7 @@ class CategoryService
         return $this->repository->updateCategory($dto, $id, $slug, $imagePath);
     }
 
-    public function deleteCategory(int $id)
+    public function deleteCategory(string $id)
     {
         //find category
         $category = $this->repository->findById($id);

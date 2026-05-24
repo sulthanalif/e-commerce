@@ -18,7 +18,7 @@ class DiscountRepository implements DiscountRepositoryInterface
             ->paginate($perPage);
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return Discount::with(['items.product.images', 'items.product.skus'])->findOrFail($id);
     }
@@ -47,7 +47,7 @@ class DiscountRepository implements DiscountRepositoryInterface
         });
     }
 
-    public function update(int $id, StoreDiscountDto $dto): void
+    public function update(string $id, StoreDiscountDto $dto): void
     {
         DB::transaction(function () use ($id, $dto) {
             $discount = Discount::findOrFail($id);
@@ -72,12 +72,12 @@ class DiscountRepository implements DiscountRepositoryInterface
         });
     }
 
-    public function delete(int $id): void
+    public function delete(string $id): void
     {
         Discount::findOrFail($id)->delete();
     }
 
-    public function getActiveDiscountForProduct(int $productId): ?array
+    public function getActiveDiscountForProduct(string $productId): ?array
     {
         $today = now()->toDateString();
 

@@ -28,7 +28,7 @@ class CategoryRepository implements CategoryRepositoryInterface
             ->get();
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return Category::findOrFail($id);
     }
@@ -48,7 +48,7 @@ class CategoryRepository implements CategoryRepositoryInterface
         });
     }
 
-    public function updateCategory(UpdateCategoryDto $dto, int $id, string $slug, ?string $imagePath)
+    public function updateCategory(UpdateCategoryDto $dto, string $id, string $slug, ?string $imagePath)
     {
         return DB::transaction(function () use ($dto, $id, $slug, $imagePath) {
             $category = $this->findById($id);
@@ -65,7 +65,7 @@ class CategoryRepository implements CategoryRepositoryInterface
         });
     }
 
-    public function deleteCategory(int $id)
+    public function deleteCategory(string $id)
     {
         $category = $this->findById($id);
 

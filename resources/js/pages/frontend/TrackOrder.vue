@@ -4,11 +4,11 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 
 interface OrderItemData {
-    id: number
+    id: string
     quantity: number
     price_at_purchase: number
     product_sku?: {
-        id: number
+        id: string
         sku?: string
         price?: number
     }
@@ -24,7 +24,7 @@ interface AddressData {
 }
 
 interface OrderData {
-    id: number
+    id: string
     order_number: string
     status: string
     payment_method?: string

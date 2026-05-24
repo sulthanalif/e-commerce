@@ -1,24 +1,28 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { ref, computed } from 'vue'
-import { ArrowLeft, ClipboardList, Package, Truck, CheckCircle, XCircle, AlertCircle, ExternalLink } from 'lucide-vue-next'
+import {
+    ArrowLeft, ClipboardList, Package, Truck, CheckCircle, XCircle,
+    AlertCircle, ExternalLink, Clock, CreditCard, User, MapPin,
+    Tag, RefreshCw, Pencil, FileImage, MessageSquare, Briefcase, FileDown,
+} from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
 interface OrderItem {
-    id: number
+    id: string
     product_name: string
     sku_code: string
     product_image: string | null
     quantity: number
     price_at_purchase: number
+    subtotal: number
 }
 
 interface StatusHistory {
-    id: number
     status: string
     status_label: string
     note: string | null
@@ -27,76 +31,122 @@ interface StatusHistory {
 }
 
 interface Order {
-    id: number
+    id: string
     order_number: string
-    user: { id: number; name: string; email: string } | null
-    receiver_name: string
-    receiver_phone: string
-    shipping_address: string
     status: string
     status_label: string
     payment_method: string
-    total_product_price: number
-    voucher_code: string | null
-    voucher_discount: number
-    shipping_cost: number
-    grand_total: number
+    payment_proof: string | null
+    guest_email: string | null
     courier: string | null
     courier_service: string | null
     estimated_days: string | null
     tracking_number: string | null
     shipper_order_id: string | null
     shipper_awb: string | null
-    payment_proof: string | null
+    total_product_price: number
+    shipping_cost: number
+    voucher_discount: number
+    grand_total: number
+    voucher_code: string | null
+    shipping_voucher_code: string | null
     notes: string | null
+    receiver_name: string
+    receiver_phone: string
+    shipping_address: string
     created_at: string
     paid_at: string | null
     processed_at: string | null
     shipped_at: string | null
     completed_at: string | null
     cancelled_at: string | null
+    user: { id: string; name: string; email: string } | null
+    sales: { id: string; name: string } | null
+    address: {
+        label: string; receiver_name: string; phone_number: string
+        full_address: string; province: string; city: string; district: string; postal_code: string
+    } | null
     items: OrderItem[]
-    statusHistories: StatusHistory[]
+    status_histories: StatusHistory[]
 }
 
-const props = defineProps<{ order: Order }>()
+const props = defineProps<{ order: Order; statuses: Record<string, string> }>()
+
+const page  = usePage()
+const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
 
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 
+// ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_COLORS: Record<string, string> = {
-    pending: 'bg-yellow-100 text-yellow-700',
-    paid: 'bg-blue-100 text-blue-700',
-    processing: 'bg-purple-100 text-purple-700',
-    shipping: 'bg-cyan-100 text-cyan-700',
-    completed: 'bg-green-100 text-green-700',
-    cancelled: 'bg-red-100 text-red-600',
+    pending:    'bg-yellow-100 text-yellow-700 border-yellow-200',
+    paid:       'bg-blue-100 text-blue-700 border-blue-200',
+    processing: 'bg-purple-100 text-purple-700 border-purple-200',
+    shipping:   'bg-cyan-100 text-cyan-700 border-cyan-200',
+    completed:  'bg-green-100 text-green-700 border-green-200',
+    cancelled:  'bg-red-100 text-red-600 border-red-200',
 }
 
-const NEXT_STATUSES: Record<string, { value: string; label: string; color: string }[]> = {
+const STATUS_DOT: Record<string, string> = {
+    pending:    'bg-yellow-400',
+    paid:       'bg-blue-500',
+    processing: 'bg-purple-500',
+    shipping:   'bg-cyan-500',
+    completed:  'bg-green-500',
+    cancelled:  'bg-red-500',
+}
+
+const PROGRESS_STEPS = [
+    { key: 'pending',    label: 'Menunggu Bayar', icon: Clock },
+    { key: 'paid',       label: 'Dibayar',        icon: CreditCard },
+    { key: 'processing', label: 'Diproses',       icon: Package },
+    { key: 'shipping',   label: 'Dikirim',         icon: Truck },
+    { key: 'completed',  label: 'Selesai',         icon: CheckCircle },
+]
+
+const STEP_ORDER = ['pending', 'paid', 'processing', 'shipping', 'completed']
+
+const currentStepIndex = computed(() => {
+    if (props.order.status === 'cancelled') return -1
+    return STEP_ORDER.indexOf(props.order.status)
+})
+
+const NEXT_STATUSES: Record<string, { value: string; label: string; variant: string }[]> = {
     pending: [
-        { value: 'paid', label: 'Konfirmasi Pembayaran', color: 'bg-blue-600 text-white' },
-        { value: 'cancelled', label: 'Batalkan Pesanan', color: 'bg-red-100 text-red-600 border border-red-200' },
+        { value: 'paid',      label: 'Konfirmasi Pembayaran', variant: 'blue' },
+        { value: 'cancelled', label: 'Batalkan Pesanan',       variant: 'red' },
     ],
     paid: [
-        { value: 'processing', label: 'Proses Pesanan', color: 'bg-purple-600 text-white' },
-        { value: 'cancelled', label: 'Batalkan Pesanan', color: 'bg-red-100 text-red-600 border border-red-200' },
+        { value: 'processing', label: 'Proses Pesanan',  variant: 'purple' },
+        { value: 'cancelled',  label: 'Batalkan Pesanan', variant: 'red' },
     ],
     processing: [
-        { value: 'shipping', label: 'Tandai Dikirim', color: 'bg-cyan-600 text-white' },
+        { value: 'shipping', label: 'Tandai Dikirim', variant: 'cyan' },
     ],
     shipping: [
-        { value: 'completed', label: 'Selesaikan Pesanan', color: 'bg-green-600 text-white' },
+        { value: 'completed', label: 'Selesaikan Pesanan', variant: 'green' },
     ],
 }
 
-const showStatusModal = ref(false)
-const selectedStatus = ref('')
-const statusNote = ref('')
-const statusUpdating = ref(false)
+const ACTION_STYLE: Record<string, string> = {
+    blue:   'bg-blue-600 text-white hover:bg-blue-700',
+    purple: 'bg-purple-600 text-white hover:bg-purple-700',
+    cyan:   'bg-cyan-600 text-white hover:bg-cyan-700',
+    green:  'bg-green-600 text-white hover:bg-green-700',
+    red:    'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100',
+}
 
-const openStatusModal = (statusValue: string) => {
-    selectedStatus.value = statusValue
-    statusNote.value = ''
+const availableActions = computed(() => NEXT_STATUSES[props.order.status] ?? [])
+
+// ── Status update modal ───────────────────────────────────────────────────────
+const showStatusModal = ref(false)
+const selectedStatus  = ref('')
+const statusNote      = ref('')
+const statusUpdating  = ref(false)
+
+const openStatusModal = (s: string) => {
+    selectedStatus.value = s
+    statusNote.value     = ''
     showStatusModal.value = true
 }
 
@@ -104,22 +154,26 @@ const updateStatus = () => {
     statusUpdating.value = true
     router.patch(route('transactions.orders.update-status', props.order.id), {
         status: selectedStatus.value,
-        note: statusNote.value,
-    }, {
-        onFinish: () => { statusUpdating.value = false; showStatusModal.value = false }
-    })
+        note:   statusNote.value,
+    }, { onFinish: () => { statusUpdating.value = false; showStatusModal.value = false } })
 }
 
-// Shipping form
+// ── Shipping form ─────────────────────────────────────────────────────────────
 const showShippingForm = ref(false)
 const shippingForm = useForm({
     tracking_number: props.order.tracking_number ?? '',
-    courier: props.order.courier ?? '',
+    courier:         props.order.courier ?? '',
     courier_service: props.order.courier_service ?? '',
-    estimated_days: props.order.estimated_days ?? '',
+    estimated_days:  props.order.estimated_days ?? '',
 })
 
-// Shipper sync
+const saveShipping = () => {
+    shippingForm.patch(route('transactions.orders.update-shipping', props.order.id), {
+        onSuccess: () => { showShippingForm.value = false },
+    })
+}
+
+// ── Shipper sync ──────────────────────────────────────────────────────────────
 const syncingShipper = ref(false)
 const syncShipper = () => {
     syncingShipper.value = true
@@ -128,21 +182,19 @@ const syncShipper = () => {
     })
 }
 
-const saveShipping = () => {
-    shippingForm.patch(route('transactions.orders.update-shipping', props.order.id), {
-        onSuccess: () => { showShippingForm.value = false }
-    })
-}
-
-const availableActions = computed(() => NEXT_STATUSES[props.order.status] ?? [])
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const customerEmail = computed(() => props.order.user?.email ?? props.order.guest_email ?? null)
 
 const statusHistoryIcon: Record<string, any> = {
-    pending: AlertCircle,
-    paid: CheckCircle,
-    processing: Package,
-    shipping: Truck,
-    completed: CheckCircle,
-    cancelled: XCircle,
+    pending: Clock, paid: CreditCard, processing: Package,
+    shipping: Truck, completed: CheckCircle, cancelled: XCircle,
+}
+
+const paymentMethodLabel: Record<string, string> = {
+    bank_transfer: 'Transfer Bank',
+    cash:          'Tunai',
+    qris:          'QRIS',
+    cod:           'COD (Bayar di Tempat)',
 }
 </script>
 
@@ -150,232 +202,399 @@ const statusHistoryIcon: Record<string, any> = {
     <AppLayout>
         <Head :title="`Pesanan ${order.order_number}`" />
 
-        <div class="flex flex-1 flex-col gap-6 p-6">
-        <!-- Header -->
-        <div class="flex items-center gap-3">
-            <Link :href="route('transactions.orders.index')">
-                <Button variant="outline" size="sm"><ArrowLeft class="w-4 h-4" /></Button>
-            </Link>
-            <div class="flex-1">
-                <h1 class="text-xl font-bold text-gray-900 flex items-center gap-2">
-                    <ClipboardList class="w-5 h-5 text-primary" />
-                    {{ order.order_number }}
-                </h1>
-                <p class="text-sm text-gray-500">{{ order.created_at }}</p>
-            </div>
-            <span :class="['px-3 py-1 rounded-full text-sm font-semibold', STATUS_COLORS[order.status] ?? 'bg-gray-100']">
-                {{ order.status_label }}
-            </span>
-        </div>
+        <div class="flex flex-1 flex-col gap-5 p-6">
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-            <!-- Left: Order Details -->
-            <div class="lg:col-span-2 space-y-4">
-
-                <!-- Items -->
-                <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
-                        <h2 class="font-semibold text-gray-800">Item Pesanan</h2>
-                    </div>
-                    <div class="divide-y divide-gray-100">
-                        <div v-for="item in order.items" :key="item.id" class="flex items-center gap-3 px-4 py-3">
-                            <img v-if="item.product_image" :src="item.product_image" :alt="item.product_name" class="w-12 h-12 rounded-lg object-cover bg-gray-100" />
-                            <div v-else class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center">
-                                <Package class="w-5 h-5 text-gray-400" />
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="font-medium text-gray-800 truncate">{{ item.product_name }}</p>
-                                <p class="text-xs text-gray-400 font-mono">{{ item.sku_code }}</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="font-semibold text-gray-800">{{ fmt(item.price_at_purchase * item.quantity) }}</p>
-                                <p class="text-xs text-gray-400">{{ item.quantity }} × {{ fmt(item.price_at_purchase) }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Totals -->
-                    <div class="border-t border-gray-200 px-4 py-3 space-y-1.5 bg-gray-50">
-                        <div class="flex justify-between text-sm text-gray-600">
-                            <span>Subtotal Produk</span>
-                            <span>{{ fmt(order.total_product_price) }}</span>
-                        </div>
-                        <div v-if="order.voucher_discount > 0" class="flex justify-between text-sm text-green-600">
-                            <span>Diskon Voucher <span class="font-mono text-xs">({{ order.voucher_code }})</span></span>
-                            <span>-{{ fmt(order.voucher_discount) }}</span>
-                        </div>
-                        <div class="flex justify-between text-sm text-gray-600">
-                            <span>Ongkos Kirim</span>
-                            <span>{{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}</span>
-                        </div>
-                        <div class="flex justify-between font-bold text-gray-900 text-base pt-1 border-t border-gray-200 mt-1">
-                            <span>Total</span>
-                            <span class="text-primary">{{ fmt(order.grand_total) }}</span>
-                        </div>
-                    </div>
+            <!-- Header -->
+            <div class="flex items-center gap-3">
+                <Link :href="route('transactions.orders.index')">
+                    <Button variant="outline" size="sm"><ArrowLeft class="w-4 h-4" /></Button>
+                </Link>
+                <div class="flex-1">
+                    <h1 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <ClipboardList class="w-5 h-5 text-primary" />
+                        {{ order.order_number }}
+                    </h1>
+                    <p class="text-xs text-gray-400 mt-0.5">Dibuat pada {{ order.created_at }}</p>
                 </div>
-
-                <!-- Shipping Info -->
-                <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
-                        <h2 class="font-semibold text-gray-800">Info Pengiriman</h2>
-                        <div class="flex gap-2">
-                            <Button v-if="order.shipper_order_id && ['processing','shipping'].includes(order.status)"
-                                variant="outline" size="sm" :disabled="syncingShipper" @click="syncShipper">
-                                <Truck class="w-3.5 h-3.5 mr-1" />
-                                {{ syncingShipper ? 'Sinkronisasi...' : 'Sync Shipper' }}
-                            </Button>
-                            <Button v-if="order.status === 'processing' || order.status === 'shipping'" variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
-                                {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
-                            </Button>
-                        </div>
-                    </div>
-                    <div class="p-4 space-y-3">
-                        <div class="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <p class="text-gray-400">Penerima</p>
-                                <p class="font-medium text-gray-800">{{ order.receiver_name }}</p>
-                                <p class="text-gray-600">{{ order.receiver_phone }}</p>
-                            </div>
-                            <div>
-                                <p class="text-gray-400">Kurir</p>
-                                <p class="font-medium text-gray-800">
-                                    <span v-if="order.courier">{{ order.courier }} {{ order.courier_service }}</span>
-                                    <span v-else class="text-gray-400">-</span>
-                                </p>
-                                <p v-if="order.estimated_days" class="text-gray-500 text-xs">{{ order.estimated_days }}</p>
-                            </div>
-                        </div>
-                        <div class="text-sm">
-                            <p class="text-gray-400 mb-0.5">Alamat</p>
-                            <p class="text-gray-700">{{ order.shipping_address }}</p>
-                        </div>
-                        <div v-if="order.tracking_number" class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                            <p class="text-xs text-blue-500 mb-1">NOMOR RESI / AWB</p>
-                            <p class="font-mono font-bold text-blue-800 text-lg">{{ order.tracking_number }}</p>
-                        </div>
-                        <div v-if="order.shipper_order_id" class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs text-gray-500 space-y-1">
-                            <p class="font-semibold text-gray-600">Shipper Integration</p>
-                            <p>Order ID: <span class="font-mono text-gray-700">{{ order.shipper_order_id }}</span></p>
-                            <p v-if="order.shipper_awb">AWB: <span class="font-mono text-gray-700">{{ order.shipper_awb }}</span></p>
-                        </div>
-                        <div v-else-if="order.status === 'processing'" class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-700">
-                            <p class="font-semibold mb-0.5">Shipper belum terhubung</p>
-                            <p>Gagal membuat order di Shipper saat status diubah ke Diproses. Pastikan konfigurasi Shipper API benar dan coba lagi.</p>
-                        </div>
-                        <!-- Edit Shipping Form -->
-                        <div v-if="showShippingForm" class="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">
-                            <h3 class="text-sm font-semibold text-gray-700">Update Resi Pengiriman</h3>
-                            <div class="grid grid-cols-2 gap-3">
-                                <div class="space-y-1">
-                                    <Label class="text-xs">Kurir</Label>
-                                    <Input v-model="shippingForm.courier" placeholder="JNE" size="sm" />
-                                </div>
-                                <div class="space-y-1">
-                                    <Label class="text-xs">Layanan</Label>
-                                    <Input v-model="shippingForm.courier_service" placeholder="REG" size="sm" />
-                                </div>
-                            </div>
-                            <div class="space-y-1">
-                                <Label class="text-xs">No. Resi</Label>
-                                <Input v-model="shippingForm.tracking_number" placeholder="Nomor resi pengiriman" />
-                            </div>
-                            <div class="space-y-1">
-                                <Label class="text-xs">Estimasi Tiba</Label>
-                                <Input v-model="shippingForm.estimated_days" placeholder="2-3 hari" />
-                            </div>
-                            <Button size="sm" @click="saveShipping" :disabled="shippingForm.processing">
-                                {{ shippingForm.processing ? 'Menyimpan...' : 'Simpan Resi' }}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Payment Proof -->
-                <div v-if="order.payment_proof" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
-                        <h2 class="font-semibold text-gray-800">Bukti Pembayaran</h2>
-                    </div>
-                    <div class="p-4">
-                        <a :href="order.payment_proof" target="_blank" class="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline">
-                            <ExternalLink class="w-4 h-4" /> Lihat Bukti Pembayaran
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Notes -->
-                <div v-if="order.notes" class="bg-white rounded-xl border border-gray-200 p-4">
-                    <p class="text-sm text-gray-500 font-medium mb-1">Catatan Pelanggan</p>
-                    <p class="text-sm text-gray-700">{{ order.notes }}</p>
-                </div>
-            </div>
-
-            <!-- Right: Actions + Timeline -->
-            <div class="space-y-4">
-
-                <!-- Customer Info -->
-                <div class="bg-white rounded-xl border border-gray-200 p-4">
-                    <h2 class="font-semibold text-gray-800 mb-3">Pelanggan</h2>
-                    <div class="text-sm space-y-1">
-                        <p class="font-medium text-gray-800">{{ order.user?.name ?? order.receiver_name }}</p>
-                        <p class="text-gray-500">{{ order.user?.email ?? '-' }}</p>
-                        <p class="text-gray-500">{{ order.payment_method }}</p>
-                    </div>
-                </div>
-
-                <!-- Status Actions -->
-                <div v-if="availableActions.length > 0" class="bg-white rounded-xl border border-gray-200 p-4">
-                    <h2 class="font-semibold text-gray-800 mb-3">Ubah Status</h2>
-                    <div class="flex flex-col gap-2">
-                        <button v-for="action in availableActions" :key="action.value"
-                            @click="openStatusModal(action.value)"
-                            :class="['w-full px-4 py-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90', action.color]">
-                            {{ action.label }}
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Status Timeline -->
-                <div class="bg-white rounded-xl border border-gray-200 p-4">
-                    <h2 class="font-semibold text-gray-800 mb-3">Riwayat Status</h2>
-                    <div class="space-y-3">
-                        <div v-for="h in order.statusHistories" :key="h.id" class="flex gap-3">
-                            <div :class="['w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0', STATUS_COLORS[h.status] ?? 'bg-gray-100']">
-                                <component :is="statusHistoryIcon[h.status] ?? AlertCircle" class="w-3.5 h-3.5" />
-                            </div>
-                            <div class="text-sm">
-                                <p class="font-medium text-gray-800">{{ h.status_label }}</p>
-                                <p v-if="h.note" class="text-gray-500 text-xs">{{ h.note }}</p>
-                                <p class="text-gray-400 text-xs">{{ h.created_at }}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Status Update Modal -->
-        <div v-if="showStatusModal" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-xl p-6 max-w-sm w-full shadow-xl">
-                <h3 class="font-bold text-lg mb-1">Konfirmasi Perubahan Status</h3>
-                <p class="text-sm text-gray-500 mb-4">
-                    Ubah status pesanan menjadi:
-                    <span :class="['ml-1 px-2 py-0.5 rounded-full text-xs font-semibold', STATUS_COLORS[selectedStatus] ?? 'bg-gray-100']">
-                        {{ NEXT_STATUSES[order.status]?.find(a => a.value === selectedStatus)?.label }}
-                    </span>
-                </p>
-                <div class="space-y-1.5 mb-5">
-                    <Label>Catatan <span class="text-gray-400 font-normal">opsional</span></Label>
-                    <Textarea v-model="statusNote" placeholder="Tambahkan catatan untuk perubahan status ini..." rows="3" />
-                </div>
-                <div class="flex gap-3 justify-end">
-                    <Button variant="outline" @click="showStatusModal = false">Batal</Button>
-                    <Button :disabled="statusUpdating" @click="updateStatus">
-                        {{ statusUpdating ? 'Memproses...' : 'Konfirmasi' }}
+                <span :class="['px-3 py-1 rounded-full text-sm font-semibold border', STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-600 border-gray-200']">
+                    <span :class="['inline-block w-2 h-2 rounded-full mr-1.5', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
+                    {{ order.status_label }}
+                </span>
+                <a :href="route('transactions.orders.invoice', order.id)" target="_blank">
+                    <Button variant="outline" size="sm" class="gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
+                        <FileDown class="w-4 h-4" /> Invoice
                     </Button>
+                </a>
+            </div>
+
+            <!-- Flash -->
+            <div v-if="flash?.success" class="p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm flex items-center gap-2">
+                <CheckCircle class="w-4 h-4 flex-shrink-0" /> {{ flash.success }}
+            </div>
+            <div v-if="flash?.error" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-center gap-2">
+                <XCircle class="w-4 h-4 flex-shrink-0" /> {{ flash.error }}
+            </div>
+
+            <!-- Progress Steps (only for non-cancelled) -->
+            <div v-if="order.status !== 'cancelled'" class="bg-white rounded-xl border border-gray-200 p-4">
+                <div class="flex items-center">
+                    <template v-for="(step, i) in PROGRESS_STEPS" :key="step.key">
+                        <div class="flex flex-col items-center flex-1 min-w-0">
+                            <div :class="[
+                                'w-9 h-9 rounded-full flex items-center justify-center border-2 transition-colors',
+                                i < currentStepIndex  ? 'bg-primary border-primary text-white' :
+                                i === currentStepIndex ? 'bg-primary border-primary text-white ring-4 ring-primary/20' :
+                                'bg-white border-gray-300 text-gray-400'
+                            ]">
+                                <component :is="step.icon" class="w-4 h-4" />
+                            </div>
+                            <span :class="['text-xs mt-1.5 font-medium text-center leading-tight hidden sm:block',
+                                i <= currentStepIndex ? 'text-primary' : 'text-gray-400']">
+                                {{ step.label }}
+                            </span>
+                        </div>
+                        <div v-if="i < PROGRESS_STEPS.length - 1"
+                             :class="['h-0.5 flex-1 mx-1', i < currentStepIndex ? 'bg-primary' : 'bg-gray-200']" />
+                    </template>
                 </div>
             </div>
-        </div>
+
+            <!-- Cancelled banner -->
+            <div v-else class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+                <XCircle class="w-5 h-5 text-red-500 flex-shrink-0" />
+                <div>
+                    <p class="font-semibold text-red-700">Pesanan Dibatalkan</p>
+                    <p v-if="order.cancelled_at" class="text-xs text-red-500">{{ order.cancelled_at }}</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+                <!-- ── Left col ──────────────────────────────────────────── -->
+                <div class="lg:col-span-2 space-y-4">
+
+                    <!-- Items & Totals -->
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+                            <Package class="w-4 h-4 text-gray-500" />
+                            <h2 class="font-semibold text-gray-800 text-sm">Item Pesanan</h2>
+                            <span class="ml-auto text-xs text-gray-400">{{ order.items.length }} produk</span>
+                        </div>
+                        <div class="divide-y divide-gray-100">
+                            <div v-for="item in order.items" :key="item.id" class="flex items-center gap-3 px-4 py-3">
+                                <img v-if="item.product_image" :src="item.product_image" :alt="item.product_name"
+                                     class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0" />
+                                <div v-else class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                                    <Package class="w-5 h-5 text-gray-300" />
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-gray-800 text-sm truncate">{{ item.product_name }}</p>
+                                    <p class="text-xs text-gray-400 font-mono">{{ item.sku_code }}</p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p class="font-semibold text-gray-800 text-sm">{{ fmt(item.price_at_purchase * item.quantity) }}</p>
+                                    <p class="text-xs text-gray-400">{{ item.quantity }} × {{ fmt(item.price_at_purchase) }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Totals -->
+                        <div class="border-t border-gray-200 bg-gray-50 px-4 py-3 space-y-1.5">
+                            <div class="flex justify-between text-sm text-gray-600">
+                                <span>Subtotal Produk</span>
+                                <span>{{ fmt(order.total_product_price) }}</span>
+                            </div>
+                            <div v-if="order.voucher_discount > 0" class="flex justify-between text-sm text-green-600">
+                                <span class="flex items-center gap-1">
+                                    <Tag class="w-3 h-3" />
+                                    Diskon Voucher
+                                    <span class="font-mono text-xs bg-green-100 px-1.5 py-0.5 rounded">{{ order.voucher_code }}</span>
+                                </span>
+                                <span>-{{ fmt(order.voucher_discount) }}</span>
+                            </div>
+                            <div class="flex justify-between text-sm text-gray-600">
+                                <span class="flex items-center gap-1">
+                                    <Truck class="w-3 h-3" />
+                                    Ongkos Kirim
+                                    <span v-if="order.shipping_voucher_code"
+                                          class="font-mono text-xs bg-green-100 text-green-600 px-1.5 py-0.5 rounded">
+                                        {{ order.shipping_voucher_code }}
+                                    </span>
+                                </span>
+                                <span :class="order.shipping_cost === 0 ? 'text-green-600 font-medium' : ''">
+                                    {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                </span>
+                            </div>
+                            <div class="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-200">
+                                <span>Total Bayar</span>
+                                <span class="text-primary text-base">{{ fmt(order.grand_total) }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shipping Info -->
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+                            <MapPin class="w-4 h-4 text-gray-500" />
+                            <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
+                            <div class="ml-auto flex gap-2">
+                                <Button v-if="order.shipper_order_id && ['processing','shipping'].includes(order.status)"
+                                    variant="outline" size="sm" :disabled="syncingShipper" @click="syncShipper">
+                                    <RefreshCw class="w-3.5 h-3.5 mr-1" :class="{ 'animate-spin': syncingShipper }" />
+                                    Sync Shipper
+                                </Button>
+                                <Button v-if="['processing','shipping'].includes(order.status)"
+                                    variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
+                                    <Pencil class="w-3.5 h-3.5 mr-1" />
+                                    {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
+                                </Button>
+                            </div>
+                        </div>
+                        <div class="p-4 space-y-4">
+
+                            <!-- Receiver + Courier row -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                <div class="space-y-0.5">
+                                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wide">Penerima</p>
+                                    <p class="font-semibold text-gray-800">{{ order.receiver_name }}</p>
+                                    <p class="text-gray-600">{{ order.receiver_phone }}</p>
+                                </div>
+                                <div class="space-y-0.5">
+                                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wide">Kurir</p>
+                                    <p class="font-semibold text-gray-800">
+                                        <span v-if="order.courier">{{ order.courier }} — {{ order.courier_service }}</span>
+                                        <span v-else class="text-gray-400 font-normal">Belum diatur</span>
+                                    </p>
+                                    <p v-if="order.estimated_days" class="text-xs text-gray-500">Estimasi: {{ order.estimated_days }}</p>
+                                </div>
+                            </div>
+
+                            <!-- Address -->
+                            <div class="text-sm space-y-0.5">
+                                <p class="text-xs font-medium text-gray-400 uppercase tracking-wide">Alamat Pengiriman</p>
+                                <p class="text-gray-700 leading-relaxed">{{ order.shipping_address }}</p>
+                            </div>
+
+                            <!-- Tracking number -->
+                            <div v-if="order.tracking_number"
+                                 class="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-xl p-4">
+                                <p class="text-xs font-semibold text-blue-500 uppercase tracking-wide mb-1">Nomor Resi / AWB</p>
+                                <p class="font-mono font-bold text-blue-800 text-xl">{{ order.tracking_number }}</p>
+                                <p v-if="order.shipper_awb && order.shipper_awb !== order.tracking_number"
+                                   class="text-xs text-blue-500 mt-1">Shipper AWB: {{ order.shipper_awb }}</p>
+                            </div>
+
+                            <!-- Shipper integration -->
+                            <div v-if="order.shipper_order_id"
+                                 class="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-xs space-y-1">
+                                <p class="font-semibold text-gray-600 flex items-center gap-1.5">
+                                    <Truck class="w-3.5 h-3.5" /> Shipper Integration
+                                </p>
+                                <p class="text-gray-500">Order ID: <span class="font-mono text-gray-700">{{ order.shipper_order_id }}</span></p>
+                                <p v-if="order.shipper_awb" class="text-gray-500">AWB: <span class="font-mono text-gray-700">{{ order.shipper_awb }}</span></p>
+                            </div>
+                            <div v-else-if="order.status === 'processing'"
+                                 class="bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs text-orange-700">
+                                <p class="font-semibold mb-0.5">⚠ Shipper belum terhubung</p>
+                                <p>Gagal membuat order di Shipper. Cek konfigurasi API dan coba sync ulang.</p>
+                            </div>
+
+                            <!-- Edit shipping form -->
+                            <div v-if="showShippingForm" class="border border-dashed border-gray-300 rounded-lg p-4 space-y-3 bg-gray-50">
+                                <p class="text-sm font-semibold text-gray-700">Update Resi Pengiriman</p>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="space-y-1.5">
+                                        <Label class="text-xs">Kurir</Label>
+                                        <Input v-model="shippingForm.courier" placeholder="JNE" />
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <Label class="text-xs">Layanan</Label>
+                                        <Input v-model="shippingForm.courier_service" placeholder="REG" />
+                                    </div>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <Label class="text-xs">No. Resi <span class="text-red-500">*</span></Label>
+                                    <Input v-model="shippingForm.tracking_number" placeholder="Nomor resi pengiriman" />
+                                </div>
+                                <div class="space-y-1.5">
+                                    <Label class="text-xs">Estimasi Tiba</Label>
+                                    <Input v-model="shippingForm.estimated_days" placeholder="2-3 hari" />
+                                </div>
+                                <Button size="sm" @click="saveShipping" :disabled="shippingForm.processing">
+                                    {{ shippingForm.processing ? 'Menyimpan...' : 'Simpan Resi' }}
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Proof -->
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+                            <FileImage class="w-4 h-4 text-gray-500" />
+                            <h2 class="font-semibold text-gray-800 text-sm">Bukti Pembayaran</h2>
+                        </div>
+                        <div class="p-4">
+                            <div v-if="order.payment_proof">
+                                <a :href="order.payment_proof" target="_blank"
+                                   class="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline mb-3">
+                                    <ExternalLink class="w-4 h-4" /> Lihat Bukti Pembayaran
+                                </a>
+                                <div class="mt-2">
+                                    <img :src="order.payment_proof" alt="Bukti Pembayaran"
+                                         class="max-h-64 rounded-lg border border-gray-200 object-contain" />
+                                </div>
+                            </div>
+                            <div v-else class="flex items-center gap-3 text-sm text-gray-400 py-2">
+                                <FileImage class="w-5 h-5 opacity-40" />
+                                <span v-if="['pending','paid'].includes(order.status)">Menunggu upload dari pelanggan</span>
+                                <span v-else>Tidak ada bukti pembayaran</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div v-if="order.notes" class="bg-white rounded-xl border border-gray-200 p-4 flex gap-3">
+                        <MessageSquare class="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
+                        <div>
+                            <p class="text-xs font-medium text-gray-500 mb-1">Catatan dari Pelanggan</p>
+                            <p class="text-sm text-gray-700">{{ order.notes }}</p>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ── Right col ──────────────────────────────────────────── -->
+                <div class="space-y-4">
+
+                    <!-- Customer Info -->
+                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                        <h2 class="font-semibold text-gray-800 text-sm mb-3 flex items-center gap-2">
+                            <User class="w-4 h-4 text-gray-500" /> Informasi Pelanggan
+                        </h2>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Nama</p>
+                                <p class="font-medium text-gray-800">{{ order.user?.name ?? order.receiver_name }}</p>
+                            </div>
+                            <div v-if="customerEmail">
+                                <p class="text-xs text-gray-400 mb-0.5">Email</p>
+                                <p class="text-gray-700">{{ customerEmail }}</p>
+                                <span v-if="!order.user" class="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-medium">Guest</span>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">No. Telepon</p>
+                                <p class="text-gray-700">{{ order.receiver_phone }}</p>
+                            </div>
+                            <div v-if="order.sales" class="pt-2 border-t border-gray-100">
+                                <p class="text-xs text-gray-400 mb-0.5 flex items-center gap-1">
+                                    <Briefcase class="w-3 h-3" /> Sales
+                                </p>
+                                <p class="font-medium text-gray-800">{{ order.sales.name }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Info -->
+                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                        <h2 class="font-semibold text-gray-800 text-sm mb-3 flex items-center gap-2">
+                            <CreditCard class="w-4 h-4 text-gray-500" /> Pembayaran
+                        </h2>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Metode</p>
+                                <p class="font-medium text-gray-800">{{ paymentMethodLabel[order.payment_method] ?? order.payment_method }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-400 mb-0.5">Status</p>
+                                <span :class="['inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border', STATUS_COLORS[order.status] ?? 'bg-gray-100 border-gray-200 text-gray-600']">
+                                    <span :class="['w-1.5 h-1.5 rounded-full', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
+                                    {{ order.status_label }}
+                                </span>
+                            </div>
+                            <div v-if="order.paid_at">
+                                <p class="text-xs text-gray-400 mb-0.5">Dikonfirmasi</p>
+                                <p class="text-gray-700">{{ order.paid_at }}</p>
+                            </div>
+                            <div class="pt-2 border-t border-gray-100">
+                                <p class="text-xs text-gray-400 mb-0.5">Total Tagihan</p>
+                                <p class="text-lg font-bold text-primary">{{ fmt(order.grand_total) }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Actions -->
+                    <div v-if="availableActions.length > 0" class="bg-white rounded-xl border border-gray-200 p-4">
+                        <h2 class="font-semibold text-gray-800 text-sm mb-3">Ubah Status</h2>
+                        <div class="flex flex-col gap-2">
+                            <button v-for="action in availableActions" :key="action.value"
+                                @click="openStatusModal(action.value)"
+                                :class="['w-full px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors', ACTION_STYLE[action.variant]]">
+                                {{ action.label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Status Timeline -->
+                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                        <h2 class="font-semibold text-gray-800 text-sm mb-4 flex items-center gap-2">
+                            <Clock class="w-4 h-4 text-gray-500" /> Riwayat Status
+                        </h2>
+                        <div v-if="order.status_histories.length === 0" class="text-sm text-gray-400 text-center py-2">
+                            Belum ada riwayat
+                        </div>
+                        <div v-else class="relative">
+                            <!-- Vertical line -->
+                            <div class="absolute left-[14px] top-2 bottom-2 w-px bg-gray-200" />
+                            <div class="space-y-4">
+                                <div v-for="(h, i) in order.status_histories" :key="i" class="flex gap-3 relative">
+                                    <div :class="[
+                                        'w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 z-10 border-2',
+                                        i === order.status_histories.length - 1
+                                            ? 'border-primary bg-primary text-white shadow-sm shadow-primary/40'
+                                            : 'border-primary/50 bg-primary/10 text-primary'
+                                    ]">
+                                        <component :is="statusHistoryIcon[h.status] ?? AlertCircle" class="w-3 h-3" />
+                                    </div>
+                                    <div class="text-sm pb-1">
+                                        <p class="font-semibold text-gray-800 leading-tight">{{ h.status_label }}</p>
+                                        <p v-if="h.created_by" class="text-xs text-gray-400">oleh {{ h.created_by }}</p>
+                                        <p v-if="h.note" class="text-xs text-gray-500 mt-0.5 italic">{{ h.note }}</p>
+                                        <p class="text-xs text-gray-400 mt-0.5">{{ h.created_at }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Status Update Modal -->
+            <div v-if="showStatusModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-xl p-6 max-w-sm w-full shadow-2xl">
+                    <h3 class="font-bold text-lg mb-1">Konfirmasi Perubahan Status</h3>
+                    <p class="text-sm text-gray-500 mb-4">
+                        Ubah status pesanan menjadi:
+                        <span :class="['ml-1 px-2 py-0.5 rounded-full text-xs font-semibold border', STATUS_COLORS[selectedStatus] ?? 'bg-gray-100 border-gray-200']">
+                            {{ NEXT_STATUSES[order.status]?.find(a => a.value === selectedStatus)?.label }}
+                        </span>
+                    </p>
+                    <div v-if="selectedStatus === 'processing'" class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700">
+                        <p class="font-semibold mb-0.5">Info Shipper</p>
+                        <p>Saat status diubah ke <strong>Diproses</strong>, sistem akan otomatis membuat order pengiriman di Shipper dan mengambil nomor AWB.</p>
+                    </div>
+                    <div class="space-y-1.5 mb-5">
+                        <Label>Catatan <span class="text-xs text-gray-400 font-normal">(opsional)</span></Label>
+                        <Textarea v-model="statusNote" placeholder="Tambahkan catatan untuk perubahan status ini..." rows="3" />
+                    </div>
+                    <div class="flex gap-3 justify-end">
+                        <Button variant="outline" @click="showStatusModal = false">Batal</Button>
+                        <Button :disabled="statusUpdating" @click="updateStatus">
+                            {{ statusUpdating ? 'Memproses...' : 'Konfirmasi' }}
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </AppLayout>
 </template>

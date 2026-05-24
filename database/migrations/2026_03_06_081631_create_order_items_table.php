@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('order_items', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('order_id')->constrained('orders')->onDelete('cascade');
-            $table->foreignId('product_sku_id')->constrained('product_skus')->onDelete('restrict');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('order_id')->constrained('orders')->onDelete('cascade');
+            $table->foreignUlid('product_sku_id')->constrained('product_skus')->onDelete('restrict');
             $table->integer('quantity');
             $table->decimal('price_at_purchase', 15, 2);
             $table->timestamps();

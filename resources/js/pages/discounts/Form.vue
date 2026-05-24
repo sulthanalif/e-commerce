@@ -21,14 +21,14 @@ import { toast } from 'vue-sonner'
 
 // ─── Types ────────────────────────────────────────────────────────
 interface ProductOption {
-    id: number
+    id: string
     name: string
     image: string
     min_price: number
 }
 
 interface DiscountItem {
-    product_id: number
+    product_id: string
     product_name: string
     product_image: string
     min_price: number
@@ -37,7 +37,7 @@ interface DiscountItem {
 }
 
 interface DiscountData {
-    id: number
+    id: string
     title: string
     description: string | null
     start_date: string

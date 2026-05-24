@@ -2,29 +2,41 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Voucher extends Model
 {
+    use HasUlids;
+
     protected $fillable = [
         'code', 'name', 'description', 'type', 'discount_type',
         'discount_value', 'max_discount', 'min_order', 'quota',
         'used_count', 'per_user_limit', 'start_date', 'end_date', 'is_active',
+        'never_ordered', 'max_registration_days',
     ];
 
     protected $casts = [
-        'discount_value' => 'decimal:2',
-        'max_discount'   => 'decimal:2',
-        'min_order'      => 'decimal:2',
-        'start_date'     => 'date',
-        'end_date'       => 'date',
-        'is_active'      => 'boolean',
+        'discount_value'       => 'decimal:2',
+        'max_discount'         => 'decimal:2',
+        'min_order'            => 'decimal:2',
+        'start_date'           => 'date',
+        'end_date'             => 'date',
+        'is_active'            => 'boolean',
+        'never_ordered'        => 'boolean',
+        'max_registration_days'=> 'integer',
     ];
 
     public function usages(): HasMany
     {
         return $this->hasMany(VoucherUsage::class);
+    }
+
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'voucher_products');
     }
 
     public function isValid(): bool
@@ -52,5 +64,10 @@ class Voucher extends Model
         }
 
         return min((float) $this->discount_value, $subtotal);
+    }
+
+    public function hasProductRestrictions(): bool
+    {
+        return $this->products()->exists();
     }
 }

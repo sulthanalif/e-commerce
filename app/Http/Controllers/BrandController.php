@@ -64,7 +64,7 @@ class BrandController extends Controller implements HasMiddleware
     /**
      * Memperbarui data brand yang sudah ada.
      */
-    public function update(BrandRequest $request, int $id)
+    public function update(BrandRequest $request, string $id)
     {
         try {
             $this->service->updateBrand($request->toDto(), $id);
@@ -79,7 +79,7 @@ class BrandController extends Controller implements HasMiddleware
     /**
      * Menghapus brand secara bersih (termasuk logonya).
      */
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         try {
             $this->service->deleteBrand($id);

@@ -28,7 +28,11 @@ interface StoreSettings {
     tax_percentage: number
 }
 
-const props = defineProps<{ settings: StoreSettings }>()
+const props = defineProps<{
+    settings: StoreSettings
+    isShipperSandbox: boolean
+    shipperBaseUrl: string
+}>()
 
 const page = usePage()
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
@@ -60,7 +64,7 @@ const submit = () => {
 
 // ─── Shipper area search ──────────────────────────────────────────────────────
 interface AreaResult {
-    id: number
+    id: string
     name: string
     suburb?: string
     city?: string
@@ -198,11 +202,32 @@ const pickArea = (area: AreaResult) => {
 
             <!-- Shipper API -->
             <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-                <h2 class="font-semibold text-gray-800">Integrasi Shipper</h2>
-                <p class="text-sm text-gray-500">
-                    Konfigurasi API Shipper untuk kalkulasi ongkos kirim real-time.
-                    Jika Origin Area ID kosong, checkout akan menggunakan tarif estimasi (JNE/J&T/SiCepat).
-                </p>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="font-semibold text-gray-800">Integrasi Shipper</h2>
+                        <p class="text-sm text-gray-500 mt-0.5">
+                            Konfigurasi API Shipper untuk kalkulasi ongkos kirim real-time.
+                            Jika Origin Area ID kosong, checkout akan menggunakan tarif estimasi (JNE/J&T/SiCepat).
+                        </p>
+                    </div>
+                    <span v-if="isShipperSandbox"
+                        class="shrink-0 text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full">
+                        SANDBOX
+                    </span>
+                </div>
+
+                <!-- Sandbox warning -->
+                <div v-if="isShipperSandbox" class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 space-y-1">
+                    <p class="font-semibold">Mode Sandbox Aktif</p>
+                    <p class="text-xs">
+                        URL: <span class="font-mono">{{ shipperBaseUrl }}</span>
+                    </p>
+                    <p class="text-xs">
+                        Endpoint pencarian area (<code class="bg-amber-100 px-1 rounded">/location</code>) tidak tersedia di sandbox Shipper.
+                        Untuk mencari Origin Area ID, gunakan API production sementara atau cari langsung dari
+                        <strong>dashboard Shipper → Settings → Origin</strong> dan input ID-nya secara manual di bawah.
+                    </p>
+                </div>
 
                 <div class="space-y-1.5">
                     <Label for="shipper_api_key">API Key Shipper</Label>
@@ -220,6 +245,7 @@ const pickArea = (area: AreaResult) => {
                             class="font-mono"
                         />
                         <Button
+                            v-if="!isShipperSandbox"
                             type="button"
                             variant="outline"
                             size="sm"
@@ -232,19 +258,22 @@ const pickArea = (area: AreaResult) => {
                             Cari Area
                         </Button>
                     </div>
-                    <p v-if="!form.shipper_api_key" class="text-xs text-amber-500">
+                    <p v-if="isShipperSandbox && !form.shipper_origin_area_id" class="text-xs text-amber-600">
+                        ⚠ Mode sandbox: input Area ID secara manual. Cari di dashboard Shipper atau gunakan API production sementara.
+                    </p>
+                    <p v-else-if="!form.shipper_api_key && !isShipperSandbox" class="text-xs text-amber-500">
                         ⚠ Simpan API Key dulu sebelum mencari area.
                     </p>
-                    <p v-else-if="!form.shipper_origin_area_id" class="text-xs text-gray-400">
+                    <p v-else-if="!form.shipper_origin_area_id && !isShipperSandbox" class="text-xs text-gray-400">
                         Klik "Cari Area" → ketik nama kota toko → pilih dari hasil.
                     </p>
-                    <p v-else class="text-xs text-green-600">
+                    <p v-if="form.shipper_origin_area_id" class="text-xs text-green-600">
                         ✓ Area ID tersimpan: <span class="font-mono font-bold">{{ form.shipper_origin_area_id }}</span>
                     </p>
                     <p v-if="form.errors.shipper_origin_area_id" class="text-xs text-red-500">{{ form.errors.shipper_origin_area_id }}</p>
 
-                    <!-- Area Search Panel -->
-                    <div v-if="showSearch" class="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">
+                    <!-- Area Search Panel (production only) -->
+                    <div v-if="showSearch && !isShipperSandbox" class="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50">
                         <p class="text-xs font-semibold text-gray-600 flex items-center gap-1">
                             <MapPin class="w-3 h-3" /> Cari berdasarkan nama kecamatan / kelurahan / kota
                         </p>

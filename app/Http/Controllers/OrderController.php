@@ -11,9 +11,11 @@ use App\Mail\PaymentConfirmedMail;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\ShipperService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
@@ -46,6 +48,7 @@ class OrderController extends Controller
                 'receiver_name'  => $o->receiver_name,
                 'receiver_phone' => $o->receiver_phone,
                 'user'           => $o->user ? ['name' => $o->user->name, 'email' => $o->user->email] : null,
+                'sales'          => $o->sales ? ['name' => $o->sales->name] : null,
                 'created_at'     => $o->created_at->translatedFormat('d M Y, H:i'),
                 'paid_at'        => $o->paid_at?->translatedFormat('d M Y'),
             ]),
@@ -53,7 +56,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(int $id): Response
+    public function show(string $id): Response
     {
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
@@ -64,7 +67,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, int $id): RedirectResponse
+    public function updateStatus(Request $request, string $id): RedirectResponse
     {
         $request->validate([
             'status' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(Order::STATUSES))],
@@ -114,7 +117,7 @@ class OrderController extends Controller
         return back()->with($shipperWarning ? 'error' : 'success', $message);
     }
 
-    public function updateShipping(Request $request, int $id): RedirectResponse
+    public function updateShipping(Request $request, string $id): RedirectResponse
     {
         $request->validate([
             'tracking_number' => ['required', 'string', 'max:100'],
@@ -134,7 +137,7 @@ class OrderController extends Controller
         return back()->with('success', 'Informasi pengiriman berhasil disimpan.');
     }
 
-    public function syncShipper(int $id): RedirectResponse
+    public function syncShipper(string $id): RedirectResponse
     {
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
@@ -171,6 +174,17 @@ class OrderController extends Controller
         ]);
     }
 
+    public function invoice(string $id): HttpResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order, 404);
+
+        $pdf = Pdf::loadView('invoice', ['order' => $order])
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download("Invoice-{$order->order_number}.pdf");
+    }
+
     private function formatOrder(Order $order): array
     {
         return [
@@ -196,11 +210,21 @@ class OrderController extends Controller
             'receiver_name'    => $order->receiver_name,
             'receiver_phone'   => $order->receiver_phone,
             'shipping_address' => $order->shipping_address,
+            'guest_email'      => $order->guest_email,
             'created_at'       => $order->created_at->translatedFormat('d F Y, H:i'),
+            'paid_at'          => $order->paid_at?->translatedFormat('d F Y, H:i'),
+            'processed_at'     => $order->processed_at?->translatedFormat('d F Y, H:i'),
+            'shipped_at'       => $order->shipped_at?->translatedFormat('d F Y, H:i'),
+            'completed_at'     => $order->completed_at?->translatedFormat('d F Y, H:i'),
+            'cancelled_at'     => $order->cancelled_at?->translatedFormat('d F Y, H:i'),
             'user'             => $order->user ? [
                 'id'    => $order->user->id,
                 'name'  => $order->user->name,
                 'email' => $order->user->email,
+            ] : null,
+            'sales'            => $order->sales ? [
+                'id'   => $order->sales->id,
+                'name' => $order->sales->name,
             ] : null,
             'address'          => $order->address ? [
                 'label'         => $order->address->label,

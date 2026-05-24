@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('product_images', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('product_id')->constrained('products')->onDelete('cascade');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('product_id')->constrained('products')->onDelete('cascade');
             $table->string('image_path');
             $table->timestamps();
         });

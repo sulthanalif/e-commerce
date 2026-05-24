@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 class ProductReviewController extends Controller
 {
-    public function store(Request $request, int $id)
+    public function store(Request $request, string $id)
     {
         $product = Product::where('is_active', true)->findOrFail($id);
 

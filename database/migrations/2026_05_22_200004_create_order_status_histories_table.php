@@ -9,11 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('order_status_histories', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('order_id')->constrained('orders')->onDelete('cascade');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('order_id')->constrained('orders')->onDelete('cascade');
             $table->string('status');
             $table->text('note')->nullable();
-            $table->foreignId('created_by')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignUlid('created_by')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
         });
     }

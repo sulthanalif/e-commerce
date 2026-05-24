@@ -22,13 +22,14 @@ class DatabaseSeeder extends Seeder
             DiscountSeeder::class,
             LandingpageSeeder::class,
             PartnerBrandSectionSeeder::class,
+            BlogSeeder::class,
         ]);
 
-        $options = [
-            'edited_by' => 1,
-            'name_app' => "E-Commerce",
-        ];
+        $superadmin = \App\Models\User::where('email', 'superadmin@gmail.com')->first();
 
-        Appearance::create($options);
+        Appearance::create([
+            'edited_by' => $superadmin->id,
+            'name_app'  => 'E-Commerce',
+        ]);
     }
 }

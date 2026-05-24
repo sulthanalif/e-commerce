@@ -14,12 +14,12 @@ import {
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
-interface ChildCategory { id: number; name: string; icon: string }
-interface ParentCategory { id: number; name: string; icon: string; children: ChildCategory[] }
+interface ChildCategory { id: string; name: string; icon: string }
+interface ParentCategory { id: string; name: string; icon: string; children: ChildCategory[] }
 interface SearchingCategoryData {
-    id: number; subtitle: string; title: string; button_text: string
+    id: string; subtitle: string; title: string; button_text: string
     button_link: string; is_active: boolean; max_display: number
-    category_ids: number[] | null; child_category_ids: number[] | null
+    category_ids: string[] | null; child_category_ids: string[] | null
 }
 
 const props = defineProps<{
@@ -35,8 +35,8 @@ const form = useForm({
     button_link:        props.searchingCategory?.button_link         ?? '/shop',
     is_active:          props.searchingCategory?.is_active           ?? true,
     max_display:        props.searchingCategory?.max_display         ?? 16,
-    category_ids:       (props.searchingCategory?.category_ids       as number[] | null) ?? null,
-    child_category_ids: (props.searchingCategory?.child_category_ids as number[] | null) ?? null,
+    category_ids:       props.searchingCategory?.category_ids       ?? null,
+    child_category_ids: props.searchingCategory?.child_category_ids ?? null,
 })
 
 // ─── Mode ─────────────────────────────────────────────────────────
@@ -47,50 +47,48 @@ const setAutomatic = () => {
     form.child_category_ids = null
 }
 const setManual = () => {
-    form.category_ids       = [...props.parentCategories.map(p => Number(p.id))]
+    form.category_ids       = props.parentCategories.map(p => p.id)
     form.child_category_ids = null
 }
 
 // ─── Expand ───────────────────────────────────────────────────────
-const expanded = ref<Record<number, boolean>>({})
-const toggleExpand = (id: number) => {
+const expanded = ref<Record<string, boolean>>({})
+const toggleExpand = (id: string) => {
     expanded.value = { ...expanded.value, [id]: !expanded.value[id] }
 }
 
 // ─── Parent toggle ────────────────────────────────────────────────
-const isParentOn = (id: number) => {
+const isParentOn = (id: string) => {
     if (!isManual.value) return true
-    return (form.category_ids as number[]).map(Number).includes(Number(id))
+    return (form.category_ids as string[]).includes(id)
 }
-const toggleParent = (id: number) => {
-    const pid  = Number(id)
-    const list = [...(form.category_ids as number[])].map(Number)
-    const idx  = list.indexOf(pid)
-    if (idx === -1) list.push(pid)
+const toggleParent = (id: string) => {
+    const list = [...(form.category_ids as string[])]
+    const idx  = list.indexOf(id)
+    if (idx === -1) list.push(id)
     else            list.splice(idx, 1)
-    form.category_ids = [...list]   // spread baru agar Vue deteksi perubahan
+    form.category_ids = [...list]
 }
 
 // ─── Child toggle ─────────────────────────────────────────────────
 const allChildIds = computed(() =>
-    props.parentCategories.flatMap(p => p.children.map(c => Number(c.id)))
+    props.parentCategories.flatMap(p => p.children.map(c => c.id))
 )
-const isChildOn = (id: number) => {
+const isChildOn = (id: string) => {
     if (!Array.isArray(form.child_category_ids)) return true
-    return (form.child_category_ids as number[]).map(Number).includes(Number(id))
+    return (form.child_category_ids as string[]).includes(id)
 }
-const toggleChild = (id: number) => {
-    const cid    = Number(id)
+const toggleChild = (id: string) => {
     const allIds = allChildIds.value
 
     if (!Array.isArray(form.child_category_ids)) {
-        form.child_category_ids = [...allIds.filter(x => x !== cid)]
+        form.child_category_ids = allIds.filter(x => x !== id)
         return
     }
 
-    const list = [...(form.child_category_ids as number[])].map(Number)
-    const idx  = list.indexOf(cid)
-    if (idx === -1) list.push(cid)
+    const list = [...(form.child_category_ids as string[])]
+    const idx  = list.indexOf(id)
+    if (idx === -1) list.push(id)
     else            list.splice(idx, 1)
 
     form.child_category_ids = list.length === allIds.length ? null : [...list]
@@ -98,23 +96,21 @@ const toggleChild = (id: number) => {
 
 const hiddenChildCount = (parent: ParentCategory) => {
     if (!Array.isArray(form.child_category_ids)) return 0
-    const active = (form.child_category_ids as number[]).map(Number)
-    return parent.children.filter(c => !active.includes(Number(c.id))).length
+    const active = form.child_category_ids as string[]
+    return parent.children.filter(c => !active.includes(c.id)).length
 }
 
 // ─── Preview ──────────────────────────────────────────────────────
 const previewCategories = computed(() => {
     let parents = props.parentCategories
     if (Array.isArray(form.category_ids)) {
-        const pIds = (form.category_ids as number[]).map(Number)
-        parents = parents.filter(p => pIds.includes(Number(p.id)))
+        const pIds = form.category_ids as string[]
+        parents = parents.filter(p => pIds.includes(p.id))
     }
     return parents.map(p => ({
         ...p,
         children: Array.isArray(form.child_category_ids)
-            ? p.children.filter(c =>
-                (form.child_category_ids as number[]).map(Number).includes(Number(c.id))
-              )
+            ? p.children.filter(c => (form.child_category_ids as string[]).includes(c.id))
             : p.children,
     }))
 })

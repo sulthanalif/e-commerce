@@ -23,20 +23,20 @@ const props = defineProps<{
 }>();
 
 interface Role {
-    id: number;
+    id: string;
     name: string;
-    permissions: { id: number; name: string }[];
+    permissions: { id: string; name: string }[];
 }
 
 interface RoleForm {
-    id: number;
+    id: string;
     name: string;
     permissions: string[];
 }
 
 // --- STATE MANAGEMENT ---
 const form = useForm<RoleForm>({
-    id: 0,
+    id: '',
     name: '',
     permissions: [],
 });
@@ -85,7 +85,7 @@ const closeSheet = () => {
 const openCreateModal = () => {
     form.reset();
     form.clearErrors();
-    form.id = 0;
+    form.id = '';
     titleSheet.value = 'Tambah Hak Akses';
     descriptionSheet.value = 'Tambah hak akses baru dan tetapkan izin.';
     isSheetOpen.value = true;

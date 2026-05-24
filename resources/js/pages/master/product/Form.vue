@@ -16,13 +16,13 @@ import TagInput from '@/components/forms/TagInput.vue';
 import TiptapEditor from '@/components/ui/tiptap/TiptapEditor.vue';
 
 interface Category {
-    id: number;
+    id: string;
     name: string;
-    parent?: { id: number; name: string } | null;
+    parent?: { id: string; name: string } | null;
 }
 
 interface Brand {
-    id: number;
+    id: string;
     name: string;
 }
 
@@ -30,18 +30,18 @@ interface SpecRow { label: string; value: string }
 interface SpecSection { section: string; rows: SpecRow[] }
 
 interface Product {
-    id: number;
+    id: string;
     product_code: string;
     online_code: string | null;
     name: string;
-    brand_id: number | null;
-    category_id: number;
+    brand_id: string | null;
+    category_id: string;
     description: string;
     specifications: SpecSection[] | null;
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
-    images: { id: number; image_path: string }[];
+    images: { id: string; image_path: string }[];
     attributes: { name: string; values: string[] }[];
     skus: any[];
 }

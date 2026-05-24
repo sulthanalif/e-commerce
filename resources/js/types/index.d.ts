@@ -36,7 +36,7 @@ export type AppPageProps<
 };
 
 export interface User {
-    id: number;
+    id: string;
     name: string;
     email: string;
     avatar?: string;

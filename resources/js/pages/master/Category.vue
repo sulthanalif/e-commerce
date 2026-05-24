@@ -13,10 +13,10 @@ import { useDataTable } from '@/composables/useDataTable';
 import CategoryForm from '../../components/forms/CategoryForm.vue';
 
 interface Category {
-    id: number;
+    id: string;
     name: string;
     slug: string;
-    parent: { id: number; name: string } | null;
+    parent: { id: string; name: string } | null;
     image: string | null;
     is_active: boolean;
 }
@@ -41,7 +41,7 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 
 const categoryFormRef = ref<InstanceType<typeof CategoryForm> | null>(null);
 
-const deleteForm = useForm({ id: 0, name: '' });
+const deleteForm = useForm({ id: '', name: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 

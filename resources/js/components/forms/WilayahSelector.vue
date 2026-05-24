@@ -16,6 +16,15 @@ export interface WilayahSelection {
     shipperAreaId: string
 }
 
+const props = defineProps<{
+    initialValues?: {
+        province?: string
+        city?: string
+        district?: string
+        postalCode?: string
+    }
+}>()
+
 const emit = defineEmits<{
     change: [WilayahSelection]
 }>()
@@ -76,6 +85,26 @@ onMounted(async () => {
         const res = await axios.get('/api/region/provinces')
         provinces.value = res.data
     } catch {}
+
+    // Pre-populate display untuk mode edit (dummy objects tanpa cascade API)
+    if (props.initialValues) {
+        const iv = props.initialValues
+        if (iv.province) {
+            selProvince.value = { code: '', name: iv.province }
+            qProvince.value   = iv.province
+        }
+        if (iv.city) {
+            selCity.value = { code: '', name: iv.city }
+            qCity.value   = iv.city
+        }
+        if (iv.district) {
+            selDistrict.value = { code: '', name: iv.district }
+            qDistrict.value   = iv.district
+        }
+        if (iv.postalCode) {
+            postalCode.value = iv.postalCode
+        }
+    }
 })
 
 // ── Selection handlers ────────────────────────────────────────────────────────

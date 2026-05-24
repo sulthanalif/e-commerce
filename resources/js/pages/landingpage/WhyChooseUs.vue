@@ -22,7 +22,7 @@ interface Feature {
 }
 
 interface WhyChooseUsData {
-    id: number;
+    id: string;
     subtitle: string;
     title: string;
     description: string;

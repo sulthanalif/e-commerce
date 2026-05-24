@@ -12,9 +12,11 @@ use App\Models\Voucher;
 use App\Services\OrderService;
 use App\Services\ShipperService;
 use App\Services\VoucherService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -97,31 +99,39 @@ class CheckoutController extends Controller
     public function applyVoucher(Request $request): JsonResponse
     {
         $request->validate([
-            'code'     => ['required', 'string'],
-            'subtotal' => ['required', 'numeric', 'min:0'],
+            'code'                   => ['required', 'string'],
+            'subtotal'               => ['required', 'numeric', 'min:0'],
+            'cart_items'             => ['nullable', 'array'],
+            'cart_items.*.product_id'=> ['required', 'integer'],
+            'cart_items.*.price'     => ['required', 'numeric', 'min:0'],
+            'cart_items.*.qty'       => ['required', 'integer', 'min:1'],
         ]);
+
+        $cartItems = $request->cart_items ?? [];
 
         $result = $this->voucherService->validate(
             $request->code,
             (float) $request->subtotal,
-            auth()->id()
+            auth()->id(),
+            $cartItems
         );
 
         if (! $result['valid']) {
             return response()->json(['valid' => false, 'message' => $result['message']], 422);
         }
 
-        $voucher  = $result['voucher'];
-        $discount = $voucher->calculateDiscount((float) $request->subtotal);
+        $voucher = $result['voucher'];
 
         return response()->json([
-            'valid'    => true,
-            'message'  => $result['message'],
-            'voucher'  => [
-                'code'          => $voucher->code,
-                'name'          => $voucher->name,
-                'type'          => $voucher->type,
-                'discount'      => $discount,
+            'valid'   => true,
+            'message' => $result['message'],
+            'voucher' => [
+                'code'                => $voucher->code,
+                'name'                => $voucher->name,
+                'type'                => $voucher->type,
+                'discount'            => $result['discount'],
+                'eligible_product_ids'=> $result['eligible_product_ids'],
+                'product_discounts'   => $result['product_discounts'],
             ],
         ]);
     }
@@ -164,6 +174,27 @@ class CheckoutController extends Controller
             'order'        => $this->formatOrderForUser($order),
             'bankAccounts' => $this->bankAccounts(),
         ]);
+    }
+
+    public function invoiceUser(string $orderNumber): HttpResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        abort_if(
+            ! in_array($order->status, ['paid', 'processing', 'shipping', 'completed']),
+            403,
+            'Invoice hanya tersedia setelah pembayaran dikonfirmasi.'
+        );
+
+        $pdf = Pdf::loadView('invoice', ['order' => $order])
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download("Invoice-{$order->order_number}.pdf");
     }
 
     public function searchShipperArea(Request $request): JsonResponse

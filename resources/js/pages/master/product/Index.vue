@@ -14,7 +14,7 @@ import { useDataTable } from '@/composables/useDataTable';
 import { PaginatedResponse } from '@/types';
 
 interface Product {
-    id: number;
+    id: string;
     product_code: string | null;
     name: string;
     slug: string;
@@ -48,7 +48,7 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 const fmt = (n: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
 
 // ─── Delete ───────────────────────────────────
-const deleteForm      = useForm({ id: 0, name: '' });
+const deleteForm      = useForm({ id: '', name: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 

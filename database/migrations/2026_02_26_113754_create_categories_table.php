@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('categories', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('slug')->unique();
-            $table->unsignedBigInteger('parent_id')->nullable();
+            $table->ulid('parent_id')->nullable();
             $table->string('icon')->nullable();
             $table->string('description')->nullable();
             $table->boolean('is_active')->default(true);

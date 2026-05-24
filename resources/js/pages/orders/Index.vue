@@ -2,14 +2,15 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { computed, ref } from 'vue'
-import { ClipboardList, Eye, CheckCircle, Search, X } from 'lucide-vue-next'
+import { ClipboardList, Eye, CheckCircle, Search, X, Plus } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 interface Order {
-    id: number
+    id: string
     order_number: string
     user: { name: string; email: string } | null
+    sales: { name: string } | null
     receiver_name: string
     receiver_phone: string
     status: string
@@ -94,6 +95,9 @@ const onSearchInput = () => {
                 </h1>
                 <p class="text-sm text-gray-500 mt-1">Kelola dan pantau semua pesanan pelanggan</p>
             </div>
+            <Link :href="route('transactions.orders.create')">
+                <Button size="sm"><Plus class="w-4 h-4 mr-1" /> Buat Pesanan</Button>
+            </Link>
         </div>
 
         <!-- Flash -->
@@ -125,6 +129,7 @@ const onSearchInput = () => {
                         <tr>
                             <th class="text-left px-4 py-3 font-semibold text-gray-600">No. Pesanan</th>
                             <th class="text-left px-4 py-3 font-semibold text-gray-600">Pelanggan</th>
+                            <th class="text-left px-4 py-3 font-semibold text-gray-600">Sales</th>
                             <th class="text-left px-4 py-3 font-semibold text-gray-600">Total</th>
                             <th class="text-left px-4 py-3 font-semibold text-gray-600">Pembayaran</th>
                             <th class="text-left px-4 py-3 font-semibold text-gray-600">Kurir</th>
@@ -135,7 +140,7 @@ const onSearchInput = () => {
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr v-if="orders.data.length === 0">
-                            <td colspan="8" class="text-center py-12 text-gray-400">
+                            <td colspan="9" class="text-center py-12 text-gray-400">
                                 <ClipboardList class="w-10 h-10 mx-auto mb-2 opacity-30" />
                                 Tidak ada pesanan ditemukan.
                             </td>
@@ -145,6 +150,10 @@ const onSearchInput = () => {
                             <td class="px-4 py-3">
                                 <p class="font-medium text-gray-800">{{ o.user?.name ?? o.receiver_name }}</p>
                                 <p class="text-xs text-gray-400">{{ o.user?.email ?? o.receiver_phone }}</p>
+                            </td>
+                            <td class="px-4 py-3 text-xs text-gray-500">
+                                <span v-if="o.sales">{{ o.sales.name }}</span>
+                                <span v-else class="text-gray-300">—</span>
                             </td>
                             <td class="px-4 py-3 font-semibold text-gray-800">{{ fmt(o.grand_total) }}</td>
                             <td class="px-4 py-3 text-gray-600 text-xs">{{ o.payment_method }}</td>

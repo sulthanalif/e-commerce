@@ -36,6 +36,11 @@ class RepositoryServiceProvider extends ServiceProvider
             'Testimonial',
             'Footer',
             'PartnerBrandSection',
+
+            //blog
+            'BlogCategory',
+            'BlogTag',
+            'BlogPost',
         ];
 
         foreach ($models as $model) {

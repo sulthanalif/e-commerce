@@ -26,12 +26,12 @@ class ProductService
         return $this->repository->getProducts($search, $perPage);
     }
 
-    public function findById(int $id)
+    public function findById(string $id)
     {
         return $this->repository->findById($id);
     }
 
-    public function editProduct(int $id)
+    public function editProduct(string $id)
     {
         return $this->repository->findByIdForEdit($id);
     }
@@ -53,7 +53,7 @@ class ProductService
         return $product;
     }
 
-    public function updateProduct(StoreProductDto $dto, int $id)
+    public function updateProduct(StoreProductDto $dto, string $id)
     {
         $product = $this->repository->findById($id);
         $slug    = $this->formatter->formatSlug($dto->name);
@@ -106,7 +106,7 @@ class ProductService
         return $paths;
     }
 
-    public function deleteProduct(int $id)
+    public function deleteProduct(string $id)
     {
         $product = $this->repository->findById($id);
 

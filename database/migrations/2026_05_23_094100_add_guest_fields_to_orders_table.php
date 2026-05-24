@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('orders', function (Blueprint $table) {
             // Allow guest orders (no account)
-            $table->unsignedBigInteger('user_id')->nullable()->change();
+            $table->char('user_id', 26)->nullable()->change();
 
             // Guest contact email for order notifications
             $table->string('guest_email')->nullable()->after('user_id');
@@ -20,7 +20,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->unsignedBigInteger('user_id')->nullable(false)->change();
+            $table->char('user_id', 26)->nullable(false)->change();
             $table->dropColumn('guest_email');
         });
     }

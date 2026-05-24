@@ -12,7 +12,7 @@ import { PaginatedResponse } from '@/types';
 import { useDataTable } from '@/composables/useDataTable';
 
 interface Discount {
-    id: number;
+    id: string;
     title: string;
     description: string | null;
     start_date: string;
@@ -34,7 +34,7 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
     componentKey: 'discounts',
 });
 
-const deleteForm = useForm({ id: 0, title: '' });
+const deleteForm = useForm({ id: '', title: '' });
 const isDeleteOpen    = ref(false);
 const isDeleteLoading = ref(false);
 

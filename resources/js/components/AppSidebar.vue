@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -142,6 +142,33 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.help-support.index'),
                 isActive: route().current('landingpage.help-support.*'),
                 permission: 'landingpage-page',
+            },
+        ],
+    },
+    {
+        title: 'Blog',
+        href: '#',
+        icon: BookOpen,
+        isActive: route().current('blogs.*'),
+        permission: ['blog-page'],
+        items: [
+            {
+                title: 'Post',
+                href: route('blogs.posts.index'),
+                isActive: route().current('blogs.posts.*'),
+                permission: 'blog-page',
+            },
+            {
+                title: 'Kategori',
+                href: route('blogs.categories.index'),
+                isActive: route().current('blogs.categories.*'),
+                permission: 'blog-page',
+            },
+            {
+                title: 'Tag',
+                href: route('blogs.tags.index'),
+                isActive: route().current('blogs.tags.*'),
+                permission: 'blog-page',
             },
         ],
     },

@@ -15,10 +15,10 @@ import {
 } from 'lucide-vue-next';
 import { ref } from 'vue';
 
-interface Brand { id: number; name: string }
+interface Brand { id: string; name: string }
 
 interface FooterData {
-    id: number;
+    id: string;
     logo: string;
     description: string;
     social_links: { icon: string; link: string }[];
@@ -27,7 +27,7 @@ interface FooterData {
     opening_hours: string;
     address: string;
     menu_columns: { title: string; links: { label: string; url: string; is_highlighted: boolean }[] }[];
-    brand_ids: number[];
+    brand_ids: string[];
     copyright: string;
     policy_links: { label: string; url: string }[];
 }
@@ -73,7 +73,7 @@ const form = useForm({
     menu_columns: props.footer?.menu_columns?.length
         ? props.footer.menu_columns
         : [{ title: 'MENU', links: [{ label: '', url: '', is_highlighted: false }] }],
-    brand_ids: props.footer?.brand_ids ? props.footer.brand_ids.map(Number) : [],
+    brand_ids: props.footer?.brand_ids ?? [],
     copyright: props.footer?.copyright ?? '© 2025 Jaya PC. Semua hak dilindungi.',
     policy_links: props.footer?.policy_links?.length
         ? props.footer.policy_links
@@ -101,10 +101,10 @@ const addLink = (ci: number) => form.menu_columns[ci].links.push({ label: '', ur
 const removeLink = (ci: number, li: number) => form.menu_columns[ci].links.splice(li, 1);
 
 // Brand toggle
-const toggleBrand = (id: number) => {
-    const ids = [...form.brand_ids].map(Number);
-    const idx = ids.indexOf(Number(id));
-    idx === -1 ? ids.push(Number(id)) : ids.splice(idx, 1);
+const toggleBrand = (id: string) => {
+    const ids = [...form.brand_ids];
+    const idx = ids.indexOf(id);
+    idx === -1 ? ids.push(id) : ids.splice(idx, 1);
     form.brand_ids = ids;
 };
 
@@ -274,14 +274,14 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                         <div v-for="brand in brands" :key="brand.id"
                              @click="toggleBrand(brand.id)"
                              class="flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 cursor-pointer transition-all hover:bg-slate-50 select-none"
-                             :class="form.brand_ids.map(Number).includes(Number(brand.id))
+                             :class="form.brand_ids.includes(brand.id)
                                  ? 'border-blue-600 bg-blue-50/60 text-blue-700'
                                  : 'border-slate-200 text-slate-600'">
                             <div class="w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center pointer-events-none transition-colors"
-                                 :class="form.brand_ids.map(Number).includes(Number(brand.id))
+                                 :class="form.brand_ids.includes(brand.id)
                                      ? 'bg-blue-600 border-blue-600'
                                      : 'bg-white border-slate-300'">
-                                <svg v-if="form.brand_ids.map(Number).includes(Number(brand.id))"
+                                <svg v-if="form.brand_ids.includes(brand.id)"
                                      xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white"
                                      viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">

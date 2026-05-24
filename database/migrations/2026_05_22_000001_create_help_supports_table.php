@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('help_supports', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('hero_title')->default('Ada yang bisa kami bantu?');
             $table->string('hero_subtitle')->default('Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB');
             $table->boolean('is_team_online')->default(true);

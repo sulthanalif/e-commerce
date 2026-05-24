@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 
 interface Voucher {
-    id: number
+    id: string
     code: string
     name: string
     type: 'product_discount' | 'shipping_discount'
@@ -55,7 +55,7 @@ const discountDisplay = (v: Voucher) => {
 const confirmDelete = ref<number | null>(null)
 const deleting = ref(false)
 
-const deleteVoucher = (id: number) => {
+const deleteVoucher = (id: string) => {
     deleting.value = true
     router.delete(route('transactions.vouchers.destroy', id), {
         onFinish: () => { deleting.value = false; confirmDelete.value = null },

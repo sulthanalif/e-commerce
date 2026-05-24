@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('gaming_pcs', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             // Hero (Kiri)
             $table->string('hero_title');
             $table->text('hero_description');

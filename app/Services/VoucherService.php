@@ -17,7 +17,7 @@ class VoucherService
         return $this->repository->paginate($perPage);
     }
 
-    public function findById(int $id): ?Voucher
+    public function findById(string $id): ?Voucher
     {
         return $this->repository->findById($id);
     }
@@ -39,6 +39,9 @@ class VoucherService
 
     public function bulkCreate(array $sharedData, string $prefix, int $quantity): int
     {
+        $productIds = $sharedData['product_ids'] ?? [];
+        unset($sharedData['product_ids']);
+
         $rows = [];
         $attempts = 0;
         $existingCodes = [];
@@ -60,10 +63,13 @@ class VoucherService
             $rows[] = array_merge($sharedData, ['code' => $code]);
         }
 
-        return $this->repository->bulkCreate($rows);
+        return $this->repository->bulkCreate($rows, $productIds);
     }
 
-    public function validate(string $code, float $subtotal, ?int $userId = null): array
+    /**
+     * @param  array<int, array{product_id: int, price: float, qty: int}>  $cartItems
+     */
+    public function validate(string $code, float $subtotal, ?string $userId = null, array $cartItems = []): array
     {
         $voucher = $this->repository->findByCode($code);
 
@@ -75,13 +81,75 @@ class VoucherService
             return ['valid' => false, 'message' => 'Voucher tidak aktif atau sudah kadaluarsa.'];
         }
 
-        if ($voucher->min_order && $subtotal < $voucher->min_order) {
+        // ── New-user eligibility ───────────────────────────────────────────────
+        if (($voucher->never_ordered || $voucher->max_registration_days) && ! $userId) {
+            return ['valid' => false, 'message' => 'Voucher ini hanya tersedia untuk pengguna yang sudah login.'];
+        }
+
+        if ($userId && $voucher->never_ordered) {
+            $hasPaidOrder = \App\Models\Order::where('user_id', $userId)
+                ->whereIn('status', ['paid', 'processing', 'shipping', 'completed'])
+                ->exists();
+            if ($hasPaidOrder) {
+                return ['valid' => false, 'message' => 'Voucher ini hanya untuk pengguna baru yang belum pernah bertransaksi.'];
+            }
+        }
+
+        if ($userId && $voucher->max_registration_days) {
+            $user = \App\Models\User::find($userId);
+            if ($user && $user->created_at->diffInDays(now()) > $voucher->max_registration_days) {
+                return ['valid' => false, 'message' => "Voucher ini hanya untuk pengguna baru (daftar dalam {$voucher->max_registration_days} hari terakhir)."];
+            }
+        }
+
+        // ── Product-specific eligibility ──────────────────────────────────────
+        $eligibleProductIds = [];
+        $productDiscounts   = [];
+        $effectiveSubtotal  = $subtotal;
+
+        $productCount = $voucher->products()->count();
+        if ($productCount > 0) {
+            $eligibleProductIds = $voucher->products()->pluck('products.id')->toArray();
+
+            if (empty($cartItems)) {
+                return ['valid' => false, 'message' => 'Voucher ini hanya berlaku untuk produk tertentu yang tidak ada di keranjangmu.'];
+            }
+
+            $eligibleSubtotal = 0.0;
+            foreach ($cartItems as $item) {
+                if (in_array($item['product_id'], $eligibleProductIds)) {
+                    $eligibleSubtotal += (float) $item['price'] * (int) $item['qty'];
+                }
+            }
+
+            if ($eligibleSubtotal <= 0) {
+                return ['valid' => false, 'message' => 'Voucher ini hanya berlaku untuk produk tertentu yang tidak ada di keranjangmu.'];
+            }
+
+            $effectiveSubtotal = $eligibleSubtotal;
+
+            // Calculate per-product discount share
+            $totalDiscount = $voucher->calculateDiscount($eligibleSubtotal);
+            foreach ($cartItems as $item) {
+                if (in_array($item['product_id'], $eligibleProductIds)) {
+                    $itemSubtotal = (float) $item['price'] * (int) $item['qty'];
+                    $productDiscounts[(string) $item['product_id']] = round(
+                        $itemSubtotal / $eligibleSubtotal * $totalDiscount, 2
+                    );
+                }
+            }
+        }
+
+        // ── Min order check ────────────────────────────────────────────────────
+        if ($voucher->min_order && $effectiveSubtotal < $voucher->min_order) {
+            $label = $productCount > 0 ? 'produk yang berlaku' : 'pembelian';
             return [
                 'valid'   => false,
-                'message' => 'Minimum pembelian Rp ' . number_format($voucher->min_order, 0, ',', '.') . ' untuk menggunakan voucher ini.',
+                'message' => 'Minimum ' . $label . ' Rp ' . number_format($voucher->min_order, 0, ',', '.') . ' untuk menggunakan voucher ini.',
             ];
         }
 
+        // ── Per-user limit ─────────────────────────────────────────────────────
         if ($userId && $voucher->per_user_limit > 0) {
             $used = $this->repository->countUserUsage($voucher->id, $userId);
             if ($used >= $voucher->per_user_limit) {
@@ -89,10 +157,15 @@ class VoucherService
             }
         }
 
+        $discount = $voucher->calculateDiscount($effectiveSubtotal);
+
         return [
-            'valid'   => true,
-            'voucher' => $voucher,
-            'message' => 'Voucher berhasil diterapkan: ' . $voucher->name,
+            'valid'               => true,
+            'voucher'             => $voucher,
+            'message'             => 'Voucher berhasil diterapkan: ' . $voucher->name,
+            'discount'            => $discount,
+            'eligible_product_ids'=> $eligibleProductIds,
+            'product_discounts'   => $productDiscounts,
         ];
     }
 }

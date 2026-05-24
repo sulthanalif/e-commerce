@@ -8,7 +8,7 @@ import WilayahSelector, { type WilayahSelection } from '@/components/forms/Wilay
 import axios from 'axios'
 
 interface Address {
-    id: number
+    id: string
     label: string
     receiver_name: string
     phone_number: string
@@ -426,8 +426,8 @@ const submitOrder = async () => {
                                             <WilayahSelector @change="onWilayahChange" />
                                         </div>
 
-                                        <!-- Shipping Rates -->
-                                        <div style="margin-top:var(--jp-space-5);">
+                                        <!-- Shipping Rates (manual: only after district is selected) -->
+                                        <div v-if="hasAddresses || manualAddress.district" style="margin-top:var(--jp-space-5);">
                                             <label class="jp-form-label">Metode Pengiriman</label>
                                             <div v-if="loadingRates" style="text-align:center;padding:var(--jp-space-6);color:var(--jp-gray-400);font-size:var(--jp-text-sm);">
                                                 <i class="fa-solid fa-spinner fa-spin"></i> Memuat pilihan kurir...
@@ -608,7 +608,7 @@ const submitOrder = async () => {
                                                             <span v-if="v.end_date">s/d {{ v.end_date }}</span>
                                                         </div>
                                                     </div>
-                                                    <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-sm" style="flex-shrink:0;font-size:var(--jp-text-xs);padding:4px 10px;" :disabled="voucherLoading" @click="applyVoucher(v.code, totalPrice)">
+                                                    <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-sm" style="flex-shrink:0;font-size:var(--jp-text-xs);padding:4px 10px;" :disabled="voucherLoading" @click="applyVoucher(v.code, totalPrice, items.map(i => ({ product_id: i.id, price: i.price, qty: i.qty })))">
                                                         Pakai
                                                     </button>
                                                 </div>

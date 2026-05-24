@@ -14,7 +14,7 @@ class VoucherRepository implements VoucherRepositoryInterface
         return Voucher::latest()->paginate($perPage);
     }
 
-    public function findById(int $id): ?Voucher
+    public function findById(string $id): ?Voucher
     {
         return Voucher::find($id);
     }
@@ -26,14 +26,21 @@ class VoucherRepository implements VoucherRepositoryInterface
 
     public function store(array $data): Voucher
     {
+        $productIds = $data['product_ids'] ?? [];
+        unset($data['product_ids']);
         $data['code'] = strtoupper($data['code']);
-        return Voucher::create($data);
+        $voucher = Voucher::create($data);
+        $voucher->products()->sync($productIds);
+        return $voucher;
     }
 
     public function update(Voucher $voucher, array $data): Voucher
     {
+        $productIds = $data['product_ids'] ?? [];
+        unset($data['product_ids']);
         $data['code'] = strtoupper($data['code']);
         $voucher->update($data);
+        $voucher->products()->sync($productIds);
         return $voucher->fresh();
     }
 
@@ -42,18 +49,21 @@ class VoucherRepository implements VoucherRepositoryInterface
         $voucher->delete();
     }
 
-    public function bulkCreate(array $rows): int
+    public function bulkCreate(array $rows, array $productIds = []): int
     {
         $created = 0;
         foreach ($rows as $data) {
             $data['code'] = strtoupper($data['code']);
-            Voucher::create($data);
+            $voucher = Voucher::create($data);
+            if ($productIds) {
+                $voucher->products()->sync($productIds);
+            }
             $created++;
         }
         return $created;
     }
 
-    public function countUserUsage(int $voucherId, int $userId): int
+    public function countUserUsage(string $voucherId, string $userId): int
     {
         return VoucherUsage::where('voucher_id', $voucherId)
             ->where('user_id', $userId)

@@ -10,7 +10,7 @@ import { Plus, Trash, Save, BarChart3, Wallet, Monitor, Upload, Layout } from 'l
 import { toast } from 'vue-sonner';
 
 interface GamingPcData {
-    id: number;
+    id: string;
     hero_title: string;
     hero_description: string;
     stats: Array<{ label: string; value: string }>;

@@ -6,7 +6,7 @@ import { useCart } from '@/composables/useCart'
 
 interface DbComponent {
     slot: string
-    product_id: number
+    product_id: string
     name: string
     brand: string
     price: number
@@ -15,7 +15,7 @@ interface DbComponent {
 }
 
 interface DbPackage {
-    id: number
+    id: string
     name: string
     type: string
     budget_tier: string

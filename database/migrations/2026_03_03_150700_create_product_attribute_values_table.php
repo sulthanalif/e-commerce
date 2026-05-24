@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('product_attribute_values', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('product_sku_id')->constrained()->onDelete('cascade');
-            $table->foreignId('attribute_id')->constrained('product_attributes')->onDelete('cascade');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('product_sku_id')->constrained()->onDelete('cascade');
+            $table->foreignUlid('attribute_id')->constrained('product_attributes')->onDelete('cascade');
             $table->string('value');
             $table->timestamps();
         });

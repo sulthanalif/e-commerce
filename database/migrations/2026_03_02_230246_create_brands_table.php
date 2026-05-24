@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('brands', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             $table->string('name')->unique();
             $table->string('slug')->unique(); // Untuk URL ramah SEO: jaya-pc.com/brand/gigabyte
             $table->string('logo')->nullable(); // Path gambar logo (WebP via ImageHandler)

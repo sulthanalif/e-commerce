@@ -4,20 +4,20 @@ import { Link } from '@inertiajs/vue3';
 import { ShoppingCart, Eye, Star } from 'lucide-vue-next';
 
 interface Product {
-    id: number;
+    id: string;
     name: string;
     slug: string;
     image: string;
     min_price: number;
     category: string;
-    brand_id: number;
+    brand_id: string;
 }
 
 const props = defineProps<{
     title: string;
     subtitle: string;
     products: Product[];
-    categories: { id: number, name: string }[]; // Kategori yang dijadikan Tab
+    categories: { id: string, name: string }[]; // Kategori yang dijadikan Tab
 }>();
 
 // State untuk Tab Aktif (0 berarti "Semua")

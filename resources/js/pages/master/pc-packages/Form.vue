@@ -15,7 +15,7 @@ import {
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue'
 
 interface ProductOption {
-    id: number
+    id: string
     name: string
     brand: string
     category: string
@@ -24,11 +24,11 @@ interface ProductOption {
 
 interface PackageItem {
     component_slot: string
-    product_id: number | null
+    product_id: string | null
 }
 
 interface ExistingPackage {
-    id: number
+    id: string
     name: string
     type: string
     budget_tier: string
@@ -108,9 +108,9 @@ const selectedProduct = (slot: string): ProductOption | undefined => {
     return props.products.find(p => p.id === item.product_id)
 }
 
-const setProduct = (slot: string, productId: number | null) => {
+const setProduct = (slot: string, productId: string | null) => {
     const item = form.items.find(i => i.component_slot === slot)
-    if (item) item.product_id = productId ? Number(productId) : null
+    if (item) item.product_id = productId ?? null
 }
 
 const totalPrice = computed(() =>
@@ -314,7 +314,7 @@ const onSubmit = () => {
                                     placeholder="— Tidak dipilih —"
                                     search-placeholder="Cari produk..."
                                     empty-text="Produk tidak ditemukan."
-                                    @update:model-value="(val) => setProduct(slot.key, val ? Number(val) : null)"
+                                    @update:model-value="(val) => setProduct(slot.key, val ?? null)"
                                 />
 
                                 <p v-if="slotHasError(slot.key)"

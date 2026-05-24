@@ -14,7 +14,7 @@ class OrderRepository implements OrderRepositoryInterface
 {
     public function adminPaginate(array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        $query = Order::with(['user', 'items'])->latest();
+        $query = Order::with(['user', 'sales', 'items'])->latest();
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -30,7 +30,7 @@ class OrderRepository implements OrderRepositoryInterface
         return $query->paginate($perPage)->withQueryString();
     }
 
-    public function userPaginate(int $userId, int $perPage = 10): LengthAwarePaginator
+    public function userPaginate(string $userId, int $perPage = 10): LengthAwarePaginator
     {
         return Order::where('user_id', $userId)
             ->with(['items'])
@@ -38,10 +38,10 @@ class OrderRepository implements OrderRepositoryInterface
             ->paginate($perPage);
     }
 
-    public function findById(int $id): ?Order
+    public function findById(string $id): ?Order
     {
         return Order::with([
-            'user', 'address', 'voucher',
+            'user', 'sales', 'address', 'voucher',
             'items.productSku.product',
             'statusHistories.creator',
         ])->find($id);
@@ -83,7 +83,7 @@ class OrderRepository implements OrderRepositoryInterface
         });
     }
 
-    public function updateStatus(Order $order, string $status, ?string $note, ?int $adminId): Order
+    public function updateStatus(Order $order, string $status, ?string $note, ?string $adminId): Order
     {
         return DB::transaction(function () use ($order, $status, $note, $adminId) {
             $timestamps = [

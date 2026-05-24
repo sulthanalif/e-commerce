@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('featured_sections', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
 
             // Pengaturan Teks
             $table->string('subtitle')->default('PENAWARAN TERBAIK');

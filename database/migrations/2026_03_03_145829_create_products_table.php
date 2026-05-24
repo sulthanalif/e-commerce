@@ -12,12 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('products', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('category_id')->constrained()->onDelete('cascade');
+            $table->ulid('id')->primary();
+            $table->foreignUlid('category_id')->constrained()->onDelete('cascade');
             $table->string('slug')->unique();
             $table->string('name');
             $table->text('description');
-            $table->foreignId('brand_id')->nullable()->constrained()->onDelete('cascade');
+            $table->foreignUlid('brand_id')->nullable()->constrained()->onDelete('cascade');
             $table->boolean('is_active')->default(true);
             $table->boolean('is_featured')->default(false);
             $table->timestamps();

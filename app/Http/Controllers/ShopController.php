@@ -62,7 +62,7 @@ class ShopController extends Controller
         return Inertia::render('frontend/Shop', compact('products', 'categories', 'brands', 'filters'));
     }
 
-    public function show(int $id)
+    public function show(string $id)
     {
         $p = Product::where('is_active', true)
             ->with([

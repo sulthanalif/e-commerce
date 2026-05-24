@@ -6,7 +6,7 @@ import { ArrowLeft, Package, Truck, CheckCircle, AlertCircle, Upload, XCircle, C
 import axios from 'axios'
 
 interface OrderItem {
-    id: number
+    id: string
     product_name: string
     sku_code: string
     product_image: string | null
@@ -29,7 +29,7 @@ interface BankAccount {
 }
 
 interface Order {
-    id: number
+    id: string
     order_number: string
     status: string
     status_label: string
@@ -134,6 +134,10 @@ const shippingDisplay = computed(() => {
     }
     return props.order.shipping_address ?? null
 })
+
+const canDownloadInvoice = computed(() =>
+    ['paid', 'processing', 'shipping', 'completed'].includes(props.order.status)
+)
 </script>
 
 <template>
@@ -167,10 +171,20 @@ const shippingDisplay = computed(() => {
                                 <h1 style="font-size:var(--jp-text-2xl);font-weight:var(--jp-fw-bold);color:var(--jp-gray-900);font-family:monospace;letter-spacing:.02em;">{{ order.order_number }}</h1>
                                 <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:2px;">{{ order.created_at }}</p>
                             </div>
-                            <span :class="[STATUS_CONFIG[order.status]?.bg ?? 'bg-gray-100', STATUS_CONFIG[order.status]?.text ?? 'text-gray-700']"
-                                style="padding:4px 16px;border-radius:999px;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);">
-                                {{ order.status_label }}
-                            </span>
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                                <span :class="[STATUS_CONFIG[order.status]?.bg ?? 'bg-gray-100', STATUS_CONFIG[order.status]?.text ?? 'text-gray-700']"
+                                    style="padding:4px 16px;border-radius:999px;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);">
+                                    {{ order.status_label }}
+                                </span>
+                                <a v-if="canDownloadInvoice"
+                                    :href="route('orders.invoice-user', order.order_number)"
+                                    target="_blank"
+                                    style="display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:8px;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-primary);border:1.5px solid var(--jp-primary);text-decoration:none;transition:all .15s;"
+                                    class="hover:bg-blue-50">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    Invoice
+                                </a>
+                            </div>
                         </div>
                     </div>
 

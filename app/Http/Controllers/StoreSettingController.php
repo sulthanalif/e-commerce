@@ -30,7 +30,14 @@ class StoreSettingController extends Controller
             'tax_percentage'         => (float) ($raw['tax_percentage'] ?? 11),
         ];
 
-        return Inertia::render('settings/Store', ['settings' => $settings]);
+        $shipperBaseUrl = config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
+        $isShipperSandbox = str_contains($shipperBaseUrl, 'sandbox');
+
+        return Inertia::render('settings/Store', [
+            'settings'          => $settings,
+            'isShipperSandbox'  => $isShipperSandbox,
+            'shipperBaseUrl'    => $shipperBaseUrl,
+        ]);
     }
 
     public function update(Request $request): RedirectResponse

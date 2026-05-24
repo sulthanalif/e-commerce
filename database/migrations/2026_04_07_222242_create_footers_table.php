@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('footers', function (Blueprint $table) {
-            $table->id();
+            $table->ulid('id')->primary();
             // 1. Identitas & Deskripsi
             $table->string('logo')->nullable();
             $table->text('description')->nullable();

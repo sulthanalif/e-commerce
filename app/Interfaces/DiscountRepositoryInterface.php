@@ -7,9 +7,9 @@ use App\Dto\Discount\StoreDiscountDto;
 interface DiscountRepositoryInterface
 {
     public function getAll(?string $search, int $perPage);
-    public function findById(int $id);
+    public function findById(string $id);
     public function store(StoreDiscountDto $dto): int;
-    public function update(int $id, StoreDiscountDto $dto): void;
-    public function delete(int $id): void;
-    public function getActiveDiscountForProduct(int $productId): ?array;
+    public function update(string $id, StoreDiscountDto $dto): void;
+    public function delete(string $id): void;
+    public function getActiveDiscountForProduct(string $productId): ?array;
 }

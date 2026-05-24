@@ -62,9 +62,15 @@ class FortifyServiceProvider extends ServiceProvider
                 {
                     $user = auth()->user();
 
-                    return $request->wantsJson()
-                        ? response()->json(['two_factor' => false])
-                        : redirect()->route('home')->with('success', 'Akun berhasil dibuat! Selamat datang, ' . $user?->name . '!');
+                    if ($request->wantsJson()) {
+                        return response()->json(['two_factor' => false]);
+                    }
+
+                    if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail()) {
+                        return redirect()->route('verification.notice');
+                    }
+
+                    return redirect()->route('home')->with('success', 'Akun berhasil dibuat! Selamat datang, ' . $user?->name . '!');
                 }
             };
         });
@@ -94,11 +100,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'canRegister' => Features::enabled(Features::registration()),
-            'status' => $request->session()->get('status'),
-        ]));
+        // Login via frontend drawer only — direct GET /login redirects to home.
+        Fortify::loginView(fn (Request $request) => redirect('/'));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
             'email' => $request->email,

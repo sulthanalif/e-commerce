@@ -174,6 +174,9 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                     </h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola dan pantau semua pesanan pelanggan</p>
                 </div>
+                <Link :href="route('transactions.orders.create')">
+                    <Button class="gap-2"><Plus class="h-4 w-4" /> Buat Pesanan</Button>
+                </Link>
             </div>
 
             <div class="rounded-xl border bg-card shadow-sm overflow-hidden">

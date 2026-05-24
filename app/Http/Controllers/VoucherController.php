@@ -16,9 +16,11 @@ class VoucherController extends Controller
 {
     public function __construct(private VoucherService $service) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $vouchers = $this->service->paginate(15);
+        $filters  = $request->only(['search']);
+        $perPage  = $request->integer('per_page', 15);
+        $vouchers = $this->service->paginate($perPage, $filters);
         return Inertia::render('vouchers/Index', ['vouchers' => $vouchers]);
     }
 

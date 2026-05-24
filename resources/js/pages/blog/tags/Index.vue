@@ -29,7 +29,7 @@ const canDelete = computed(() => authPermissions.includes('blog-tag-delete'));
 const props = defineProps<{ tags: PaginatedResponse<BlogTag> }>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'blog.tags.index',
+    routeName: 'blogs.tags.index',
     componentKey: 'tags',
 });
 

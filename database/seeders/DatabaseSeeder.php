@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             LandingpageSeeder::class,
             PartnerBrandSectionSeeder::class,
             BlogSeeder::class,
+            VoucherSeeder::class,
         ]);
 
         $superadmin = \App\Models\User::where('email', 'superadmin@gmail.com')->first();

@@ -33,7 +33,8 @@ class OrderController extends Controller
     public function index(Request $request): Response
     {
         $filters = $request->only(['status', 'search']);
-        $orders  = $this->service->adminPaginate($filters, 20);
+        $perPage = $request->integer('per_page', 20);
+        $orders  = $this->service->adminPaginate($filters, $perPage);
 
         return Inertia::render('orders/Index', [
             'orders'  => $orders->through(fn ($o) => [

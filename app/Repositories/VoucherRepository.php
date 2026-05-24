@@ -9,9 +9,18 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class VoucherRepository implements VoucherRepositoryInterface
 {
-    public function paginate(int $perPage = 15): LengthAwarePaginator
+    public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
-        return Voucher::latest()->paginate($perPage);
+        $query = Voucher::latest();
+
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
+                $q->where('code', 'like', '%' . $filters['search'] . '%')
+                  ->orWhere('name', 'like', '%' . $filters['search'] . '%');
+            });
+        }
+
+        return $query->paginate($perPage)->withQueryString();
     }
 
     public function findById(string $id): ?Voucher

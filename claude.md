@@ -432,6 +432,19 @@ Untuk blog post form, selalu pass `:upload-url="route('blogs.upload-image')"`:
 <TiptapEditor v-model="form.content" :upload-url="route('blogs.upload-image')" />
 ```
 
+### SEO Auto-Sync di Form Post
+
+Field `meta_title` dan `meta_description` di form post **otomatis terisi** dari `title` dan `excerpt` secara real-time (mode **Auto**, badge biru).
+
+Perilaku:
+- Ketik **Judul** → `meta_title` ikut berubah selama masih Auto
+- Ketik **Ringkasan** → `meta_description` ikut berubah selama masih Auto
+- Begitu admin mengedit field meta secara langsung → mode berubah jadi **Manual** (badge kuning), field tidak lagi disync
+- Tombol **"Reset ke auto"** muncul di mode Manual untuk kembali ke sinkronisasi
+- **Edit post:** jika `meta_title`/`meta_description` sudah tersimpan di database → langsung dianggap Manual, tidak ditimpa otomatis
+
+Preview Google SERP live selalu menampilkan hasil akhir (dengan fallback ke `title`/`excerpt` jika meta kosong).
+
 ### Seeder
 
 `BlogSeeder` — dijalankan via `php artisan db:seed --class=BlogSeeder`.  

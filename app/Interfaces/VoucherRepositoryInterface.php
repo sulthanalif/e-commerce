@@ -7,7 +7,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 interface VoucherRepositoryInterface
 {
-    public function paginate(int $perPage = 15): LengthAwarePaginator;
+    public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator;
     public function findById(string $id): ?Voucher;
     public function findByCode(string $code): ?Voucher;
     public function store(array $data): Voucher;

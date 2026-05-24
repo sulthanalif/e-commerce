@@ -4,9 +4,11 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Eye } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Eye, Search, X } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { type PaginatedResponse } from '@/types';
 import { useDataTable } from '@/composables/useDataTable';
@@ -40,9 +42,38 @@ const props = defineProps<{
 }>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'blog.posts.index',
+    routeName: 'blogs.posts.index',
     componentKey: 'posts',
 });
+
+const STATUS_OPTIONS = [
+    { value: '__all__',   label: 'Semua Status' },
+    { value: 'published', label: 'Published / Terjadwal' },
+    { value: 'draft',     label: 'Draft' },
+]
+
+const localSearch  = ref(props.filters.search ?? '')
+const statusFilter = ref(props.filters.status || '__all__')
+
+const applyStatusFilter = (val: string) => {
+    const status = val === '__all__' ? '' : val
+    const current = Object.fromEntries(new URLSearchParams(window.location.search))
+    router.get(route('blogs.posts.index'), {
+        ...current,
+        status: status || undefined,
+        page: 1,
+    }, { preserveState: true, preserveScroll: true, only: ['posts'] })
+}
+
+const onStatusSelect = (val: string) => {
+    statusFilter.value = val
+    applyStatusFilter(val)
+}
+
+const clearStatus = () => {
+    statusFilter.value = '__all__'
+    applyStatusFilter('__all__')
+}
 
 // Delete
 const deleteForm      = useForm({ id: '', title: '' });
@@ -94,16 +125,14 @@ const columns: ColumnDef<BlogPost>[] = [
             const isLive = status === 'published' && row.original.published_at
                 && new Date(row.original.published_at) <= new Date();
 
-            return h('div', { class: 'flex flex-col gap-1' }, [
-                h(Badge, {
-                    variant: 'outline',
-                    class: isLive
-                        ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                        : status === 'published'
-                            ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
-                            : 'bg-slate-100 text-slate-500 border-slate-200',
-                }, () => isLive ? 'Published' : status === 'published' ? 'Terjadwal' : 'Draft'),
-            ]);
+            return h(Badge, {
+                variant: 'outline',
+                class: isLive
+                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                    : status === 'published'
+                        ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200',
+            }, () => isLive ? 'Published' : status === 'published' ? 'Terjadwal' : 'Draft');
         },
     },
     {
@@ -169,11 +198,38 @@ const breadcrumbs = [
                     :current-page="props.posts.current_page"
                     :actions="actionList.length > 0"
                     :action-list="actionList"
-                    search-placeholder="Cari post..."
                     @page-change="handlePageChange"
                     @per-page-change="handlePerPageChange"
-                    @search-change="handleSearchChange"
-                />
+                >
+                    <template #toolbar>
+                        <div class="relative flex-1 max-w-xs">
+                            <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                            <Input
+                                v-model="localSearch"
+                                @update:model-value="handleSearchChange"
+                                placeholder="Cari post..."
+                                class="pl-9 h-9"
+                            />
+                        </div>
+                        <Select :model-value="statusFilter" @update:model-value="onStatusSelect">
+                            <SelectTrigger class="h-9 w-48">
+                                <SelectValue placeholder="Semua Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                                    {{ opt.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Button
+                            v-if="statusFilter !== '__all__'"
+                            variant="ghost" size="sm" class="h-9 px-2"
+                            @click="clearStatus"
+                        >
+                            <X class="h-4 w-4" />
+                        </Button>
+                    </template>
+                </DataTable>
             </div>
 
         </div>

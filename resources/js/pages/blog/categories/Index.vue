@@ -31,7 +31,7 @@ const canDelete = computed(() => authPermissions.includes('blog-category-delete'
 const props = defineProps<{ categories: PaginatedResponse<BlogCategory> }>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'blog.categories.index',
+    routeName: 'blogs.categories.index',
     componentKey: 'categories',
 });
 

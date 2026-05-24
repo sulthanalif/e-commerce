@@ -481,8 +481,8 @@ Base URL dikonfigurasi via `.env` — default production, bisa diganti sandbox:
 SHIPPER_BASE_URL=https://merchant-api.shipper.id/v3
 SHIPPER_VERIFY_SSL=true
 
-# Sandbox
-SHIPPER_BASE_URL=https://api.sandbox.shipper.id/v3
+# Sandbox (merchant-api-sandbox.shipper.id)
+SHIPPER_BASE_URL=https://merchant-api-sandbox.shipper.id/v3
 SHIPPER_VERIFY_SSL=false
 ```
 
@@ -491,11 +491,10 @@ Auth: header `X-API-Key` — diambil dari `SHIPPER_API_KEY` di `.env` (prioritas
 | Endpoint | Method | Keterangan | Sandbox? |
 |---|---|---|---|
 | `/pricing/domestic/regular` | POST | Kalkulasi ongkir | ✅ tersedia |
-| `/location` | GET | Cari area (param: `keyword`) | ❌ tidak ada di sandbox |
+| `/location` | GET | Cari area (param: `keyword`) | ✅ tersedia |
 | `/order` | POST | Buat order pengiriman | ✅ tersedia |
 
-> **Catatan Sandbox:** Endpoint `/location` (pencarian area) tidak tersedia di sandbox Shipper.
-> Untuk mendapatkan Origin Area ID saat development: ganti sementara ke URL production, cari area via tombol "Cari Area" di store settings, catat ID-nya, lalu balik ke sandbox. Tombol "Cari Area" otomatis disembunyikan saat `isShipperSandbox = true`.
+> **Catatan Sandbox:** Semua endpoint (termasuk `/location`) berfungsi di sandbox `merchant-api-sandbox.shipper.id`. Harga yang dikembalikan adalah data simulasi. Response `/location` menggunakan struktur bertingkat `adm_level_1..5`; backend memetakannya ke `{ id, name, suburb, city, province, postcode }` sebelum dikembalikan ke frontend. Tombol "Cari Area" di store settings aktif baik di production maupun sandbox.
 
 **Request body kalkulasi ongkir:**
 ```json
@@ -644,50 +643,170 @@ npm run build:ssr          # SSR production build
 
 ## Alur Transaksi
 
-1. **Login opsional** — User dapat berbelanja sebagai guest tanpa akun maupun sebagai user yang sudah login.
-2. **Halaman detail produk** — User melihat detail produk, memilih jumlah, lalu menambahkan ke keranjang.
-3. **Keranjang belanja** — User dapat menambah/mengurangi qty, menghapus item, memasukkan kode voucher, atau memilih voucher dari daftar yang tersedia.
-4. **Ringkasan order** — Sebelum lanjut ke checkout, user melihat ringkasan: subtotal, potongan voucher, dan grand total. Ongkir dihitung saat checkout.
-5. **Data diri & Alamat pengiriman** — Jika sudah login, form terisi otomatis dari profil. Jika guest, user mengisi manual.
-6. **Metode pengiriman** — User memilih kurir dan layanan via Shipper API (kalkulasi real-time).
-7. **Metode pembayaran** — Transfer bank (hardcode). Rencana ke depan: payment gateway (Midtrans/Xendit).
-8. **Upload bukti pembayaran** — Setelah transfer, user upload bukti untuk dikonfirmasi admin.
-9. **Konfirmasi & notifikasi** — Email dikirim pada setiap perubahan status pesanan.
-10. **Status tracking pesanan** — `Menunggu Pembayaran` → `Pembayaran Dikonfirmasi` → `Diproses` → `Dikirim` → `Selesai`.
-11. **Nomor resi** — Admin input nomor resi setelah barang dikirim.
+### Sisi User
+
+#### 1. Browsing & Keranjang
+- User membuka `/shop`, filter/cari produk, buka halaman detail produk (`/product/{id}`)
+- Pilih jumlah → klik "Tambah ke Keranjang" → item tersimpan di `localStorage` via `useCart`
+- Dedup by `product.id` — dua SKU berbeda dari produk yang sama dianggap satu item; `sku_id` disimpan sebagai metadata
+
+#### 2. Voucher (opsional, di `/cart`)
+- User input kode voucher atau pilih dari daftar voucher aktif (`GET /checkout/vouchers`)
+- Sistem validasi via `POST /checkout/voucher` → `VoucherService::validate()`
+- Dua slot voucher terpisah: **produk** (`product_discount`) dan **gratis ongkir** (`shipping_discount`)
+- Kedua slot disimpan di `localStorage` via `useVoucher`, dapat aktif bersamaan
+
+#### 3. Checkout (`/checkout`)
+- **Alamat pengiriman**: user login → pilih dari alamat tersimpan atau isi baru; guest → isi manual
+- **Ongkos kirim (real-time)**: saat kecamatan dipilih, frontend POST ke `/checkout/shipping-rates` → `ShipperService::getRates()` → Shipper API `POST /v3/pricing/domestic/regular` → daftar kurir + harga tampil
+- **Metode pembayaran**: Transfer Bank (pilih rekening toko dari `bank_accounts` di StoreSetting)
+- User klik "Buat Pesanan" → `POST /checkout` → `OrderService::createFromCheckout()`:
+  - Validasi stok semua item
+  - Hitung ulang harga & diskon voucher di backend
+  - Simpan order + order items ke database
+  - Increment `voucher.used_count`, catat `VoucherUsage`
+  - Stok **belum** dikurangi (dikurangi saat pembayaran dikonfirmasi)
+  - Email notifikasi "Pesanan Diterima" dikirim via queue (`OrderPlacedMail`)
+- Redirect ke halaman detail order user `/order/{orderNumber}`
+- `useCart` dan `useVoucher` dibersihkan (`clearCart()` + `removeVoucher()`)
+
+#### 4. Upload Bukti Pembayaran
+- User transfer ke rekening toko sesuai nominal grand total
+- Di halaman `/order/{orderNumber}`, user upload foto bukti transfer → `POST /order/{orderNumber}/payment-proof`
+- File disimpan di storage, path tersimpan di `orders.payment_proof`
+- Status pesanan tetap `pending` sampai admin konfirmasi
+
+#### 5. Tracking Pesanan (User)
+- User buka `/order/{orderNumber}` untuk melihat status terkini
+- Halaman menampilkan: progress bar status, info pengiriman, nomor resi/AWB, riwayat perjalanan paket
+- Tombol **"Refresh Status"** → `POST /order/{orderNumber}/sync-tracking` → ambil tracking events terbaru dari Shipper API → tampilkan timeline terkini
+- Riwayat status order juga tersedia (kapan dibuat, dikonfirmasi, diproses, dikirim, selesai)
 
 ---
 
-## Require / Roadmap
+### Sisi Admin
 
-### Admin (Sudah Diimplementasikan)
-- **CRUD Voucher** — 2 tipe (diskon produk & gratis ongkir), dengan aturan lengkap (expired date, min pembelian, maks potongan, kuota per user & total). Bulk create dengan prefix kode.
-- **Menu Transaksi** — Melihat pesanan, mengubah status, menginput nomor resi, melihat detail transaksi.
-- **Pengaturan Toko** — Informasi toko, rekening bank, Shipper API config, setting PPN.
-- **Konfigurasi alamat asal pengiriman** — `shipper_origin_area_id` di store settings.
+#### 6. Konfirmasi Pembayaran (`pending` → `paid`)
+- Admin buka `/transactions/orders`, lihat daftar pesanan berstatus `Menunggu Pembayaran`
+- Klik detail pesanan → lihat bukti pembayaran yang diupload user
+- Klik **"Konfirmasi Pembayaran"** → `PATCH /transactions/orders/{id}/status` dengan `status=paid`
+- Sistem otomatis:
+  - Kurangi stok semua item di order (`ProductSku.stock -= qty`)
+  - Catat timestamp `paid_at`
+  - Kirim email "Pembayaran Dikonfirmasi" (`PaymentConfirmedMail`) via queue
 
-### Admin (Sudah)
-- **Email notifikasi otomatis** — Dikirim via queue (SMTP Hostinger `smtp.hostinger.com:465 SSL`) ke user pemilik order (guest order dilewati). Trigger:
-  | Event | Mail Class | Template |
-  |---|---|---|
-  | Order dibuat (checkout) | `OrderPlacedMail` | `emails.order-placed` |
-  | Status → `paid` | `PaymentConfirmedMail` | `emails.payment-confirmed` |
-  | Status → `processing` | `OrderProcessingMail` | `emails.order-processing` |
-  | Status → `shipping` | `OrderShippedMail` | `emails.order-shipped` |
-  | Status → `completed` | `OrderCompletedMail` | `emails.order-completed` |
-  | Status → `cancelled` | `OrderCancelledMail` | `emails.order-cancelled` |
-  > Membutuhkan queue worker: `php artisan queue:work`
+#### 7. Proses Pesanan (`paid` → `processing`)
+- Admin klik **"Proses Pesanan"** → status berubah ke `processing`
+- Sistem otomatis membuat order pengiriman di **Shipper API** (`POST /v3/order`):
+  - Menggunakan `shipper_rate_id` yang dipilih user saat checkout
+  - `use_insurance: true` (wajib untuk beberapa kurir)
+  - Respons: `shipper_order_id` + `awb_number` (jika langsung tersedia)
+  - Data disimpan ke `orders.shipper_order_id`, `shipper_awb`, `tracking_number`
+- Jika Shipper gagal: flash error ditampilkan, admin bisa coba sync ulang via tombol **"Sync Shipper"**
+- Email "Pesanan Diproses" (`OrderProcessingMail`) dikirim via queue
+- **`SyncShipperOrderStatus` job** di-dispatch dengan delay 2 jam untuk polling otomatis
+
+#### 8. Request Penjemputan
+- Admin klik **"Jemput Paket"** di halaman detail order (muncul saat status `processing` + ada `shipper_order_id`)
+- Modal terbuka → sistem fetch timeslot tersedia dari Shipper (`GET /v3/pickup/timeslot`)
+- Admin pilih timeslot atau "Tanpa Timeslot" (pickup ±2 jam dari sekarang)
+- Submit → `POST /transactions/orders/{id}/request-pickup` → `ShipperService::requestPickup()`:
+  - Dengan timeslot: `POST /v3/pickup/timeslot`
+  - Tanpa timeslot: `POST /v3/pickup`
+- Kurir Shipper mendapat notifikasi untuk menjemput paket
+
+#### 9. Status Otomatis via Polling (`processing` → `shipping` → `completed`)
+- Setiap 2 jam, `SyncShipperOrderStatus` job berjalan secara otomatis:
+  1. Ambil detail order dari Shipper (`GET /v3/order/{shipper_order_id}`)
+  2. Parse `trackings[]` → simpan ke `orders.shipper_tracking_events` (JSON)
+  3. Baca `shipper_status.code` event terbaru:
+     - `1000–1999` = Persiapan → tidak ada perubahan status
+     - `2000–3999` = Pickup / Dalam Perjalanan → status order berubah ke `shipping`
+     - `4000+` = Terkirim → status order berubah ke `completed`
+  4. Jika status berubah → catat di `order_status_histories`, kirim email notifikasi
+  5. Jika belum terminal (`completed`/`cancelled`) → dispatch job berikutnya dengan delay 2 jam
+- Job berhenti otomatis saat status sudah `completed` atau `cancelled`
+- Admin dapat memicu sync manual via tombol **"Sync Shipper"** kapan saja
+
+#### 10. Selesai (`completed`)
+- Status berubah ke `completed` otomatis saat Shipper melaporkan paket terkirim
+- Email "Pesanan Selesai" (`OrderCompletedMail`) dikirim ke user
+- Invoice PDF tersedia di `/transactions/orders/{id}/invoice` (admin) dan `/order/{orderNumber}/invoice` (user, hanya untuk status paid/processing/shipping/completed)
+
+---
+
+### Ringkasan Status & Transisi
+
+| Status | Label | Siapa yang trigger | Otomatis? |
+|---|---|---|---|
+| `pending` | Menunggu Pembayaran | Sistem (saat order dibuat) | ✅ |
+| `paid` | Pembayaran Dikonfirmasi | Admin (konfirmasi manual) | ❌ |
+| `processing` | Diproses | Admin (proses manual) | ❌ |
+| `shipping` | Dikirim | Shipper sync job | ✅ (via polling) |
+| `completed` | Selesai | Shipper sync job | ✅ (via polling) |
+| `cancelled` | Dibatalkan | Admin (manual) | ❌ |
+
+> **Catatan:** Status `shipping` dan `completed` hanya otomatis jika order memiliki `shipper_order_id`. Jika integrasi Shipper gagal, admin dapat mengubah status manual (tombol "Tandai Dikirim" / "Selesaikan Pesanan" tetap tersedia).
+
+---
+
+### Email Notifikasi
+
+| Event | Mail Class | Penerima |
+|---|---|---|
+| Order dibuat | `OrderPlacedMail` | User/guest email |
+| Status → `paid` | `PaymentConfirmedMail` | User/guest email |
+| Status → `processing` | `OrderProcessingMail` | User/guest email |
+| Status → `shipping` | `OrderShippedMail` | User/guest email |
+| Status → `completed` | `OrderCompletedMail` | User/guest email |
+| Status → `cancelled` | `OrderCancelledMail` | User/guest email |
+
+> Semua email dikirim via queue. Membutuhkan queue worker: `php artisan queue:work`  
+> Guest tanpa email tidak menerima notifikasi.
+
+---
+
+### Shipper Integration — Konfigurasi
+
+```env
+# Sandbox (testing)
+SHIPPER_BASE_URL=https://merchant-api-sandbox.shipper.id/v3
+SHIPPER_VERIFY_SSL=false
+SHIPPER_API_KEY=<sandbox_api_key>
+
+# Production
+SHIPPER_BASE_URL=https://merchant-api.shipper.id/v3
+SHIPPER_VERIFY_SSL=true
+SHIPPER_API_KEY=<production_api_key>
+```
+
+`SHIPPER_API_KEY` bisa di `.env` (prioritas) atau via `StoreSetting` key `shipper_api_key` di database.  
+`shipper_origin_area_id` dikonfigurasi di `/transactions/store-settings`.
+
+---
+
+## Fitur yang Sudah Diimplementasikan
+
+### Admin
+- **CRUD Voucher** — 2 tipe (diskon produk & gratis ongkir), aturan lengkap (expired date, min pembelian, maks potongan, kuota per user & total). Bulk create dengan prefix kode.
+- **Manajemen Pesanan** — List pesanan dengan filter status/search, detail pesanan, ubah status, lihat bukti pembayaran, download invoice PDF.
+- **Shipper Integration** — Buat order Shipper otomatis saat status `processing`, request penjemputan (dengan/tanpa timeslot), sync tracking manual, polling otomatis via job setiap 2 jam.
+- **Pengaturan Toko** — Informasi toko, rekening bank, Shipper API config (API key + origin area ID), setting PPN.
+- **Email notifikasi otomatis** — Via queue (SMTP Hostinger), dikirim di setiap perubahan status. Membutuhkan `php artisan queue:work`.
+- **Manual Order** — Admin bisa buat pesanan langsung dari panel tanpa melalui checkout user.
+
+### User (Frontend)
+- **Halaman riwayat pesanan** (`/my-orders`) — List pesanan + status + detail item.
+- **Detail pesanan** (`/order/{orderNumber}`) — Status, info pengiriman, nomor resi/AWB, timeline tracking Shipper, upload bukti bayar, tombol refresh tracking.
+- **Setting akun** — Update profil, kelola alamat pengiriman (tambah, edit, hapus, set default).
+- **Manajemen stok** — Stok berkurang saat pembayaran dikonfirmasi, dikembalikan jika dibatalkan.
+- **Voucher picker** — Daftar voucher tersedia di keranjang & checkout, dua slot bersamaan (produk + ongkir).
 
 ### Integrasi & API
-- **Shipper API v3** — `POST /v3/pricing/domestic/regular` untuk kalkulasi ongkir. Base URL: `https://merchant-api.shipper.id`.
+- **Shipper API v3** — Kalkulasi ongkir real-time, buat order, request pickup (dengan/tanpa timeslot), get order detail, parse tracking events, polling status otomatis.
 - **API Wilayah Indonesia** — Data alamat bertingkat (provinsi → kab/kota → kecamatan → kelurahan → kode pos).
 
-### User (Frontend — Sudah)
-- **Halaman riwayat pesanan** — List pesanan + status + detail item.
-- **Setting akun** — Update profil, kelola alamat pengiriman (tambah, edit, hapus, set default).
-- **Manajemen stok** — Stok berkurang saat pembayaran dikonfirmasi, dikembalikan jika reject/batal.
-- **Voucher picker** — Daftar voucher tersedia di halaman keranjang & checkout.
-- **Kombinasi dua voucher** — Satu voucher produk + satu voucher gratis ongkir dapat aktif bersamaan.
-
-### User (Frontend — Belum)
-- **Notifikasi email untuk guest order** — Guest tidak memiliki email, sehingga notifikasi tidak dikirim.
+## Belum Diimplementasikan / Roadmap
+- **Payment gateway** — Saat ini hanya transfer bank manual. Rencana: Midtrans atau Xendit.
+- **Notifikasi email guest order** — Guest tanpa akun tidak menerima email karena tidak ada email tersimpan.
+- **Push notification** — Notifikasi real-time di browser saat status order berubah.

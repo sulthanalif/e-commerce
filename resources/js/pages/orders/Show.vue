@@ -44,6 +44,14 @@ interface Order {
     tracking_number: string | null
     shipper_order_id: string | null
     shipper_awb: string | null
+    tracking_events: Array<{
+        timestamp: string | null
+        status_code: number
+        status_name: string
+        logistic_status: string
+        location: string
+        remark: string
+    }>
     total_product_price: number
     shipping_cost: number
     voucher_discount: number
@@ -111,7 +119,7 @@ const currentStepIndex = computed(() => {
     return STEP_ORDER.indexOf(props.order.status)
 })
 
-const NEXT_STATUSES: Record<string, { value: string; label: string; variant: string }[]> = {
+const NEXT_STATUSES: Record<string, { value: string; label: string; variant: string; manualOnly?: boolean }[]> = {
     pending: [
         { value: 'paid',      label: 'Konfirmasi Pembayaran', variant: 'blue' },
         { value: 'cancelled', label: 'Batalkan Pesanan',       variant: 'red' },
@@ -121,10 +129,10 @@ const NEXT_STATUSES: Record<string, { value: string; label: string; variant: str
         { value: 'cancelled',  label: 'Batalkan Pesanan', variant: 'red' },
     ],
     processing: [
-        { value: 'shipping', label: 'Tandai Dikirim', variant: 'cyan' },
+        { value: 'shipping', label: 'Tandai Dikirim', variant: 'cyan', manualOnly: true },
     ],
     shipping: [
-        { value: 'completed', label: 'Selesaikan Pesanan', variant: 'green' },
+        { value: 'completed', label: 'Selesaikan Pesanan', variant: 'green', manualOnly: true },
     ],
 }
 
@@ -136,7 +144,14 @@ const ACTION_STYLE: Record<string, string> = {
     red:    'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100',
 }
 
-const availableActions = computed(() => NEXT_STATUSES[props.order.status] ?? [])
+const availableActions = computed(() => {
+    const actions = NEXT_STATUSES[props.order.status] ?? []
+    // Hide manual-only status buttons when Shipper is handling fulfillment
+    if (props.order.shipper_order_id) {
+        return actions.filter(a => !a.manualOnly)
+    }
+    return actions
+})
 
 // ── Status update modal ───────────────────────────────────────────────────────
 const showStatusModal = ref(false)
@@ -181,6 +196,41 @@ const syncShipper = () => {
         onFinish: () => { syncingShipper.value = false },
     })
 }
+
+// ── Pickup request ────────────────────────────────────────────────────────────
+const showPickupModal   = ref(false)
+const loadingTimeslots  = ref(false)
+const requestingPickup  = ref(false)
+const timeslots         = ref<Array<{ start_time: string; end_time: string }>>([])
+const selectedTimeslot  = ref<{ start_time: string; end_time: string } | null>(null)
+
+const openPickupModal = async () => {
+    showPickupModal.value  = true
+    loadingTimeslots.value = true
+    selectedTimeslot.value = null
+    try {
+        const res = await fetch(route('transactions.orders.pickup-timeslots', props.order.id))
+        const data = await res.json()
+        timeslots.value = data.slots ?? []
+    } catch {
+        timeslots.value = []
+    } finally {
+        loadingTimeslots.value = false
+    }
+}
+
+const submitPickup = () => {
+    requestingPickup.value = true
+    router.post(route('transactions.orders.request-pickup', props.order.id), {
+        start_time: selectedTimeslot.value?.start_time ?? null,
+        end_time:   selectedTimeslot.value?.end_time   ?? null,
+    }, {
+        onFinish: () => { requestingPickup.value = false; showPickupModal.value = false },
+    })
+}
+
+const fmtSlot = (iso: string) =>
+    new Date(iso).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const customerEmail = computed(() => props.order.user?.email ?? props.order.guest_email ?? null)
@@ -337,12 +387,18 @@ const paymentMethodLabel: Record<string, string> = {
                             <MapPin class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
                             <div class="ml-auto flex gap-2">
+                                <Button v-if="order.shipper_order_id && order.status === 'processing'"
+                                    variant="outline" size="sm" @click="openPickupModal"
+                                    class="gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50">
+                                    <Truck class="w-3.5 h-3.5" />
+                                    Jemput Paket
+                                </Button>
                                 <Button v-if="order.shipper_order_id && ['processing','shipping'].includes(order.status)"
                                     variant="outline" size="sm" :disabled="syncingShipper" @click="syncShipper">
                                     <RefreshCw class="w-3.5 h-3.5 mr-1" :class="{ 'animate-spin': syncingShipper }" />
                                     Sync Shipper
                                 </Button>
-                                <Button v-if="['processing','shipping'].includes(order.status)"
+                                <Button v-if="['processing','shipping'].includes(order.status) && !order.shipper_order_id"
                                     variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
                                     <Pencil class="w-3.5 h-3.5 mr-1" />
                                     {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
@@ -396,6 +452,33 @@ const paymentMethodLabel: Record<string, string> = {
                                  class="bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs text-orange-700">
                                 <p class="font-semibold mb-0.5">⚠ Shipper belum terhubung</p>
                                 <p>Gagal membuat order di Shipper. Cek konfigurasi API dan coba sync ulang.</p>
+                            </div>
+
+                            <!-- Tracking Events Timeline -->
+                            <div v-if="order.tracking_events && order.tracking_events.length > 0"
+                                 class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+                                    <MapPin class="w-4 h-4 text-gray-500" />
+                                    <h3 class="font-semibold text-gray-700 text-sm">Riwayat Perjalanan Paket</h3>
+                                </div>
+                                <div class="p-4">
+                                    <div class="relative">
+                                        <div class="absolute left-3 top-0 bottom-0 w-px bg-gray-200"></div>
+                                        <div v-for="(ev, idx) in order.tracking_events" :key="idx"
+                                             class="relative pl-8 pb-4 last:pb-0">
+                                            <div :class="['absolute left-1.5 top-1.5 w-3 h-3 rounded-full border-2 border-white',
+                                                idx === 0 ? 'bg-blue-500' : 'bg-gray-300']"></div>
+                                            <div :class="['text-xs font-semibold', idx === 0 ? 'text-blue-700' : 'text-gray-700']">
+                                                {{ ev.logistic_status || ev.status_name || 'Update' }}
+                                            </div>
+                                            <div v-if="ev.location" class="text-xs text-gray-500 mt-0.5">
+                                                <span class="inline-flex items-center gap-1">📍 {{ ev.location }}</span>
+                                            </div>
+                                            <div v-if="ev.remark" class="text-xs text-gray-500 mt-0.5">{{ ev.remark }}</div>
+                                            <div class="text-xs text-gray-400 mt-1">{{ ev.timestamp ? new Date(ev.timestamp).toLocaleString('id-ID') : '' }}</div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Edit shipping form -->
@@ -565,6 +648,63 @@ const paymentMethodLabel: Record<string, string> = {
                         </div>
                     </div>
 
+                </div>
+            </div>
+
+            <!-- Pickup Request Modal -->
+            <div v-if="showPickupModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-xl p-6 max-w-md w-full shadow-2xl">
+                    <h3 class="font-bold text-lg mb-1 flex items-center gap-2">
+                        <Truck class="w-5 h-5 text-orange-500" />
+                        Request Penjemputan Paket
+                    </h3>
+                    <p class="text-sm text-gray-500 mb-4">Pilih timeslot penjemputan atau langsung request tanpa timeslot.</p>
+
+                    <div v-if="loadingTimeslots" class="py-6 text-center text-gray-400 text-sm">
+                        <RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2" />
+                        Memuat timeslot...
+                    </div>
+
+                    <div v-else class="space-y-2 mb-5">
+                        <!-- No timeslot option -->
+                        <label :class="[
+                            'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
+                            selectedTimeslot === null ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                        ]">
+                            <input type="radio" class="mt-0.5" :checked="selectedTimeslot === null" @change="selectedTimeslot = null" />
+                            <div>
+                                <p class="font-medium text-sm text-gray-800">Tanpa Timeslot</p>
+                                <p class="text-xs text-gray-500">Pickup dijadwalkan {{ '±' }}2 jam dari sekarang</p>
+                            </div>
+                        </label>
+
+                        <!-- Available timeslots -->
+                        <template v-if="timeslots.length > 0">
+                            <label v-for="(slot, i) in timeslots" :key="i"
+                                :class="[
+                                    'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
+                                    selectedTimeslot === slot ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                                ]">
+                                <input type="radio" class="mt-0.5" :checked="selectedTimeslot === slot" @change="selectedTimeslot = slot" />
+                                <div>
+                                    <p class="font-medium text-sm text-gray-800">Slot {{ i + 1 }}</p>
+                                    <p class="text-xs text-gray-500">
+                                        {{ fmtSlot(slot.start_time) }} — {{ fmtSlot(slot.end_time) }}
+                                    </p>
+                                </div>
+                            </label>
+                        </template>
+                        <p v-else class="text-xs text-gray-400 text-center py-2">Tidak ada timeslot tersedia dari Shipper.</p>
+                    </div>
+
+                    <div class="flex gap-3 justify-end">
+                        <Button variant="outline" @click="showPickupModal = false">Batal</Button>
+                        <Button :disabled="requestingPickup || loadingTimeslots"
+                            class="bg-orange-500 hover:bg-orange-600 text-white"
+                            @click="submitPickup">
+                            {{ requestingPickup ? 'Memproses...' : 'Request Penjemputan' }}
+                        </Button>
+                    </div>
                 </div>
             </div>
 

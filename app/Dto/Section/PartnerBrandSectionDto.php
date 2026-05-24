@@ -5,7 +5,7 @@ namespace App\Dto\Section;
 readonly class PartnerBrandSectionDto
 {
     public function __construct(
-        public ?int    $brand_id,
+        public ?string $brand_id,
         public array   $product_ids,
         public ?string $start_date,
         public ?string $end_date,

@@ -97,8 +97,9 @@ class OrderController extends Controller
             }
         }
 
-        // Dispatch Shipper sync job when order is in shipping status
-        if ($request->status === 'shipping' && $order->shipper_order_id) {
+        // Dispatch Shipper sync job to auto-update status (processing & shipping)
+        $order->refresh();
+        if (in_array($request->status, ['processing', 'shipping']) && $order->shipper_order_id) {
             SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
         }
 
@@ -152,6 +153,47 @@ class OrderController extends Controller
         return back()->with('success', 'Sinkronisasi status dari Shipper selesai.');
     }
 
+    public function pickupTimeslots(string $id): \Illuminate\Http\JsonResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order, 404);
+
+        $slots = $this->shipper->getPickupTimeslots();
+
+        return response()->json(['slots' => $slots]);
+    }
+
+    public function requestPickup(Request $request, string $id): RedirectResponse
+    {
+        $request->validate([
+            'start_time' => ['nullable', 'string'],
+            'end_time'   => ['nullable', 'string'],
+        ]);
+
+        $order = $this->service->findById($id);
+        abort_if(! $order, 404);
+
+        if (! $order->shipper_order_id) {
+            return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
+        }
+
+        $result = $this->shipper->requestPickup(
+            $order->shipper_order_id,
+            $request->start_time,
+            $request->end_time,
+        );
+
+        if ($result['success']) {
+            $msg = 'Permintaan penjemputan berhasil dikirim ke Shipper.';
+            if ($result['pickup_code']) {
+                $msg .= ' Kode pickup: ' . $result['pickup_code'];
+            }
+            return back()->with('success', $msg);
+        }
+
+        return back()->with('error', 'Gagal request penjemputan: ' . $result['message']);
+    }
+
     // ── User (order history) ──────────────────────────────────────────
 
     public function userIndex(): Response
@@ -198,9 +240,10 @@ class OrderController extends Controller
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,
-            'tracking_number'  => $order->tracking_number,
-            'shipper_order_id' => $order->shipper_order_id,
-            'shipper_awb'      => $order->shipper_awb,
+            'tracking_number'     => $order->tracking_number,
+            'shipper_order_id'    => $order->shipper_order_id,
+            'shipper_awb'         => $order->shipper_awb,
+            'tracking_events'     => $order->shipper_tracking_events ?? [],
             'total_product_price' => (float) $order->total_product_price,
             'shipping_cost'    => (float) $order->shipping_cost,
             'voucher_discount' => (float) $order->voucher_discount,

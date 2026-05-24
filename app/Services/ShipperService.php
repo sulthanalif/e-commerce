@@ -161,11 +161,11 @@ class ShipperService
                     'qty'   => $i->quantity,
                 ])->toArray(),
             ],
-            'courier' => ['cod' => false, 'use_insurance' => false],
+            'courier' => ['cod' => false, 'use_insurance' => true],
             'service_type' => 1,
         ];
 
-        if ($order->shipper_rate_id) {
+        if ($order->shipper_rate_id && is_numeric($order->shipper_rate_id)) {
             $payload['courier']['rate_id'] = (int) $order->shipper_rate_id;
         }
 
@@ -190,7 +190,7 @@ class ShipperService
             $response = $this->http()->get("{$this->baseUrl()}/order/{$shipperOrderId}");
 
             if ($response->successful()) {
-                return $response->json('data.order', []);
+                return $response->json('data', []);
             }
 
             Log::warning('Shipper getOrderDetail failed', ['id' => $shipperOrderId, 'status' => $response->status()]);
@@ -202,8 +202,35 @@ class ShipperService
     }
 
     /**
+     * Parse raw Shipper trackings into a simple array for display.
+     * Each entry: [timestamp, status_name, logistic_status, location, remark]
+     */
+    public function parseTrackingEvents(array $orderDetail): array
+    {
+        $trackings = $orderDetail['trackings'] ?? [];
+        $events    = [];
+
+        foreach ($trackings as $t) {
+            $events[] = [
+                'timestamp'      => $t['created_date'] ?? $t['updated_date'] ?? null,
+                'status_code'    => $t['shipper_status']['code'] ?? 0,
+                'status_name'    => $t['shipper_status']['name'] ?? '',
+                'logistic_status'=> $t['logistic_status']['name'] ?? '',
+                'location'       => $t['location'] ?? '',
+                'remark'         => $t['remark'] ?? '',
+            ];
+        }
+
+        // Newest first
+        return array_reverse($events);
+    }
+
+    /**
      * Returns our order status based on the latest Shipper tracking entry, or null if no change.
-     * shipper_status codes: 0=pending, 100=pickup, 200-299=in_transit, 300=delivered, 400+=failed/returned
+     * Shipper shipper_status.code uses 4-digit ranges:
+     *   1000-1999 = persiapan (no change)
+     *   2000-3999 = pickup / dalam pengiriman → shipping
+     *   4000+     = terkirim → completed
      */
     public function resolveStatusFromTracking(array $orderDetail): ?string
     {
@@ -211,13 +238,91 @@ class ShipperService
         if (empty($trackings)) return null;
 
         $latest = end($trackings);
-        $code   = $latest['shipper_status']['code'] ?? $latest['logistic_status']['code'] ?? 0;
-        $code   = (int) $code;
+        $code   = (int) ($latest['shipper_status']['code'] ?? 0);
 
-        if ($code >= 300) return 'completed';
-        if ($code >= 100) return 'shipping';
+        if ($code >= 4000) return 'completed';
+        if ($code >= 2000) return 'shipping';
 
         return null;
+    }
+
+    /**
+     * Get available pickup timeslots from Shipper.
+     * Returns array of { start_time, end_time } in Asia/Jakarta.
+     */
+    public function getPickupTimeslots(): array
+    {
+        try {
+            $response = $this->http()->get("{$this->baseUrl()}/pickup/timeslot", [
+                'time_zone' => 'Asia/Jakarta',
+            ]);
+
+            if ($response->successful()) {
+                return $response->json('data.time_slots', []);
+            }
+
+            Log::warning('Shipper getPickupTimeslots failed', ['status' => $response->status()]);
+            return [];
+        } catch (\Exception $e) {
+            Log::error('Shipper getPickupTimeslots exception', ['error' => $e->getMessage()]);
+            return [];
+        }
+    }
+
+    /**
+     * Request pickup for a Shipper order.
+     * If start_time + end_time given → POST /v3/pickup/timeslot (with timeslot).
+     * Otherwise → POST /v3/pickup (without timeslot, pickup_time = now + 2h).
+     */
+    public function requestPickup(string $shipperOrderId, ?string $startTime = null, ?string $endTime = null): array
+    {
+        try {
+            if ($startTime && $endTime) {
+                // With timeslot
+                $payload = [
+                    'data' => [
+                        'order_activation' => [
+                            'order_id'   => [$shipperOrderId],
+                            'timezone'   => 'Asia/Jakarta',
+                            'start_time' => $startTime,
+                            'end_time'   => $endTime,
+                        ],
+                    ],
+                ];
+                $url = "{$this->baseUrl()}/pickup/timeslot";
+            } else {
+                // Without timeslot — pickup 2 hours from now
+                $payload = [
+                    'data' => [
+                        'order_activation' => [
+                            'order_id'    => [$shipperOrderId],
+                            'pickup_time' => now()->addHours(2)->toIso8601String(),
+                        ],
+                    ],
+                ];
+                $url = "{$this->baseUrl()}/pickup";
+            }
+
+            $response = $this->http()->post($url, $payload);
+
+            if ($response->successful()) {
+                $activations = $response->json('data.order_activations', []);
+                $first       = $activations[0] ?? [];
+                return [
+                    'success'     => true,
+                    'pickup_code' => $first['pickup_code'] ?? null,
+                    'pickup_time' => $first['pickup_time'] ?? null,
+                    'is_activate' => $first['is_activate'] ?? false,
+                ];
+            }
+
+            $message = $response->json('metadata.errors.0.message', 'Gagal request penjemputan.');
+            Log::warning('Shipper requestPickup failed', ['status' => $response->status(), 'body' => $response->body()]);
+            return ['success' => false, 'message' => $message];
+        } catch (\Exception $e) {
+            Log::error('Shipper requestPickup exception', ['error' => $e->getMessage()]);
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
     }
 
     private function formatRates(array $response): array
@@ -230,7 +335,7 @@ class ShipperService
                 'courier'      => $pricing['logistic']['name'] ?? '',
                 'courier_code' => strtolower($pricing['logistic']['code'] ?? ''),
                 'service'      => $pricing['rate']['name'] ?? '',
-                'service_code' => $pricing['rate']['id'] ?? '',
+                'service_code' => (string) ($pricing['rate']['id'] ?? ''),
                 'price'        => $pricing['final_price'] ?? 0,
                 'etd'          => ($pricing['min_day'] ?? 0) . '-' . ($pricing['max_day'] ?? 0) . ' hari',
             ];

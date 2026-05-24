@@ -75,7 +75,7 @@ class CheckoutController extends Controller
     {
         $request->validate([
             'destination_area_id' => ['nullable', 'string'],
-            'weight'              => ['required', 'numeric', 'min:1'],
+            'weight'              => ['required', 'numeric', 'min:0.01'],
             'item_value'          => ['required', 'numeric', 'min:0'],
         ]);
 
@@ -102,7 +102,7 @@ class CheckoutController extends Controller
             'code'                   => ['required', 'string'],
             'subtotal'               => ['required', 'numeric', 'min:0'],
             'cart_items'             => ['nullable', 'array'],
-            'cart_items.*.product_id'=> ['required', 'integer'],
+            'cart_items.*.product_id'=> ['required', 'string'],
             'cart_items.*.price'     => ['required', 'numeric', 'min:0'],
             'cart_items.*.qty'       => ['required', 'integer', 'min:1'],
         ]);
@@ -201,13 +201,17 @@ class CheckoutController extends Controller
     {
         $request->validate(['q' => ['required', 'string', 'min:3', 'max:100']]);
         $results = $this->shipperService->searchArea($request->q);
-        $areaId  = ! empty($results) ? (string) ($results[0]['id'] ?? '') : '';
+        $areaId  = '';
+        if (! empty($results)) {
+            $first  = $results[0];
+            $areaId = (string) ($first['adm_level_cur']['id'] ?? $first['id'] ?? '');
+        }
         return response()->json(['area_id' => $areaId]);
     }
 
     public function resolveSkus(Request $request): JsonResponse
     {
-        $request->validate(['product_ids' => ['required', 'array', 'max:50'], 'product_ids.*' => ['integer']]);
+        $request->validate(['product_ids' => ['required', 'array', 'max:50'], 'product_ids.*' => ['string']]);
 
         $skuMap = ProductSku::whereIn('product_id', $request->product_ids)
             ->orderBy('id')
@@ -239,6 +243,49 @@ class CheckoutController extends Controller
         ]);
     }
 
+    public function syncTracking(string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if (! $order->shipper_order_id) {
+            return response()->json(['success' => false, 'message' => 'Pesanan belum memiliki data pengiriman dari Shipper.']);
+        }
+
+        $detail = $this->shipperService->getOrderDetail($order->shipper_order_id);
+        if (empty($detail)) {
+            return response()->json(['success' => false, 'message' => 'Gagal mengambil data tracking dari Shipper.']);
+        }
+
+        $updates = [];
+        $awb = $detail['awb_number'] ?? null;
+        if ($awb && ! $order->shipper_awb) {
+            $updates['shipper_awb']     = $awb;
+            $updates['tracking_number'] = $awb;
+        }
+
+        $events = $this->shipperService->parseTrackingEvents($detail);
+        if (! empty($events)) {
+            $updates['shipper_tracking_events'] = $events;
+        }
+
+        if ($updates) {
+            $order->update($updates);
+            $order->refresh();
+        }
+
+        return response()->json([
+            'success'          => true,
+            'tracking_number'  => $order->tracking_number,
+            'shipper_awb'      => $order->shipper_awb,
+            'tracking_events'  => $order->shipper_tracking_events ?? [],
+        ]);
+    }
+
     private function formatOrderForUser(Order $order): array
     {
         return [
@@ -251,7 +298,10 @@ class CheckoutController extends Controller
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,
-            'tracking_number'  => $order->tracking_number,
+            'tracking_number'      => $order->tracking_number,
+            'shipper_order_id'    => $order->shipper_order_id,
+            'shipper_awb'         => $order->shipper_awb,
+            'tracking_events'     => $order->shipper_tracking_events ?? [],
             'total_product_price' => (float) $order->total_product_price,
             'shipping_cost'    => (float) $order->shipping_cost,
             'voucher_discount' => (float) $order->voucher_discount,

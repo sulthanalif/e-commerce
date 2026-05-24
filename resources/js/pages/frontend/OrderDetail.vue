@@ -39,6 +39,16 @@ interface Order {
     courier_service: string | null
     estimated_days: string | null
     tracking_number: string | null
+    shipper_order_id: string | null
+    shipper_awb: string | null
+    tracking_events: Array<{
+        timestamp: string | null
+        status_code: number
+        status_name: string
+        logistic_status: string
+        location: string
+        remark: string
+    }>
     total_product_price: number
     shipping_cost: number
     voucher_discount: number
@@ -124,6 +134,32 @@ const uploadProof = async () => {
         uploadError.value = err?.response?.data?.message ?? 'Upload gagal, coba lagi.'
     } finally {
         uploading.value = false
+    }
+}
+
+// Tracking sync
+const trackingEvents  = ref(props.order.tracking_events ?? [])
+const syncingTracking = ref(false)
+const syncTrackingMsg = ref<string | null>(null)
+
+const syncTracking = async () => {
+    if (!props.order.shipper_order_id) return
+    syncingTracking.value = true
+    syncTrackingMsg.value = null
+    try {
+        const res = await axios.post(route('orders.sync-tracking', props.order.order_number))
+        if (res.data.success) {
+            trackingEvents.value = res.data.tracking_events ?? []
+            syncTrackingMsg.value = trackingEvents.value.length
+                ? 'Tracking berhasil diperbarui.'
+                : 'Belum ada data perjalanan dari Shipper.'
+        } else {
+            syncTrackingMsg.value = res.data.message ?? 'Gagal mengambil tracking.'
+        }
+    } catch {
+        syncTrackingMsg.value = 'Gagal terhubung ke Shipper.'
+    } finally {
+        syncingTracking.value = false
     }
 }
 
@@ -226,20 +262,74 @@ const canDownloadInvoice = computed(() =>
                         </div>
                     </div>
 
-                    <!-- Tracking Info -->
-                    <div v-if="order.tracking_number"
+                    <!-- Tracking Info — tampil jika ada shipper_order_id atau tracking_number -->
+                    <div v-if="order.shipper_order_id || order.tracking_number"
                         style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);margin-bottom:var(--jp-space-4);">
-                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:var(--jp-space-3);">
-                            <Truck style="width:20px;height:20px;color:#1d4ed8;" />
-                            <h2 style="font-weight:var(--jp-fw-semibold);color:#1e3a8a;font-size:var(--jp-text-base);">Paket Sedang Dikirim</h2>
+
+                        <!-- Header -->
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--jp-space-3);">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <Truck style="width:20px;height:20px;color:#1d4ed8;" />
+                                <h2 style="font-weight:var(--jp-fw-semibold);color:#1e3a8a;font-size:var(--jp-text-base);">
+                                    {{ order.tracking_number ? 'Paket Sedang Dikirim' : 'Info Pengiriman' }}
+                                </h2>
+                            </div>
+                            <button @click="syncTracking" :disabled="syncingTracking"
+                                style="font-size:var(--jp-text-xs);color:#1d4ed8;background:rgba(255,255,255,.7);border:1px solid #bfdbfe;border-radius:999px;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px;"
+                                :style="syncingTracking ? 'opacity:.6;cursor:not-allowed;' : ''">
+                                🔄 {{ syncingTracking ? 'Memuat...' : 'Refresh Status' }}
+                            </button>
                         </div>
+
+                        <!-- Courier info -->
                         <p style="font-size:var(--jp-text-sm);color:#1d4ed8;margin-bottom:var(--jp-space-3);">
                             {{ order.courier }} {{ order.courier_service }}
                             <span v-if="order.estimated_days"> · Estimasi {{ order.estimated_days }}</span>
                         </p>
-                        <div style="background:#fff;border-radius:var(--jp-radius-lg);padding:12px 16px;">
+
+                        <!-- Nomor resi jika sudah ada -->
+                        <div v-if="order.tracking_number"
+                            style="background:#fff;border-radius:var(--jp-radius-lg);padding:12px 16px;margin-bottom:var(--jp-space-3);">
                             <p style="font-size:10px;font-weight:600;color:#93c5fd;letter-spacing:.08em;margin-bottom:4px;">NOMOR RESI</p>
                             <p style="font-family:monospace;font-size:var(--jp-text-xl);font-weight:var(--jp-fw-bold);color:#1e3a8a;letter-spacing:.04em;">{{ order.tracking_number }}</p>
+                        </div>
+
+                        <!-- Belum ada resi -->
+                        <div v-else
+                            style="background:rgba(255,255,255,.6);border-radius:var(--jp-radius-lg);padding:10px 14px;margin-bottom:var(--jp-space-3);font-size:var(--jp-text-xs);color:#3b82f6;">
+                            Nomor resi belum tersedia. Tekan <strong>Refresh Status</strong> untuk memuat informasi terbaru dari kurir.
+                        </div>
+
+                        <p v-if="syncTrackingMsg" style="font-size:var(--jp-text-xs);color:#1d4ed8;margin-bottom:var(--jp-space-2);">{{ syncTrackingMsg }}</p>
+
+                        <!-- Tracking Events Timeline -->
+                        <div v-if="trackingEvents.length > 0"
+                            style="background:#fff;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);">
+                            <p style="font-size:10px;font-weight:600;color:#93c5fd;letter-spacing:.08em;margin-bottom:12px;">RIWAYAT PERJALANAN PAKET</p>
+                            <div style="position:relative;">
+                                <div style="position:absolute;left:9px;top:0;bottom:0;width:2px;background:#e2e8f0;"></div>
+                                <div v-for="(ev, idx) in trackingEvents" :key="idx"
+                                    style="position:relative;padding-left:28px;padding-bottom:16px;">
+                                    <div :style="{
+                                        position:'absolute',left:'4px',top:'4px',
+                                        width:'12px',height:'12px',borderRadius:'50%',
+                                        background: idx===0 ? '#1d4ed8' : '#cbd5e1',
+                                        border:'2px solid white',
+                                    }"></div>
+                                    <p :style="{fontSize:'var(--jp-text-sm)',fontWeight:'600',color: idx===0 ? '#1e3a8a':'#374151'}">
+                                        {{ ev.logistic_status || ev.status_name || 'Update Pengiriman' }}
+                                    </p>
+                                    <p v-if="ev.location" style="font-size:var(--jp-text-xs);color:#6b7280;margin-top:2px;">📍 {{ ev.location }}</p>
+                                    <p v-if="ev.remark" style="font-size:var(--jp-text-xs);color:#6b7280;margin-top:2px;">{{ ev.remark }}</p>
+                                    <p style="font-size:var(--jp-text-xs);color:#9ca3af;margin-top:4px;">
+                                        {{ ev.timestamp ? new Date(ev.timestamp).toLocaleString('id-ID') : '' }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else-if="!syncingTracking"
+                            style="background:rgba(255,255,255,.7);border-radius:var(--jp-radius-lg);padding:12px 16px;text-align:center;font-size:var(--jp-text-xs);color:#93c5fd;">
+                            Belum ada riwayat perjalanan paket
                         </div>
                     </div>
 

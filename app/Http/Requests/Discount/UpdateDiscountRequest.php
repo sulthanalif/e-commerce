@@ -21,7 +21,7 @@ class UpdateDiscountRequest extends FormRequest
             'end_date'            => 'required|date|after_or_equal:start_date',
             'is_active'           => 'required|boolean',
             'items'               => 'required|array|min:1',
-            'items.*.product_id'  => 'required|integer|exists:products,id',
+            'items.*.product_id'  => 'required|string|exists:products,id',
             'items.*.type'        => 'required|in:percentage,fixed',
             'items.*.value'       => 'required|numeric|min:0',
         ];

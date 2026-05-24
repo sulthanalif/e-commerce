@@ -11,7 +11,7 @@ const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 // ─── Types ────────────────────────────────────────────────────
 interface ProductProp {
     id: string
-    sku_id?: number
+    sku_id?: string
     name: string
     brand: string
     brand_slug: string
@@ -39,8 +39,8 @@ interface BrandProp {
 
 // Internal product type used by filter/cart logic
 type Product = {
-    id: string | number
-    sku_id?: number
+    id: string
+    sku_id?: string
     name: string
     brand: string
     brand_slug: string

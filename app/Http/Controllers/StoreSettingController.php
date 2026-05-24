@@ -74,7 +74,17 @@ class StoreSettingController extends Controller
     public function searchShipperArea(Request $request): JsonResponse
     {
         $request->validate(['q' => ['required', 'string', 'min:3', 'max:100']]);
-        $results = $this->shipper->searchArea($request->q);
-        return response()->json($results);
+        $raw = $this->shipper->searchArea($request->q);
+
+        $results = array_map(fn ($item) => [
+            'id'       => (string) ($item['adm_level_cur']['id'] ?? ''),
+            'name'     => $item['adm_level_cur']['name'] ?? '',
+            'suburb'   => $item['adm_level_4']['name'] ?? '',
+            'city'     => $item['adm_level_3']['name'] ?? '',
+            'province' => $item['adm_level_2']['name'] ?? '',
+            'postcode' => $item['adm_level_5']['postcode'] ?? ($item['postcodes'][0] ?? ''),
+        ], $raw);
+
+        return response()->json(array_values(array_filter($results, fn ($r) => $r['id'] !== '')));
     }
 }

@@ -16,7 +16,7 @@ interface MediaItem { src: string; alt: string; isVideo: boolean }
 
 interface ProductData {
     id: string
-    sku_id?: number
+    sku_id?: string
     name: string
     brand: string
     category: string

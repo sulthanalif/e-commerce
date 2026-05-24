@@ -1,5 +1,6 @@
 import '../css/app.css';
 
+import axios from 'axios';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
@@ -12,6 +13,9 @@ declare global {
         APP_NAME: string;
     }
 }
+
+axios.defaults.withXSRFToken = true;
+axios.defaults.withCredentials = true;
 
 const appName = window.APP_NAME || import.meta.env.VITE_APP_NAME || 'Laravel';
 

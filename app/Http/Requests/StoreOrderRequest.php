@@ -15,9 +15,9 @@ class StoreOrderRequest extends FormRequest
 
         return [
             'cart_items'          => ['required', 'array', 'min:1'],
-            'cart_items.*.sku_id' => ['required', 'integer', 'exists:product_skus,id'],
+            'cart_items.*.sku_id' => ['required', 'string', 'exists:product_skus,id'],
             'cart_items.*.qty'    => ['required', 'integer', 'min:1', 'max:99'],
-            'address_id'          => [$hasAddress ? 'required' : 'nullable', 'integer', 'exists:addresses,id'],
+            'address_id'          => [$hasAddress ? 'required' : 'nullable', 'string', 'exists:addresses,id'],
             'guest_email'         => [Auth::check() ? 'nullable' : 'required', 'email', 'max:100'],
             'receiver_name'       => [$hasAddress ? 'nullable' : 'required', 'string', 'max:100'],
             'receiver_phone'      => [$hasAddress ? 'nullable' : 'required', 'string', 'max:20'],

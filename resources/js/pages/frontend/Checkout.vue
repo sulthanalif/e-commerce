@@ -91,7 +91,7 @@ const resolveStaleSkus = async () => {
         const res = await axios.post(route('checkout.resolve-skus'), {
             product_ids: stale.map(i => i.id),
         })
-        const skuMap: Record<string, number> = res.data
+        const skuMap: Record<string, string> = res.data
         for (const [productId, skuId] of Object.entries(skuMap)) {
             updateSkuId(productId, skuId)
         }
@@ -119,7 +119,7 @@ const orderNumber = ref('')
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
 // --- Address ---
-const selectedAddressId = ref<number | null>(
+const selectedAddressId = ref<string | null>(
     props.addresses.find(a => a.is_default)?.id ?? props.addresses[0]?.id ?? null
 )
 const selectedAddress = computed(() => props.addresses.find(a => a.id === selectedAddressId.value))
@@ -155,29 +155,34 @@ const hasAddresses = computed(() => props.addresses.length > 0)
 const shippingRates = ref<ShippingRate[]>([])
 const selectedRate = ref<ShippingRate | null>(null)
 const loadingRates = ref(false)
+const rateError = ref<string | null>(null)
 
 const fetchRates = async () => {
     loadingRates.value = true
     shippingRates.value = []
     selectedRate.value = null
+    rateError.value = null
 
     const areaId = hasAddresses.value
         ? (selectedAddress.value?.shipper_area_id ?? '')
         : (manualAreaId.value || '')
 
-    const weight = Math.max(1, items.value.reduce((s, i) => s + i.qty * 500, 0))
-    const value  = totalPrice.value
+    // Weight per item: 500g default. Convert grams → kg for Shipper API.
+    const rawWeightGrams = items.value.reduce((s, i) => s + (Number(i.qty) || 1) * 500, 0)
+    const weight = Math.max(0.1, isFinite(rawWeightGrams) ? rawWeightGrams / 1000 : 0.1)
+    const value  = isFinite(totalPrice.value) && totalPrice.value > 0 ? totalPrice.value : 1
 
     try {
         const res = await axios.post(route('checkout.shipping-rates'), {
-            destination_area_id: areaId,
+            destination_area_id: areaId || null,
             weight,
             item_value: value,
         })
-        shippingRates.value = res.data
-        if (res.data.length > 0) selectedRate.value = res.data[0]
-    } catch {
+        shippingRates.value = Array.isArray(res.data) ? res.data : []
+        if (shippingRates.value.length > 0) selectedRate.value = shippingRates.value[0]
+    } catch (err: any) {
         shippingRates.value = []
+        rateError.value = err?.response?.data?.message ?? 'Gagal memuat pilihan kurir.'
     } finally {
         loadingRates.value = false
     }
@@ -428,7 +433,14 @@ const submitOrder = async () => {
 
                                         <!-- Shipping Rates (manual: only after district is selected) -->
                                         <div v-if="hasAddresses || manualAddress.district" style="margin-top:var(--jp-space-5);">
-                                            <label class="jp-form-label">Metode Pengiriman</label>
+                                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--jp-space-2);">
+                                                <label class="jp-form-label" style="margin:0;">Metode Pengiriman</label>
+                                                <button v-if="!loadingRates" type="button"
+                                                    style="font-size:var(--jp-text-xs);color:var(--jp-primary);background:none;border:none;cursor:pointer;padding:2px 6px;"
+                                                    @click="fetchRates">
+                                                    <i class="fa-solid fa-arrows-rotate"></i> Muat Ulang
+                                                </button>
+                                            </div>
                                             <div v-if="loadingRates" style="text-align:center;padding:var(--jp-space-6);color:var(--jp-gray-400);font-size:var(--jp-text-sm);">
                                                 <i class="fa-solid fa-spinner fa-spin"></i> Memuat pilihan kurir...
                                             </div>
@@ -448,7 +460,12 @@ const submitOrder = async () => {
                                                 </label>
                                             </div>
                                             <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
-                                                {{ hasAddresses ? 'Pilih alamat untuk melihat pilihan kurir.' : 'Pilih kecamatan di atas untuk melihat pilihan kurir.' }}
+                                                <span v-if="rateError" style="color:#dc2626;">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i> {{ rateError }}
+                                                </span>
+                                                <span v-else>
+                                                    {{ hasAddresses ? 'Pilih alamat untuk melihat pilihan kurir.' : 'Pilih kecamatan di atas untuk melihat pilihan kurir.' }}
+                                                </span>
                                             </div>
                                         </div>
                                     </div>

@@ -54,6 +54,7 @@ Route::post('/checkout/resolve-skus', [CheckoutController::class, 'resolveSkus']
 Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])->name('orders.show-user');
 Route::get('/order/{orderNumber}/invoice', [CheckoutController::class, 'invoiceUser'])->name('orders.invoice-user');
 Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');
+Route::post('/order/{orderNumber}/sync-tracking', [CheckoutController::class, 'syncTracking'])->name('orders.sync-tracking');
 
 // Wilayah Indonesia API
 Route::prefix('api/region')->name('region.')->group(function () {
@@ -135,6 +136,8 @@ Route::middleware(['auth'])->group(function (){
             Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
             Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
             Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
+            Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
+            Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
         });
 
         // Store settings

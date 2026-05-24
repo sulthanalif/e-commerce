@@ -78,7 +78,7 @@ class VoucherController extends Controller
             'end_date'              => ['nullable', 'date', 'after_or_equal:start_date'],
             'is_active'             => ['boolean'],
             'product_ids'           => ['nullable', 'array'],
-            'product_ids.*'         => ['integer', 'exists:products,id'],
+            'product_ids.*'         => ['string', 'exists:products,id'],
             'never_ordered'         => ['boolean'],
             'max_registration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
         ]);

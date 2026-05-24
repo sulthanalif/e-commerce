@@ -20,6 +20,7 @@ class Order extends Model
         'courier', 'courier_service', 'estimated_days',
         'shipper_order_id', 'shipper_awb',
         'shipper_destination_area_id', 'shipper_rate_id',
+        'shipper_tracking_events',
         'payment_proof', 'notes',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
@@ -32,11 +33,12 @@ class Order extends Model
         'shipping_cost'       => 'decimal:2',
         'grand_total'         => 'decimal:2',
         'voucher_discount'    => 'decimal:2',
-        'paid_at'             => 'datetime',
-        'processed_at'        => 'datetime',
-        'shipped_at'          => 'datetime',
-        'completed_at'        => 'datetime',
-        'cancelled_at'        => 'datetime',
+        'paid_at'                  => 'datetime',
+        'processed_at'             => 'datetime',
+        'shipped_at'               => 'datetime',
+        'completed_at'             => 'datetime',
+        'cancelled_at'             => 'datetime',
+        'shipper_tracking_events'  => 'array',
     ];
 
     public const STATUSES = [

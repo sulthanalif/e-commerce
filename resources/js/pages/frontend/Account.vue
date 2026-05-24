@@ -15,6 +15,7 @@ interface Address {
     postal_code: string
     full_address: string
     is_default: boolean
+    shipper_area_id: string | null
 }
 
 interface Order {
@@ -91,7 +92,7 @@ const submitPassword = () => {
 const emptyAddressForm = () => ({
     label: '', receiver_name: '', phone_number: '',
     province: '', city: '', district: '', postal_code: '',
-    full_address: '', is_default: false,
+    full_address: '', is_default: false, shipper_area_id: '',
 })
 
 const showAddressForm = ref(false)
@@ -111,6 +112,7 @@ const openAddressForm = (addr?: Address) => {
         addressForm.postal_code   = addr.postal_code
         addressForm.full_address  = addr.full_address
         addressForm.is_default    = addr.is_default
+        addressForm.shipper_area_id = addr.shipper_area_id ?? ''
     } else {
         editingAddress.value = null
         Object.assign(addressForm, emptyAddressForm())
@@ -149,10 +151,11 @@ const setDefault = (id: string) => {
 }
 
 const onAddressWilayahChange = (sel: WilayahSelection) => {
-    addressForm.province    = sel.province
-    addressForm.city        = sel.city
-    addressForm.district    = sel.district
-    addressForm.postal_code = sel.postalCode
+    addressForm.province       = sel.province
+    addressForm.city           = sel.city
+    addressForm.district       = sel.district
+    addressForm.postal_code    = sel.postalCode
+    addressForm.shipper_area_id = sel.shipperAreaId
 }
 
 // Inline style helpers

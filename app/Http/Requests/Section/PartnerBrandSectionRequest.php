@@ -15,9 +15,9 @@ class PartnerBrandSectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'brand_id'        => 'nullable|integer|exists:brands,id',
+            'brand_id'        => 'nullable|string|exists:brands,id',
             'product_ids'     => 'nullable|array',
-            'product_ids.*'   => 'integer|exists:products,id',
+            'product_ids.*'   => 'string|exists:products,id',
             'start_date'      => 'nullable|date',
             'end_date'        => 'nullable|date|after_or_equal:start_date',
             'is_active'       => 'required|boolean',
@@ -35,8 +35,8 @@ class PartnerBrandSectionRequest extends FormRequest
     public function toDto(): PartnerBrandSectionDto
     {
         return new PartnerBrandSectionDto(
-            brand_id:        $this->input('brand_id') ? (int) $this->input('brand_id') : null,
-            product_ids:     array_map('intval', $this->input('product_ids', [])),
+            brand_id:        $this->input('brand_id') ?: null,
+            product_ids:     $this->input('product_ids', []),
             start_date:      $this->input('start_date'),
             end_date:        $this->input('end_date'),
             is_active:       (bool) $this->input('is_active'),

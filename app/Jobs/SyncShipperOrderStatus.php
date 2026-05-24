@@ -15,7 +15,7 @@ class SyncShipperOrderStatus implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public readonly int $orderId) {}
+    public function __construct(public readonly string $orderId) {}
 
     public function handle(ShipperService $shipper, OrderService $orderService): void
     {
@@ -26,13 +26,27 @@ class SyncShipperOrderStatus implements ShouldQueue
         // Skip already terminal statuses
         if (in_array($order->status, ['completed', 'cancelled'])) return;
 
-        $detail    = $shipper->getOrderDetail($order->shipper_order_id);
+        $detail = $shipper->getOrderDetail($order->shipper_order_id);
         if (empty($detail)) return;
+
+        $updates = [];
 
         // Update AWB if not yet set
         $awb = $detail['awb_number'] ?? null;
         if ($awb && ! $order->shipper_awb) {
-            $order->update(['shipper_awb' => $awb, 'tracking_number' => $awb]);
+            $updates['shipper_awb']     = $awb;
+            $updates['tracking_number'] = $awb;
+        }
+
+        // Save tracking events from Shipper
+        $events = $shipper->parseTrackingEvents($detail);
+        if (! empty($events)) {
+            $updates['shipper_tracking_events'] = $events;
+        }
+
+        if ($updates) {
+            $order->update($updates);
+            $order->refresh();
         }
 
         $newStatus = $shipper->resolveStatusFromTracking($detail);
@@ -40,6 +54,12 @@ class SyncShipperOrderStatus implements ShouldQueue
         if ($newStatus && $newStatus !== $order->status) {
             Log::info("Shipper sync: order {$order->order_number} {$order->status} → {$newStatus}");
             $orderService->updateStatus($order, $newStatus, 'Diperbarui otomatis dari Shipper.');
+            $order->refresh();
+        }
+
+        // Keep polling until terminal status
+        if (! in_array($order->status, ['completed', 'cancelled'])) {
+            self::dispatch($order->id)->delay(now()->addHours(2));
         }
     }
 }

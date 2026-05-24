@@ -19,7 +19,8 @@ class StoreAddressRequest extends FormRequest
             'district'       => ['nullable', 'string', 'max:100'],
             'postal_code'    => ['required', 'string', 'max:10'],
             'full_address'   => ['required', 'string', 'max:500'],
-            'is_default'     => ['boolean'],
+            'is_default'      => ['boolean'],
+            'shipper_area_id' => ['nullable', 'string', 'max:50'],
         ];
     }
 }

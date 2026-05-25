@@ -57,9 +57,12 @@ class SyncShipperOrderStatus implements ShouldQueue
             $order->refresh();
         }
 
-        // Keep polling until terminal status
+        // Keep polling until terminal status with exponential-like backoff
+        // PREVENT INFINITE LOOP if queue driver is 'sync'
         if (! in_array($order->status, ['completed', 'cancelled'])) {
-            self::dispatch($order->id)->delay(now()->addHours(2));
+            if (config('queue.default') !== 'sync') {
+                self::dispatch($order->id)->delay(now()->addHours(6));
+            }
         }
     }
 }

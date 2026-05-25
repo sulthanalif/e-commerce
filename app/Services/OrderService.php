@@ -43,112 +43,120 @@ class OrderService
      */
     public function createFromCheckout(array $payload, ?string $userId): Order
     {
-        $cartItems = $payload['cart_items'];
-        $validated = $this->validateAndPriceItems($cartItems);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload, $userId) {
+            $cartItems = $payload['cart_items'];
+            // Validasi & harga dilakukan dengan Pessimistic Locking (lockForUpdate)
+            $validated = $this->repository->lockAndValidateItems($cartItems);
 
-        $subtotal     = $validated['subtotal'];
-        $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
+            $subtotal     = $validated['subtotal'];
+            $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
 
-        // Slot 1: product discount voucher
-        $voucherId       = null;
-        $voucherCode     = null;
-        $voucherDiscount = 0;
+            // Slot 1: product discount voucher
+            $voucherId       = null;
+            $voucherCode     = null;
+            $voucherDiscount = 0;
 
-        if (! empty($payload['voucher_code'])) {
-            $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, $userId);
-            if ($result['valid'] && $result['voucher']->type === 'product_discount') {
-                $voucher         = $result['voucher'];
-                $voucherDiscount = $voucher->calculateDiscount($subtotal);
-                $voucherId       = $voucher->id;
-                $voucherCode     = $voucher->code;
+            if (! empty($payload['voucher_code'])) {
+                // Gunakan mode lock=true agar kuota voucher tidak overused saat serbuan (Flash Sale)
+                $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, $userId, $cartItems, true);
+                if ($result['valid'] && $result['voucher']->type === 'product_discount') {
+                    $voucher         = $result['voucher'];
+                    $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                    $voucherId       = $voucher->id;
+                    $voucherCode     = $voucher->code;
+                } else {
+                    throw new \Exception($result['message']);
+                }
             }
-        }
 
-        // Slot 2: shipping discount voucher
-        $shippingVoucherId   = null;
-        $shippingVoucherCode = null;
+            // Slot 2: shipping discount voucher
+            $shippingVoucherId   = null;
+            $shippingVoucherCode = null;
 
-        if (! empty($payload['shipping_voucher_code'])) {
-            $result = $this->voucherService->validate($payload['shipping_voucher_code'], $subtotal, $userId);
-            if ($result['valid'] && $result['voucher']->type === 'shipping_discount') {
-                $shippingVoucher     = $result['voucher'];
-                $shippingVoucherId   = $shippingVoucher->id;
-                $shippingVoucherCode = $shippingVoucher->code;
-                $shippingCost        = 0;
+            if (! empty($payload['shipping_voucher_code'])) {
+                $result = $this->voucherService->validate($payload['shipping_voucher_code'], $subtotal, $userId, $cartItems, true);
+                if ($result['valid'] && $result['voucher']->type === 'shipping_discount') {
+                    $shippingVoucher     = $result['voucher'];
+                    $shippingVoucherId   = $shippingVoucher->id;
+                    $shippingVoucherCode = $shippingVoucher->code;
+                    $shippingCost        = 0;
+                } else {
+                    throw new \Exception($result['message']);
+                }
             }
-        }
 
-        $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+            $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
 
-        // Resolve receiver info from saved address or manual input
-        $addressId    = $payload['address_id'] ?? null;
-        $receiverName = $payload['receiver_name'] ?? null;
-        $receiverPhone= $payload['receiver_phone'] ?? null;
-        $shippingAddr = $payload['shipping_address'] ?? null;
+            // Resolve receiver info
+            $addressId    = $payload['address_id'] ?? null;
+            $receiverName = $payload['receiver_name'] ?? null;
+            $receiverPhone= $payload['receiver_phone'] ?? null;
+            $shippingAddr = $payload['shipping_address'] ?? null;
 
-        if ($addressId) {
-            $address = \App\Models\Address::find($addressId);
-            if ($address) {
-                $receiverName  = $receiverName  ?? $address->receiver_name;
-                $receiverPhone = $receiverPhone ?? $address->phone_number;
-                $shippingAddr  = $shippingAddr  ?? implode(', ', array_filter([
-                    $address->full_address, $address->district,
-                    $address->city, $address->province, $address->postal_code,
-                ]));
+            if ($addressId) {
+                $address = \App\Models\Address::find($addressId);
+                if ($address) {
+                    $receiverName  = $receiverName  ?? $address->receiver_name;
+                    $receiverPhone = $receiverPhone ?? $address->phone_number;
+                    $shippingAddr  = $shippingAddr  ?? implode(', ', array_filter([
+                        $address->full_address, $address->district,
+                        $address->city, $address->province, $address->postal_code,
+                    ]));
+                }
             }
-        }
 
-        $orderData = [
-            'order_number'        => $this->generateOrderNumber(),
-            'user_id'             => $userId,
-            'guest_email'         => $userId ? null : ($payload['guest_email'] ?? null),
-            'address_id'          => $addressId,
-            'voucher_id'          => $voucherId,
-            'voucher_code'        => $voucherCode,
-            'voucher_discount'    => $voucherDiscount,
-            'shipping_voucher_id'   => $shippingVoucherId,
-            'shipping_voucher_code' => $shippingVoucherCode,
-            'total_product_price' => $subtotal,
-            'shipping_cost'       => $shippingCost,
-            'grand_total'         => $grandTotal,
-            'status'              => 'pending',
-            'payment_method'      => $payload['payment_method'] ?? 'bank_transfer',
-            'courier'             => $payload['courier'] ?? null,
-            'courier_service'     => $payload['courier_service'] ?? null,
-            'estimated_days'      => $payload['estimated_days'] ?? null,
-            'notes'                       => $payload['notes'] ?? null,
-            'receiver_name'               => $receiverName,
-            'receiver_phone'              => $receiverPhone,
-            'shipping_address'            => $shippingAddr,
-            'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
-            'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
-        ];
+            $orderData = [
+                'order_number'        => $this->generateOrderNumber(),
+                'user_id'             => $userId,
+                'guest_email'         => $userId ? null : ($payload['guest_email'] ?? null),
+                'address_id'          => $addressId,
+                'voucher_id'          => $voucherId,
+                'voucher_code'        => $voucherCode,
+                'voucher_discount'    => $voucherDiscount,
+                'shipping_voucher_id'   => $shippingVoucherId,
+                'shipping_voucher_code' => $shippingVoucherCode,
+                'total_product_price' => $subtotal,
+                'shipping_cost'       => $shippingCost,
+                'grand_total'         => $grandTotal,
+                'status'              => 'pending',
+                'payment_method'      => $payload['payment_method'] ?? 'bank_transfer',
+                'courier'             => $payload['courier'] ?? null,
+                'courier_service'     => $payload['courier_service'] ?? null,
+                'estimated_days'      => $payload['estimated_days'] ?? null,
+                'notes'                       => $payload['notes'] ?? null,
+                'receiver_name'               => $receiverName,
+                'receiver_phone'              => $receiverPhone,
+                'shipping_address'            => $shippingAddr,
+                'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
+                'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
+            ];
 
-        $order = $this->repository->create($orderData, $validated['items']);
+            // Simpan order dan kurangi stok dalam transaksi yang sama
+            $order = $this->repository->createLocked($orderData, $validated['items']);
 
-        // Record product voucher usage
-        if ($voucherId) {
-            VoucherUsage::create([
-                'voucher_id'      => $voucherId,
-                'user_id'         => $userId,
-                'order_id'        => $order->id,
-                'discount_applied'=> $voucherDiscount,
-            ]);
-            $order->voucher()->increment('used_count');
-        }
+            // Catat penggunaan voucher (Atomic)
+            if ($voucherId) {
+                \App\Models\VoucherUsage::create([
+                    'voucher_id'      => $voucherId,
+                    'user_id'         => $userId,
+                    'order_id'        => $order->id,
+                    'discount_applied'=> $voucherDiscount,
+                ]);
+                \App\Models\Voucher::where('id', $voucherId)->increment('used_count');
+            }
 
-        // Record shipping voucher usage
-        if ($shippingVoucherId) {
-            VoucherUsage::create([
-                'voucher_id'      => $shippingVoucherId,
-                'user_id'         => $userId,
-                'order_id'        => $order->id,
-                'discount_applied'=> 0,
-            ]);
-            $order->shippingVoucher()->increment('used_count');
-        }
+            if ($shippingVoucherId) {
+                \App\Models\VoucherUsage::create([
+                    'voucher_id'      => $shippingVoucherId,
+                    'user_id'         => $userId,
+                    'order_id'        => $order->id,
+                    'discount_applied'=> 0,
+                ]);
+                \App\Models\Voucher::where('id', $shippingVoucherId)->increment('used_count');
+            }
 
-        return $order;
+            return $order;
+        });
     }
 
     public function createManualOrder(array $payload, string $creatorId): Order

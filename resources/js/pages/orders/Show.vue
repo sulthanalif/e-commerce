@@ -197,6 +197,14 @@ const syncShipper = () => {
     })
 }
 
+const creatingShipper = ref(false)
+const createShipperOrder = () => {
+    creatingShipper.value = true
+    router.post(route('transactions.orders.create-shipper', props.order.id), {}, {
+        onFinish: () => { creatingShipper.value = false },
+    })
+}
+
 // ── Pickup request ────────────────────────────────────────────────────────────
 const showPickupModal   = ref(false)
 const loadingTimeslots  = ref(false)
@@ -266,15 +274,44 @@ const paymentMethodLabel: Record<string, string> = {
                     </h1>
                     <p class="text-xs text-gray-400 mt-0.5">Dibuat pada {{ order.created_at }}</p>
                 </div>
-                <span :class="['px-3 py-1 rounded-full text-sm font-semibold border', STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-600 border-gray-200']">
+                <div :class="['px-3 py-1 rounded-full text-sm font-semibold border', STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-600 border-gray-200']">
                     <span :class="['inline-block w-2 h-2 rounded-full mr-1.5', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
                     {{ order.status_label }}
-                </span>
-                <a :href="route('transactions.orders.invoice', order.id)" target="_blank">
-                    <Button variant="outline" size="sm" class="gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
-                        <FileDown class="w-4 h-4" /> Invoice
-                    </Button>
-                </a>
+                </div>
+                <div class="flex gap-2">
+                    <a :href="route('transactions.orders.invoice', order.id)" target="_blank">
+                        <Button variant="outline" size="sm" class="gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
+                            <FileDown class="w-4 h-4" /> Invoice
+                        </Button>
+                    </a>
+                    <template v-if="order.shipper_order_id">
+                        <a :href="route('transactions.orders.receipt', order.id)" target="_blank">
+                            <Button variant="outline" size="sm" class="gap-1.5 text-gray-600 border-gray-200 hover:bg-gray-50">
+                                <ClipboardList class="w-4 h-4" /> Packing Slip
+                            </Button>
+                        </a>
+                        <a :href="route('transactions.orders.shipper-label', order.id)" target="_blank">
+                            <Button variant="outline" size="sm" class="gap-1.5 text-orange-600 border-orange-200 hover:bg-orange-50">
+                                <ExternalLink class="w-4 h-4" /> Label Shipper
+                            </Button>
+                        </a>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Background Processing Notification -->
+            <div v-if="order.status === 'processing' && !order.shipper_order_id" 
+                class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3 shadow-sm animate-pulse">
+                <div class="bg-blue-100 p-2 rounded-lg">
+                    <RefreshCw class="w-5 h-5 text-blue-600 animate-spin" />
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="font-bold text-blue-900 text-sm">Sedang Menghubungkan ke Shipper...</p>
+                    <p class="text-blue-700 text-xs mt-0.5">
+                        Sistem sedang membuat order pengiriman secara otomatis di latar belakang. 
+                        Tunggu beberapa detik lalu <button @click="router.reload()" class="underline font-bold hover:text-blue-900">muat ulang halaman</button> untuk mencetak resi.
+                    </p>
+                </div>
             </div>
 
             <!-- Flash -->
@@ -387,6 +424,12 @@ const paymentMethodLabel: Record<string, string> = {
                             <MapPin class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
                             <div class="ml-auto flex gap-2">
+                                <Button v-if="!order.shipper_order_id && order.status === 'processing'"
+                                    variant="outline" size="sm" @click="createShipperOrder" :disabled="creatingShipper"
+                                    class="gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50">
+                                    <Package class="w-3.5 h-3.5" />
+                                    {{ creatingShipper ? 'Membuat...' : 'Buat Pengiriman Shipper' }}
+                                </Button>
                                 <Button v-if="order.shipper_order_id && order.status === 'processing'"
                                     variant="outline" size="sm" @click="openPickupModal"
                                     class="gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50">

@@ -69,9 +69,9 @@ class VoucherService
     /**
      * @param  array<int, array{product_id: int, price: float, qty: int}>  $cartItems
      */
-    public function validate(string $code, float $subtotal, ?string $userId = null, array $cartItems = []): array
+    public function validate(string $code, float $subtotal, ?string $userId = null, array $cartItems = [], bool $lock = false): array
     {
-        $voucher = $this->repository->findByCode($code);
+        $voucher = $this->repository->findByCode($code, $lock);
 
         if (! $voucher) {
             return ['valid' => false, 'message' => 'Kode voucher tidak ditemukan.'];

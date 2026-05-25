@@ -83,6 +83,63 @@ class OrderRepository implements OrderRepositoryInterface
         });
     }
 
+    public function lockAndValidateItems(array $cartItems): array
+    {
+        $items    = [];
+        $subtotal = 0;
+
+        foreach ($cartItems as $cartItem) {
+            // lockForUpdate forces concurrent requests to wait
+            $sku = ProductSku::with('product.images')->lockForUpdate()->findOrFail($cartItem['sku_id']);
+
+            if ($sku->stock < $cartItem['qty']) {
+                throw new \Exception("Stok produk \"{$sku->product->name}\" tidak mencukupi. Tersedia: {$sku->stock}.");
+            }
+
+            $price    = (float) $sku->price;
+            $subtotal += $price * $cartItem['qty'];
+
+            $imagePath = $sku->product->images->first()?->image_path;
+            $items[] = [
+                'sku_id'   => $sku->id,
+                'sku_code' => $sku->sku_code,
+                'qty'      => $cartItem['qty'],
+                'price'    => $price,
+                'name'     => $sku->product->name,
+                'image'    => $imagePath ? '/storage/' . $imagePath : null,
+            ];
+        }
+
+        return ['items' => $items, 'subtotal' => $subtotal];
+    }
+
+    public function createLocked(array $data, array $items): Order
+    {
+        $order = Order::create($data);
+
+        foreach ($items as $item) {
+            OrderItem::create([
+                'order_id'          => $order->id,
+                'product_sku_id'    => $item['sku_id'],
+                'quantity'          => $item['qty'],
+                'price_at_purchase' => $item['price'],
+                'product_name'      => $item['name'],
+                'sku_code'          => $item['sku_code'] ?? null,
+                'product_image'     => $item['image'] ?? null,
+            ]);
+
+            ProductSku::where('id', $item['sku_id'])->decrement('stock', $item['qty']);
+        }
+
+        OrderStatusHistory::create([
+            'order_id' => $order->id,
+            'status'   => 'pending',
+            'note'     => 'Pesanan berhasil dibuat.',
+        ]);
+
+        return $order->fresh(['items']);
+    }
+
     public function updateStatus(Order $order, string $status, ?string $note, ?string $adminId): Order
     {
         return DB::transaction(function () use ($order, $status, $note, $adminId) {

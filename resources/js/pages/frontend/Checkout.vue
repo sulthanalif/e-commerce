@@ -153,6 +153,7 @@ const hasAddresses = computed(() => props.addresses.length > 0)
 
 // --- Shipping Rates ---
 const shippingRates = ref<ShippingRate[]>([])
+const insuranceActive = ref(false)
 const selectedRate = ref<ShippingRate | null>(null)
 const loadingRates = ref(false)
 const rateError = ref<string | null>(null)
@@ -178,7 +179,9 @@ const fetchRates = async () => {
             weight,
             item_value: value,
         })
-        shippingRates.value = Array.isArray(res.data) ? res.data : []
+        const data = res.data
+        shippingRates.value = Array.isArray(data.rates) ? data.rates : []
+        insuranceActive.value = !!data.insurance
         if (shippingRates.value.length > 0) selectedRate.value = shippingRates.value[0]
     } catch (err: any) {
         shippingRates.value = []
@@ -453,7 +456,10 @@ const submitOrder = async () => {
                                                         <i class="fa-solid fa-truck" style="color:var(--jp-primary);font-size:13px;"></i>
                                                     </div>
                                                     <div class="jp-payment-option-info">
-                                                        <div class="jp-payment-option-name">{{ rate.courier }} {{ rate.service }}</div>
+                                                        <div class="jp-payment-option-name">
+                                                            {{ rate.courier }} {{ rate.service }}
+                                                            <span v-if="insuranceActive" style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:999px;font-weight:700;margin-left:4px;vertical-align:middle;">+ Asuransi</span>
+                                                        </div>
                                                         <div class="jp-payment-option-desc">Estimasi {{ rate.etd }}</div>
                                                     </div>
                                                     <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);white-space:nowrap;">{{ fmt(rate.price) }}</span>

@@ -28,9 +28,15 @@ class VoucherRepository implements VoucherRepositoryInterface
         return Voucher::find($id);
     }
 
-    public function findByCode(string $code): ?Voucher
+    public function findByCode(string $code, bool $lock = false): ?Voucher
     {
-        return Voucher::where('code', strtoupper($code))->first();
+        $query = Voucher::where('code', $code);
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
     }
 
     public function store(array $data): Voucher

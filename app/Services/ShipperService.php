@@ -40,6 +40,10 @@ class ShipperService
     {
         // $params: origin_area_id, destination_area_id, weight, height, length, width, item_value
         try {
+            $insuranceEnabled = filter_var(StoreSetting::get('shipping_insurance', false), FILTER_VALIDATE_BOOLEAN);
+            $handlingFee      = (float) StoreSetting::get('handling_fee', 0);
+            $activeCouriers   = json_decode(StoreSetting::get('active_couriers', '[]'), true) ?? [];
+
             $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/regular", [
                 'origin'      => ['area_id' => (int) $params['origin_area_id']],
                 'destination' => ['area_id' => (int) $params['destination_area_id']],
@@ -50,11 +54,12 @@ class ShipperService
                 'item_value'  => (int) ($params['item_value'] ?? 0),
                 'cod'         => false,
                 'for_order'   => true,
+                'use_insurance' => $insuranceEnabled,
                 'sort_by'     => ['final_price'],
             ]);
 
             if ($response->successful()) {
-                return $this->formatRates($response->json());
+                return $this->formatRates($response->json(), $activeCouriers, $handlingFee);
             }
 
             Log::warning('Shipper getRates failed', ['status' => $response->status(), 'body' => $response->body()]);
@@ -79,6 +84,47 @@ class ShipperService
         } catch (\Exception $e) {
             Log::error('Shipper searchArea exception', ['error' => $e->getMessage()]);
             return [];
+        }
+    }
+
+    public function getLogistics(): array
+    {
+        try {
+            $response = $this->http()->get("{$this->baseUrl()}/logistic");
+
+            if ($response->successful()) {
+                return $response->json('data', []);
+            }
+
+            Log::warning('Shipper getLogistics failed', ['status' => $response->status(), 'body' => $response->body()]);
+            return [];
+        } catch (\Exception $e) {
+            Log::error('Shipper getLogistics exception', ['error' => $e->getMessage()]);
+            return [];
+        }
+    }
+
+    public function testConnection(): array
+    {
+        try {
+            $response = $this->http()->get("{$this->baseUrl()}/logistic", ['limit' => 1]);
+
+            if ($response->successful()) {
+                return [
+                    'success' => true,
+                    'message' => 'Koneksi ke Shipper berhasil. API Key valid.',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'message' => 'Gagal terhubung ke Shipper. Status: ' . $response->status(),
+            ];
+        } catch (\Exception $e) {
+            return [
+                'success' => false,
+                'message' => 'Kesalahan sistem saat mencoba koneksi: ' . $e->getMessage(),
+            ];
         }
     }
 
@@ -121,9 +167,10 @@ class ShipperService
             return ['success' => false, 'message' => 'Destination area ID tidak ditemukan. Isi shipper_destination_area_id pada order atau pastikan alamat memiliki kecamatan yang valid.'];
         }
 
-        $storeName    = StoreSetting::get('store_name', 'Toko');
-        $storePhone   = StoreSetting::get('store_phone', '00000000000');
-        $storeAddress = StoreSetting::get('store_address', '-');
+        $storeName        = StoreSetting::get('store_name', 'Toko');
+        $storePhone       = StoreSetting::get('store_phone', '00000000000');
+        $storeAddress     = StoreSetting::get('store_address', '-');
+        $insuranceEnabled = filter_var(StoreSetting::get('shipping_insurance', false), FILTER_VALIDATE_BOOLEAN);
 
         $totalWeight = $order->items->sum(fn ($i) => $i->quantity * 500); // 500g per item default
         $totalWeight = max(1, $totalWeight);
@@ -161,7 +208,7 @@ class ShipperService
                     'qty'   => $i->quantity,
                 ])->toArray(),
             ],
-            'courier' => ['cod' => false, 'use_insurance' => true],
+            'courier' => ['cod' => false, 'use_insurance' => $insuranceEnabled],
             'service_type' => 1,
         ];
 
@@ -199,6 +246,46 @@ class ShipperService
             Log::error('Shipper getOrderDetail exception', ['error' => $e->getMessage()]);
             return [];
         }
+    }
+
+    /**
+     * Get document URL from Shipper (Label or Receipt).
+     * @param string $shipperOrderId
+     * @param string $type 'LBL' for Label, 'RCP' for Receipt
+     * @return string|null
+     */
+    public function getDocument(string $shipperOrderId, string $type = 'LBL'): ?string
+    {
+        try {
+            $response = $this->http()->post("{$this->baseUrl()}/order/label", [
+                'id'   => [$shipperOrderId],
+                'type' => $type,
+            ]);
+
+            if ($response->successful()) {
+                return $response->json('data.url');
+            }
+
+            Log::warning('Shipper getDocument failed', [
+                'id'     => $shipperOrderId,
+                'type'   => $type,
+                'status' => $response->status(),
+                'body'   => $response->body()
+            ]);
+            return null;
+        } catch (\Exception $e) {
+            Log::error('Shipper getDocument exception', ['error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
+    /**
+     * Get shipping label URL from Shipper.
+     * Deprecated: use getDocument($id, 'LBL') instead.
+     */
+    public function getShippingLabel(string $shipperOrderId, string $type = 'thermal'): ?string
+    {
+        return $this->getDocument($shipperOrderId, 'LBL');
     }
 
     /**
@@ -325,18 +412,25 @@ class ShipperService
         }
     }
 
-    private function formatRates(array $response): array
+    private function formatRates(array $response, array $activeCouriers = [], float $handlingFee = 0): array
     {
         $rates = [];
         $pricings = $response['data']['pricings'] ?? [];
 
         foreach ($pricings as $pricing) {
+            $courierId = (string) ($pricing['logistic']['id'] ?? '');
+            
+            // Filter by active couriers if selection is not empty
+            if (! empty($activeCouriers) && ! in_array($courierId, $activeCouriers)) {
+                continue;
+            }
+
             $rates[] = [
                 'courier'      => $pricing['logistic']['name'] ?? '',
                 'courier_code' => strtolower($pricing['logistic']['code'] ?? ''),
                 'service'      => $pricing['rate']['name'] ?? '',
                 'service_code' => (string) ($pricing['rate']['id'] ?? ''),
-                'price'        => $pricing['final_price'] ?? 0,
+                'price'        => ($pricing['final_price'] ?? 0) + $handlingFee,
                 'etd'          => ($pricing['min_day'] ?? 0) . '-' . ($pricing['max_day'] ?? 0) . ' hari',
             ];
         }
@@ -346,13 +440,15 @@ class ShipperService
 
     public function fallbackRates(): array
     {
+        $handlingFee = (float) StoreSetting::get('handling_fee', 0);
+
         return [
             [
                 'courier'      => 'JNE',
                 'courier_code' => 'jne',
                 'service'      => 'Reguler',
                 'service_code' => 'jne_reg',
-                'price'        => 25000,
+                'price'        => 25000 + $handlingFee,
                 'etd'          => '2-3 hari',
             ],
             [
@@ -360,7 +456,7 @@ class ShipperService
                 'courier_code' => 'jne',
                 'service'      => 'YES (Yakin Esok Sampai)',
                 'service_code' => 'jne_yes',
-                'price'        => 45000,
+                'price'        => 45000 + $handlingFee,
                 'etd'          => '1 hari',
             ],
             [
@@ -368,7 +464,7 @@ class ShipperService
                 'courier_code' => 'jnt',
                 'service'      => 'Reguler',
                 'service_code' => 'jnt_reg',
-                'price'        => 20000,
+                'price'        => 20000 + $handlingFee,
                 'etd'          => '2-4 hari',
             ],
             [
@@ -376,7 +472,7 @@ class ShipperService
                 'courier_code' => 'sicepat',
                 'service'      => 'BEST',
                 'service_code' => 'sicepat_best',
-                'price'        => 18000,
+                'price'        => 18000 + $handlingFee,
                 'etd'          => '2-3 hari',
             ],
         ];

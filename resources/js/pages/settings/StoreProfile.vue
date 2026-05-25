@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { Head, useForm, usePage } from '@inertiajs/vue3'
+import AppLayout from '@/layouts/AppLayout.vue'
+import { computed, ref } from 'vue'
+import { Store, CheckCircle, Image as ImageIcon, Monitor } from 'lucide-vue-next'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+
+interface Settings {
+    store_name: string
+    store_address: string
+    store_phone: string
+    store_email: string
+    whatsapp_number: string
+    app_name: string
+    app_icon: string | null
+    app_logo: string | null
+}
+
+const props = defineProps<{
+    settings: Settings
+    updated_at?: string
+    edited_by?: string
+}>()
+
+const page = usePage()
+const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
+
+const form = useForm({
+    store_name: props.settings.store_name ?? '',
+    store_address: props.settings.store_address ?? '',
+    store_phone: props.settings.store_phone ?? '',
+    store_email: props.settings.store_email ?? '',
+    whatsapp_number: props.settings.whatsapp_number ?? '',
+    app_name: props.settings.app_name ?? '',
+    app_icon: null as File | null,
+    app_logo: null as File | null,
+})
+
+const iconPreview = ref<string | null>(props.settings.app_icon)
+const logoPreview = ref<string | null>(props.settings.app_logo)
+
+const handleIconChange = (event: Event) => {
+    const input = event.target as HTMLInputElement
+    if (input.files && input.files[0]) {
+        const file = input.files[0]
+        form.app_icon = file
+        iconPreview.value = URL.createObjectURL(file)
+    }
+}
+
+const handleLogoChange = (event: Event) => {
+    const input = event.target as HTMLInputElement
+    if (input.files && input.files[0]) {
+        const file = input.files[0]
+        form.app_logo = file
+        logoPreview.value = URL.createObjectURL(file)
+    }
+}
+
+const submit = () => {
+    // Use post with _method=PUT to support file uploads in Laravel
+    form.post(route('admin-settings.profile.update'), {
+        forceFormData: true,
+        onSuccess: () => {
+            form.app_icon = null
+            form.app_logo = null
+        }
+    })
+}
+</script>
+
+<template>
+    <AppLayout>
+        <Head title="Profil Toko" />
+
+        <div class="flex flex-1 flex-col gap-6 p-6">
+            <div class="flex items-center gap-3">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                        <Store class="w-6 h-6 text-primary" /> Profil & Tampilan Toko
+                    </h1>
+                    <p class="text-sm text-gray-500 mt-1">Konfigurasi identitas dan branding aplikasi Anda</p>
+                </div>
+            </div>
+
+            <!-- Flash -->
+            <div v-if="flash?.success" class="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm flex items-center gap-2 max-w-2xl">
+                <CheckCircle class="w-4 h-4 flex-shrink-0" /> {{ flash.success }}
+            </div>
+
+            <form @submit.prevent="submit" class="max-w-2xl space-y-8">
+                
+                <!-- Identitas Toko (StoreSetting) -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4 shadow-sm">
+                    <h2 class="font-bold text-gray-800 flex items-center gap-2 mb-2">
+                        <Store class="w-4 h-4" /> Informasi Dasar Toko
+                    </h2>
+                    
+                    <div class="space-y-1.5">
+                        <Label for="store_name">Nama Toko (untuk Invoice/Label)</Label>
+                        <Input id="store_name" v-model="form.store_name" placeholder="Jaya PC Jakarta" />
+                        <p v-if="form.errors.store_name" class="text-xs text-red-500">{{ form.errors.store_name }}</p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label for="store_address">Alamat Toko (Origin Pickup)</Label>
+                        <Textarea id="store_address" v-model="form.store_address" placeholder="Jl. Raya Jakarta..." rows="2" />
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <Label for="store_phone">Nomor Telepon Toko</Label>
+                            <Input id="store_phone" v-model="form.store_phone" placeholder="021-XXXXXXXX" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="store_email">Email Toko</Label>
+                            <Input id="store_email" v-model="form.store_email" type="email" placeholder="toko@example.com" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <Label for="whatsapp_number">Nomor WhatsApp CS</Label>
+                        <Input id="whatsapp_number" v-model="form.whatsapp_number" placeholder="628xxxxxxxxxx" />
+                        <p class="text-xs text-gray-400">Digunakan pada tombol melayang WhatsApp di website.</p>
+                    </div>
+                </div>
+
+                <!-- Branding Aplikasi (Appearance) -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-6 shadow-sm">
+                    <h2 class="font-bold text-gray-800 flex items-center gap-2 mb-2">
+                        <Monitor class="w-4 h-4" /> Tampilan & Branding Aplikasi
+                    </h2>
+
+                    <div class="space-y-1.5">
+                        <Label for="app_name">Nama Aplikasi (Browser Title)</Label>
+                        <Input id="app_name" v-model="form.app_name" placeholder="Jaya PC App" />
+                        <p v-if="form.errors.app_name" class="text-xs text-red-500">{{ form.errors.app_name }}</p>
+                    </div>
+
+                    <!-- App Icon -->
+                    <div class="space-y-3">
+                        <div>
+                            <Label class="text-sm font-semibold">Icon Aplikasi (Favicon)</Label>
+                            <p class="text-xs text-gray-500">Muncul di tab browser. Format PNG/ICO, disarankan 512x512.</p>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="h-16 w-16 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center bg-gray-50 overflow-hidden">
+                                <img v-if="iconPreview" :src="iconPreview" alt="Icon" class="h-full w-full object-contain" />
+                                <ImageIcon v-else class="w-6 h-6 text-gray-300" />
+                            </div>
+                            <div class="flex-1">
+                                <Input type="file" accept="image/*" @change="handleIconChange" class="text-xs" />
+                                <p v-if="form.errors.app_icon" class="text-xs text-red-500 mt-1">{{ form.errors.app_icon }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- App Logo -->
+                    <div class="space-y-3">
+                        <div>
+                            <Label class="text-sm font-semibold">Logo Aplikasi</Label>
+                            <p class="text-xs text-gray-500">Muncul di sidebar panel admin dan halaman login.</p>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="h-16 w-32 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center bg-gray-50 overflow-hidden px-2">
+                                <img v-if="logoPreview" :src="logoPreview" alt="Logo" class="h-full w-full object-contain" />
+                                <ImageIcon v-else class="w-6 h-6 text-gray-300" />
+                            </div>
+                            <div class="flex-1">
+                                <Input type="file" accept="image/*" @change="handleLogoChange" class="text-xs" />
+                                <p v-if="form.errors.app_logo" class="text-xs text-red-500 mt-1">{{ form.errors.app_logo }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="updated_at" class="pt-4 border-t border-gray-100 flex justify-between items-center text-[10px] text-gray-400 uppercase tracking-wider">
+                        <span>Terakhir diperbarui: {{ updated_at }}</span>
+                        <span>Oleh: {{ edited_by }}</span>
+                    </div>
+                </div>
+
+                <!-- Save -->
+                <div class="flex items-center gap-4">
+                    <Button type="submit" :disabled="form.processing" size="lg">
+                        {{ form.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}
+                    </Button>
+                    <p v-if="form.recentlySuccessful" class="text-sm text-green-600 font-medium">Berhasil disimpan!</p>
+                </div>
+            </form>
+        </div>
+    </AppLayout>
+</template>

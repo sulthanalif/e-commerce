@@ -191,12 +191,6 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('transactions.vouchers.*'),
                 permission: 'voucher-page',
             },
-            {
-                title: 'Pengaturan Toko',
-                href: route('transactions.store-settings.index'),
-                isActive: route().current('transactions.store-settings.*'),
-                permission: 'order-page',
-            },
         ],
     },
     {
@@ -223,6 +217,33 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('permissions.index'),
                 isActive: route().current('permissions.*'),
                 permission: 'permission-page',
+            },
+        ],
+    },
+    {
+        title: 'Setelan',
+        href: '#',
+        icon: Settings,
+        isActive: route().current('admin-settings.*'),
+        permission: ['order-page'], // Using order-page permission for now as there's no specific setting permission
+        items: [
+            {
+                title: 'Profil Toko',
+                href: route('admin-settings.profile.index'),
+                isActive: route().current('admin-settings.profile.*'),
+                permission: 'order-page',
+            },
+            {
+                title: 'Pengiriman',
+                href: route('admin-settings.shipping.index'),
+                isActive: route().current('admin-settings.shipping.*'),
+                permission: 'order-page',
+            },
+            {
+                title: 'Pembayaran',
+                href: route('admin-settings.payment.index'),
+                isActive: route().current('admin-settings.payment.*'),
+                permission: 'order-page',
             },
         ],
     },

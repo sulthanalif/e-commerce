@@ -12,6 +12,11 @@ interface OrderRepositoryInterface
     public function findById(string $id): ?Order;
     public function findByOrderNumber(string $orderNumber): ?Order;
     public function create(array $data, array $items): Order;
+
+    public function lockAndValidateItems(array $cartItems): array;
+
+    public function createLocked(array $data, array $items): Order;
+
     public function updateStatus(Order $order, string $status, ?string $note, ?string $adminId): Order;
     public function uploadPaymentProof(Order $order, string $path): Order;
     public function updateShipping(Order $order, array $data): Order;

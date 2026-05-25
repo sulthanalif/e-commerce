@@ -133,17 +133,29 @@ Route::middleware(['auth'])->group(function (){
             Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
             Route::get('/{id}', [OrderController::class, 'show'])->name('show');
             Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
+            Route::get('/{id}/receipt', [OrderController::class, 'receipt'])->name('receipt');
+            Route::get('/{id}/shipper-label', [OrderController::class, 'shipperLabel'])->name('shipper-label');
+            Route::post('/{id}/create-shipper', [OrderController::class, 'createShipperOrder'])->name('create-shipper');
             Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
             Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
             Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
             Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
             Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
         });
+    });
 
-        // Store settings
-        Route::get('/store-settings', [StoreSettingController::class, 'index'])->name('store-settings.index');
-        Route::put('/store-settings', [StoreSettingController::class, 'update'])->name('store-settings.update');
-        Route::get('/store-settings/shipper/search-area', [StoreSettingController::class, 'searchShipperArea'])->name('store-settings.search-area');
+    // Settings group (admin)
+    Route::prefix('settings')->name('admin-settings.')->middleware('throttle:60,1')->group(function () {
+        Route::get('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'index'])->name('profile.index');
+        Route::put('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'update'])->name('profile.update');
+
+        Route::get('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'index'])->name('shipping.index');
+        Route::put('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'update'])->name('shipping.update');
+        Route::get('/shipping/search-area', [\App\Http\Controllers\Settings\ShippingController::class, 'searchArea'])->name('shipping.search-area');
+        Route::get('/shipping/test-connection', [\App\Http\Controllers\Settings\ShippingController::class, 'testConnection'])->name('shipping.test-connection');
+
+        Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
+        Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
     });
 
     // Blog admin

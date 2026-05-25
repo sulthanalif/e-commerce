@@ -9,7 +9,7 @@ interface VoucherRepositoryInterface
 {
     public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator;
     public function findById(string $id): ?Voucher;
-    public function findByCode(string $code): ?Voucher;
+    public function findByCode(string $code, bool $lock = false): ?Voucher;
     public function store(array $data): Voucher;
     public function update(Voucher $voucher, array $data): Voucher;
     public function delete(Voucher $voucher): void;

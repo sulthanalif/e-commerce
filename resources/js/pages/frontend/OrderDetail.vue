@@ -359,12 +359,14 @@ const canDownloadInvoice = computed(() =>
                             </div>
 
                             <!-- Upload area -->
-                            <div v-if="uploadSuccess" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;align-items:center;gap:10px;">
+                            <div v-if="uploadSuccess || order.payment_proof" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;align-items:center;gap:10px;">
                                 <CheckCircle style="width:20px;height:20px;color:#16a34a;flex-shrink:0;" />
-                                <p style="font-size:var(--jp-text-sm);color:#15803d;font-weight:var(--jp-fw-medium);">Bukti pembayaran berhasil diupload. Kami akan segera memverifikasi.</p>
+                                <div>
+                                    <p style="font-size:var(--jp-text-sm);color:#15803d;font-weight:var(--jp-fw-medium);">Bukti pembayaran berhasil diupload.</p>
+                                    <p style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:1px;">Kami akan segera memverifikasi pembayaran Anda.</p>
+                                </div>
                             </div>
                             <template v-else>
-                                <p v-if="order.payment_proof" style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-bottom:var(--jp-space-2);">Bukti sudah diupload. Upload ulang untuk mengganti.</p>
                                 <label style="display:block;cursor:pointer;">
                                     <div :style="[
                                         'border:2px dashed;border-radius:var(--jp-radius-lg);padding:var(--jp-space-8) var(--jp-space-5);text-align:center;transition:all .2s;',

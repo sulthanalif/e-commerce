@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\CreateShipperShipment;
 use App\Jobs\SyncShipperOrderStatus;
 use App\Mail\OrderCancelledMail;
 use App\Mail\OrderCompletedMail;
@@ -80,21 +81,9 @@ class OrderController extends Controller
 
         $this->service->updateStatus($order, $request->status, $request->note, auth()->id());
 
-        // Auto-create Shipper shipment when order moves to processing
-        $shipperWarning = null;
+        // Auto-create Shipper shipment in background when order moves to processing
         if ($request->status === 'processing' && ! $order->shipper_order_id) {
-            $order->load('items', 'address');
-            $result = $this->shipper->createOrderForOrder($order);
-            if ($result['success']) {
-                $order->update([
-                    'shipper_order_id' => $result['order_id'],
-                    'shipper_awb'      => $result['awb'] ?? null,
-                    'tracking_number'  => $result['awb'] ?? $order->tracking_number,
-                ]);
-            } else {
-                $shipperWarning = 'Pesanan diproses, tapi gagal membuat pengiriman di Shipper: ' . $result['message'];
-                Log::warning('Shipper createOrderForOrder failed', ['order' => $order->order_number, 'reason' => $result['message']]);
-            }
+            CreateShipperShipment::dispatch($order->id);
         }
 
         // Dispatch Shipper sync job to auto-update status (processing & shipping)
@@ -115,8 +104,7 @@ class OrderController extends Controller
             };
         }
 
-        $message = $shipperWarning ?? 'Status pesanan berhasil diperbarui.';
-        return back()->with($shipperWarning ? 'error' : 'success', $message);
+        return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }
 
     public function updateShipping(Request $request, string $id): RedirectResponse
@@ -148,9 +136,9 @@ class OrderController extends Controller
             return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
         }
 
-        SyncShipperOrderStatus::dispatchSync($order->id);
+        SyncShipperOrderStatus::dispatch($order->id);
 
-        return back()->with('success', 'Sinkronisasi status dari Shipper selesai.');
+        return back()->with('success', 'Permintaan sinkronisasi status sedang diproses di latar belakang.');
     }
 
     public function pickupTimeslots(string $id): \Illuminate\Http\JsonResponse
@@ -194,6 +182,31 @@ class OrderController extends Controller
         return back()->with('error', 'Gagal request penjemputan: ' . $result['message']);
     }
 
+    public function createShipperOrder(string $id): RedirectResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order, 404);
+
+        if ($order->shipper_order_id) {
+            return back()->with('error', 'Pesanan ini sudah terhubung dengan Shipper.');
+        }
+
+        $order->load('items', 'address');
+        $result = $this->shipper->createOrderForOrder($order);
+
+        if ($result['success']) {
+            $order->update([
+                'shipper_order_id' => $result['order_id'],
+                'shipper_awb'      => $result['awb'] ?? null,
+                'tracking_number'  => $result['awb'] ?? $order->tracking_number,
+            ]);
+
+            return back()->with('success', 'Berhasil membuat pengiriman di Shipper.');
+        }
+
+        return back()->with('error', 'Gagal membuat pengiriman di Shipper: ' . $result['message']);
+    }
+
     // ── User (order history) ──────────────────────────────────────────
 
     public function userIndex(): Response
@@ -226,6 +239,34 @@ class OrderController extends Controller
             ->setPaper('a4', 'portrait');
 
         return $pdf->download("Invoice-{$order->order_number}.pdf");
+    }
+
+    public function receipt(string $id): RedirectResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order || ! $order->shipper_order_id, 404);
+
+        $url = $this->shipper->getDocument($order->shipper_order_id, 'RCP');
+
+        if (! $url) {
+            return back()->with('error', 'Gagal mengambil resi (packing slip) dari Shipper.');
+        }
+
+        return redirect()->away($url);
+    }
+
+    public function shipperLabel(string $id): RedirectResponse
+    {
+        $order = $this->service->findById($id);
+        abort_if(! $order || ! $order->shipper_order_id, 404);
+
+        $url = $this->shipper->getDocument($order->shipper_order_id, 'LBL');
+
+        if (! $url) {
+            return back()->with('error', 'Gagal mengambil label dari Shipper.');
+        }
+
+        return redirect()->away($url);
     }
 
     private function formatOrder(Order $order): array

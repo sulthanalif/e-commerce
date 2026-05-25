@@ -81,9 +81,13 @@ class CheckoutController extends Controller
 
         $originAreaId      = $this->shipperService->getOriginAreaId();
         $destinationAreaId = $request->destination_area_id;
+        $insuranceEnabled  = filter_var(\App\Models\StoreSetting::get('shipping_insurance', false), FILTER_VALIDATE_BOOLEAN);
 
         if (! $originAreaId || ! $destinationAreaId) {
-            return response()->json($this->shipperService->fallbackRates());
+            return response()->json([
+                'rates'     => $this->shipperService->fallbackRates(),
+                'insurance' => $insuranceEnabled,
+            ]);
         }
 
         $rates = $this->shipperService->getRates([
@@ -93,7 +97,10 @@ class CheckoutController extends Controller
             'item_value'          => $request->item_value,
         ]);
 
-        return response()->json($rates);
+        return response()->json([
+            'rates'     => $rates,
+            'insurance' => $insuranceEnabled,
+        ]);
     }
 
     public function applyVoucher(Request $request): JsonResponse

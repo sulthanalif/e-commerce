@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { type PaginatedResponse } from '@/types';
 import { useDataTable } from '@/composables/useDataTable';
+import { formatDateTime } from '@/lib/utils';
 
 interface BlogCategory {
     id: string;
@@ -138,7 +139,7 @@ const columns: ColumnDef<BlogPost>[] = [
     {
         accessorKey: 'published_at',
         header: 'Tanggal Post',
-        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground whitespace-nowrap' }, formatDate(row.original.published_at)),
+        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground whitespace-nowrap' }, formatDateTime(row.original.published_at)),
     },
     {
         accessorKey: 'is_featured',

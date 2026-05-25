@@ -14,8 +14,8 @@ class Order extends Model
     protected $fillable = [
         'order_number', 'user_id', 'sales_id', 'guest_email', 'address_id',
         'voucher_id', 'voucher_code', 'voucher_discount',
-        'shipping_voucher_id', 'shipping_voucher_code',
-        'total_product_price', 'shipping_cost', 'grand_total',
+        'shipping_voucher_id', 'shipping_voucher_code', 'shipping_voucher_discount',
+        'total_product_price', 'shipping_cost', 'tax_amount', 'grand_total',
         'status', 'payment_method', 'tracking_number',
         'courier', 'courier_service', 'estimated_days',
         'shipper_order_id', 'shipper_awb',
@@ -31,8 +31,10 @@ class Order extends Model
     protected $casts = [
         'total_product_price' => 'decimal:2',
         'shipping_cost'       => 'decimal:2',
+        'tax_amount'          => 'decimal:2',
         'grand_total'         => 'decimal:2',
-        'voucher_discount'    => 'decimal:2',
+        'voucher_discount'          => 'decimal:2',
+        'shipping_voucher_discount' => 'decimal:2',
         'paid_at'                  => 'datetime',
         'processed_at'             => 'datetime',
         'shipped_at'               => 'datetime',

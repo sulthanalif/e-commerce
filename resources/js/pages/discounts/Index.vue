@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { PaginatedResponse } from '@/types';
 import { useDataTable } from '@/composables/useDataTable';
+import { formatDateTime } from '@/lib/utils';
 
 interface Discount {
     id: string;
@@ -75,9 +76,11 @@ const columns: ColumnDef<Discount>[] = [
     {
         accessorKey: 'period',
         header: 'Periode',
-        cell: ({ row }) => h('div', { class: 'flex items-center gap-1.5 text-sm text-muted-foreground' }, [
-            h(Calendar, { class: 'h-3.5 w-3.5' }),
-            `${fmt(row.original.start_date)} – ${fmt(row.original.end_date)}`,
+        cell: ({ row }) => h('div', { class: 'flex flex-col gap-0.5 text-xs text-muted-foreground' }, [
+            h('div', { class: 'flex items-center gap-1.5' }, [
+                h(Calendar, { class: 'h-3 w-3 text-primary' }),
+                `${formatDateTime(row.original.start_date, false)} – ${formatDateTime(row.original.end_date, false)}`
+            ]),
         ]),
     },
     {

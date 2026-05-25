@@ -22,8 +22,8 @@ class Voucher extends Model
         'discount_value'       => 'decimal:2',
         'max_discount'         => 'decimal:2',
         'min_order'            => 'decimal:2',
-        'start_date'           => 'date',
-        'end_date'             => 'date',
+        'start_date'           => 'datetime',
+        'end_date'             => 'datetime',
         'is_active'            => 'boolean',
         'never_ordered'        => 'boolean',
         'max_registration_days'=> 'integer',
@@ -51,19 +51,17 @@ class Voucher extends Model
 
     public function calculateDiscount(float $subtotal, float $shippingCost = 0): float
     {
-        if ($this->type === 'shipping_discount') {
-            return $shippingCost;
-        }
+        $baseValue = $this->type === 'shipping_discount' ? $shippingCost : $subtotal;
 
         if ($this->discount_type === 'percentage') {
-            $amount = $subtotal * ($this->discount_value / 100);
+            $amount = $baseValue * ($this->discount_value / 100);
             if ($this->max_discount) {
                 $amount = min($amount, (float) $this->max_discount);
             }
             return $amount;
         }
 
-        return min((float) $this->discount_value, $subtotal);
+        return min((float) $this->discount_value, $baseValue);
     }
 
     public function hasProductRestrictions(): bool

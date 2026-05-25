@@ -14,6 +14,7 @@ class OrderService
     public function __construct(
         private OrderRepositoryInterface $repository,
         private VoucherService           $voucherService,
+        private ShipperService           $shipperService,
     ) {}
 
     public function adminPaginate(array $filters, int $perPage = 20): LengthAwarePaginator
@@ -51,6 +52,30 @@ class OrderService
             $subtotal     = $validated['subtotal'];
             $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
 
+            // ─── Server-side Shipping Verification ─────────────────────────────
+            if ($payload['courier'] && $payload['shipper_rate_id'] && $payload['destination_area_id']) {
+                $totalWeight = 0;
+                foreach ($validated['items'] as $item) {
+                    $totalWeight += $item['qty'] * 500; // Default 500g
+                }
+
+                $rates = $this->shipperService->getRates([
+                    'origin_area_id'      => $this->shipperService->getOriginAreaId(),
+                    'destination_area_id' => $payload['destination_area_id'],
+                    'weight'              => max(1, $totalWeight / 1000), // convert to kg
+                    'item_value'          => $subtotal,
+                ]);
+
+                $matched = collect($rates)->first(function($r) use ($payload) {
+                    return $r['courier_code'] === strtolower($payload['courier']) &&
+                           $r['service_code'] === (string) $payload['shipper_rate_id'];
+                });
+
+                if ($matched) {
+                    $shippingCost = (float) $matched['price'];
+                }
+            }
+
             // Slot 1: product discount voucher
             $voucherId       = null;
             $voucherCode     = null;
@@ -70,22 +95,37 @@ class OrderService
             }
 
             // Slot 2: shipping discount voucher
-            $shippingVoucherId   = null;
-            $shippingVoucherCode = null;
+            $shippingVoucherId       = null;
+            $shippingVoucherCode     = null;
+            $shippingVoucherDiscount = 0;
 
             if (! empty($payload['shipping_voucher_code'])) {
                 $result = $this->voucherService->validate($payload['shipping_voucher_code'], $subtotal, $userId, $cartItems, true);
                 if ($result['valid'] && $result['voucher']->type === 'shipping_discount') {
-                    $shippingVoucher     = $result['voucher'];
-                    $shippingVoucherId   = $shippingVoucher->id;
-                    $shippingVoucherCode = $shippingVoucher->code;
-                    $shippingCost        = 0;
+                    $shippingVoucher         = $result['voucher'];
+                    $shippingVoucherId       = $shippingVoucher->id;
+                    $shippingVoucherCode     = $shippingVoucher->code;
+                    $shippingVoucherDiscount = $shippingVoucher->calculateDiscount($subtotal, $shippingCost);
+                    
+                    // Final shipping cost after discount
+                    $shippingCost = max(0, $shippingCost - $shippingVoucherDiscount);
                 } else {
                     throw new \Exception($result['message']);
                 }
             }
 
             $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+
+            // ─── Tax Calculation (Inclusive) ───────────────────────────────────
+            $taxAmount = 0;
+            $taxEnabled = filter_var(\App\Models\StoreSetting::get('tax_enabled', false), FILTER_VALIDATE_BOOLEAN);
+            if ($taxEnabled) {
+                $taxPct = (float) \App\Models\StoreSetting::get('tax_percentage', 11);
+                // Tax component from inclusive price: Total * (pct / (100 + pct))
+                // We calculate tax from subtotal after product discount
+                $taxBase = max(0, $subtotal - $voucherDiscount);
+                $taxAmount = round($taxBase * ($taxPct / (100 + $taxPct)));
+            }
 
             // Resolve receiver info
             $addressId    = $payload['address_id'] ?? null;
@@ -113,10 +153,12 @@ class OrderService
                 'voucher_id'          => $voucherId,
                 'voucher_code'        => $voucherCode,
                 'voucher_discount'    => $voucherDiscount,
-                'shipping_voucher_id'   => $shippingVoucherId,
-                'shipping_voucher_code' => $shippingVoucherCode,
+                'shipping_voucher_id'       => $shippingVoucherId,
+                'shipping_voucher_code'     => $shippingVoucherCode,
+                'shipping_voucher_discount' => $shippingVoucherDiscount,
                 'total_product_price' => $subtotal,
                 'shipping_cost'       => $shippingCost,
+                'tax_amount'          => $taxAmount,
                 'grand_total'         => $grandTotal,
                 'status'              => 'pending',
                 'payment_method'      => $payload['payment_method'] ?? 'bank_transfer',
@@ -150,7 +192,7 @@ class OrderService
                     'voucher_id'      => $shippingVoucherId,
                     'user_id'         => $userId,
                     'order_id'        => $order->id,
-                    'discount_applied'=> 0,
+                    'discount_applied'=> $shippingVoucherDiscount,
                 ]);
                 \App\Models\Voucher::where('id', $shippingVoucherId)->increment('used_count');
             }
@@ -161,75 +203,90 @@ class OrderService
 
     public function createManualOrder(array $payload, string $creatorId): Order
     {
-        $validated    = $this->validateAndPriceItems($payload['items']);
-        $subtotal     = $validated['subtotal'];
-        $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload) {
+            // Use pessimistic locking for manual orders too
+            $validated    = $this->repository->lockAndValidateItems($payload['items']);
+            $subtotal     = $validated['subtotal'];
+            $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
 
-        $voucherId       = null;
-        $voucherCode     = null;
-        $voucherDiscount = 0;
+            $voucherId       = null;
+            $voucherCode     = null;
+            $voucherDiscount = 0;
 
-        if (! empty($payload['voucher_code'])) {
-            $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null);
-            if ($result['valid'] && $result['voucher']->type === 'product_discount') {
-                $voucher         = $result['voucher'];
-                $voucherDiscount = $voucher->calculateDiscount($subtotal);
-                $voucherId       = $voucher->id;
-                $voucherCode     = $voucher->code;
+            if (! empty($payload['voucher_code'])) {
+                $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null, $payload['items'], true);
+                if ($result['valid'] && $result['voucher']->type === 'product_discount') {
+                    $voucher         = $result['voucher'];
+                    $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                    $voucherId       = $voucher->id;
+                    $voucherCode     = $voucher->code;
+                }
             }
-        }
 
-        $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+            $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
 
-        $shippingAddr = implode(', ', array_filter([
-            $payload['full_address'],
-            $payload['village'] ?? null,
-            $payload['district'],
-            $payload['city'],
-            $payload['province'],
-            $payload['postal_code'] ?? null,
-        ]));
+            // ─── Tax Calculation (Inclusive) ───────────────────────────────────
+            $taxAmount = 0;
+            $taxEnabled = filter_var(\App\Models\StoreSetting::get('tax_enabled', false), FILTER_VALIDATE_BOOLEAN);
+            if ($taxEnabled) {
+                $taxPct = (float) \App\Models\StoreSetting::get('tax_percentage', 11);
+                $taxBase = max(0, $subtotal - $voucherDiscount);
+                $taxAmount = round($taxBase * ($taxPct / (100 + $taxPct)));
+            }
 
-        $orderData = [
-            'order_number'                => $this->generateOrderNumber(),
-            'user_id'                     => null,
-            'sales_id'                    => $payload['sales_id'] ?? null,
-            'guest_email'                 => $payload['customer_email'] ?? null,
-            'address_id'                  => null,
-            'voucher_id'                  => $voucherId,
-            'voucher_code'                => $voucherCode,
-            'voucher_discount'            => $voucherDiscount,
-            'shipping_voucher_id'         => null,
-            'shipping_voucher_code'       => null,
-            'total_product_price'         => $subtotal,
-            'shipping_cost'               => $shippingCost,
-            'grand_total'                 => $grandTotal,
-            'status'                      => 'pending',
-            'payment_method'              => $payload['payment_method'] ?? 'bank_transfer',
-            'courier'                     => $payload['courier'] ?? null,
-            'courier_service'             => $payload['courier_service'] ?? null,
-            'estimated_days'              => $payload['estimated_days'] ?? null,
-            'notes'                       => $payload['notes'] ?? null,
-            'receiver_name'               => $payload['customer_name'],
-            'receiver_phone'              => $payload['customer_phone'],
-            'shipping_address'            => $shippingAddr,
-            'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
-            'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
-        ];
+            $shippingAddr = implode(', ', array_filter([
+                $payload['full_address'],
+                $payload['village'] ?? null,
+                $payload['district'],
+                $payload['city'],
+                $payload['province'],
+                $payload['postal_code'] ?? null,
+            ]));
 
-        $order = $this->repository->create($orderData, $validated['items']);
+            $orderData = [
+                'order_number'                => $this->generateOrderNumber(),
+                'user_id'                     => null,
+                'sales_id'                    => $payload['sales_id'] ?? null,
+                'guest_email'                 => $payload['customer_email'] ?? null,
+                'address_id'                  => null,
+                'voucher_id'                  => $voucherId,
+                'voucher_code'                => $voucherCode,
+                'voucher_discount'            => $voucherDiscount,
+                'shipping_voucher_id'         => null,
+                'shipping_voucher_code'       => null,
+                'shipping_voucher_discount'   => 0,
+                'total_product_price'         => $subtotal,
+                'shipping_cost'               => $shippingCost,
+                'tax_amount'                  => $taxAmount,
+                'grand_total'                 => $grandTotal,
+                'status'                      => 'pending',
+                'payment_method'              => $payload['payment_method'] ?? 'bank_transfer',
+                'courier'                     => $payload['courier'] ?? null,
+                'courier_service'             => $payload['courier_service'] ?? null,
+                'estimated_days'              => $payload['estimated_days'] ?? null,
+                'notes'                       => $payload['notes'] ?? null,
+                'receiver_name'               => $payload['customer_name'],
+                'receiver_phone'              => $payload['customer_phone'],
+                'shipping_address'            => $shippingAddr,
+                'shipper_destination_area_id' => $payload['destination_area_id'] ?? null,
+                'shipper_rate_id'             => $payload['shipper_rate_id'] ?? null,
+            ];
 
-        if ($voucherId) {
-            VoucherUsage::create([
-                'voucher_id'       => $voucherId,
-                'user_id'          => null,
-                'order_id'         => $order->id,
-                'discount_applied' => $voucherDiscount,
-            ]);
-            $order->voucher()->increment('used_count');
-        }
+            // Use createLocked to ensure stock reduction is within the transaction
+            $order = $this->repository->createLocked($orderData, $validated['items']);
 
-        return $order;
+            if ($voucherId) {
+                VoucherUsage::create([
+                    'voucher_id'       => $voucherId,
+                    'user_id'          => null,
+                    'order_id'         => $order->id,
+                    'discount_applied' => $voucherDiscount,
+                ]);
+                \App\Models\Voucher::where('id', $voucherId)->increment('used_count');
+            }
+
+            return $order;
+        });
     }
 
     public function updateStatus(Order $order, string $status, ?string $note = null, ?string $adminId = null): Order
@@ -246,35 +303,6 @@ class OrderService
     public function updateShipping(Order $order, array $data): Order
     {
         return $this->repository->updateShipping($order, $data);
-    }
-
-    private function validateAndPriceItems(array $cartItems): array
-    {
-        $items    = [];
-        $subtotal = 0;
-
-        foreach ($cartItems as $cartItem) {
-            $sku = ProductSku::with('product.images')->findOrFail($cartItem['sku_id']);
-
-            if ($sku->stock < $cartItem['qty']) {
-                throw new \Exception("Stok produk \"{$sku->product->name}\" tidak mencukupi. Tersedia: {$sku->stock}.");
-            }
-
-            $price    = (float) $sku->price;
-            $subtotal += $price * $cartItem['qty'];
-
-            $imagePath = $sku->product->images->first()?->image_path;
-            $items[] = [
-                'sku_id'   => $sku->id,
-                'sku_code' => $sku->sku_code,
-                'qty'      => $cartItem['qty'],
-                'price'    => $price,
-                'name'     => $sku->product->name,
-                'image'    => $imagePath ? '/storage/' . $imagePath : null,
-            ];
-        }
-
-        return ['items' => $items, 'subtotal' => $subtotal];
     }
 
     private function generateOrderNumber(): string

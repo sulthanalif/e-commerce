@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { DatePicker } from '@/components/ui/date-picker'
 
 interface Product {
     id: string
@@ -275,12 +276,12 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <Label for="s_start_date">Tanggal Mulai <span class="text-gray-400 font-normal">opsional</span></Label>
-                        <Input id="s_start_date" v-model="singleForm.start_date" type="date" />
+                        <DatePicker v-model="singleForm.start_date" include-time />
                         <p v-if="singleForm.errors.start_date" class="text-xs text-red-500">{{ singleForm.errors.start_date }}</p>
                     </div>
                     <div class="space-y-1.5">
                         <Label for="s_end_date">Tanggal Berakhir <span class="text-gray-400 font-normal">opsional</span></Label>
-                        <Input id="s_end_date" v-model="singleForm.end_date" type="date" />
+                        <DatePicker v-model="singleForm.end_date" include-time :min-value="singleForm.start_date" />
                         <p v-if="singleForm.errors.end_date" class="text-xs text-red-500">{{ singleForm.errors.end_date }}</p>
                     </div>
                 </div>
@@ -520,11 +521,13 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <Label for="b_start_date">Tanggal Mulai <span class="text-gray-400 font-normal">opsional</span></Label>
-                        <Input id="b_start_date" v-model="bulkForm.start_date" type="date" />
+                        <DatePicker v-model="bulkForm.start_date" include-time />
+                        <p v-if="bulkForm.errors.start_date" class="text-xs text-red-500">{{ bulkForm.errors.start_date }}</p>
                     </div>
                     <div class="space-y-1.5">
                         <Label for="b_end_date">Tanggal Berakhir <span class="text-gray-400 font-normal">opsional</span></Label>
-                        <Input id="b_end_date" v-model="bulkForm.end_date" type="date" />
+                        <DatePicker v-model="bulkForm.end_date" include-time :min-value="bulkForm.start_date" />
+                        <p v-if="bulkForm.errors.end_date" class="text-xs text-red-500">{{ bulkForm.errors.end_date }}</p>
                     </div>
                 </div>
             </div>

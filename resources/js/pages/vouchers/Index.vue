@@ -10,6 +10,7 @@ import ConfirmDialog from '@/components/AlertDialog.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Ticket, Plus, Pencil, Trash2 } from 'lucide-vue-next'
+import { formatDateTime } from '@/lib/utils'
 
 interface Voucher {
     id: string
@@ -119,8 +120,8 @@ const columns: ColumnDef<Voucher>[] = [
             if (!v.start_date && !v.end_date)
                 return h('span', { class: 'text-muted-foreground text-xs' }, 'Tidak terbatas')
             return h('div', { class: 'text-xs text-muted-foreground space-y-0.5' }, [
-                v.start_date ? h('div', {}, `Mulai: ${v.start_date}`) : null,
-                v.end_date   ? h('div', {}, `Sampai: ${v.end_date}`) : null,
+                v.start_date ? h('div', {}, `Mulai: ${formatDateTime(v.start_date)}`) : null,
+                v.end_date   ? h('div', {}, `Sampai: ${formatDateTime(v.end_date)}`) : null,
             ].filter(Boolean) as any[])
         },
     },

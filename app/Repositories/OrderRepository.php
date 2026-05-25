@@ -90,21 +90,37 @@ class OrderRepository implements OrderRepositoryInterface
 
         foreach ($cartItems as $cartItem) {
             // lockForUpdate forces concurrent requests to wait
-            $sku = ProductSku::with('product.images')->lockForUpdate()->findOrFail($cartItem['sku_id']);
+            $sku = ProductSku::with(['product.images', 'product.discountItems' => function ($q) {
+                $q->whereHas('discount', fn ($dq) => $dq
+                    ->where('is_active', true)
+                    ->where('start_date', '<=', now())
+                    ->where('end_date', '>=', now())
+                )->with('discount');
+            }])->lockForUpdate()->findOrFail($cartItem['sku_id']);
 
             if ($sku->stock < $cartItem['qty']) {
                 throw new \Exception("Stok produk \"{$sku->product->name}\" tidak mencukupi. Tersedia: {$sku->stock}.");
             }
 
-            $price    = (float) $sku->price;
-            $subtotal += $price * $cartItem['qty'];
+            // Calculate price based on potential automatic discount
+            $basePrice = (float) $sku->price;
+            $discItem  = $sku->product->discountItems->first();
+            $finalPrice = $basePrice;
+
+            if ($discItem) {
+                $finalPrice = $discItem->type === 'percentage'
+                    ? round($basePrice * (1 - $discItem->value / 100))
+                    : max(0, $basePrice - (float) $discItem->value);
+            }
+
+            $subtotal += $finalPrice * $cartItem['qty'];
 
             $imagePath = $sku->product->images->first()?->image_path;
             $items[] = [
                 'sku_id'   => $sku->id,
                 'sku_code' => $sku->sku_code,
                 'qty'      => $cartItem['qty'],
-                'price'    => $price,
+                'price'    => $finalPrice,
                 'name'     => $sku->product->name,
                 'image'    => $imagePath ? '/storage/' . $imagePath : null,
             ];
@@ -157,9 +173,21 @@ class OrderRepository implements OrderRepositoryInterface
             }
 
             if ($status === 'cancelled' && $order->status !== 'cancelled') {
+                // Restore Product Stock
                 foreach ($order->items as $item) {
                     ProductSku::where('id', $item->product_sku_id)->increment('stock', $item->quantity);
                 }
+
+                // Restore Vouchers (increment quota back)
+                if ($order->voucher_id) {
+                    \App\Models\Voucher::where('id', $order->voucher_id)->decrement('used_count');
+                }
+                if ($order->shipping_voucher_id) {
+                    \App\Models\Voucher::where('id', $order->shipping_voucher_id)->decrement('used_count');
+                }
+
+                // Remove Voucher Usage records
+                \App\Models\VoucherUsage::where('order_id', $order->id)->delete();
             }
 
             $order->update($updateData);

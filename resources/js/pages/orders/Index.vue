@@ -14,6 +14,7 @@ import {
     SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ClipboardList, Eye, Search, X } from 'lucide-vue-next'
+import { formatDateTime } from '@/lib/utils'
 
 interface Order {
     id: string
@@ -147,7 +148,7 @@ const columns: ColumnDef<Order>[] = [
     {
         accessorKey: 'created_at',
         header: 'Tanggal',
-        cell: ({ row }) => h('span', { class: 'text-xs text-muted-foreground' }, row.original.created_at),
+        cell: ({ row }) => h('span', { class: 'text-xs text-muted-foreground' }, formatDateTime(row.original.created_at)),
     },
 ]
 

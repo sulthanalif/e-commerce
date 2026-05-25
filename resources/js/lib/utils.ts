@@ -28,3 +28,29 @@ export function valueUpdater<T extends Updater<any>>(
             ? updaterOrValue(ref.value)
             : updaterOrValue;
 }
+
+/**
+ * Format date string to 'd m Y H:i:s' or 'd m Y'
+ */
+export function formatDateTime(dateStr: string | null | undefined, includeTime = true) {
+    if (!dateStr) return '—'
+    try {
+        const d = new Date(dateStr)
+        if (isNaN(d.getTime())) return dateStr
+
+        const day = String(d.getDate()).padStart(2, '0')
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+        const month = months[d.getMonth()]
+        const year = d.getFullYear()
+        
+        if (!includeTime) return `${day} ${month} ${year}`
+
+        const hours = String(d.getHours()).padStart(2, '0')
+        const mins = String(d.getMinutes()).padStart(2, '0')
+        const secs = String(d.getSeconds()).padStart(2, '0')
+
+        return `${day} ${month} ${year} ${hours}:${mins}:${secs}`
+    } catch {
+        return dateStr
+    }
+}

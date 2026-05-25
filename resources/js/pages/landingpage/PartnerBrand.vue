@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Save, Store, Calendar, Eye, EyeOff, CheckSquare, Square, ChevronDown, Image, Megaphone, ExternalLink } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
@@ -383,12 +384,12 @@ const breadcrumbs = [
                             </p>
                             <div class="space-y-1.5">
                                 <Label class="text-xs text-muted-foreground">Mulai Tampil</Label>
-                                <Input type="date" v-model="form.start_date" />
+                                <DatePicker v-model="form.start_date" />
                                 <p v-if="form.errors.start_date" class="text-xs text-destructive">{{ form.errors.start_date }}</p>
                             </div>
                             <div class="space-y-1.5">
                                 <Label class="text-xs text-muted-foreground">Berakhir</Label>
-                                <Input type="date" v-model="form.end_date" />
+                                <DatePicker v-model="form.end_date" :min-value="form.start_date" />
                                 <p v-if="form.errors.end_date" class="text-xs text-destructive">{{ form.errors.end_date }}</p>
                             </div>
                         </CardContent>

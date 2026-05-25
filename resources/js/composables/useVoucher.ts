@@ -78,7 +78,10 @@ export function useVoucher() {
             const res = await axios.post(route('checkout.voucher'), {
                 code: trimmed,
                 subtotal,
-                cart_items: cartItems,
+                cart_items: cartItems.map(item => ({
+                    ...item,
+                    product_id: String(item.product_id)
+                })),
             })
             const v: AppliedVoucher = {
                 eligible_product_ids: [],

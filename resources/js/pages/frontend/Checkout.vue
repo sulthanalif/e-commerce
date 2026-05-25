@@ -5,6 +5,7 @@ import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useVoucher } from '@/composables/useVoucher'
 import WilayahSelector, { type WilayahSelection } from '@/components/forms/WilayahSelector.vue'
+import VoucherModal from '@/components/frontend/VoucherModal.vue'
 import axios from 'axios'
 
 interface Address {
@@ -51,38 +52,8 @@ const {
     removeProductVoucher, removeShippingVoucher, removeVoucher,
 } = useVoucher()
 
-// --- Available Vouchers ---
-interface AvailableVoucher {
-    code: string
-    name: string
-    description: string | null
-    type: string
-    discount_type: string
-    discount_value: number
-    max_discount: number | null
-    min_order: number | null
-    end_date: string | null
-}
-
-const availableVouchers = ref<AvailableVoucher[]>([])
-
-// Filtered vouchers — hide types that are already applied
-const applicableVouchers = computed(() =>
-    availableVouchers.value.filter(v => {
-        if (v.type === 'product_discount' && productVoucher.value) return false
-        if (v.type === 'shipping_discount' && shippingVoucher.value) return false
-        return true
-    })
-)
-
-const voucherLabel = (v: AvailableVoucher): string => {
-    if (v.type === 'shipping_discount') return 'Gratis Ongkir'
-    if (v.discount_type === 'percentage') {
-        const base = `Diskon ${v.discount_value}%`
-        return v.max_discount ? `${base} (maks. ${fmt(v.max_discount)})` : base
-    }
-    return `Potongan ${fmt(v.discount_value)}`
-}
+const showVoucherModal = ref(false)
+const cartItemsPayload = computed(() => items.value.map(i => ({ product_id: String(i.id), price: i.price, qty: i.qty })))
 
 const resolveStaleSkus = async () => {
     const stale = items.value.filter(i => !i.sku_id && i.id)
@@ -102,12 +73,6 @@ const resolveStaleSkus = async () => {
 
 onMounted(async () => {
     await resolveStaleSkus()
-    try {
-        const res = await axios.get(route('checkout.vouchers'))
-        availableVouchers.value = res.data
-    } catch {
-        // silently fail
-    }
 })
 
 const currentPanel = ref(1)
@@ -590,61 +555,37 @@ const submitOrder = async () => {
 
                                     <!-- Voucher -->
                                     <div style="margin-bottom:var(--jp-space-4);">
-                                        <p style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-500);text-transform:uppercase;letter-spacing:.05em;margin-bottom:var(--jp-space-2);">Voucher Saya</p>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--jp-space-2);">
+                                            <p style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-500);text-transform:uppercase;letter-spacing:.05em;margin:0;">Voucher Saya</p>
+                                            <button type="button" style="font-size:var(--jp-text-xs);color:var(--jp-primary);background:none;border:none;cursor:pointer;font-weight:700;" @click="showVoucherModal = true">
+                                                {{ (productVoucher || shippingVoucher) ? 'Ubah' : 'Pilih Voucher' }}
+                                            </button>
+                                        </div>
 
                                         <!-- Applied badges -->
                                         <div v-if="productVoucher || shippingVoucher" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
                                             <div v-if="productVoucher" style="display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
-                                                <div>
+                                                <div style="min-width:0;">
                                                     <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">Diskon</span>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;">{{ productVoucher.code }}</span>
-                                                    <div style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;">-{{ fmt(productVoucher.discount) }}</div>
+                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;font-family:monospace;">{{ productVoucher.code }}</span>
+                                                    <div style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-{{ fmt(productVoucher.discount) }}</div>
                                                 </div>
                                                 <button type="button" @click="removeProductVoucher" style="color:#9ca3af;background:none;border:none;cursor:pointer;font-size:18px;padding:0;" aria-label="Hapus voucher diskon">×</button>
                                             </div>
                                             <div v-if="shippingVoucher" style="display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
-                                                <div>
+                                                <div style="min-width:0;">
                                                     <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">Gratis Ongkir</span>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;">{{ shippingVoucher.code }}</span>
+                                                    <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;font-family:monospace;">{{ shippingVoucher.code }}</span>
                                                     <div style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;">Ongkos kirim gratis</div>
                                                 </div>
                                                 <button type="button" @click="removeShippingVoucher" style="color:#9ca3af;background:none;border:none;cursor:pointer;font-size:18px;padding:0;" aria-label="Hapus voucher ongkir">×</button>
                                             </div>
                                         </div>
 
-                                        <!-- Voucher list (filtered) -->
-                                        <div v-if="!productVoucher || !shippingVoucher" :style="(productVoucher || shippingVoucher) ? 'margin-top:var(--jp-space-2);' : ''">
-                                            <div v-if="applicableVouchers.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                                <div
-                                                    v-for="v in applicableVouchers"
-                                                    :key="v.code"
-                                                    style="display:flex;align-items:center;justify-content:space-between;gap:var(--jp-space-2);padding:8px 12px;border:1.5px dashed var(--jp-border-color);border-radius:8px;background:var(--jp-bg-surface);"
-                                                >
-                                                    <div style="min-width:0;">
-                                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                                            <span style="font-size:var(--jp-text-xs);font-weight:700;color:var(--jp-primary);font-family:monospace;">{{ v.code }}</span>
-                                                            <span style="font-size:10px;background:var(--jp-primary-subtle);color:var(--jp-primary);padding:1px 6px;border-radius:999px;font-weight:600;">{{ voucherLabel(v) }}</span>
-                                                        </div>
-                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ v.name }}</div>
-                                                        <div style="font-size:10px;color:var(--jp-gray-400);margin-top:1px;display:flex;gap:6px;flex-wrap:wrap;">
-                                                            <span v-if="v.min_order">Min. {{ fmt(v.min_order) }}</span>
-                                                            <span v-if="v.end_date">s/d {{ v.end_date }}</span>
-                                                        </div>
-                                                    </div>
-                                                    <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-sm" style="flex-shrink:0;font-size:var(--jp-text-xs);padding:4px 10px;" :disabled="voucherLoading" @click="applyVoucher(v.code, totalPrice, items.map(i => ({ product_id: i.id, price: i.price, qty: i.qty })))">
-                                                        Pakai
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <div v-else style="padding:12px;text-align:center;background:var(--jp-gray-50);border-radius:8px;border:1px solid var(--jp-gray-100);">
-                                                <i class="fa-solid fa-ticket" style="color:var(--jp-gray-300);font-size:1.25rem;display:block;margin-bottom:4px;"></i>
-                                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin:0;">Kamu belum memiliki voucher</p>
-                                            </div>
-                                        </div>
-
-                                        <!-- Both applied — success note -->
-                                        <div v-if="productVoucher && shippingVoucher" style="margin-top:var(--jp-space-2);padding:8px 12px;background:#f0fdf4;border-radius:8px;font-size:var(--jp-text-xs);color:#16a34a;text-align:center;">
-                                            <i class="fa-solid fa-circle-check"></i> Semua voucher telah diterapkan
+                                        <!-- Empty State Trigger -->
+                                        <div v-else @click="showVoucherModal = true" style="cursor:pointer;padding:12px;text-align:center;background:var(--jp-gray-50);border-radius:8px;border:1px dashed var(--jp-gray-300);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--jp-primary)';this.style.background='var(--jp-primary-subtle)'" onmouseout="this.style.borderColor='var(--jp-gray-300)';this.style.background='var(--jp-gray-50)'">
+                                            <i class="fa-solid fa-ticket" style="color:var(--jp-gray-300);font-size:1.25rem;display:block;margin-bottom:4px;"></i>
+                                            <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin:0;font-weight:600;">Klik untuk pilih voucher</p>
                                         </div>
                                     </div>
 
@@ -661,7 +602,17 @@ const submitOrder = async () => {
                                     </div>
                                     <div class="jp-summary-row">
                                         <span class="jp-summary-label">Ongkos Kirim</span>
-                                        <span class="jp-summary-value">{{ selectedRate ? (shippingCost > 0 ? fmt(shippingCost) : 'GRATIS') : '-' }}</span>
+                                        <span class="jp-summary-value">
+                                            <template v-if="isFreeShipping && selectedRate">
+                                                <span style="text-decoration:line-through;color:var(--jp-gray-400);font-size:var(--jp-text-xs);margin-right:8px;">
+                                                    {{ fmt(selectedRate.price) }}
+                                                </span>
+                                                <span style="color:var(--jp-success);font-weight:700;">GRATIS</span>
+                                            </template>
+                                            <template v-else>
+                                                {{ selectedRate ? (shippingCost > 0 ? fmt(shippingCost) : 'GRATIS') : '-' }}
+                                            </template>
+                                        </span>
                                     </div>
 
                                     <hr class="jp-summary-divider">
@@ -696,5 +647,14 @@ const submitOrder = async () => {
             </section>
 
         </main>
+
+        <!-- Voucher Modal -->
+        <VoucherModal
+            :show="showVoucherModal"
+            :subtotal="totalPrice"
+            :cart-items="cartItemsPayload"
+            @close="showVoucherModal = false"
+        />
+
     </LandingLayout>
 </template>

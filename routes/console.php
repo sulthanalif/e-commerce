@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('shipper:sync')->hourly();
+Schedule::command('orders:auto-cancel')->hourly();

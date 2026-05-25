@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -191,14 +192,14 @@ const breadcrumbs = [
                                 <Label class="flex items-center gap-1.5">
                                     <Calendar class="w-3.5 h-3.5 text-primary" /> Tanggal Mulai <span class="text-destructive">*</span>
                                 </Label>
-                                <Input type="date" v-model="form.start_date" />
+                                <DatePicker v-model="form.start_date" />
                                 <p v-if="form.errors.start_date" class="text-xs text-destructive">{{ form.errors.start_date }}</p>
                             </div>
                             <div class="space-y-2">
                                 <Label class="flex items-center gap-1.5">
                                     <Calendar class="w-3.5 h-3.5 text-primary" /> Tanggal Berakhir <span class="text-destructive">*</span>
                                 </Label>
-                                <Input type="date" v-model="form.end_date" />
+                                <DatePicker v-model="form.end_date" :min-value="form.start_date" />
                                 <p v-if="form.errors.end_date" class="text-xs text-destructive">{{ form.errors.end_date }}</p>
                             </div>
                         </div>

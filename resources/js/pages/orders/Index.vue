@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
-import { Head, router } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue'
 import { type ColumnDef } from '@tanstack/vue-table'
@@ -13,7 +13,7 @@ import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { ClipboardList, Eye, Search, X } from 'lucide-vue-next'
+import { ClipboardList, Eye, Plus, Search, X } from 'lucide-vue-next'
 import { formatDateTime } from '@/lib/utils'
 
 interface Order {

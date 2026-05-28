@@ -307,10 +307,20 @@ class OrderService
 
     private function generateOrderNumber(): string
     {
-        do {
-            $number = 'ORD-' . strtoupper(Str::random(8));
-        } while (Order::where('order_number', $number)->exists());
+        $date = now()->format('Ymd');
+        
+        $lastOrder = Order::whereDate('created_at', now()->today())
+            ->where('order_number', 'LIKE', $date . '%')
+            ->orderBy('order_number', 'desc')
+            ->first();
 
-        return $number;
+        if ($lastOrder) {
+            $lastSequence = (int) substr($lastOrder->order_number, -4);
+            $newSequence = str_pad($lastSequence + 1, 4, '0', STR_PAD_LEFT);
+        } else {
+            $newSequence = '0001';
+        }
+
+        return $date . $newSequence;
     }
 }

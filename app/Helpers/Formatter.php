@@ -19,6 +19,19 @@ class Formatter
 
     public function generateOrderNumber(): string
     {
-        return 'ORD' . now()->format('Ymd') . strtoupper(substr(str_shuffle('1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 5));
+        $date = now()->format('Ymd');
+        $lastOrder = \App\Models\Order::whereDate('created_at', now()->today())
+            ->where('order_number', 'LIKE', $date . '%')
+            ->orderBy('order_number', 'desc')
+            ->first();
+
+        if ($lastOrder) {
+            $lastSequence = (int) substr($lastOrder->order_number, -4);
+            $newSequence = str_pad($lastSequence + 1, 4, '0', STR_PAD_LEFT);
+        } else {
+            $newSequence = '0001';
+        }
+
+        return $date . $newSequence;
     }
 }

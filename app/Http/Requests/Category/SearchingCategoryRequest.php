@@ -22,9 +22,9 @@ class SearchingCategoryRequest extends FormRequest
             'is_active'      => 'required|boolean',
             'max_display'    => 'required|integer|min:1|max:50',
             'category_ids'        => 'nullable|array',
-            'category_ids.*'      => 'integer|exists:categories,id',
+            'category_ids.*'      => 'string|exists:categories,id',
             'child_category_ids'  => 'nullable|array',
-            'child_category_ids.*'=> 'integer|exists:categories,id',
+            'child_category_ids.*'=> 'string|exists:categories,id',
         ];
     }
 

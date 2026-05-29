@@ -44,6 +44,8 @@ class CheckoutController extends Controller
 
     public function availableVouchers(): JsonResponse
     {
+        $userId = auth()->id();
+
         $vouchers = Voucher::where('is_active', true)
             ->where(function ($q) {
                 $q->whereNull('start_date')->orWhere('start_date', '<=', now());
@@ -54,19 +56,30 @@ class CheckoutController extends Controller
             ->where(function ($q) {
                 $q->whereNull('quota')->orWhereColumn('used_count', '<', 'quota');
             })
-            ->select(['code', 'name', 'description', 'type', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'end_date'])
+            ->select(['id', 'code', 'name', 'description', 'type', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'end_date', 'per_user_limit'])
             ->get()
+            ->filter(function ($v) use ($userId) {
+                // Hide vouchers where user already hit per_user_limit
+                if ($userId && $v->per_user_limit > 0) {
+                    $used = \App\Models\VoucherUsage::where('voucher_id', $v->id)
+                        ->where('user_id', $userId)
+                        ->count();
+                    return $used < $v->per_user_limit;
+                }
+                return true;
+            })
             ->map(fn ($v) => [
-                'code'         => $v->code,
-                'name'         => $v->name,
-                'description'  => $v->description,
-                'type'         => $v->type,
-                'discount_type'=> $v->discount_type,
+                'code'          => $v->code,
+                'name'          => $v->name,
+                'description'   => $v->description,
+                'type'          => $v->type,
+                'discount_type' => $v->discount_type,
                 'discount_value'=> (float) $v->discount_value,
-                'max_discount' => $v->max_discount ? (float) $v->max_discount : null,
-                'min_order'    => $v->min_order ? (float) $v->min_order : null,
-                'end_date'     => $v->end_date?->format('d M Y'),
-            ]);
+                'max_discount'  => $v->max_discount ? (float) $v->max_discount : null,
+                'min_order'     => $v->min_order ? (float) $v->min_order : null,
+                'end_date'      => $v->end_date?->format('d M Y'),
+            ])
+            ->values();
 
         return response()->json($vouchers);
     }

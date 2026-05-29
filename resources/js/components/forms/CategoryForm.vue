@@ -43,7 +43,7 @@ interface CategoryForm {
 
 // --- Props ---
 const props = defineProps<{
-    parentOptions: { value: number; label: string }[]
+    parentOptions: { value: string; label: string }[]
 }>();
 
 // --- State ---

@@ -22,7 +22,7 @@ interface Category {
 }
 
 interface Parent {
-    value: number;
+    value: string;
     label: string;
 }
 

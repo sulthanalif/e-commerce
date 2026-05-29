@@ -665,7 +665,7 @@ npm run build:ssr          # SSR production build
   - Hitung ulang harga & diskon voucher di backend
   - Simpan order + order items ke database
   - Increment `voucher.used_count`, catat `VoucherUsage`
-  - Stok **belum** dikurangi (dikurangi saat pembayaran dikonfirmasi)
+  - Stok **langsung dikurangi** saat order dibuat (untuk mencegah oversell — stok di-hold dari awal)
   - Email notifikasi "Pesanan Diterima" dikirim via queue (`OrderPlacedMail`)
 - Redirect ke halaman detail order user `/order/{orderNumber}`
 - `useCart` dan `useVoucher` dibersihkan (`clearCart()` + `removeVoucher()`)
@@ -731,7 +731,10 @@ npm run build:ssr          # SSR production build
 #### 10. Selesai (`completed`)
 - Status berubah ke `completed` otomatis saat Shipper melaporkan paket terkirim
 - Email "Pesanan Selesai" (`OrderCompletedMail`) dikirim ke user
-- Invoice PDF tersedia di `/transactions/orders/{id}/invoice` (admin) dan `/order/{orderNumber}/invoice` (user, hanya untuk status paid/processing/shipping/completed)
+- Dokumen PDF tersedia di halaman detail pesanan admin:
+  - **Invoice** — `GET /transactions/orders/{id}/invoice` — download PDF A4 invoice resmi (juga tersedia untuk user di `/order/{orderNumber}/invoice`)
+  - **Packing Slip** — `GET /transactions/orders/{id}/receipt` — PDF A4 daftar item untuk tim packing (kolom centang, info AWB, alamat penerima). Tampil untuk semua pesanan yang belum dibatalkan.
+  - **Label Pengiriman** — `GET /transactions/orders/{id}/shipper-label` — PDF A5 label yang ditempel di paket: AWB besar + FROM/TO + isi paket. Tampil hanya jika ada `shipper_awb` atau `tracking_number`. Mencoba label resmi Shipper API terlebih dahulu; jika gagal, generate PDF sendiri (`shipping-label.blade.php`).
 
 ---
 
@@ -789,7 +792,7 @@ SHIPPER_API_KEY=<production_api_key>
 
 ### Admin
 - **CRUD Voucher** — 2 tipe (diskon produk & gratis ongkir), aturan lengkap (expired date, min pembelian, maks potongan, kuota per user & total). Bulk create dengan prefix kode.
-- **Manajemen Pesanan** — List pesanan dengan filter status/search, detail pesanan, ubah status, lihat bukti pembayaran, download invoice PDF.
+- **Manajemen Pesanan** — List pesanan dengan filter status/search, detail pesanan, ubah status, lihat bukti pembayaran, download Invoice PDF, cetak Packing Slip PDF (daftar item + kolom centang untuk packing), cetak Label Pengiriman PDF A5 (AWB besar + FROM/TO, ditempel di paket).
 - **Shipper Integration** — Buat order Shipper otomatis saat status `processing`, request penjemputan (dengan/tanpa timeslot), sync tracking manual, polling otomatis via job setiap 2 jam.
 - **Pengaturan Toko** — Informasi toko, rekening bank, Shipper API config (API key + origin area ID), setting PPN.
 - **Email notifikasi otomatis** — Via queue (SMTP Hostinger), dikirim di setiap perubahan status. Membutuhkan `php artisan queue:work`.
@@ -799,7 +802,7 @@ SHIPPER_API_KEY=<production_api_key>
 - **Halaman riwayat pesanan** (`/my-orders`) — List pesanan + status + detail item.
 - **Detail pesanan** (`/order/{orderNumber}`) — Status, info pengiriman, nomor resi/AWB, timeline tracking Shipper, upload bukti bayar, tombol refresh tracking.
 - **Setting akun** — Update profil, kelola alamat pengiriman (tambah, edit, hapus, set default).
-- **Manajemen stok** — Stok berkurang saat pembayaran dikonfirmasi, dikembalikan jika dibatalkan.
+- **Manajemen stok** — Stok berkurang saat order dibuat (hold inventory), dikembalikan jika dibatalkan.
 - **Voucher picker** — Daftar voucher tersedia di keranjang & checkout, dua slot bersamaan (produk + ongkir).
 
 ### Integrasi & API

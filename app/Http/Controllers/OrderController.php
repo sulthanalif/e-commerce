@@ -136,9 +136,9 @@ class OrderController extends Controller
             return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
         }
 
-        SyncShipperOrderStatus::dispatch($order->id);
+        SyncShipperOrderStatus::dispatchSync($order->id);
 
-        return back()->with('success', 'Permintaan sinkronisasi status sedang diproses di latar belakang.');
+        return back()->with('success', 'Sinkronisasi status dari Shipper selesai.');
     }
 
     public function pickupTimeslots(string $id): \Illuminate\Http\JsonResponse
@@ -241,32 +241,35 @@ class OrderController extends Controller
         return $pdf->download("Invoice-{$order->order_number}.pdf");
     }
 
-    public function receipt(string $id): RedirectResponse
+    public function receipt(string $id): HttpResponse
     {
         $order = $this->service->findById($id);
-        abort_if(! $order || ! $order->shipper_order_id, 404);
+        abort_if(! $order, 404);
 
-        $url = $this->shipper->getDocument($order->shipper_order_id, 'RCP');
+        $pdf = Pdf::loadView('packing-slip', ['order' => $order])
+            ->setPaper('a4', 'portrait');
 
-        if (! $url) {
-            return back()->with('error', 'Gagal mengambil resi (packing slip) dari Shipper.');
-        }
-
-        return redirect()->away($url);
+        return $pdf->stream("PackingSlip-{$order->order_number}.pdf");
     }
 
-    public function shipperLabel(string $id): RedirectResponse
+    public function shipperLabel(string $id): mixed
     {
         $order = $this->service->findById($id);
-        abort_if(! $order || ! $order->shipper_order_id, 404);
+        abort_if(! $order, 404);
 
-        $url = $this->shipper->getDocument($order->shipper_order_id, 'LBL');
-
-        if (! $url) {
-            return back()->with('error', 'Gagal mengambil label dari Shipper.');
+        // Try Shipper API first for their official label
+        if ($order->shipper_order_id) {
+            $url = $this->shipper->getDocument($order->shipper_order_id, 'LBL');
+            if ($url) {
+                return redirect($url);
+            }
         }
 
-        return redirect()->away($url);
+        // Fallback: generate our own shipping label PDF
+        $pdf = Pdf::loadView('shipping-label', ['order' => $order])
+            ->setPaper('a5', 'portrait');
+
+        return $pdf->stream("Label-{$order->order_number}.pdf");
     }
 
     private function formatOrder(Order $order): array

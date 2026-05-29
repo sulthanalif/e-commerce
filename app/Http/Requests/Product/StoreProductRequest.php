@@ -46,11 +46,11 @@ class StoreProductRequest extends FormRequest
             'images'                => ['nullable', 'array'],
             'images.*'              => ['file', 'mimes:jpeg,png,jpg,gif,webp,mp4,mov,webm,avi', 'max:102400'],
             'existing_image_order'  => ['nullable', 'array'],
-            'existing_image_order.*'=> ['integer'],
+            'existing_image_order.*'=> ['string'],
 
             // SKU
             'skus'                  => ['required', 'array', 'min:1'],
-            'skus.*.id'             => ['nullable', 'integer', 'exists:product_skus,id'],
+            'skus.*.id'             => ['nullable', 'string', 'exists:product_skus,id'],
             'skus.*.warehouse_sku'  => [
                 'nullable', 'string', 'max:100',
                 Rule::unique('product_skus', 'warehouse_sku')
@@ -67,13 +67,24 @@ class StoreProductRequest extends FormRequest
         ];
     }
 
+    public function withValidator(\Illuminate\Contracts\Validation\Validator $validator): void
+    {
+        $validator->after(function ($validator) {
+            $skus = $this->input('skus', []);
+            $whSkus = array_filter(array_column($skus, 'warehouse_sku'));
+            if (count($whSkus) !== count(array_unique($whSkus))) {
+                $validator->errors()->add('skus', 'SKU gudang (warehouse SKU) tidak boleh duplikat dalam satu produk.');
+            }
+        });
+    }
+
     public function messages(): array
     {
         return [
-            'product_code.required'       => 'Kode offline produk wajib diisi.',
-            'product_code.unique'         => 'Kode produk sudah digunakan.',
-            'skus.*.warehouse_sku.unique' => 'SKU gudang sudah digunakan oleh produk lain.',
-            'skus.*.price.min'            => 'Harga tidak boleh kurang dari 0.',
+            'product_code.required'        => 'Kode offline produk wajib diisi.',
+            'product_code.unique'          => 'Kode produk sudah digunakan.',
+            'skus.*.warehouse_sku.unique'  => 'SKU gudang sudah digunakan oleh produk lain.',
+            'skus.*.price.min'             => 'Harga tidak boleh kurang dari 0.',
             'attributes.*.values.required' => 'Setiap atribut minimal harus memiliki satu nilai.',
         ];
     }

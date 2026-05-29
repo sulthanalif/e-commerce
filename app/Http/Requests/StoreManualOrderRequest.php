@@ -11,7 +11,7 @@ class StoreManualOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'sales_id'            => ['nullable', 'integer', 'exists:users,id'],
+            'sales_id'            => ['nullable', 'string', 'exists:users,id'],
             'customer_name'       => ['required', 'string', 'max:100'],
             'customer_phone'      => ['required', 'string', 'max:20'],
             'customer_email'      => ['nullable', 'email', 'max:100'],
@@ -23,7 +23,7 @@ class StoreManualOrderRequest extends FormRequest
             'full_address'        => ['required', 'string', 'max:500'],
             'destination_area_id' => ['nullable', 'string', 'max:50'],
             'items'               => ['required', 'array', 'min:1'],
-            'items.*.sku_id'      => ['required', 'integer', 'exists:product_skus,id'],
+            'items.*.sku_id'      => ['required', 'string', 'exists:product_skus,id'],
             'items.*.qty'         => ['required', 'integer', 'min:1', 'max:99'],
             'courier'             => ['nullable', 'string', 'max:50'],
             'courier_service'     => ['nullable', 'string', 'max:50'],

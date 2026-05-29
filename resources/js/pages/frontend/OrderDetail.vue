@@ -103,11 +103,12 @@ const currentStepIndex = computed(() => {
 })
 
 // Payment proof upload
-const proofFile    = ref<File | null>(null)
-const proofPreview = ref<string | null>(null)
-const uploadError  = ref<string | null>(null)
+const proofFile     = ref<File | null>(null)
+const proofPreview  = ref<string | null>(null)
+const uploadError   = ref<string | null>(null)
 const uploadSuccess = ref(false)
-const uploading    = ref(false)
+const uploading     = ref(false)
+const replaceProof  = ref(false)
 
 const onFileChange = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0]
@@ -130,6 +131,7 @@ const uploadProof = async () => {
             headers: { 'Content-Type': 'multipart/form-data' },
         })
         uploadSuccess.value = true
+        replaceProof.value  = false
     } catch (err: any) {
         uploadError.value = err?.response?.data?.message ?? 'Upload gagal, coba lagi.'
     } finally {
@@ -359,12 +361,15 @@ const canDownloadInvoice = computed(() =>
                             </div>
 
                             <!-- Upload area -->
-                            <div v-if="uploadSuccess || order.payment_proof" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;align-items:center;gap:10px;">
-                                <CheckCircle style="width:20px;height:20px;color:#16a34a;flex-shrink:0;" />
-                                <div>
-                                    <p style="font-size:var(--jp-text-sm);color:#15803d;font-weight:var(--jp-fw-medium);">Bukti pembayaran berhasil diupload.</p>
-                                    <p style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:1px;">Kami akan segera memverifikasi pembayaran Anda.</p>
+                            <div v-if="(uploadSuccess || order.payment_proof) && !replaceProof" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <CheckCircle style="width:20px;height:20px;color:#16a34a;flex-shrink:0;" />
+                                    <div>
+                                        <p style="font-size:var(--jp-text-sm);color:#15803d;font-weight:var(--jp-fw-medium);">Bukti pembayaran berhasil diupload.</p>
+                                        <p style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:1px;">Kami akan segera memverifikasi pembayaran Anda.</p>
+                                    </div>
                                 </div>
+                                <button @click="replaceProof = true" style="font-size:var(--jp-text-xs);color:#6b7280;background:none;border:1px solid #d1d5db;border-radius:6px;padding:4px 10px;cursor:pointer;">Ganti</button>
                             </div>
                             <template v-else>
                                 <label style="display:block;cursor:pointer;">

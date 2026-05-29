@@ -69,7 +69,7 @@ const form = useForm({
     warranty: props.product?.warranty ?? '',
     tags: (props.product?.tags ?? []) as string[],
     images: [] as File[],
-    existing_image_order: [] as number[],
+    existing_image_order: [] as string[],
     attributes: props.product?.attributes ?? [],
     skus: props.product?.skus?.map(sku => ({
         ...sku,
@@ -85,7 +85,7 @@ interface MediaItem {
     key: string;
     type: 'image' | 'video';
     isExisting: boolean;
-    id?: number;
+    id?: string;
     src: string;
     file?: File;
     objectUrl?: string;

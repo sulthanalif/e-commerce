@@ -76,6 +76,17 @@ class OrderService
                 }
             }
 
+            // Guard: if courier is chosen but no verification ran (no destination_area_id),
+            // and no free shipping voucher was submitted, shipping_cost must be > 0 to
+            // prevent manipulation via crafted requests.
+            $hasFreeShippingVoucher = ! empty($payload['shipping_voucher_code']);
+            if (! empty($payload['courier']) && ! $hasFreeShippingVoucher && $shippingCost <= 0) {
+                // Fallback to minimum rate from fallback list to prevent 0-cost shipping
+                $fallback = collect($this->shipperService->fallbackRates())
+                    ->first(fn ($r) => strtolower($r['courier_code']) === strtolower($payload['courier']));
+                $shippingCost = $fallback ? (float) $fallback['price'] : 15000;
+            }
+
             // Slot 1: product discount voucher
             $voucherId       = null;
             $voucherCode     = null;
@@ -308,18 +319,17 @@ class OrderService
     private function generateOrderNumber(): string
     {
         $date = now()->format('Ymd');
-        
+
+        // Use DB lock to prevent duplicate order numbers under concurrent requests
         $lastOrder = Order::whereDate('created_at', now()->today())
             ->where('order_number', 'LIKE', $date . '%')
             ->orderBy('order_number', 'desc')
+            ->lockForUpdate()
             ->first();
 
-        if ($lastOrder) {
-            $lastSequence = (int) substr($lastOrder->order_number, -4);
-            $newSequence = str_pad($lastSequence + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $newSequence = '0001';
-        }
+        $newSequence = $lastOrder
+            ? str_pad((int) substr($lastOrder->order_number, -4) + 1, 4, '0', STR_PAD_LEFT)
+            : '0001';
 
         return $date . $newSequence;
     }

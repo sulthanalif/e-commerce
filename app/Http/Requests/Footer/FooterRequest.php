@@ -40,7 +40,7 @@ class FooterRequest extends FormRequest
 
             // 5. Brand Selection
             'brand_ids'                     => 'nullable|array',
-            'brand_ids.*'                   => 'integer', // Memastikan ID brand valid
+            'brand_ids.*'                   => 'string|exists:brands,id',
 
             // 6. Baris Bawah
             'copyright'                     => 'required|string|max:255',

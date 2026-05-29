@@ -6,8 +6,8 @@ readonly class StoreProductDto
 {
     public function __construct(
         public string $name,
-        public ?int $brand_id,
-        public int $category_id,
+        public ?string $brand_id,
+        public string $category_id,
         public string $description,
         public ?array $specifications,
         public string $product_code,

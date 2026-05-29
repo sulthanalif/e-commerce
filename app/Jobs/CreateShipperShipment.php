@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\SyncShipperOrderStatus;
 use App\Models\Order;
 use App\Services\ShipperService;
 use Illuminate\Bus\Queueable;
@@ -46,9 +47,12 @@ class CreateShipperShipment implements ShouldQueue
                 'tracking_number'  => $result['awb'] ?? $order->tracking_number,
             ]);
             Log::info('Background job: Shipper shipment created successfully', ['order' => $order->order_number, 'id' => $result['order_id']]);
+
+            // Start automatic polling so status auto-transitions (processing → shipping → completed)
+            SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
         } else {
             Log::warning('Background job: Shipper createOrderForOrder failed', [
-                'order' => $order->order_number, 
+                'order' => $order->order_number,
                 'reason' => $result['message']
             ]);
         }

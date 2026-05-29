@@ -73,7 +73,9 @@
       "Bash(sed -i \"s/route\\('vouchers\\\\.update',/route\\('transactions.vouchers.update',/g; s/route\\('vouchers\\\\.store'\\)/route\\('transactions.vouchers.store'\\)/g; s/route\\('vouchers\\\\.bulk-store'\\)/route\\('transactions.vouchers.bulk-store'\\)/g; s/route\\('vouchers\\\\.index'\\)/route\\('transactions.vouchers.index'\\)/g\" c:/Projects/e-commerce/resources/js/pages/vouchers/Form.vue)",
       "Bash(sed -i \"s/route\\('vouchers\\\\.destroy',/route\\('transactions.vouchers.destroy',/g; s/route\\('vouchers\\\\.create'\\)/route\\('transactions.vouchers.create'\\)/g; s/route\\('vouchers\\\\.edit',/route\\('transactions.vouchers.edit',/g; s/route\\('vouchers\\\\.index'\\)/route\\('transactions.vouchers.index'\\)/g\" c:/Projects/e-commerce/resources/js/pages/vouchers/Index.vue)",
       "Bash(dir \"c:\\\\Projects\\\\e-commerce\" /b /s)",
-      "Bash(findstr /i \"shipper\")"
+      "Bash(findstr /i \"shipper\")",
+      "Bash(node -e ' *)",
+      "Bash(curl -s http://localhost:8001)"
     ]
   }
 }

@@ -44,7 +44,7 @@ interface JumbotronItem {
 }
 
 interface HeaderData {
-    id?: number;
+    id?: string;
     number: string;
     email: string;
     day_open: string;

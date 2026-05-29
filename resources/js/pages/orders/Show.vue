@@ -5,7 +5,7 @@ import { ref, computed } from 'vue'
 import {
     ArrowLeft, ClipboardList, Package, Truck, CheckCircle, XCircle,
     AlertCircle, ExternalLink, Clock, CreditCard, User, MapPin,
-    Tag, RefreshCw, Pencil, FileImage, MessageSquare, Briefcase, FileDown,
+    Tag, RefreshCw, Pencil, FileImage, MessageSquare, Briefcase, FileDown, Printer,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -153,6 +153,12 @@ const availableActions = computed(() => {
     return actions
 })
 
+// Show manual override when Shipper is connected but there are manualOnly actions hidden
+const hasHiddenManualActions = computed(() =>
+    !!props.order.shipper_order_id &&
+    (NEXT_STATUSES[props.order.status] ?? []).some(a => a.manualOnly)
+)
+
 // ── Status update modal ───────────────────────────────────────────────────────
 const showStatusModal = ref(false)
 const selectedStatus  = ref('')
@@ -284,15 +290,17 @@ const paymentMethodLabel: Record<string, string> = {
                             <FileDown class="w-4 h-4" /> Invoice
                         </Button>
                     </a>
-                    <template v-if="order.shipper_order_id">
+                    <template v-if="order.status !== 'cancelled'">
                         <a :href="route('transactions.orders.receipt', order.id)" target="_blank">
                             <Button variant="outline" size="sm" class="gap-1.5 text-gray-600 border-gray-200 hover:bg-gray-50">
                                 <ClipboardList class="w-4 h-4" /> Packing Slip
                             </Button>
                         </a>
+                    </template>
+                    <template v-if="order.shipper_awb || order.tracking_number">
                         <a :href="route('transactions.orders.shipper-label', order.id)" target="_blank">
                             <Button variant="outline" size="sm" class="gap-1.5 text-orange-600 border-orange-200 hover:bg-orange-50">
-                                <ExternalLink class="w-4 h-4" /> Label Shipper
+                                <Printer class="w-4 h-4" /> Label Pengiriman
                             </Button>
                         </a>
                     </template>
@@ -648,7 +656,7 @@ const paymentMethodLabel: Record<string, string> = {
                     </div>
 
                     <!-- Status Actions -->
-                    <div v-if="availableActions.length > 0" class="bg-white rounded-xl border border-gray-200 p-4">
+                    <div v-if="availableActions.length > 0 || hasHiddenManualActions" class="bg-white rounded-xl border border-gray-200 p-4">
                         <h2 class="font-semibold text-gray-800 text-sm mb-3">Ubah Status</h2>
                         <div class="flex flex-col gap-2">
                             <button v-for="action in availableActions" :key="action.value"
@@ -657,6 +665,20 @@ const paymentMethodLabel: Record<string, string> = {
                                 {{ action.label }}
                             </button>
                         </div>
+                        <!-- Override manual — visible when Shipper is connected but polling may have stalled -->
+                        <details v-if="hasHiddenManualActions" class="mt-3">
+                            <summary class="text-xs text-gray-400 cursor-pointer hover:text-gray-600 select-none">
+                                Override manual (jika Shipper tidak merespons)
+                            </summary>
+                            <div class="flex flex-col gap-2 mt-2">
+                                <button v-for="action in (NEXT_STATUSES[order.status] ?? []).filter(a => a.manualOnly)"
+                                    :key="action.value"
+                                    @click="openStatusModal(action.value)"
+                                    :class="['w-full px-4 py-2 rounded-lg text-sm font-semibold transition-colors border border-dashed', ACTION_STYLE[action.variant]]">
+                                    {{ action.label }} (manual)
+                                </button>
+                            </div>
+                        </details>
                     </div>
 
                     <!-- Status Timeline -->

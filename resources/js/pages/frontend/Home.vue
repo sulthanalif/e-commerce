@@ -48,7 +48,7 @@ const props = defineProps<{
     featured_products?: {
         id: string; name: string; slug: string; category: string; image: string
         min_price: number
-        category_id?: number | null
+        category_id?: string | null
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null

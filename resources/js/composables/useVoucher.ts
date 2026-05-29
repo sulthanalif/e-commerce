@@ -6,7 +6,7 @@ export interface AppliedVoucher {
     name: string
     type: string       // 'product_discount' | 'shipping_discount'
     discount: number
-    eligible_product_ids: number[]
+    eligible_product_ids: string[]
     product_discounts: Record<string, number>   // product_id (string) => discount amount
 }
 

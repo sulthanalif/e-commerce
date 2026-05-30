@@ -135,14 +135,18 @@ class LandingPageController extends Controller
 
     public function index()
     {
+        $searchingCategory = SearchingCategory::first();
+
         return Inertia::render('frontend/Home', [
             'header'      => $this->headerService->dataHeader(),
             'footer'      => $this->footerService->getLatest(),
-            'brands'      => Brand::all(),
+            'brands'      => Brand::where('is_active', true)
+                                ->when($searchingCategory?->brand_ids, fn ($q) => $q->whereIn('id', $searchingCategory->brand_ids))
+                                ->get(),
 
             // 1. Seksi Searching Category (Grid)
-            'searchingCategory' => ($sc = SearchingCategory::first()),
-            'categories'        => $this->buildCategoryGroups($sc),
+            'searchingCategory' => $searchingCategory,
+            'categories'        => $this->buildCategoryGroups($searchingCategory),
 
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)

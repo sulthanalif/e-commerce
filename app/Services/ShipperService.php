@@ -44,30 +44,97 @@ class ShipperService
             $handlingFee      = (float) StoreSetting::get('handling_fee', 0);
             $activeCouriers   = json_decode(StoreSetting::get('active_couriers', '[]'), true) ?? [];
 
-            $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/regular", [
-                'origin'      => ['area_id' => (int) $params['origin_area_id']],
-                'destination' => ['area_id' => (int) $params['destination_area_id']],
-                'weight'      => (float) ($params['weight'] ?? 1),
-                'height'      => (float) ($params['height'] ?? 10),
-                'length'      => (float) ($params['length'] ?? 10),
-                'width'       => (float) ($params['width'] ?? 10),
-                'item_value'  => (int) ($params['item_value'] ?? 0),
-                'cod'         => false,
-                'for_order'   => true,
+            $basePayload = [
+                'origin'        => ['area_id' => (int) $params['origin_area_id']],
+                'destination'   => ['area_id' => (int) $params['destination_area_id']],
+                'weight'        => (float) ($params['weight'] ?? 1),
+                'height'        => (float) ($params['height'] ?? 10),
+                'length'        => (float) ($params['length'] ?? 10),
+                'width'         => (float) ($params['width'] ?? 10),
+                'item_value'    => (int) ($params['item_value'] ?? 0),
+                'cod'           => false,
+                'for_order'     => true,
                 'use_insurance' => $insuranceEnabled,
-                'sort_by'     => ['final_price'],
-            ]);
+                'sort_by'       => ['final_price'],
+            ];
 
-            if ($response->successful()) {
-                return $this->formatRates($response->json(), $activeCouriers, $handlingFee);
+            $allRates = [];
+            foreach (['regular', 'express', 'same-day', 'trucking'] as $rateType) {
+                try {
+                    $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/{$rateType}", $basePayload);
+                    if ($response->successful()) {
+                        $allRates = array_merge($allRates, $this->formatRates($response->json(), $activeCouriers, $handlingFee));
+                    }
+                } catch (\Exception $e) {
+                    Log::warning("Shipper getRates failed for {$rateType}", ['error' => $e->getMessage()]);
+                }
             }
 
-            Log::warning('Shipper getRates failed', ['status' => $response->status(), 'body' => $response->body()]);
+            if (! empty($allRates)) {
+                usort($allRates, fn ($a, $b) => $a['price'] <=> $b['price']);
+                return $allRates;
+            }
+
             return $this->fallbackRates();
         } catch (\Exception $e) {
             Log::error('Shipper getRates exception', ['error' => $e->getMessage()]);
             return $this->fallbackRates();
         }
+    }
+
+    /**
+     * Fetch all available rate services grouped for the settings catalog.
+     * Uses origin=destination (self-route) with dummy dimensions to discover services.
+     */
+    public function getServiceCatalog(): array
+    {
+        $originAreaId = $this->getOriginAreaId();
+        if (! $originAreaId) return [];
+
+        // Each rate type may need different dummy dimensions to trigger a valid response.
+        // trucking requires heavier weight; same-day/instant require same-city route (origin=dest covers this).
+        $payloadByType = [
+            'regular'  => ['weight' => 1,  'height' => 10,  'length' => 10,  'width' => 10,  'item_value' => 10000],
+            'express'  => ['weight' => 1,  'height' => 10,  'length' => 10,  'width' => 10,  'item_value' => 10000],
+            'same-day' => ['weight' => 1,  'height' => 10,  'length' => 10,  'width' => 10,  'item_value' => 10000],
+            'trucking' => ['weight' => 10, 'height' => 30,  'length' => 40,  'width' => 30,  'item_value' => 100000],
+            'instant'  => ['weight' => 1,  'height' => 10,  'length' => 10,  'width' => 10,  'item_value' => 10000],
+        ];
+
+        $catalog = [];
+        foreach ($payloadByType as $rateType => $dims) {
+            $payload = array_merge([
+                'origin'        => ['area_id' => (int) $originAreaId],
+                'destination'   => ['area_id' => (int) $originAreaId],
+                'cod'           => false,
+                'for_order'     => false,
+                'use_insurance' => false,
+            ], $dims);
+
+            try {
+                $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/{$rateType}", $payload);
+                if (! $response->successful()) continue;
+
+                foreach ($response->json('data.pricings', []) as $pricing) {
+                    $rateId = (string) ($pricing['rate']['id'] ?? '');
+                    if (! $rateId || isset($catalog[$rateId])) continue;
+
+                    $catalog[$rateId] = [
+                        'logistic_id'   => (string) ($pricing['logistic']['id'] ?? ''),
+                        'logistic_name' => $pricing['logistic']['name'] ?? '',
+                        'logistic_code' => strtolower($pricing['logistic']['code'] ?? ''),
+                        'logo_url'      => $pricing['logistic']['logo_url'] ?? null,
+                        'rate_id'       => $rateId,
+                        'rate_name'     => $pricing['rate']['name'] ?? '',
+                        'rate_type'     => $pricing['rate']['type'] ?? ucfirst($rateType),
+                    ];
+                }
+            } catch (\Exception $e) {
+                Log::warning("Shipper getServiceCatalog failed for {$rateType}", ['error' => $e->getMessage()]);
+            }
+        }
+
+        return array_values($catalog);
     }
 
     public function searchArea(string $query): array
@@ -419,18 +486,23 @@ class ShipperService
         $pricings = $response['data']['pricings'] ?? [];
 
         foreach ($pricings as $pricing) {
-            $courierId = (string) ($pricing['logistic']['id'] ?? '');
-            
-            // Filter by active couriers if selection is not empty
-            if (! empty($activeCouriers) && ! in_array($courierId, $activeCouriers)) {
+            $rateId     = (string) ($pricing['rate']['id'] ?? '');
+            $logisticId = (string) ($pricing['logistic']['id'] ?? '');
+
+            // Support both new format (rate IDs) and old format (logistic IDs) in active_couriers
+            if (! empty($activeCouriers)
+                && ! in_array($rateId, $activeCouriers)
+                && ! in_array($logisticId, $activeCouriers)) {
                 continue;
             }
 
             $rates[] = [
                 'courier'      => $pricing['logistic']['name'] ?? '',
                 'courier_code' => strtolower($pricing['logistic']['code'] ?? ''),
+                'logo_url'     => $pricing['logistic']['logo_url'] ?? null,
                 'service'      => $pricing['rate']['name'] ?? '',
-                'service_code' => (string) ($pricing['rate']['id'] ?? ''),
+                'service_code' => $rateId,
+                'rate_type'    => $pricing['rate']['type'] ?? '',
                 'price'        => ($pricing['final_price'] ?? 0) + $handlingFee,
                 'etd'          => ($pricing['min_day'] ?? 0) . '-' . ($pricing['max_day'] ?? 0) . ' hari',
             ];

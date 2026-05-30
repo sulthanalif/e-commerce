@@ -146,6 +146,9 @@ resources/js/
 | `/transactions/vouchers` | Admin: CRUD voucher |
 | `/transactions/orders` | Admin: manajemen pesanan |
 | `/transactions/store-settings` | Admin: pengaturan toko |
+| `/settings/shipping` | Admin: pengaturan pengiriman (Shipper API, kurir aktif per rate type) |
+| `GET /settings/shipping/test-connection` | Test koneksi Shipper API |
+| `GET /settings/shipping/search-area` | Cari area Shipper (param: `q`) |
 | `/blog` | Public: daftar artikel blog |
 | `/blog/{slug}` | Public: detail artikel blog |
 | `/blogs/posts` | Admin: CRUD post blog |
@@ -467,6 +470,9 @@ Dikelola via `/transactions/store-settings`. Disimpan di tabel `store_settings` 
 | `bank_accounts` | JSON array rekening bank (`bank`, `account_number`, `account_name`) |
 | `shipper_api_key` | API Key Shipper |
 | `shipper_origin_area_id` | Area ID asal pengiriman (dari dashboard Shipper) |
+| `active_couriers` | JSON array rate IDs (string) — layanan kurir yang aktif ditampilkan saat checkout. Format baru: rate ID dari Shipper API (e.g. `["14","15","16"]`). Format lama logistic ID masih di-support via backward-compat check di `formatRates()`. Kosong = semua layanan tampil. |
+| `shipping_insurance` | Boolean — aktifkan asuransi otomatis pada setiap pengiriman |
+| `handling_fee` | Nominal (Rp) — biaya penanganan yang ditambahkan ke semua ongkir |
 | `tax_enabled` | Boolean — aktifkan tampilan PPN |
 | `tax_percentage` | Persentase PPN (default 11) |
 
@@ -488,15 +494,53 @@ SHIPPER_VERIFY_SSL=false
 
 Auth: header `X-API-Key` — diambil dari `SHIPPER_API_KEY` di `.env` (prioritas) atau `StoreSetting::get('shipper_api_key')`.
 
-| Endpoint | Method | Keterangan | Sandbox? |
-|---|---|---|---|
-| `/pricing/domestic/regular` | POST | Kalkulasi ongkir | ✅ tersedia |
-| `/location` | GET | Cari area (param: `keyword`) | ✅ tersedia |
-| `/order` | POST | Buat order pengiriman | ✅ tersedia |
+| Endpoint | Method | Keterangan |
+|---|---|---|
+| `/pricing/domestic/{rate_type}` | POST | Kalkulasi ongkir per tipe layanan. `rate_type`: `regular`, `express`, `same-day`, `trucking`, `instant` |
+| `/location` | GET | Cari area (param: `keyword`) |
+| `/logistic` | GET | Daftar kurir tersedia |
+| `/order` | POST | Buat order pengiriman |
+| `/order/{id}` | GET | Detail order + tracking events |
+| `/order/label` | POST | Ambil URL label/receipt (`type: LBL` atau `RCP`) |
+| `/pickup` | POST | Request penjemputan tanpa timeslot |
+| `/pickup/timeslot` | GET/POST | Ambil / request penjemputan dengan timeslot |
 
-> **Catatan Sandbox:** Semua endpoint (termasuk `/location`) berfungsi di sandbox `merchant-api-sandbox.shipper.id`. Harga yang dikembalikan adalah data simulasi. Response `/location` menggunakan struktur bertingkat `adm_level_1..5`; backend memetakannya ke `{ id, name, suburb, city, province, postcode }` sebelum dikembalikan ke frontend. Tombol "Cari Area" di store settings aktif baik di production maupun sandbox.
+> **Catatan Sandbox:** Semua endpoint berfungsi di sandbox `merchant-api-sandbox.shipper.id`. Response `/location` menggunakan struktur bertingkat `adm_level_1..5`; backend memetakannya ke `{ id, name, suburb, city, province, postcode }`.
 
-**Request body kalkulasi ongkir:**
+### `ShipperService` — Method Utama
+
+| Method | Keterangan |
+|---|---|
+| `getRates(params)` | Ambil ongkir real-time. Memanggil **4 endpoint sekaligus** (`regular`, `express`, `same-day`, `trucking`), agregasi hasilnya, filter by `active_couriers`, sort by harga. Fallback ke `fallbackRates()` jika semua gagal. |
+| `getServiceCatalog()` | Ambil katalog semua layanan kurir untuk halaman settings admin. Gunakan self-route (origin=destination) dengan dummy dimensions. Hasilkan flat list `{ logistic_id, logistic_name, logo_url, rate_id, rate_name, rate_type }`. |
+| `formatRates(response, activeCouriers, handlingFee)` | Parse `data.pricings[]` menjadi array rate. Filter: cek `rate.id` **DAN** `logistic.id` terhadap `activeCouriers` (support format lama & baru). Output setiap rate: `courier`, `courier_code`, `logo_url`, `service`, `service_code`, `rate_type`, `price`, `etd`. |
+| `fallbackRates()` | Hardcoded rates (JNE, J&T, SiCepat) jika Shipper API tidak dapat dihubungi. |
+| `createOrderForOrder(Order)` | Buat order Shipper dari data order lokal. |
+| `getOrderDetail(shipperOrderId)` | Ambil detail order + tracking dari Shipper. |
+| `parseTrackingEvents(orderDetail)` | Parse `trackings[]` jadi array event `{ timestamp, status_code, status_name, location, remark }`, diurutkan terbaru dulu. |
+| `resolveStatusFromTracking(orderDetail)` | Map Shipper status code → status order lokal: ≥4000 = `completed`, ≥2000 = `shipping`. |
+| `requestPickup(orderId, startTime?, endTime?)` | Request penjemputan. Dengan timeslot: POST `/pickup/timeslot`; tanpa timeslot: POST `/pickup` (pickup +2 jam). |
+| `getPickupTimeslots()` | Ambil slot penjemputan tersedia dari Shipper. |
+
+### Filter `active_couriers` — Format
+
+`active_couriers` disimpan di `StoreSetting` sebagai JSON array **rate IDs** (string):
+```json
+["14", "15", "16", "22"]
+```
+
+`formatRates()` mendukung **dua format sekaligus** untuk backward compatibility:
+```php
+// Lolos filter jika cocok dengan rate ID (format baru) ATAU logistic ID (format lama)
+if (! in_array($rateId, $activeCouriers) && ! in_array($logisticId, $activeCouriers)) {
+    continue; // skip
+}
+```
+
+Jika `active_couriers` kosong → semua rate ditampilkan (default saat belum dikonfigurasi).
+
+### Request Body Kalkulasi Ongkir
+
 ```json
 {
   "origin": { "area_id": 2471 },
@@ -508,11 +552,12 @@ Auth: header `X-API-Key` — diambil dari `SHIPPER_API_KEY` di `.env` (prioritas
   "item_value": 500000,
   "cod": false,
   "for_order": true,
+  "use_insurance": false,
   "sort_by": ["final_price"]
 }
 ```
 
-**Response:** `data.pricings[]` — setiap item berisi `logistic.name`, `logistic.code`, `rate.name`, `rate.id`, `final_price`, `min_day`, `max_day`.
+**Response:** `data.pricings[]` — setiap item berisi `logistic.{ id, name, code, logo_url }`, `rate.{ id, name, type }`, `final_price`, `min_day`, `max_day`.
 
 `origin.area_id` diambil dari `StoreSetting::get('shipper_origin_area_id')`.
 
@@ -658,7 +703,7 @@ npm run build:ssr          # SSR production build
 
 #### 3. Checkout (`/checkout`)
 - **Alamat pengiriman**: user login → pilih dari alamat tersimpan atau isi baru; guest → isi manual
-- **Ongkos kirim (real-time)**: saat kecamatan dipilih, frontend POST ke `/checkout/shipping-rates` → `ShipperService::getRates()` → Shipper API `POST /v3/pricing/domestic/regular` → daftar kurir + harga tampil
+- **Ongkos kirim (real-time)**: saat kecamatan dipilih, frontend POST ke `/checkout/shipping-rates` → `ShipperService::getRates()` → Shipper API di-call 4x (`regular`, `express`, `same-day`, `trucking`) → rates difilter by `active_couriers` → digroup by `rate_type` → tampil sebagai **pill tabs kategori** (Regular | Express | Cargo | Same Day). Auto-rekomendasi: pilih otomatis kurir termurah di tab Regular (atau Cargo jika berat ≥ 10kg). User bisa switch tab untuk lihat kategori lain.
 - **Metode pembayaran**: Transfer Bank (pilih rekening toko dari `bank_accounts` di StoreSetting)
 - User klik "Buat Pesanan" → `POST /checkout` → `OrderService::createFromCheckout()`:
   - Validasi stok semua item
@@ -794,7 +839,8 @@ SHIPPER_API_KEY=<production_api_key>
 - **CRUD Voucher** — 2 tipe (diskon produk & gratis ongkir), aturan lengkap (expired date, min pembelian, maks potongan, kuota per user & total). Bulk create dengan prefix kode.
 - **Manajemen Pesanan** — List pesanan dengan filter status/search, detail pesanan, ubah status, lihat bukti pembayaran, download Invoice PDF, cetak Packing Slip PDF (daftar item + kolom centang untuk packing), cetak Label Pengiriman PDF A5 (AWB besar + FROM/TO, ditempel di paket).
 - **Shipper Integration** — Buat order Shipper otomatis saat status `processing`, request penjemputan (dengan/tanpa timeslot), sync tracking manual, polling otomatis via job setiap 2 jam.
-- **Pengaturan Toko** — Informasi toko, rekening bank, Shipper API config (API key + origin area ID), setting PPN.
+- **Pengaturan Pengiriman** (`/settings/shipping`) — Halaman tersendiri untuk konfigurasi Shipper: API key, origin area ID (dengan search), asuransi otomatis, handling fee, dan **kurir aktif**. Kurir ditampilkan dalam **tabs layanan** (Regular / Express / Cargo / Same Day) berdasarkan data dari Shipper API via `getServiceCatalog()`. Toggle per rate ID individual. Auto-migrate dari format lama (logistic ID) ke format baru (rate ID) saat admin pertama kali buka halaman.
+- **Pengaturan Toko** — Informasi toko, rekening bank, setting PPN.
 - **Email notifikasi otomatis** — Via queue (SMTP Hostinger), dikirim di setiap perubahan status. Membutuhkan `php artisan queue:work`.
 - **Manual Order** — Admin bisa buat pesanan langsung dari panel tanpa melalui checkout user.
 
@@ -806,7 +852,7 @@ SHIPPER_API_KEY=<production_api_key>
 - **Voucher picker** — Daftar voucher tersedia di keranjang & checkout, dua slot bersamaan (produk + ongkir).
 
 ### Integrasi & API
-- **Shipper API v3** — Kalkulasi ongkir real-time, buat order, request pickup (dengan/tanpa timeslot), get order detail, parse tracking events, polling status otomatis.
+- **Shipper API v3** — Kalkulasi ongkir real-time (multi rate-type: regular + express + same-day + trucking), buat order, request pickup (dengan/tanpa timeslot), get order detail, parse tracking events, polling status otomatis. Filter kurir aktif by rate ID.
 - **API Wilayah Indonesia** — Data alamat bertingkat (provinsi → kab/kota → kecamatan → kelurahan → kode pos).
 
 ## Belum Diimplementasikan / Roadmap

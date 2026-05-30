@@ -1,0 +1,1 @@
+import{c as o}from"./index-p-hmekeA.js";import{d as r,c,z as t,x as n,u as l,o as d}from"./app-CyngR2s6.js";const u=r({__name:"Card",props:{class:{}},setup(s){const a=s;return(e,p)=>(d(),c("div",{"data-slot":"card",class:n(l(o)("bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-4 shadow-sm",a.class))},[t(e.$slots,"default")],2))}});export{u as _};

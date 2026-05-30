@@ -12,6 +12,7 @@ readonly class SearchingCategoryDto
     public int $max_display;
     public ?array $category_ids;
     public ?array $child_category_ids;
+    public ?array $brand_ids;
 
     public function __construct(array $data)
     {
@@ -23,6 +24,7 @@ readonly class SearchingCategoryDto
         $this->max_display        = (int) $data['max_display'];
         $this->category_ids       = $data['category_ids'] ?? null;
         $this->child_category_ids = $data['child_category_ids'] ?? null;
+        $this->brand_ids          = $data['brand_ids'] ?? null;
     }
 
     public function toArray(): array
@@ -36,6 +38,7 @@ readonly class SearchingCategoryDto
             'max_display'        => $this->max_display,
             'category_ids'       => $this->category_ids,
             'child_category_ids' => $this->child_category_ids,
+            'brand_ids'          => $this->brand_ids,
         ];
     }
 }

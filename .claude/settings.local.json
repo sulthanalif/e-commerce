@@ -76,7 +76,10 @@
       "Bash(findstr /i \"shipper\")",
       "Bash(node -e ' *)",
       "Bash(curl -s http://localhost:8001)",
-      "Bash(node -e \"const e=require\\('@tiptap/extension-table'\\); console.log\\(Object.keys\\(e\\)\\)\")"
+      "Bash(node -e \"const e=require\\('@tiptap/extension-table'\\); console.log\\(Object.keys\\(e\\)\\)\")",
+      "WebSearch",
+      "WebFetch(domain:merchant-api.shipper.id)",
+      "WebFetch(domain:logistics-docs.shipper.id)"
     ]
   }
 }

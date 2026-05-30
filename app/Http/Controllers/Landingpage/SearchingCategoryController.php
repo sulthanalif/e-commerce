@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Category\SearchingCategoryRequest;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Services\SearchingCategoryService;
 use Illuminate\Http\Request;
@@ -32,9 +33,14 @@ class SearchingCategoryController extends Controller
                 ])->toArray(),
             ]);
 
+        $brands = Brand::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'logo', 'slug']);
+
         return Inertia::render('landingpage/SearchingCategory', [
             'searchingCategory' => $this->service->index(),
             'parentCategories'  => $parentCategories,
+            'brands'            => $brands,
         ]);
     }
 

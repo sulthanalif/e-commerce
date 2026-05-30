@@ -31,8 +31,10 @@ interface BankAccount {
 interface ShippingRate {
     courier: string
     courier_code: string
+    logo_url: string | null
     service: string
     service_code: string
+    rate_type: string
     price: number
     etd: string
 }
@@ -117,18 +119,48 @@ const onWilayahChange = (sel: WilayahSelection) => {
 const hasAddresses = computed(() => props.addresses.length > 0)
 
 // --- Shipping Rates ---
-const shippingRates = ref<ShippingRate[]>([])
+const shippingRates   = ref<ShippingRate[]>([])
 const insuranceActive = ref(false)
-const selectedRate = ref<ShippingRate | null>(null)
-const loadingRates = ref(false)
-const rateError = ref<string | null>(null)
+const selectedRate    = ref<ShippingRate | null>(null)
+const loadingRates    = ref(false)
+const rateError       = ref<string | null>(null)
+const lastWeight      = ref(0)
+
+const RATE_TYPE_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant']
+
+const normalizeRateType = (type: string): string => {
+    const t = (type ?? '').toLowerCase()
+    if (t.includes('same') || t.includes('sameday')) return 'Same Day'
+    if (t.includes('express'))                        return 'Express'
+    if (t.includes('cargo') || t.includes('trucking')) return 'Cargo'
+    if (t.includes('instant'))                        return 'Instant'
+    return 'Regular'
+}
+
+const groupedRates = computed(() => {
+    const groups: Record<string, ShippingRate[]> = {}
+    for (const rate of shippingRates.value) {
+        const type = normalizeRateType(rate.rate_type)
+        if (!groups[type]) groups[type] = []
+        groups[type].push(rate)
+    }
+    for (const key in groups) {
+        groups[key].sort((a, b) => a.price - b.price)
+    }
+    return groups
+})
+
+const orderedCategories = computed(() =>
+    RATE_TYPE_ORDER.filter(t => (groupedRates.value[t]?.length ?? 0) > 0)
+)
+
+const activeCategory = ref('')
 
 const fetchRates = async () => {
-    loadingRates.value = true
-    shippingRates.value = []
-    selectedRate.value = null
-    rateError.value = null
-
+    loadingRates.value    = true
+    shippingRates.value   = []
+    selectedRate.value    = null
+    rateError.value       = null
     const areaId = hasAddresses.value
         ? (selectedAddress.value?.shipper_area_id ?? '')
         : (manualAreaId.value || '')
@@ -137,6 +169,7 @@ const fetchRates = async () => {
     const rawWeightGrams = items.value.reduce((s, i) => s + (Number(i.qty) || 1) * 500, 0)
     const weight = Math.max(0.1, isFinite(rawWeightGrams) ? rawWeightGrams / 1000 : 0.1)
     const value  = isFinite(totalPrice.value) && totalPrice.value > 0 ? totalPrice.value : 1
+    lastWeight.value = weight
 
     try {
         const res = await axios.post(route('checkout.shipping-rates'), {
@@ -147,7 +180,24 @@ const fetchRates = async () => {
         const data = res.data
         shippingRates.value = Array.isArray(data.rates) ? data.rates : []
         insuranceActive.value = !!data.insurance
-        if (shippingRates.value.length > 0) selectedRate.value = shippingRates.value[0]
+
+        // Auto-select: prefer Cargo if heavy (>= 10kg), otherwise Regular. Pick cheapest in that category.
+        if (shippingRates.value.length > 0) {
+            const preferredCat = weight >= 10 ? 'Cargo' : 'Regular'
+            const groups: Record<string, ShippingRate[]> = {}
+            for (const r of shippingRates.value) {
+                const t = normalizeRateType(r.rate_type)
+                if (!groups[t]) groups[t] = []
+                groups[t].push(r)
+            }
+            for (const k in groups) groups[k].sort((a, b) => a.price - b.price)
+            const resolvedCat = groups[preferredCat] ? preferredCat
+                : groups['Regular'] ? 'Regular'
+                : Object.keys(groups)[0] ?? 'Regular'
+            activeCategory.value = resolvedCat
+            const pick = groups[resolvedCat] ?? Object.values(groups)[0]
+            selectedRate.value = pick?.[0] ?? shippingRates.value[0]
+        }
     } catch (err: any) {
         shippingRates.value = []
         rateError.value = err?.response?.data?.message ?? 'Gagal memuat pilihan kurir.'
@@ -409,27 +459,72 @@ const submitOrder = async () => {
                                                     <i class="fa-solid fa-arrows-rotate"></i> Muat Ulang
                                                 </button>
                                             </div>
+                                            <!-- Loading -->
                                             <div v-if="loadingRates" style="text-align:center;padding:var(--jp-space-6);color:var(--jp-gray-400);font-size:var(--jp-text-sm);">
                                                 <i class="fa-solid fa-spinner fa-spin"></i> Memuat pilihan kurir...
                                             </div>
-                                            <div v-else-if="shippingRates.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                                <label v-for="rate in shippingRates" :key="rate.service_code"
-                                                    :class="['jp-payment-option', { selected: selectedRate?.service_code === rate.service_code }]"
-                                                    style="cursor:pointer;">
-                                                    <input type="radio" name="shipping_rate" :value="rate" v-model="selectedRate">
-                                                    <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);">
-                                                        <i class="fa-solid fa-truck" style="color:var(--jp-primary);font-size:13px;"></i>
-                                                    </div>
-                                                    <div class="jp-payment-option-info">
-                                                        <div class="jp-payment-option-name">
-                                                            {{ rate.courier }} {{ rate.service }}
-                                                            <span v-if="insuranceActive" style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:999px;font-weight:700;margin-left:4px;vertical-align:middle;">+ Asuransi</span>
+
+                                            <!-- Rates with category pills -->
+                                            <div v-else-if="shippingRates.length > 0">
+
+                                                <!-- Category pill tabs -->
+                                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                                                    <button
+                                                        v-for="cat in orderedCategories"
+                                                        :key="cat"
+                                                        type="button"
+                                                        @click="activeCategory = cat"
+                                                        :style="[
+                                                            'display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border-radius:10px;border:2px solid;cursor:pointer;transition:all 0.15s;min-width:90px;background:none;text-align:left;',
+                                                            activeCategory === cat
+                                                                ? 'border-color:var(--jp-primary);background:var(--jp-primary-subtle);'
+                                                                : 'border-color:var(--jp-gray-200);background:#fff;'
+                                                        ]">
+                                                        <span :style="'font-size:12px;font-weight:700;' + (activeCategory === cat ? 'color:var(--jp-primary);' : 'color:var(--jp-gray-600);')">
+                                                            {{ cat }}
+                                                        </span>
+                                                        <span style="font-size:11px;color:var(--jp-gray-400);margin-top:1px;">
+                                                            mulai {{ fmt(groupedRates[cat][0].price) }}
+                                                        </span>
+                                                    </button>
+                                                </div>
+
+                                                <!-- Courier list for active category -->
+                                                <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                                    <label
+                                                        v-for="(rate, idx) in groupedRates[activeCategory] ?? []"
+                                                        :key="rate.service_code"
+                                                        :class="['jp-payment-option', { selected: selectedRate?.service_code === rate.service_code }]"
+                                                        style="cursor:pointer;">
+                                                        <input type="radio" name="shipping_rate" :value="rate" v-model="selectedRate">
+                                                        <!-- Logo or icon -->
+                                                        <div class="jp-payment-option-icon" style="background:var(--jp-primary-subtle);overflow:hidden;padding:0;">
+                                                            <img v-if="rate.logo_url"
+                                                                :src="rate.logo_url"
+                                                                :alt="rate.courier"
+                                                                style="width:100%;height:100%;object-fit:contain;padding:4px;" />
+                                                            <i v-else class="fa-solid fa-truck" style="color:var(--jp-primary);font-size:13px;"></i>
                                                         </div>
-                                                        <div class="jp-payment-option-desc">Estimasi {{ rate.etd }}</div>
-                                                    </div>
-                                                    <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);white-space:nowrap;">{{ fmt(rate.price) }}</span>
-                                                </label>
+                                                        <div class="jp-payment-option-info">
+                                                            <div class="jp-payment-option-name" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+                                                                {{ rate.courier }} {{ rate.service }}
+                                                                <span v-if="idx === 0" style="font-size:10px;background:#fef9c3;color:#854d0e;padding:1px 6px;border-radius:999px;font-weight:700;">
+                                                                    ⭐ Termurah
+                                                                </span>
+                                                                <span v-if="insuranceActive" style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:999px;font-weight:700;">
+                                                                    + Asuransi
+                                                                </span>
+                                                            </div>
+                                                            <div class="jp-payment-option-desc">Estimasi {{ rate.etd }}</div>
+                                                        </div>
+                                                        <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);white-space:nowrap;">
+                                                            {{ fmt(rate.price) }}
+                                                        </span>
+                                                    </label>
+                                                </div>
                                             </div>
+
+                                            <!-- Empty / error -->
                                             <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
                                                 <span v-if="rateError" style="color:#dc2626;">
                                                     <i class="fa-solid fa-triangle-exclamation"></i> {{ rateError }}

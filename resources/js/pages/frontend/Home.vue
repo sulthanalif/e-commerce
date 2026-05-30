@@ -54,6 +54,9 @@ const props = defineProps<{
         discounted_price?: number | null
     }[]
     tab_categories?: { id: string; name: string }[]
+    brands?: {
+        id: string; name: string; slug: string; logo?: string; description?: string; is_active: boolean
+    }[]
 }>()
 
 const { addItem: addToCart } = useCart()
@@ -462,9 +465,32 @@ onUnmounted(() => stopAutoplay())
                                        :style="{ color: catColors[gi] ?? 'var(--jp-primary)' }" aria-hidden="true"></i>
                                 </div>
                                 <span class="jp-category-card-name">{{ child.name }}</span>
-                                <span v-if="child.brand_names || child.description" class="jp-category-card-count">
-                                    {{ child.brand_names || child.description }}
-                                </span>
+                            </Link>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- ══════════════════════════════════════
+                     DAFTAR BRAND
+                ══════════════════════════════════════ -->
+                <template v-if="props.brands?.length">
+                    <!-- Row label -->
+                    <div style="display:flex;align-items:center;gap:.5rem;margin-top:var(--jp-space-8);margin-bottom:var(--jp-space-4);">
+                        <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--jp-primary);"></span>
+                        <span style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-wider);color:var(--jp-gray-500);">Brand</span>
+                    </div>
+
+                    <!-- 8-column card grid -->
+                    <div class="jp-category-grid" role="list">
+                        <div v-for="brand in props.brands" :key="brand.id" role="listitem">
+                            <Link :href="`/shop?brand=${brand.slug}`" class="jp-category-card">
+                                <div class="jp-category-card-img"
+                                     style="border-radius:var(--jp-radius-lg);display:flex;align-items:center;justify-content:center;background:var(--jp-primary-subtle);">
+                                    <img v-if="brand.logo" :src="`/storage/${brand.logo}`" :alt="brand.name"
+                                         style="max-width:80%;max-height:80%;object-fit:contain;" />
+                                    <i v-else class="fa-solid fa-tag" style="font-size:1.4rem;color:var(--jp-primary);" aria-hidden="true"></i>
+                                </div>
+                                <span class="jp-category-card-name">{{ brand.name }}</span>
                             </Link>
                         </div>
                     </div>

@@ -16,11 +16,21 @@ interface Settings {
     handling_fee: number
 }
 
+interface ServiceEntry {
+    logistic_id: string
+    logistic_name: string
+    logistic_code: string
+    logo_url: string | null
+    rate_id: string
+    rate_name: string
+    rate_type: string
+}
+
 const props = defineProps<{
     settings: Settings
     isShipperSandbox: boolean
     shipperBaseUrl: string
-    logistics: any[]
+    serviceCatalog: ServiceEntry[]
 }>()
 
 const page = usePage()
@@ -100,22 +110,70 @@ const pickArea = (area: AreaResult) => {
     areaError.value   = ''
 }
 
-// ─── Couriers Toggles ─────────────────────────────────────────────────────────
+// ─── Service Catalog & Tabs ───────────────────────────────────────────────────
 
-// Initialize all couriers as active if settings array is empty but logistics exist
-if (props.settings.active_couriers.length === 0 && props.logistics.length > 0) {
-    form.active_couriers = props.logistics.map(l => String(l.id))
+const TAB_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant']
+
+const normalizeRateType = (type: string): string => {
+    const t = (type ?? '').toLowerCase()
+    if (t.includes('same') || t.includes('sameday')) return 'Same Day'
+    if (t.includes('express')) return 'Express'
+    if (t.includes('cargo') || t.includes('trucking')) return 'Cargo'
+    if (t.includes('instant')) return 'Instant'
+    return 'Regular'
 }
 
-const toggleCourier = (id: string) => {
-    const idx = form.active_couriers.indexOf(id)
-    if (idx > -1) {
-        form.active_couriers.splice(idx, 1)
-    } else {
-        form.active_couriers.push(id)
+const availableTabs = computed(() => {
+    const types = new Set(props.serviceCatalog.map(e => normalizeRateType(e.rate_type)))
+    return TAB_ORDER.filter(t => types.has(t))
+})
+
+const activeTab = ref('')
+
+watch(availableTabs, (tabs) => {
+    if (tabs.length && !activeTab.value) {
+        activeTab.value = tabs[0]
+    }
+}, { immediate: true })
+
+const activeTabRates = computed(() =>
+    props.serviceCatalog.filter(e => normalizeRateType(e.rate_type) === activeTab.value)
+)
+
+// Migrate old format (logistic IDs) → rate IDs, or default to all selected
+if (props.serviceCatalog.length > 0) {
+    const rateIds = new Set(props.serviceCatalog.map(e => e.rate_id))
+    const hasValidRateId = form.active_couriers.some(id => rateIds.has(id))
+    if (!hasValidRateId) {
+        form.active_couriers = props.serviceCatalog.map(e => e.rate_id)
     }
 }
 
+const toggleCourier = (rateId: string) => {
+    const idx = form.active_couriers.indexOf(rateId)
+    if (idx > -1) {
+        form.active_couriers.splice(idx, 1)
+    } else {
+        form.active_couriers.push(rateId)
+    }
+}
+
+const selectAllInTab = () => {
+    activeTabRates.value.forEach(e => {
+        if (!form.active_couriers.includes(e.rate_id)) {
+            form.active_couriers.push(e.rate_id)
+        }
+    })
+}
+
+const deselectAllInTab = () => {
+    const toRemove = new Set(activeTabRates.value.map(e => e.rate_id))
+    form.active_couriers = form.active_couriers.filter(id => !toRemove.has(id))
+}
+
+const activeTabSelectedCount = computed(() =>
+    activeTabRates.value.filter(e => form.active_couriers.includes(e.rate_id)).length
+)
 </script>
 
 <template>
@@ -283,44 +341,107 @@ const toggleCourier = (id: string) => {
                     </div>
                 </div>
 
-                <!-- Logistics / Couriers -->
+                <!-- Kurir Tersedia -->
                 <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                     <div>
                         <h2 class="font-semibold text-gray-800">Kurir Tersedia</h2>
                         <p class="text-sm text-gray-500 mt-0.5">
-                            Pilih kurir mana saja yang aktif dan dapat dipilih oleh pelanggan saat checkout.
+                            Pilih layanan kurir yang aktif dan dapat dipilih oleh pelanggan saat checkout.
                         </p>
                     </div>
 
+                    <!-- No API key -->
                     <div v-if="!form.shipper_api_key" class="text-sm text-amber-600 bg-amber-50 border border-amber-200 p-3 rounded-lg">
                         Mohon isi API Key Shipper terlebih dahulu untuk melihat daftar kurir.
                     </div>
-                    <div v-else-if="logistics.length === 0" class="text-sm text-gray-500 text-center py-6 border border-dashed rounded-lg">
-                        Gagal memuat kurir. Pastikan API Key valid dan koneksi stabil.
+                    <!-- No origin area -->
+                    <div v-else-if="!form.shipper_origin_area_id" class="text-sm text-amber-600 bg-amber-50 border border-amber-200 p-3 rounded-lg">
+                        Atur <strong>Origin Area ID</strong> terlebih dahulu, lalu simpan pengaturan untuk memuat daftar kurir.
                     </div>
-                    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-                        <label v-for="courier in logistics" :key="courier.id"
-                            :class="[
-                                'flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
-                                form.active_couriers.includes(String(courier.id)) ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300 bg-white'
-                            ]">
-                            <input
-                                type="checkbox"
-                                :value="String(courier.id)"
-                                :checked="form.active_couriers.includes(String(courier.id))"
-                                @change="toggleCourier(String(courier.id))"
-                                class="w-4 h-4 rounded border-gray-300 text-primary"
-                            />
-                            <div class="flex items-center gap-3 flex-1 min-w-0">
-                                <img v-if="courier.logo_url" :src="courier.logo_url" :alt="courier.name" class="w-10 h-10 object-contain" />
-                                <div v-else class="w-10 h-10 bg-gray-100 rounded flex items-center justify-center text-xs text-gray-400 font-bold">{{ courier.code }}</div>
-                                <div>
-                                    <p class="font-semibold text-sm text-gray-800">{{ courier.name }}</p>
-                                    <p class="text-xs text-gray-500">Reguler, YES, dsb</p>
-                                </div>
+                    <!-- No catalog loaded -->
+                    <div v-else-if="serviceCatalog.length === 0" class="text-sm text-gray-500 text-center py-8 border border-dashed rounded-lg">
+                        Gagal memuat layanan kurir. Pastikan API Key dan Origin Area ID valid, lalu muat ulang halaman.
+                    </div>
+
+                    <!-- Catalog tabs -->
+                    <template v-else>
+                        <!-- Tabs -->
+                        <div class="flex border-b border-gray-200">
+                            <button
+                                v-for="tab in availableTabs"
+                                :key="tab"
+                                type="button"
+                                @click="activeTab = tab"
+                                :class="[
+                                    'px-5 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors',
+                                    activeTab === tab
+                                        ? 'border-primary text-primary'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                ]"
+                            >
+                                {{ tab }}
+                            </button>
+                        </div>
+
+                        <!-- Tab actions -->
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs text-gray-400">
+                                {{ activeTabSelectedCount }} / {{ activeTabRates.length }} layanan aktif
+                            </p>
+                            <div class="flex items-center gap-3">
+                                <button type="button" class="text-xs text-primary hover:underline" @click="selectAllInTab">
+                                    Pilih Semua
+                                </button>
+                                <span class="text-gray-300 text-xs">|</span>
+                                <button type="button" class="text-xs text-gray-500 hover:underline" @click="deselectAllInTab">
+                                    Hapus Semua
+                                </button>
                             </div>
-                        </label>
-                    </div>
+                        </div>
+
+                        <!-- Courier list -->
+                        <div class="space-y-2">
+                            <label
+                                v-for="entry in activeTabRates"
+                                :key="entry.rate_id"
+                                :class="[
+                                    'flex items-center gap-4 px-4 py-3 rounded-lg border cursor-pointer transition-colors',
+                                    form.active_couriers.includes(entry.rate_id)
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                ]"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :value="entry.rate_id"
+                                    :checked="form.active_couriers.includes(entry.rate_id)"
+                                    @change="toggleCourier(entry.rate_id)"
+                                    class="w-4 h-4 rounded border-gray-300 text-primary shrink-0"
+                                />
+                                <!-- Logo -->
+                                <div class="w-16 h-9 flex items-center justify-center shrink-0">
+                                    <img
+                                        v-if="entry.logo_url"
+                                        :src="entry.logo_url"
+                                        :alt="entry.logistic_name"
+                                        class="max-w-full max-h-full object-contain"
+                                    />
+                                    <div
+                                        v-else
+                                        class="w-full h-full bg-gray-100 rounded flex items-center justify-center text-xs font-bold text-gray-500"
+                                    >
+                                        {{ entry.logistic_code?.toUpperCase() }}
+                                    </div>
+                                </div>
+                                <!-- Name -->
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-semibold text-gray-800">
+                                        {{ entry.logistic_name }} - {{ entry.rate_name }}
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+                    </template>
                 </div>
 
                 <!-- Save -->

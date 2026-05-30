@@ -25,6 +25,8 @@ class SearchingCategoryRequest extends FormRequest
             'category_ids.*'      => 'string|exists:categories,id',
             'child_category_ids'  => 'nullable|array',
             'child_category_ids.*'=> 'string|exists:categories,id',
+            'brand_ids'           => 'nullable|array',
+            'brand_ids.*'         => 'string|exists:brands,id',
         ];
     }
 

@@ -20,6 +20,7 @@ class SearchingCategory extends Model
         'max_display',
         'category_ids',
         'child_category_ids',
+        'brand_ids',
     ];
 
     protected $casts = [
@@ -27,5 +28,6 @@ class SearchingCategory extends Model
         'max_display'        => 'integer',
         'category_ids'       => 'array',
         'child_category_ids' => 'array',
+        'brand_ids'          => 'array',
     ];
 }

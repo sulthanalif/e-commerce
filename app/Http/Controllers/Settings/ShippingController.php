@@ -30,16 +30,16 @@ class ShippingController extends Controller
         $shipperBaseUrl = config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
         $isShipperSandbox = str_contains($shipperBaseUrl, 'sandbox');
         
-        $logistics = [];
-        if ($settings['shipper_api_key']) {
-            $logistics = $this->shipper->getLogistics();
+        $serviceCatalog = [];
+        if ($settings['shipper_api_key'] && $settings['shipper_origin_area_id']) {
+            $serviceCatalog = $this->shipper->getServiceCatalog();
         }
 
         return Inertia::render('settings/Shipping', [
             'settings'          => $settings,
             'isShipperSandbox'  => $isShipperSandbox,
             'shipperBaseUrl'    => $shipperBaseUrl,
-            'logistics'         => $logistics,
+            'serviceCatalog'    => $serviceCatalog,
         ]);
     }
 

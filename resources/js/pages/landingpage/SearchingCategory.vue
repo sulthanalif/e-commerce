@@ -16,15 +16,18 @@ import { toast } from 'vue-sonner'
 
 interface ChildCategory { id: string; name: string; icon: string }
 interface ParentCategory { id: string; name: string; icon: string; children: ChildCategory[] }
+interface Brand { id: string; name: string; slug: string; logo?: string }
 interface SearchingCategoryData {
     id: string; subtitle: string; title: string; button_text: string
     button_link: string; is_active: boolean; max_display: number
     category_ids: string[] | null; child_category_ids: string[] | null
+    brand_ids: string[] | null
 }
 
 const props = defineProps<{
     searchingCategory: SearchingCategoryData
     parentCategories: ParentCategory[]
+    brands: Brand[]
 }>()
 
 const form = useForm({
@@ -37,6 +40,7 @@ const form = useForm({
     max_display:        props.searchingCategory?.max_display         ?? 16,
     category_ids:       props.searchingCategory?.category_ids       ?? null,
     child_category_ids: props.searchingCategory?.child_category_ids ?? null,
+    brand_ids:          props.searchingCategory?.brand_ids          ?? null,
 })
 
 // ─── Mode ─────────────────────────────────────────────────────────
@@ -49,6 +53,14 @@ const setAutomatic = () => {
 const setManual = () => {
     form.category_ids       = props.parentCategories.map(p => p.id)
     form.child_category_ids = null
+}
+
+const isBrandManual = computed(() => Array.isArray(form.brand_ids))
+const setBrandAutomatic = () => {
+    form.brand_ids = null
+}
+const setBrandManual = () => {
+    form.brand_ids = props.brands.map(b => b.id)
 }
 
 // ─── Expand ───────────────────────────────────────────────────────
@@ -100,6 +112,27 @@ const hiddenChildCount = (parent: ParentCategory) => {
     return parent.children.filter(c => !active.includes(c.id)).length
 }
 
+// ─── Brand toggle ─────────────────────────────────────────────────
+const isBrandOn = (id: string) => {
+    if (!isBrandManual.value) return true
+    return (form.brand_ids as string[]).includes(id)
+}
+const toggleBrand = (id: string) => {
+    const allIds = props.brands.map(b => b.id)
+
+    if (!Array.isArray(form.brand_ids)) {
+        form.brand_ids = allIds.filter(x => x !== id)
+        return
+    }
+
+    const list = [...(form.brand_ids as string[])]
+    const idx  = list.indexOf(id)
+    if (idx === -1) list.push(id)
+    else            list.splice(idx, 1)
+
+    form.brand_ids = list.length === allIds.length ? null : [...list]
+}
+
 // ─── Preview ──────────────────────────────────────────────────────
 const previewCategories = computed(() => {
     let parents = props.parentCategories
@@ -113,6 +146,11 @@ const previewCategories = computed(() => {
             ? p.children.filter(c => (form.child_category_ids as string[]).includes(c.id))
             : p.children,
     }))
+})
+
+const previewBrands = computed(() => {
+    if (!Array.isArray(form.brand_ids)) return props.brands
+    return props.brands.filter(b => (form.brand_ids as string[]).includes(b.id))
 })
 
 // ─── Icon map ─────────────────────────────────────────────────────
@@ -221,153 +259,233 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                 </Card>
             </div>
 
-            <!-- Row 2: Pilih Kategori + Preview -->
+            <!-- Row 2: Pilih Kategori + Pilih Brand + Preview -->
             <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
 
-                <!-- Pilih Kategori -->
-                <Card class="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle class="flex items-center gap-2 text-base">
-                            <Layers class="w-4 h-4 text-primary" /> Pilih Kategori yang Tampil
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent class="space-y-4">
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Pilih Kategori -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <Layers class="w-4 h-4 text-primary" /> Pilih Kategori yang Tampil
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
 
-                        <!-- Mode selector -->
-                        <div class="grid grid-cols-2 gap-2 p-1 bg-muted rounded-xl">
-                            <button type="button" @click="setAutomatic"
-                                :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
-                                         !isManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
-                                <Wand2 class="w-4 h-4" /> Otomatis
-                            </button>
-                            <button type="button" @click="setManual"
-                                :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
-                                         isManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
-                                <SlidersHorizontal class="w-4 h-4" /> Manual
-                            </button>
-                        </div>
-
-                        <!-- OTOMATIS -->
-                        <template v-if="!isManual">
-                            <div class="rounded-xl bg-muted/40 border border-dashed p-4 text-center space-y-1.5">
-                                <Wand2 class="w-5 h-5 text-primary mx-auto opacity-60" />
-                                <p class="text-sm font-medium">Semua kategori aktif ditampilkan</p>
-                                <p class="text-xs text-muted-foreground">
-                                    Kelola kategori lewat <strong>Master → Kategori</strong>.
-                                </p>
+                            <!-- Mode selector -->
+                            <div class="grid grid-cols-2 gap-2 p-1 bg-muted rounded-xl">
+                                <button type="button" @click="setAutomatic"
+                                    :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
+                                             !isManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
+                                    <Wand2 class="w-4 h-4" /> Otomatis
+                                </button>
+                                <button type="button" @click="setManual"
+                                    :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
+                                             isManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
+                                    <SlidersHorizontal class="w-4 h-4" /> Manual
+                                </button>
                             </div>
-                            <div class="space-y-2">
-                                <div v-for="parent in parentCategories" :key="parent.id"
-                                     class="rounded-xl border bg-muted/20 p-3">
-                                    <p class="text-sm font-semibold mb-1.5">{{ parent.name }}</p>
-                                    <div class="flex flex-wrap gap-1">
-                                        <span v-for="child in parent.children" :key="child.id"
-                                              class="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
-                                            {{ child.name }}
-                                        </span>
+
+                            <!-- OTOMATIS -->
+                            <template v-if="!isManual">
+                                <div class="rounded-xl bg-muted/40 border border-dashed p-4 text-center space-y-1.5">
+                                    <Wand2 class="w-5 h-5 text-primary mx-auto opacity-60" />
+                                    <p class="text-sm font-medium">Semua kategori aktif ditampilkan</p>
+                                    <p class="text-xs text-muted-foreground">
+                                        Kelola kategori lewat <strong>Master → Kategori</strong>.
+                                    </p>
+                                </div>
+                                <div class="space-y-2">
+                                    <div v-for="parent in parentCategories" :key="parent.id"
+                                         class="rounded-xl border bg-muted/20 p-3">
+                                        <p class="text-sm font-semibold mb-1.5">{{ parent.name }}</p>
+                                        <div class="flex flex-wrap gap-1">
+                                            <span v-for="child in parent.children" :key="child.id"
+                                                  class="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
+                                                {{ child.name }}
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
+                            </template>
+
+                            <!-- MANUAL -->
+                            <template v-else>
+                                <p class="text-xs text-muted-foreground">
+                                    Klik <strong>toggle</strong> untuk sembunyikan grup, klik nama grup untuk atur sub-kategori.
+                                </p>
+                                <div class="space-y-2">
+                                    <div v-for="parent in parentCategories" :key="parent.id"
+                                         class="rounded-xl border-2 overflow-hidden transition-colors"
+                                         :class="isParentOn(parent.id) ? 'border-primary/40' : 'border-muted'">
+
+                                        <!-- Parent header -->
+                                        <div class="flex items-center gap-3 px-3 py-2.5"
+                                             :class="isParentOn(parent.id) ? 'bg-primary/5' : 'bg-muted/30'">
+
+                                            <!-- ── Native toggle switch ── -->
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                :aria-checked="isParentOn(parent.id)"
+                                                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                                :class="isParentOn(parent.id) ? 'bg-primary' : 'bg-input'"
+                                                @click.stop="toggleParent(parent.id)"
+                                            >
+                                                <span
+                                                    class="pointer-events-none block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform"
+                                                    :class="isParentOn(parent.id) ? 'translate-x-4' : 'translate-x-0'"
+                                                />
+                                            </button>
+
+                                            <!-- Label + expand -->
+                                            <div class="flex-1 min-w-0 cursor-pointer select-none"
+                                                 @click="toggleExpand(parent.id)">
+                                                <p class="text-sm font-semibold truncate"
+                                                   :class="isParentOn(parent.id) ? 'text-foreground' : 'text-muted-foreground'">
+                                                    {{ parent.name }}
+                                                </p>
+                                                <p class="text-[11px] text-muted-foreground">
+                                                    {{ parent.children.length }} sub-kategori
+                                                    <span v-if="hiddenChildCount(parent) > 0" class="text-destructive font-semibold">
+                                                        · {{ hiddenChildCount(parent) }} disembunyikan
+                                                    </span>
+                                                </p>
+                                            </div>
+                                            <button type="button" class="p-1 rounded hover:bg-muted transition-colors"
+                                                    @click="toggleExpand(parent.id)">
+                                                <ChevronDown class="w-4 h-4 text-muted-foreground transition-transform"
+                                                             :class="expanded[parent.id] ? 'rotate-180' : ''" />
+                                            </button>
+                                        </div>
+
+                                        <!-- Children expanded -->
+                                        <div v-if="expanded[parent.id]" class="border-t divide-y bg-background">
+                                            <div v-for="child in parent.children" :key="child.id"
+                                                 class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer"
+                                                 @click="toggleChild(child.id)">
+
+                                                <!-- ── Native checkbox ── -->
+                                                <button
+                                                    type="button"
+                                                    role="checkbox"
+                                                    :aria-checked="isChildOn(child.id)"
+                                                    class="shrink-0 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    :class="isChildOn(child.id) ? 'bg-primary border-primary' : 'border-input bg-background'"
+                                                    @click.stop="toggleChild(child.id)"
+                                                >
+                                                    <Check v-if="isChildOn(child.id)" class="w-2.5 h-2.5 text-white" />
+                                                </button>
+
+                                                <i :class="[faIcon(child.icon), 'text-xs w-4 text-center shrink-0',
+                                                            isChildOn(child.id) ? 'text-primary' : 'text-muted-foreground']"></i>
+                                                <span class="text-sm flex-1"
+                                                      :class="isChildOn(child.id) ? 'text-foreground' : 'line-through text-muted-foreground'">
+                                                    {{ child.name }}
+                                                </span>
+                                                <Badge :variant="isChildOn(child.id) ? 'default' : 'destructive'"
+                                                       class="text-[10px] shrink-0 pointer-events-none">
+                                                    {{ isChildOn(child.id) ? 'Tampil' : 'Sembunyikan' }}
+                                                </Badge>
+                                            </div>
+                                        </div>
+
+                                        <!-- Children collapsed chips -->
+                                        <div v-else class="px-3 py-2 flex flex-wrap gap-1 cursor-pointer"
+                                             @click="toggleExpand(parent.id)">
+                                            <span v-for="child in parent.children" :key="child.id"
+                                                  class="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+                                                  :class="isChildOn(child.id)
+                                                      ? 'bg-primary/10 text-primary'
+                                                      : 'bg-destructive/10 text-destructive line-through'">
+                                                {{ child.name }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                        </CardContent>
+                    </Card>
+
+                    <!-- Pilih Brand -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="flex items-center gap-2 text-base">
+                                <Globe class="w-4 h-4 text-primary" /> Pilih Brand yang Tampil
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <!-- Mode selector -->
+                            <div class="grid grid-cols-2 gap-2 p-1 bg-muted rounded-xl">
+                                <button type="button" @click="setBrandAutomatic"
+                                    :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
+                                             !isBrandManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
+                                    <Wand2 class="w-4 h-4" /> Otomatis
+                                </button>
+                                <button type="button" @click="setBrandManual"
+                                    :class="['flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all',
+                                             isBrandManual ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground']">
+                                    <SlidersHorizontal class="w-4 h-4" /> Manual
+                                </button>
                             </div>
-                        </template>
 
-                        <!-- MANUAL -->
-                        <template v-else>
-                            <p class="text-xs text-muted-foreground">
-                                Klik <strong>toggle</strong> untuk sembunyikan grup, klik nama grup untuk atur sub-kategori.
-                            </p>
-                            <div class="space-y-2">
-                                <div v-for="parent in parentCategories" :key="parent.id"
-                                     class="rounded-xl border-2 overflow-hidden transition-colors"
-                                     :class="isParentOn(parent.id) ? 'border-primary/40' : 'border-muted'">
+                            <!-- OTOMATIS -->
+                            <template v-if="!isBrandManual">
+                                <div class="rounded-xl bg-muted/40 border border-dashed p-4 text-center space-y-1.5">
+                                    <Wand2 class="w-5 h-5 text-primary mx-auto opacity-60" />
+                                    <p class="text-sm font-medium">Semua brand aktif ditampilkan</p>
+                                    <p class="text-xs text-muted-foreground">
+                                        Kelola brand lewat <strong>Master → Brand</strong>.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap gap-1">
+                                    <span v-for="brand in brands" :key="brand.id"
+                                          class="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
+                                        {{ brand.name }}
+                                    </span>
+                                </div>
+                            </template>
 
-                                    <!-- Parent header -->
-                                    <div class="flex items-center gap-3 px-3 py-2.5"
-                                         :class="isParentOn(parent.id) ? 'bg-primary/5' : 'bg-muted/30'">
+                            <!-- MANUAL -->
+                            <template v-else>
+                                <div class="flex items-center justify-between mb-1">
+                                    <p class="text-xs text-muted-foreground">Tandai brand yang ingin Anda tampilkan.</p>
+                                    <div class="flex gap-2">
+                                        <button type="button" @click="setBrandAutomatic" class="text-[10px] text-primary hover:underline font-semibold">Semua</button>
+                                        <button type="button" @click="form.brand_ids = []" class="text-[10px] text-destructive hover:underline font-semibold">Kosongkan</button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div v-for="brand in brands" :key="brand.id"
+                                         class="flex items-center gap-3 px-3 py-2 rounded-xl border-2 transition-colors cursor-pointer"
+                                         :class="isBrandOn(brand.id) ? 'border-primary/40 bg-primary/5' : 'border-muted bg-background'"
+                                         @click="toggleBrand(brand.id)">
 
-                                        <!-- ── Native toggle switch ── -->
+                                        <!-- Switch style toggle -->
                                         <button
                                             type="button"
                                             role="switch"
-                                            :aria-checked="isParentOn(parent.id)"
-                                            class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                                            :class="isParentOn(parent.id) ? 'bg-primary' : 'bg-input'"
-                                            @click.stop="toggleParent(parent.id)"
+                                            :aria-checked="isBrandOn(brand.id)"
+                                            class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                            :class="isBrandOn(brand.id) ? 'bg-primary' : 'bg-input'"
+                                            @click.stop="toggleBrand(brand.id)"
                                         >
                                             <span
-                                                class="pointer-events-none block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform"
-                                                :class="isParentOn(parent.id) ? 'translate-x-4' : 'translate-x-0'"
+                                                class="pointer-events-none block h-3 w-3 rounded-full bg-white shadow-lg ring-0 transition-transform"
+                                                :class="isBrandOn(brand.id) ? 'translate-x-3' : 'translate-x-0'"
                                             />
                                         </button>
 
-                                        <!-- Label + expand -->
-                                        <div class="flex-1 min-w-0 cursor-pointer select-none"
-                                             @click="toggleExpand(parent.id)">
-                                            <p class="text-sm font-semibold truncate"
-                                               :class="isParentOn(parent.id) ? 'text-foreground' : 'text-muted-foreground'">
-                                                {{ parent.name }}
-                                            </p>
-                                            <p class="text-[11px] text-muted-foreground">
-                                                {{ parent.children.length }} sub-kategori
-                                                <span v-if="hiddenChildCount(parent) > 0" class="text-destructive font-semibold">
-                                                    · {{ hiddenChildCount(parent) }} disembunyikan
-                                                </span>
-                                            </p>
-                                        </div>
-                                        <button type="button" class="p-1 rounded hover:bg-muted transition-colors"
-                                                @click="toggleExpand(parent.id)">
-                                            <ChevronDown class="w-4 h-4 text-muted-foreground transition-transform"
-                                                         :class="expanded[parent.id] ? 'rotate-180' : ''" />
-                                        </button>
-                                    </div>
-
-                                    <!-- Children expanded -->
-                                    <div v-if="expanded[parent.id]" class="border-t divide-y bg-background">
-                                        <div v-for="child in parent.children" :key="child.id"
-                                             class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors cursor-pointer"
-                                             @click="toggleChild(child.id)">
-
-                                            <!-- ── Native checkbox ── -->
-                                            <button
-                                                type="button"
-                                                role="checkbox"
-                                                :aria-checked="isChildOn(child.id)"
-                                                class="shrink-0 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                :class="isChildOn(child.id) ? 'bg-primary border-primary' : 'border-input bg-background'"
-                                                @click.stop="toggleChild(child.id)"
-                                            >
-                                                <Check v-if="isChildOn(child.id)" class="w-2.5 h-2.5 text-white" />
-                                            </button>
-
-                                            <i :class="[faIcon(child.icon), 'text-xs w-4 text-center shrink-0',
-                                                        isChildOn(child.id) ? 'text-primary' : 'text-muted-foreground']"></i>
-                                            <span class="text-sm flex-1"
-                                                  :class="isChildOn(child.id) ? 'text-foreground' : 'line-through text-muted-foreground'">
-                                                {{ child.name }}
-                                            </span>
-                                            <Badge :variant="isChildOn(child.id) ? 'default' : 'destructive'"
-                                                   class="text-[10px] shrink-0 pointer-events-none">
-                                                {{ isChildOn(child.id) ? 'Tampil' : 'Sembunyikan' }}
-                                            </Badge>
-                                        </div>
-                                    </div>
-
-                                    <!-- Children collapsed chips -->
-                                    <div v-else class="px-3 py-2 flex flex-wrap gap-1 cursor-pointer"
-                                         @click="toggleExpand(parent.id)">
-                                        <span v-for="child in parent.children" :key="child.id"
-                                              class="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                                              :class="isChildOn(child.id)
-                                                  ? 'bg-primary/10 text-primary'
-                                                  : 'bg-destructive/10 text-destructive line-through'">
-                                            {{ child.name }}
+                                        <span class="text-xs font-semibold truncate" :class="isBrandOn(brand.id) ? 'text-foreground' : 'text-muted-foreground'">
+                                            {{ brand.name }}
                                         </span>
                                     </div>
                                 </div>
-                            </div>
-                        </template>
-
-                    </CardContent>
-                </Card>
+                            </template>
+                        </CardContent>
+                    </Card>
+                </div>
 
                 <!-- Preview -->
                 <div class="lg:col-span-3 rounded-2xl overflow-hidden border border-slate-200 shadow-sm sticky top-6">
@@ -392,7 +510,8 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                                 <ChevronRight style="width:.7rem;height:.7rem;" />
                             </span>
                         </div>
-                        <template v-if="previewCategories.length > 0">
+                        <template v-if="previewCategories.length > 0 || previewBrands.length > 0">
+                            <!-- Category Preview -->
                             <template v-for="(group, gi) in previewCategories" :key="group.id">
                                 <div :style="gi > 0 ? 'margin-top:.85rem;' : ''"
                                      style="display:flex;align-items:center;gap:.4rem;margin-bottom:.4rem;">
@@ -411,9 +530,27 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                                     </div>
                                 </div>
                             </template>
+
+                            <!-- Brand Preview -->
+                            <template v-if="previewBrands.length > 0">
+                                <div style="display:flex;align-items:center;gap:.4rem;margin-top:.85rem;margin-bottom:.4rem;">
+                                    <span style="width:6px;height:6px;border-radius:50%;flex-shrink:0;background:#1d4ed8;"></span>
+                                    <span style="font-size:.52rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;">Brand</span>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:.3rem;">
+                                    <div v-for="brand in previewBrands" :key="brand.id"
+                                         style="background:#fff;border:1px solid #e5e7eb;border-radius:.45rem;padding:.45rem .2rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;">
+                                        <div style="width:26px;height:26px;border-radius:.3rem;display:flex;align-items:center;justify-content:center;background:#eff6ff;">
+                                            <img v-if="brand.logo" :src="`/storage/${brand.logo}`" :alt="brand.name" style="max-width:80%;max-height:80%;object-fit:contain;" />
+                                            <i v-else class="fa-solid fa-tag" style="font-size:.65rem;color:#1d4ed8;"></i>
+                                        </div>
+                                        <span style="font-size:.46rem;font-weight:700;color:#374151;text-align:center;line-height:1.2;word-break:break-word;">{{ brand.name }}</span>
+                                    </div>
+                                </div>
+                            </template>
                         </template>
                         <div v-else style="display:flex;align-items:center;justify-content:center;height:160px;color:#94a3b8;font-size:.7rem;">
-                            Tidak ada kategori yang dipilih.
+                            Tidak ada kategori atau brand yang dipilih.
                         </div>
                     </div>
                 </div>

@@ -17,6 +17,7 @@ class UserSeeder extends Seeder
             'name' => 'Super Admin',
             'email' => 'superadmin@gmail.com',
             'password' => bcrypt('password'),
+            'email_verified_at' => now(),
         ]);
 
         $superadmin->assignRole('superadmin');
@@ -25,6 +26,7 @@ class UserSeeder extends Seeder
             'name' => 'Sales',
             'email' => 'sales@gmail.com',
             'password' => bcrypt('password'),
+            'email_verified_at' => now(),
         ]);
 
         $sales->assignRole('sales');
@@ -33,6 +35,7 @@ class UserSeeder extends Seeder
             'name' => 'Regular User',
             'email' => 'user@gmail.com',
             'password' => bcrypt('password'),
+            'email_verified_at' => now(),
         ]);
 
         $user->assignRole('user');
@@ -43,6 +46,7 @@ class UserSeeder extends Seeder
         //         'name' => 'Admin ' . $i,
         //         'email' => 'admin' . $i . '@gmail.com',
         //         'password' => bcrypt('password'),
+        //         'email_verified_at' => now(),
         //     ]);
         //     $admin->assignRole('admin');
         // }
@@ -53,6 +57,7 @@ class UserSeeder extends Seeder
         //         'name' => 'User ' . $i,
         //         'email' => 'user' . $i . '@gmail.com',
         //         'password' => bcrypt('password'),
+        //         'email_verified_at' => now(),
         //     ]);
         //     $user->assignRole('user');
         // }

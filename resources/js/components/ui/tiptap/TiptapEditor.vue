@@ -8,6 +8,7 @@ import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
 import Image from '@tiptap/extension-image'
 import Youtube from '@tiptap/extension-youtube'
+import { TableKit } from '@tiptap/extension-table'
 import axios from 'axios'
 
 const props = defineProps<{
@@ -77,6 +78,7 @@ const editor = useEditor({
         Placeholder.configure({ placeholder: props.placeholder ?? 'Tulis konten di sini...' }),
         Image.configure({ inline: false, allowBase64: false }),
         Youtube.configure({ width: 640, height: 360, nocookie: true }),
+        TableKit.configure({ table: { resizable: true } }),
     ],
     onUpdate({ editor }) {
         emit('update:modelValue', editor.getHTML())
@@ -96,6 +98,11 @@ const setLink = () => {
     if (!editor.value) return
     const prev = editor.value.getAttributes('link').href ?? ''
     openModal('link', prev)
+}
+
+// ── Table actions ───────────────────────────────────────────────────────────
+const insertTable = () => {
+    editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
 }
 
 const triggerImageUpload = () => imageInput.value?.click()
@@ -198,7 +205,25 @@ const handleImageFile = async (e: Event) => {
                 </svg>
                 <span>YouTube</span>
             </button>
+            <button type="button" title="Insert Tabel (3×3)" @click="insertTable" class="media-btn table-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="1"/>
+                    <path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
+                </svg>
+                <span>Tabel</span>
+            </button>
             <span class="tiptap-divider"></span>
+
+            <!-- Table contextual controls — only when inside a table -->
+            <template v-if="editor.isActive('table')">
+                <button type="button" title="Tambah kolom" @click="editor.chain().focus().addColumnAfter().run()" class="tbl-ctrl">+Kol</button>
+                <button type="button" title="Hapus kolom" @click="editor.chain().focus().deleteColumn().run()" class="tbl-ctrl">−Kol</button>
+                <button type="button" title="Tambah baris" @click="editor.chain().focus().addRowAfter().run()" class="tbl-ctrl">+Baris</button>
+                <button type="button" title="Hapus baris" @click="editor.chain().focus().deleteRow().run()" class="tbl-ctrl">−Baris</button>
+                <button type="button" title="Toggle header" @click="editor.chain().focus().toggleHeaderRow().run()" class="tbl-ctrl">Header</button>
+                <button type="button" title="Hapus tabel" @click="editor.chain().focus().deleteTable().run()" class="tbl-ctrl tbl-del">Hapus Tabel</button>
+                <span class="tiptap-divider"></span>
+            </template>
 
             <button type="button" title="Undo" :disabled="!editor.can().undo()"
                 @click="editor.chain().focus().undo().run()">&#8630;</button>
@@ -347,6 +372,23 @@ const handleImageFile = async (e: Event) => {
     color: #be123c !important;
 }
 .youtube-btn:hover { background: #ffe4e6 !important; border-color: #fda4af !important; }
+.table-btn {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+}
+.table-btn:hover { background: #dbeafe !important; border-color: #93c5fd !important; }
+
+.tbl-ctrl {
+    font-size: 10px !important;
+    padding: 0 7px !important;
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #334155 !important;
+}
+.tbl-ctrl:hover { background: #e2e8f0 !important; }
+.tbl-del { background: #fef2f2 !important; border-color: #fecaca !important; color: #dc2626 !important; }
+.tbl-del:hover { background: #fee2e2 !important; }
 
 .tiptap-divider { width: 1px; height: 20px; background: #d1d5db; margin: 0 4px; }
 
@@ -535,5 +577,45 @@ const handleImageFile = async (e: Event) => {
     border-radius: 6px;
     margin: 0.75rem 0;
     display: block;
+}
+
+/* Table styles */
+:deep(.ProseMirror table) {
+    border-collapse: collapse;
+    margin: 0.75rem 0;
+    width: 100%;
+    table-layout: fixed;
+    overflow: hidden;
+}
+:deep(.ProseMirror td),
+:deep(.ProseMirror th) {
+    border: 1px solid #cbd5e1;
+    padding: 6px 10px;
+    vertical-align: top;
+    box-sizing: border-box;
+    position: relative;
+    min-width: 60px;
+}
+:deep(.ProseMirror th) {
+    background: #f1f5f9;
+    font-weight: 700;
+    text-align: left;
+    color: #0f172a;
+}
+:deep(.ProseMirror .selectedCell::after) {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(99, 102, 241, 0.15);
+    pointer-events: none;
+}
+:deep(.ProseMirror .column-resize-handle) {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: #6366f1;
+    cursor: col-resize;
 }
 </style>

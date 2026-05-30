@@ -88,6 +88,7 @@ const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_COLORS: Record<string, string> = {
     pending:    'bg-yellow-100 text-yellow-700 border-yellow-200',
+    reviewing:  'bg-orange-100 text-orange-700 border-orange-200',
     paid:       'bg-blue-100 text-blue-700 border-blue-200',
     processing: 'bg-purple-100 text-purple-700 border-purple-200',
     shipping:   'bg-cyan-100 text-cyan-700 border-cyan-200',
@@ -97,6 +98,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 const STATUS_DOT: Record<string, string> = {
     pending:    'bg-yellow-400',
+    reviewing:  'bg-orange-400',
     paid:       'bg-blue-500',
     processing: 'bg-purple-500',
     shipping:   'bg-cyan-500',
@@ -106,13 +108,14 @@ const STATUS_DOT: Record<string, string> = {
 
 const PROGRESS_STEPS = [
     { key: 'pending',    label: 'Menunggu Bayar', icon: Clock },
-    { key: 'paid',       label: 'Dibayar',        icon: CreditCard },
-    { key: 'processing', label: 'Diproses',       icon: Package },
-    { key: 'shipping',   label: 'Dikirim',         icon: Truck },
-    { key: 'completed',  label: 'Selesai',         icon: CheckCircle },
+    { key: 'reviewing',  label: 'Ditinjau',        icon: FileImage },
+    { key: 'paid',       label: 'Dibayar',         icon: CreditCard },
+    { key: 'processing', label: 'Diproses',        icon: Package },
+    { key: 'shipping',   label: 'Dikirim',          icon: Truck },
+    { key: 'completed',  label: 'Selesai',          icon: CheckCircle },
 ]
 
-const STEP_ORDER = ['pending', 'paid', 'processing', 'shipping', 'completed']
+const STEP_ORDER = ['pending', 'reviewing', 'paid', 'processing', 'shipping', 'completed']
 
 const currentStepIndex = computed(() => {
     if (props.order.status === 'cancelled') return -1
@@ -121,6 +124,10 @@ const currentStepIndex = computed(() => {
 
 const NEXT_STATUSES: Record<string, { value: string; label: string; variant: string; manualOnly?: boolean }[]> = {
     pending: [
+        { value: 'paid',      label: 'Konfirmasi Pembayaran', variant: 'blue' },
+        { value: 'cancelled', label: 'Batalkan Pesanan',       variant: 'red' },
+    ],
+    reviewing: [
         { value: 'paid',      label: 'Konfirmasi Pembayaran', variant: 'blue' },
         { value: 'cancelled', label: 'Batalkan Pesanan',       variant: 'red' },
     ],
@@ -250,7 +257,7 @@ const fmtSlot = (iso: string) =>
 const customerEmail = computed(() => props.order.user?.email ?? props.order.guest_email ?? null)
 
 const statusHistoryIcon: Record<string, any> = {
-    pending: Clock, paid: CreditCard, processing: Package,
+    pending: Clock, reviewing: FileImage, paid: CreditCard, processing: Package,
     shipping: Truck, completed: CheckCircle, cancelled: XCircle,
 }
 
@@ -297,7 +304,8 @@ const paymentMethodLabel: Record<string, string> = {
                             </Button>
                         </a>
                     </template>
-                    <template v-if="order.shipper_awb || order.tracking_number">
+                    <!-- Tampil saat ada shipper_order_id (label Shipper) ATAU tracking_number manual (PDF web) -->
+                    <template v-if="order.shipper_order_id || order.shipper_awb || order.tracking_number">
                         <a :href="route('transactions.orders.shipper-label', order.id)" target="_blank">
                             <Button variant="outline" size="sm" class="gap-1.5 text-orange-600 border-orange-200 hover:bg-orange-50">
                                 <Printer class="w-4 h-4" /> Label Pengiriman

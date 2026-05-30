@@ -33,15 +33,40 @@ class ManualOrderController extends Controller
             'salesUsers'       => $salesUsers,
             'isSales'          => $isSales,
             'authSalesId'      => $isSales ? $authUser->id : null,
+            'bankAccounts'     => $this->bankAccounts(),
         ]);
+    }
+
+    private function bankAccounts(): array
+    {
+        $raw = \App\Models\StoreSetting::get('bank_accounts', '[]');
+        return is_string($raw) ? json_decode($raw, true) : $raw;
     }
 
     public function store(StoreManualOrderRequest $request): RedirectResponse
     {
+        $isAdmin = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
+
         $order = $this->orderService->createManualOrder(
             $request->validated(),
-            auth()->id()
+            auth()->id(),
+            $isAdmin
         );
+
+        // Bukti pembayaran wajib ada di manual order (sesuai StoreManualOrderRequest)
+        if ($request->hasFile('payment_proof')) {
+            $this->orderService->uploadPaymentProof($order, $request->file('payment_proof'));
+
+            if ($isAdmin) {
+                // Admin/Superadmin: Langsung Lunas
+                $this->orderService->updateStatus($order, 'paid', 'Bukti pembayaran diupload dan dikonfirmasi langsung oleh admin.', auth()->id());
+            } else {
+                // Sales: Menunggu Persetujuan
+                $this->orderService->updateStatus($order, 'reviewing', 'Bukti pembayaran diupload oleh sales, menunggu konfirmasi admin.', auth()->id());
+            }
+
+            $order->refresh();
+        }
 
         return redirect()
             ->route('transactions.orders.show', $order->id)
@@ -82,7 +107,12 @@ class ManualOrderController extends Controller
             'subtotal' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $result = $this->voucherService->validate($request->code, (float) $request->subtotal, null);
+        // Admin/superadmin dapat akses semua voucher; sales tetap dibatasi aturan normal
+        $isAdmin = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
+
+        $result = $this->voucherService->validate(
+            $request->code, (float) $request->subtotal, null, [], false, $isAdmin
+        );
 
         if (! $result['valid']) {
             return response()->json(['valid' => false, 'message' => $result['message']], 422);

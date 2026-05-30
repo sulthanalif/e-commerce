@@ -88,6 +88,9 @@ Route::middleware(['auth'])->group(function (){
     // User order history
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
 
+    // User loyalty points
+    Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
+
     Route::get('dashboard', function () {
         if (auth()->user()->hasRole('user')) {
             return redirect()->route('home');
@@ -103,7 +106,7 @@ Route::middleware(['auth'])->group(function (){
 
     Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
         Route::resource('categories', CategoryController::class);
-        Route::resource('products', ProductController::class);
+        // Custom product routes — HARUS sebelum resource agar tidak tertangkap products/{product}
         Route::prefix('products')->name('products.')->group(function () {
             Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
             Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
@@ -111,7 +114,10 @@ Route::middleware(['auth'])->group(function (){
             Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
             Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
             Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
+            Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
+            Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
         });
+        Route::resource('products', ProductController::class);
         Route::resource('brands', BrandController::class);
         Route::resource('pc-packages', PcPackageController::class)->except(['show']);
     });

@@ -45,6 +45,7 @@ class Order extends Model
 
     public const STATUSES = [
         'pending'    => 'Menunggu Pembayaran',
+        'reviewing'  => 'Sedang Ditinjau',
         'paid'       => 'Pembayaran Dikonfirmasi',
         'processing' => 'Diproses',
         'shipping'   => 'Dikirim',

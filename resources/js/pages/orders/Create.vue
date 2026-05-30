@@ -59,10 +59,17 @@ interface AppliedVoucher {
     discount: number
 }
 
+interface BankAccount {
+    bank: string
+    account_number: string
+    account_name: string
+}
+
 const props = defineProps<{
     salesUsers: SalesUser[]
     isSales: boolean
     authSalesId: string | null
+    bankAccounts: BankAccount[]
 }>()
 
 const page   = usePage()
@@ -205,16 +212,21 @@ const fetchRates = async () => {
     loadingRates.value  = true
     shippingRates.value = []
     selectedRate.value  = null
-    const weight = Math.max(1, selectedItems.value.reduce((s, i) => s + i.qty * 500, 0))
+
+    const rawWeightGrams = selectedItems.value.reduce((s, i) => s + i.qty * 500, 0)
+    const weight = Math.max(0.1, isFinite(rawWeightGrams) ? rawWeightGrams / 1000 : 0.1)
     const value  = subtotal.value || 100000
+
     try {
         const res = await axios.post(route('checkout.shipping-rates'), {
             destination_area_id: destAreaId.value,
             weight,
             item_value: value,
         })
-        shippingRates.value = res.data
-        if (res.data.length > 0) selectedRate.value = res.data[0]
+        // Endpoint mengembalikan { rates: [...], insurance: bool }
+        const rates = Array.isArray(res.data) ? res.data : (res.data.rates ?? [])
+        shippingRates.value = rates
+        if (rates.length > 0) selectedRate.value = rates[0]
     } catch {
         shippingRates.value = []
     } finally {
@@ -223,7 +235,7 @@ const fetchRates = async () => {
 }
 
 // Refetch rates when cart weight/value changes (only if district already picked)
-watch(() => selectedItems.value.map(i => i.qty).join(), () => {
+watch([() => selectedItems.value.length, () => selectedItems.value.map(i => i.qty).join()], () => {
     if (selDistrict.value) fetchRates()
 })
 
@@ -309,8 +321,17 @@ const removeVoucher = () => {
     voucherError.value   = ''
 }
 
-const paymentMethod = ref('bank_transfer')
+const paymentMethod = ref(props.bankAccounts.length > 0 ? `Transfer ${props.bankAccounts[0].bank}` : '')
 const notes         = ref('')
+
+// ── Bukti pembayaran (admin upload langsung) ───────────────────────────────────
+const proofFile    = ref<File | null>(null)
+const proofPreview = ref<string | null>(null)
+const onProofChange = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0] ?? null
+    proofFile.value    = file
+    proofPreview.value = file && file.type.startsWith('image/') ? URL.createObjectURL(file) : null
+}
 
 // ── Totals ────────────────────────────────────────────────────────────────────
 const subtotal        = computed(() => selectedItems.value.reduce((s, i) => s + i.price * i.qty, 0))
@@ -341,6 +362,10 @@ const submit = () => {
         submitError.value = 'Pilih metode pengiriman.'
         return
     }
+    if (!proofFile.value) {
+        submitError.value = 'Bukti pembayaran wajib diunggah.'
+        return
+    }
 
     submitting.value = true
 
@@ -365,7 +390,9 @@ const submit = () => {
         payment_method:  paymentMethod.value,
         voucher_code:    appliedVoucher.value?.code ?? null,
         notes:           notes.value.trim() || null,
+        payment_proof:   proofFile.value,
     }, {
+        forceFormData:   true,
         onError:  () => { submitting.value = false },
         onFinish: () => { submitting.value = false },
     })
@@ -737,16 +764,39 @@ const submit = () => {
                                 <Label>Metode Pembayaran <span class="text-red-500">*</span></Label>
                                 <Select v-model="paymentMethod">
                                     <SelectTrigger>
-                                        <SelectValue />
+                                        <SelectValue placeholder="Pilih metode pembayaran" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
-                                        <SelectItem value="cash">Tunai</SelectItem>
-                                        <SelectItem value="qris">QRIS</SelectItem>
-                                        <SelectItem value="cod">COD (Bayar di Tempat)</SelectItem>
+                                        <SelectItem
+                                            v-for="bank in bankAccounts"
+                                            :key="bank.account_number"
+                                            :value="`Transfer ${bank.bank}`"
+                                        >
+                                            Transfer {{ bank.bank }}
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <InputError :message="errors.payment_method" />
+                            </div>
+
+                            <!-- Upload bukti pembayaran (mandatory) -->
+                            <div class="space-y-1.5">
+                                <Label>Bukti Pembayaran <span class="text-red-500">*</span></Label>
+                                <label class="block cursor-pointer">
+                                    <div :class="[
+                                        'border-2 border-dashed rounded-lg px-4 py-4 text-center transition-colors',
+                                        proofFile ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-primary/40 bg-gray-50'
+                                    ]">
+                                        <img v-if="proofPreview" :src="proofPreview" class="max-h-28 mx-auto mb-2 rounded" />
+                                        <p class="text-xs text-gray-600 font-medium">
+                                            {{ proofFile ? proofFile.name : 'Klik untuk upload bukti transfer' }}
+                                        </p>
+                                        <p class="text-[10px] text-gray-400 mt-1">JPG, PNG, PDF · Maks. 5MB</p>
+                                    </div>
+                                    <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf" @change="onProofChange" />
+                                </label>
+                                <p class="text-[11px] text-gray-500">Pesanan akan berstatus <strong>Lunas</strong> jika dibuat oleh admin, atau <strong>Sedang Ditinjau</strong> jika dibuat oleh sales.</p>
+                                <InputError :message="errors.payment_proof" />
                             </div>
 
                             <!-- Notes -->
@@ -824,6 +874,13 @@ const submit = () => {
                                         <span v-if="selectedItems.length > 0" class="text-[10px]">✓</span>
                                     </span>
                                     Produk dipilih
+                                </div>
+                                <div class="flex items-center gap-2 text-xs" :class="proofFile ? 'text-green-600' : 'text-gray-400'">
+                                    <span class="w-4 h-4 rounded-full border flex items-center justify-center"
+                                          :class="proofFile ? 'border-green-500 bg-green-50 text-green-600' : 'border-gray-300'">
+                                        <span v-if="proofFile" class="text-[10px]">✓</span>
+                                    </span>
+                                    Bukti pembayaran
                                 </div>
                             </div>
 

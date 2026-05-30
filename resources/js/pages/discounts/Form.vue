@@ -4,6 +4,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import InputCurrency from '@/components/ui/input/InputCurrency.vue'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -34,7 +35,8 @@ interface DiscountItem {
     product_image: string
     min_price: number
     type: 'percentage' | 'fixed'
-    value: number | string
+    value: number | string   // yang disimpan ke DB: % untuk percentage, Rp untuk fixed
+    nominal: number | null   // UI-only: nominal potongan dalam Rp (input utama)
 }
 
 interface DiscountData {
@@ -54,6 +56,15 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.discount?.id)
 
+// Hitung nominal (Harga Akhir) dari value tersimpan — untuk mode edit
+const nominalFromValue = (item: { type: string; value: number | string; min_price: number }): number => {
+    const v = Number(item.value) || 0
+    if (item.type === 'percentage') {
+        return Math.round(item.min_price * (1 - v / 100))
+    }
+    return Math.max(0, item.min_price - v)
+}
+
 // ─── Form ─────────────────────────────────────────────────────────
 const form = useForm({
     title:       props.discount?.title       ?? '',
@@ -61,8 +72,45 @@ const form = useForm({
     start_date:  props.discount?.start_date  ?? '',
     end_date:    props.discount?.end_date    ?? '',
     is_active:   props.discount?.is_active   ?? true,
-    items:       (props.discount?.items ?? []) as DiscountItem[],
+    items:       (props.discount?.items ?? []).map(i => ({
+        ...i,
+        nominal: nominalFromValue(i),
+    })) as DiscountItem[],
 })
+
+// Sinkronkan value (diskon) dari nominal (harga akhir) yang diinput user
+const syncValueFromNominal = (idx: number) => {
+    const item    = form.items[idx]
+    const nominal = Number(item.nominal) || 0 // nominal = harga akhir
+    const discountAmount = Math.max(0, item.min_price - nominal)
+
+    if (item.type === 'percentage') {
+        let pct = item.min_price > 0 ? (discountAmount / item.min_price) * 100 : 0
+        pct = Math.round(pct * 100) / 100   // 2 desimal
+        if (pct > 100) pct = 100
+        form.items[idx].value = pct
+    } else {
+        form.items[idx].value = discountAmount
+    }
+}
+
+// Sinkronkan nominal (harga akhir) dari value (diskon) yang diinput user
+const syncNominalFromValue = (idx: number) => {
+    const item = form.items[idx]
+    const v    = Number(item.value) || 0
+
+    if (item.type === 'percentage') {
+        form.items[idx].nominal = Math.round(item.min_price * (1 - v / 100))
+    } else {
+        form.items[idx].nominal = Math.max(0, item.min_price - v)
+    }
+}
+
+// Saat ganti tipe, jaga nominal (harga akhir) tetap → recompute value
+const onTypeChange = (idx: number, type: 'percentage' | 'fixed') => {
+    form.items[idx].type = type
+    syncValueFromNominal(idx)
+}
 
 // ─── Product search / picker ──────────────────────────────────────
 const productSearch = ref('')
@@ -83,8 +131,9 @@ const addProduct = (product: ProductOption) => {
             product_name:  product.name,
             product_image: product.image,
             min_price:     product.min_price,
-            type:          'percentage',
+            type:          'fixed',
             value:         0,
+            nominal:       product.min_price,
         },
     ]
     productSearch.value = ''
@@ -289,10 +338,11 @@ const breadcrumbs = [
                             <TableHeader>
                                 <TableRow class="bg-muted/30">
                                     <TableHead>Produk</TableHead>
-                                    <TableHead class="text-right w-36">Harga Asli</TableHead>
-                                    <TableHead class="w-36 text-center">Tipe Diskon</TableHead>
-                                    <TableHead class="w-40">Nilai Diskon</TableHead>
-                                    <TableHead class="text-right w-36">Harga Diskon</TableHead>
+                                    <TableHead class="text-right w-32">Harga Asli</TableHead>
+                                    <TableHead class="w-32 text-center">Tipe Diskon</TableHead>
+                                    <TableHead class="w-44 text-center">Potongan</TableHead>
+                                    <TableHead class="w-40">Harga Akhir (Rp)</TableHead>
+                                    <TableHead class="text-right w-32">Estimasi Harga</TableHead>
                                     <TableHead class="w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -317,7 +367,7 @@ const breadcrumbs = [
                                         <div class="flex rounded-lg border overflow-hidden text-xs font-semibold">
                                             <button
                                                 type="button"
-                                                @click="form.items[idx].type = 'percentage'"
+                                                @click="onTypeChange(idx, 'percentage')"
                                                 :class="['flex-1 flex items-center justify-center gap-1 py-1.5 transition-colors',
                                                          item.type === 'percentage'
                                                              ? 'bg-primary text-primary-foreground'
@@ -327,7 +377,7 @@ const breadcrumbs = [
                                             </button>
                                             <button
                                                 type="button"
-                                                @click="form.items[idx].type = 'fixed'"
+                                                @click="onTypeChange(idx, 'fixed')"
                                                 :class="['flex-1 flex items-center justify-center gap-1 py-1.5 transition-colors',
                                                          item.type === 'fixed'
                                                              ? 'bg-primary text-primary-foreground'
@@ -338,34 +388,45 @@ const breadcrumbs = [
                                         </div>
                                     </TableCell>
 
-                                    <!-- Nilai diskon -->
+                                    <!-- Nilai (Potongan) — input manual atau auto dari nominal -->
                                     <TableCell>
-                                        <div class="flex items-center gap-1">
-                                            <span class="text-xs text-muted-foreground shrink-0">
-                                                {{ item.type === 'percentage' ? '%' : 'Rp' }}
-                                            </span>
+                                        <div v-if="item.type === 'percentage'" class="relative">
                                             <Input
                                                 type="number"
                                                 v-model="form.items[idx].value"
-                                                :min="0"
-                                                :max="item.type === 'percentage' ? 100 : undefined"
-                                                class="h-8"
+                                                class="h-8 pr-7 text-right font-bold text-primary"
                                                 placeholder="0"
+                                                step="0.01"
+                                                min="0"
+                                                max="100"
+                                                @input="syncNominalFromValue(idx)"
                                             />
+                                            <div class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-primary">%</div>
                                         </div>
+                                        <InputCurrency
+                                            v-else
+                                            v-model="form.items[idx].value"
+                                            class="h-8 font-bold text-primary"
+                                            placeholder="0"
+                                            @update:model-value="syncNominalFromValue(idx)"
+                                        />
                                     </TableCell>
 
-                                    <!-- Harga setelah diskon -->
+                                    <!-- Nominal (Harga Akhir) — input utama -->
+                                    <TableCell>
+                                        <InputCurrency
+                                            v-model="form.items[idx].nominal"
+                                            class="h-8"
+                                            placeholder="0"
+                                            @update:model-value="syncValueFromNominal(idx)"
+                                        />
+                                    </TableCell>
+
+                                    <!-- Harga setelah diskon (Preview) -->
                                     <TableCell class="text-right">
                                         <div v-if="hasValue(item)">
                                             <div class="text-xs line-through text-muted-foreground">{{ fmt(item.min_price) }}</div>
                                             <div class="text-sm font-bold text-primary">{{ fmt(discountedPrice(item)) }}</div>
-                                            <Badge v-if="item.type === 'percentage'" variant="destructive" class="text-[10px] mt-0.5">
-                                                {{ item.value }}% OFF
-                                            </Badge>
-                                            <Badge v-else variant="destructive" class="text-[10px] mt-0.5">
-                                                - {{ fmt(Number(item.value)) }}
-                                            </Badge>
                                         </div>
                                         <span v-else class="text-xs text-muted-foreground">—</span>
                                     </TableCell>

@@ -45,17 +45,29 @@ class ProductSeeder extends Seeder
         };
         $getCat = fn(string $name) => Category::where('name', $name)->first();
 
-        $genOnlineCode = function (): string {
-            do { $code = 'OL-' . strtoupper(Str::random(8)); }
-            while (Product::where('online_code', $code)->exists());
-            return $code;
-        };
 
-        $buildSkuCode = function (string $brand, string $category, string $name, string $variant): string {
-            $slug = fn($s) => rtrim(ltrim(strtoupper(preg_replace('/[^A-Za-z0-9]+/', '-', $s)), '-'), '-');
-            $base = implode('-', array_filter(['PRD', $slug($brand), $slug($category), $slug($name), $slug($variant)]));
-            $code = $base; $i = 2;
-            while (ProductSku::where('sku_code', $code)->exists()) { $code = $base . '-' . $i++; }
+        // Format: PRD-{BRAND}-{CATEGORY}-{NNNN}           ← baseCode (also used as online_code)
+        //         PRD-{BRAND}-{CATEGORY}-{NNNN}-{VARIANT}  ← sku_code (baseCode + variant slug)
+        $makeSlug     = fn(string $s): string => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $s));
+        $buildBaseCode = function (string $brand, string $category) use ($makeSlug): string {
+            $prefix  = 'PRD-' . $makeSlug($brand) . '-' . $makeSlug($category) . '-';
+            $last    = ProductSku::where('sku_code', 'like', $prefix . '%')->orderBy('sku_code', 'desc')->value('sku_code');
+            $nextNum = 1;
+            if ($last) {
+                $remainder = substr($last, strlen($prefix));
+                $nextNum   = (int) substr($remainder, 0, 4) + 1;
+            }
+            return $prefix . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        };
+        $buildSkuCode = function (string $baseCode, string $variantVal) use ($makeSlug): string {
+            $variantSlug = $makeSlug($variantVal);
+            $code        = $variantSlug ? "{$baseCode}-{$variantSlug}" : $baseCode;
+            $suffix = 2;
+            $orig   = $code;
+            while (ProductSku::where('sku_code', $code)->exists()) {
+                $code = "{$orig}-{$suffix}";
+                $suffix++;
+            }
             return $code;
         };
 
@@ -1246,13 +1258,14 @@ class ProductSeeder extends Seeder
             $category = $getCat($data['category']);
             if (! $category) continue;
 
-            $brand = $getBrand($data['brand']);
+            $brand    = $getBrand($data['brand']);
+            $baseCode = $buildBaseCode($brand->name, $category->name);
 
             $product = Product::create([
                 'category_id'       => $category->id,
                 'brand_id'          => $brand->id,
                 'product_code'      => $data['code'],
-                'online_code'       => $genOnlineCode(),
+                'online_code'       => $baseCode,
                 'name'              => $data['name'],
                 'slug'              => Str::slug($data['name']) . '-' . Str::random(4),
                 'description'       => $data['description'],
@@ -1267,12 +1280,7 @@ class ProductSeeder extends Seeder
             foreach ($data['skus'] as $skuData) {
                 $attr = $getAttr($skuData['attr']);
 
-                $skuCode = $buildSkuCode(
-                    $brand->name,
-                    $category->name,
-                    $data['name'],
-                    $skuData['val']
-                );
+                $skuCode = $buildSkuCode($baseCode, $skuData['val']);
 
                 $sku = $product->skus()->create([
                     'sku_code'      => $skuCode,

@@ -61,6 +61,17 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(Address::class);
     }
 
+    public function points(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(UserPoint::class);
+    }
+
+    /** Saldo poin = jumlah semua entri poin (earn positif, redeem negatif). */
+    public function getPointsBalanceAttribute(): int
+    {
+        return (int) $this->points()->sum('points');
+    }
+
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new VerifyEmailNotification);

@@ -48,6 +48,7 @@ const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 const STATUS_OPTIONS = [
     { value: '__all__', label: 'Semua Status' },
     { value: 'pending',     label: 'Menunggu Bayar' },
+    { value: 'reviewing',   label: 'Sedang Ditinjau' },
     { value: 'paid',        label: 'Sudah Bayar' },
     { value: 'processing',  label: 'Diproses' },
     { value: 'shipping',    label: 'Dikirim' },

@@ -89,10 +89,13 @@ class ProductRepository implements ProductRepositoryInterface
         $brand    = $dto->brand_id ? Brand::find($dto->brand_id) : null;
         $category = Category::find($dto->category_id);
 
+        // Generate one base code per product — shared by all SKUs, also used as online_code
+        $baseCode = $this->generateProductBaseCode($brand?->name, $category?->name ?? '');
+
         $product = $this->model->create([
             'category_id'       => $dto->category_id,
             'product_code'      => $dto->product_code,
-            'online_code'       => $this->generateOnlineCode(),
+            'online_code'       => $baseCode,
             'name'              => $dto->name,
             'slug'              => $slug,
             'brand_id'          => $dto->brand_id,
@@ -120,7 +123,8 @@ class ProductRepository implements ProductRepositoryInterface
                 $dto->name,
                 $brand?->name,
                 $category?->name ?? '',
-                $variantValues
+                $variantValues,
+                $baseCode,  // Reuse base code so all SKUs share PRD-BRAND-CAT-NNNN
             );
 
             $sku = $product->skus()->create([
@@ -181,8 +185,19 @@ class ProductRepository implements ProductRepositoryInterface
             }
         }
 
+        $brand    = $product->brand;
+        $category = $product->category;
+
+        // Rebuild attributeMap for new SKU attribute value creation
+        $attributeMap = [];
+        foreach ($dto->attributes ?? [] as $attr) {
+            $attribute = $this->attributeModel->firstOrCreate(['name' => $attr['name']]);
+            $attributeMap[$attr['name']] = $attribute->id;
+        }
+
         foreach ($dto->skus as $skuData) {
             if (!empty($skuData['id'])) {
+                // Update existing SKU
                 $product->skus()->where('id', $skuData['id'])->update([
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
@@ -193,6 +208,36 @@ class ProductRepository implements ProductRepositoryInterface
                     'width'         => $skuData['width'] ?? null,
                     'height'        => $skuData['height'] ?? null,
                 ]);
+            } else {
+                // Create new SKU (new variant combination)
+                $variantValues = array_values($skuData['variant_values'] ?? []);
+                $skuCode = $this->generateUniqueSkuCode(
+                    $dto->name,
+                    $brand?->name,
+                    $category?->name ?? '',
+                    $variantValues
+                );
+
+                $sku = $product->skus()->create([
+                    'sku_code'      => $skuCode,
+                    'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
+                    'price'         => $skuData['price'],
+                    'cost_price'    => $skuData['cost_price'] ?? null,
+                    'stock'         => $skuData['stock'],
+                    'weight'        => $skuData['weight'],
+                    'length'        => $skuData['length'] ?? null,
+                    'width'         => $skuData['width'] ?? null,
+                    'height'        => $skuData['height'] ?? null,
+                ]);
+
+                foreach ($skuData['variant_values'] ?? [] as $attrName => $value) {
+                    if (isset($attributeMap[$attrName])) {
+                        $sku->attributeValues()->create([
+                            'attribute_id' => $attributeMap[$attrName],
+                            'value'        => $value,
+                        ]);
+                    }
+                }
             }
         }
 

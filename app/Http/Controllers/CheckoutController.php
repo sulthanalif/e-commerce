@@ -251,15 +251,20 @@ class CheckoutController extends Controller
             abort(403);
         }
 
-        if ($order->status !== 'pending') {
+        if (! in_array($order->status, ['pending', 'reviewing'])) {
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
         }
 
         $order = $this->orderService->uploadPaymentProof($order, $request->file('payment_proof'));
 
+        // Ubah status ke "Sedang Ditinjau" setelah bukti pembayaran diupload
+        if ($order->status === 'pending') {
+            $this->orderService->updateStatus($order, 'reviewing', 'Bukti pembayaran telah diupload, menunggu konfirmasi admin.');
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Bukti pembayaran berhasil diupload. Kami akan segera memverifikasi.',
+            'message' => 'Bukti pembayaran berhasil diupload. Tim kami akan segera memverifikasi.',
         ]);
     }
 

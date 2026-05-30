@@ -170,7 +170,8 @@ class ShipperService
         $storeName        = StoreSetting::get('store_name', 'Toko');
         $storePhone       = StoreSetting::get('store_phone', '00000000000');
         $storeAddress     = StoreSetting::get('store_address', '-');
-        $insuranceEnabled = filter_var(StoreSetting::get('shipping_insurance', false), FILTER_VALIDATE_BOOLEAN);
+        // Insurance wajib true — mayoritas kurir di Shipper API mensyaratkan use_insurance=true
+        $insuranceEnabled = true;
 
         $totalWeight = $order->items->sum(fn ($i) => $i->quantity * 500); // 500g per item default
         $totalWeight = max(1, $totalWeight);

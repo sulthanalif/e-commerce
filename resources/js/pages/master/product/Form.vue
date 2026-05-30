@@ -4,6 +4,7 @@ import { Head, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -154,18 +155,14 @@ const hasVariants = computed(() =>
 
 // --- ATRIBUT & SKU ---
 const addAttribute = () => {
-    if (isEdit.value) return;
     form.attributes.push({ name: '', values: [] });
 };
 
 const removeAttribute = (index: number) => {
-    if (isEdit.value) return;
     form.attributes.splice(index, 1);
 };
 
 const generateSkus = () => {
-    if (isEdit.value) return;
-
     const active = form.attributes.filter(a => a.name !== '' && a.values.length > 0);
 
     if (active.length === 0) {
@@ -180,8 +177,13 @@ const generateSkus = () => {
 
     form.skus = combinations.map(combo => {
         const name = Object.values(combo).join(' / ');
-        const existing = form.skus.find(s => s.name === name);
+        // Cari existing SKU berdasarkan nama kombinasi ATAU variant_values yang sama
+        const existing = form.skus.find(s =>
+            s.name === name ||
+            JSON.stringify(s.variant_values) === JSON.stringify(combo)
+        );
         return {
+            id:             existing?.id ?? undefined, // preserve existing ID
             name,
             variant_values: combo,
             warehouse_sku:  existing?.warehouse_sku ?? '',
@@ -617,11 +619,11 @@ const breadcrumbs = [
                                                 <InputError :message="getError(`skus.${idx}.warehouse_sku`)" />
                                             </td>
                                             <td class="p-3">
-                                                <Input type="number" v-model="sku.price" class="w-32 bg-white" />
+                                                <InputCurrency v-model="sku.price" class="w-36 bg-white" />
                                                 <InputError :message="getError(`skus.${idx}.price`)" />
                                             </td>
                                             <td class="p-3">
-                                                <Input type="number" v-model="sku.cost_price" class="w-32 bg-white" placeholder="—" />
+                                                <InputCurrency v-model="sku.cost_price" class="w-36 bg-white" placeholder="—" />
                                                 <InputError :message="getError(`skus.${idx}.cost_price`)" />
                                             </td>
                                             <td class="p-3">
@@ -658,21 +660,20 @@ const breadcrumbs = [
                                 <CardTitle class="text-lg">Konfigurasi Varian</CardTitle>
                                 <p class="text-[11px] text-muted-foreground mt-1">Atur Warna, Ukuran, dll.</p>
                             </div>
-                            <Button v-if="!isEdit" variant="outline" size="sm" type="button" @click="addAttribute" class="h-8">
+                            <Button variant="outline" size="sm" type="button" @click="addAttribute" class="h-8">
                                 <Plus class="w-3 h-3 mr-1" /> Atribut
                             </Button>
-                            <Badge v-else variant="secondary" class="uppercase text-[10px] font-bold">Struktur Locked</Badge>
                         </CardHeader>
                         <CardContent class="space-y-6 pt-6">
 
-                            <div v-if="!isEdit && form.attributes.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                            <div v-if="form.attributes.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
                                 Produk tanpa varian — 1 SKU otomatis tersedia.<br>
                                 <span class="text-xs">Klik <span class="font-semibold text-primary">+ Atribut</span> jika produk punya varian.</span>
                             </div>
 
                             <div v-for="(attr, idx) in form.attributes" :key="idx" class="p-4 rounded-xl border bg-muted/20 relative">
                                 <Button
-                                    v-if="form.attributes.length > 1 && !isEdit"
+                                    v-if="form.attributes.length > 1"
                                     variant="ghost" size="icon"
                                     class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white shadow-md hover:bg-red-600"
                                     @click="removeAttribute(idx)"
@@ -683,32 +684,26 @@ const breadcrumbs = [
                                 <div class="space-y-4">
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nama Atribut</Label>
-                                        <Input v-model="attr.name" placeholder="Misal: Warna" :disabled="isEdit" class="bg-white disabled:opacity-70" />
+                                        <Input v-model="attr.name" placeholder="Misal: Warna" class="bg-white" />
                                         <InputError :message="form.errors[`attributes.${idx}.name`]" />
                                     </div>
                                     <div class="space-y-2">
                                         <Label class="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Nilai (Pisahkan Koma)</Label>
                                         <Textarea
-                                            v-if="!isEdit"
                                             placeholder="Merah, Hitam, Putih"
                                             class="min-h-[80px] resize-none bg-white"
-                                            @input="(e: any) => attr.values = e.target.value.split(',').filter((v: string) => v.trim() !== '').map((v: string) => v.trim())"
-                                        />
-                                        <Textarea
-                                            v-else
                                             :model-value="attr.values.join(', ')"
-                                            disabled
-                                            class="min-h-[80px] resize-none bg-white opacity-70 cursor-not-allowed"
+                                            @input="(e: any) => attr.values = e.target.value.split(',').filter((v: string) => v.trim() !== '').map((v: string) => v.trim())"
                                         />
                                         <InputError :message="form.errors[`attributes.${idx}.values`]" />
                                     </div>
                                 </div>
                             </div>
 
-                            <div v-if="isEdit" class="p-3 bg-amber-50 border border-amber-100 rounded-lg flex gap-3">
-                                <div class="text-amber-500">⚠️</div>
-                                <p class="text-[11px] text-amber-800 leading-tight italic">
-                                    Struktur atribut tidak dapat diubah pada mode edit untuk menjaga konsistensi data SKU.
+                            <div v-if="isEdit && form.attributes.length > 0" class="p-3 bg-blue-50 border border-blue-100 rounded-lg flex gap-3">
+                                <div class="text-blue-500 text-sm">ℹ️</div>
+                                <p class="text-[11px] text-blue-800 leading-tight">
+                                    Menambah nilai varian baru akan generate SKU baru. SKU lama tetap tersimpan.
                                 </p>
                             </div>
                             <div v-else-if="form.attributes.length > 0" class="p-3 bg-primary/5 border border-primary/10 rounded-lg">

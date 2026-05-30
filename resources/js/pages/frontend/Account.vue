@@ -236,6 +236,9 @@ const s = {
                     <button type="button" :style="activeTab === 'pesanan' ? s.tabActive : s.tabInactive" @click="activeTab = 'pesanan'">
                         <i class="fa-solid fa-box"></i> Pesanan
                     </button>
+                    <Link href="/my-points" :style="s.tabInactive" style="text-decoration:none;">
+                        <i class="fa-solid fa-star"></i> Poin
+                    </Link>
                 </div>
 
                 <!-- ─── Tab: Edit Profil ─────────────────────────────────────────── -->

@@ -15,7 +15,8 @@ class BrandRequest extends FormRequest
     public function rules(): array
     {
         // Ambil ID brand jika sedang dalam proses Update
-        $brandId = $this->route('brand') ? $this->route('brand')->id : null;
+        $brand   = $this->route('brand');
+        $brandId = is_object($brand) ? $brand->id : $brand;
 
         return [
             'name'        => "required|string|max:100|unique:brands,name,{$brandId}",

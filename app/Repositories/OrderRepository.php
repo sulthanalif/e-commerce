@@ -190,6 +190,7 @@ class OrderRepository implements OrderRepositoryInterface
                 \App\Models\VoucherUsage::where('order_id', $order->id)->delete();
             }
 
+            $wasCompleted = $order->status === 'completed';
             $order->update($updateData);
 
             OrderStatusHistory::create([
@@ -198,6 +199,11 @@ class OrderRepository implements OrderRepositoryInterface
                 'note'       => $note ?? (Order::STATUSES[$status] ?? $status),
                 'created_by' => $adminId,
             ]);
+
+            // Berikan poin loyalitas saat order baru saja menjadi 'completed'
+            if ($status === 'completed' && ! $wasCompleted) {
+                app(\App\Services\PointService::class)->awardForCompletedOrder($order->fresh());
+            }
 
             return $order->fresh();
         });

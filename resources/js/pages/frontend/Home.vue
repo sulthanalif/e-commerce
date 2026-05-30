@@ -18,7 +18,7 @@ const props = defineProps<{
     }
     categories?: {
         id: string; name: string; slug: string; icon: string
-        children?: { id: string; name: string; slug: string; icon: string; description?: string }[]
+        children?: { id: string; name: string; slug: string; icon: string; description?: string; brand_names?: string | null }[]
     }[]
     whyChoose?: {
         subtitle?: string; title?: string; description?: string
@@ -462,7 +462,9 @@ onUnmounted(() => stopAutoplay())
                                        :style="{ color: catColors[gi] ?? 'var(--jp-primary)' }" aria-hidden="true"></i>
                                 </div>
                                 <span class="jp-category-card-name">{{ child.name }}</span>
-                                <span v-if="child.description" class="jp-category-card-count">{{ child.description }}</span>
+                                <span v-if="child.brand_names || child.description" class="jp-category-card-count">
+                                    {{ child.brand_names || child.description }}
+                                </span>
                             </Link>
                         </div>
                     </div>

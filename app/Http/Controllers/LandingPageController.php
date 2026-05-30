@@ -91,6 +91,48 @@ class LandingPageController extends Controller
         ];
     }
 
+    private function buildCategoryGroups(?SearchingCategory $sc): \Illuminate\Support\Collection
+    {
+        $parents = Category::whereNull('parent_id')
+            ->where('is_active', true)
+            ->when($sc?->category_ids, fn ($q) => $q->whereIn('id', $sc->category_ids))
+            ->with(['children' => fn ($q) => $q
+                ->where('is_active', true)
+                ->when($sc?->child_category_ids, fn ($q2) => $q2->whereIn('id', $sc->child_category_ids))
+                ->orderBy('id')
+            ])
+            ->get();
+
+        // Collect all child IDs for a single brand-lookup query
+        $childIds = $parents->flatMap(fn ($p) => $p->children->pluck('id'))->toArray();
+
+        // One query: distinct brand name per category_id
+        $brandsByCategory = Product::whereIn('products.category_id', $childIds)
+            ->whereNotNull('products.brand_id')
+            ->where('products.is_active', true)
+            ->join('brands', 'products.brand_id', '=', 'brands.id')
+            ->select('products.category_id', 'brands.name as brand_name')
+            ->distinct()
+            ->get()
+            ->groupBy('category_id')
+            ->map(fn ($rows) => $rows->pluck('brand_name')->sort()->values()->join(' · '));
+
+        return $parents->map(fn ($parent) => [
+            'id'       => $parent->id,
+            'name'     => $parent->name,
+            'slug'     => $parent->slug,
+            'icon'     => $parent->icon,
+            'children' => $parent->children->map(fn ($child) => [
+                'id'          => $child->id,
+                'name'        => $child->name,
+                'slug'        => $child->slug,
+                'icon'        => $child->icon,
+                'description' => $child->description,
+                'brand_names' => $brandsByCategory[$child->id] ?? null,
+            ])->values(),
+        ]);
+    }
+
     public function index()
     {
         return Inertia::render('frontend/Home', [
@@ -100,15 +142,7 @@ class LandingPageController extends Controller
 
             // 1. Seksi Searching Category (Grid)
             'searchingCategory' => ($sc = SearchingCategory::first()),
-            'categories'        => Category::whereNull('parent_id')
-                                    ->where('is_active', true)
-                                    ->when($sc?->category_ids, fn ($q) => $q->whereIn('id', $sc->category_ids))
-                                    ->with(['children' => fn ($q) => $q
-                                        ->where('is_active', true)
-                                        ->when($sc?->child_category_ids, fn ($q2) => $q2->whereIn('id', $sc->child_category_ids))
-                                        ->orderBy('id')
-                                    ])
-                                    ->get(),
+            'categories'        => $this->buildCategoryGroups($sc),
 
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)

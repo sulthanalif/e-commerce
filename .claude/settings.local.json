@@ -75,7 +75,8 @@
       "Bash(dir \"c:\\\\Projects\\\\e-commerce\" /b /s)",
       "Bash(findstr /i \"shipper\")",
       "Bash(node -e ' *)",
-      "Bash(curl -s http://localhost:8001)"
+      "Bash(curl -s http://localhost:8001)",
+      "Bash(node -e \"const e=require\\('@tiptap/extension-table'\\); console.log\\(Object.keys\\(e\\)\\)\")"
     ]
   }
 }

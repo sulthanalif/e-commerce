@@ -88,6 +88,7 @@ const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
 const STATUS_CONFIG: Record<string, { bg: string; text: string; icon: any }> = {
     pending:    { bg: 'bg-amber-100',  text: 'text-amber-700',  icon: Clock },
+    reviewing:  { bg: 'bg-orange-100', text: 'text-orange-700', icon: Clock },
     paid:       { bg: 'bg-blue-100',   text: 'text-blue-700',   icon: CheckCircle },
     processing: { bg: 'bg-purple-100', text: 'text-purple-700', icon: Package },
     shipping:   { bg: 'bg-cyan-100',   text: 'text-cyan-700',   icon: Truck },
@@ -95,8 +96,16 @@ const STATUS_CONFIG: Record<string, { bg: string; text: string; icon: any }> = {
     cancelled:  { bg: 'bg-red-100',    text: 'text-red-600',    icon: XCircle },
 }
 
-// Status steps for progress bar
-const STEPS = ['pending', 'paid', 'processing', 'shipping', 'completed']
+// Status steps for progress bar — reviewing menggantikan posisi antara pending dan paid
+const STEPS = ['pending', 'reviewing', 'paid', 'processing', 'shipping', 'completed']
+const STEP_LABELS: Record<string, string> = {
+    pending:    'Menunggu',
+    reviewing:  'Ditinjau',
+    paid:       'Dikonfirmasi',
+    processing: 'Diproses',
+    shipping:   'Dikirim',
+    completed:  'Selesai',
+}
 const currentStepIndex = computed(() => {
     if (props.order.status === 'cancelled') return -1
     return STEPS.indexOf(props.order.status)
@@ -132,6 +141,8 @@ const uploadProof = async () => {
         })
         uploadSuccess.value = true
         replaceProof.value  = false
+        // Reload agar status "Sedang Ditinjau" langsung terlihat
+        setTimeout(() => window.location.reload(), 1200)
     } catch (err: any) {
         uploadError.value = err?.response?.data?.message ?? 'Upload gagal, coba lagi.'
     } finally {
@@ -176,6 +187,15 @@ const shippingDisplay = computed(() => {
 const canDownloadInvoice = computed(() =>
     ['paid', 'processing', 'shipping', 'completed'].includes(props.order.status)
 )
+
+// Tampilkan hanya rekening bank yang dipilih user saat checkout.
+// payment_method tersimpan seperti "Transfer BCA" → cocokkan dengan bank.bank.
+const matchedBanks = computed(() => {
+    const pm = (props.order.payment_method ?? '').toLowerCase()
+    const filtered = props.bankAccounts.filter(b => pm.includes(b.bank.toLowerCase()))
+    // Fallback: jika tidak ada yang cocok (data lama / metode lain), tampilkan semua
+    return filtered.length > 0 ? filtered : props.bankAccounts
+})
 </script>
 
 <template>
@@ -246,7 +266,7 @@ const canDownloadInvoice = computed(() =>
                                 </div>
                                 <span style="font-size:10px;text-align:center;line-height:1.3;max-width:60px;"
                                     :style="i <= currentStepIndex ? 'color:var(--jp-primary);font-weight:600;' : 'color:var(--jp-gray-400);'">
-                                    {{ { pending:'Menunggu', paid:'Dikonfirmasi', processing:'Diproses', shipping:'Dikirim', completed:'Selesai' }[step] }}
+                                    {{ STEP_LABELS[step] ?? step }}
                                 </span>
                             </div>
                         </div>
@@ -335,21 +355,23 @@ const canDownloadInvoice = computed(() =>
                         </div>
                     </div>
 
-                    <!-- Payment Proof Upload (pending only) -->
-                    <div v-if="order.status === 'pending'"
+                    <!-- Payment Proof Upload (pending & reviewing — reviewing = sudah upload, bisa ganti) -->
+                    <div v-if="['pending', 'reviewing'].includes(order.status)"
                         style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
                         <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);background:var(--jp-gray-50);">
                             <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;">
                                 <CreditCard style="width:18px;height:18px;color:var(--jp-primary);" />
                                 Upload Bukti Pembayaran
                             </h2>
-                            <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:4px;">Transfer ke salah satu rekening berikut, lalu upload bukti transfer.</p>
+                            <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:4px;">
+                                {{ matchedBanks.length > 1 ? 'Transfer ke salah satu rekening berikut' : 'Transfer ke rekening berikut' }}, lalu upload bukti transfer.
+                            </p>
                         </div>
                         <div style="padding:var(--jp-space-5);">
 
-                            <!-- Bank Accounts -->
-                            <div v-if="bankAccounts.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-4);">
-                                <div v-for="bank in bankAccounts" :key="bank.account_number"
+                            <!-- Bank Accounts — hanya rekening sesuai pilihan user -->
+                            <div v-if="matchedBanks.length > 0" style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-4);">
+                                <div v-for="bank in matchedBanks" :key="bank.account_number"
                                     style="display:flex;align-items:center;justify-content:space-between;background:var(--jp-gray-50);border:1px solid var(--jp-gray-100);border-radius:var(--jp-radius-lg);padding:12px 16px;">
                                     <div style="display:flex;align-items:center;gap:10px;">
                                         <span style="font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);font-size:var(--jp-text-sm);min-width:60px;">{{ bank.bank }}</span>

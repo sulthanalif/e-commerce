@@ -212,9 +212,9 @@ class OrderService
         });
     }
 
-    public function createManualOrder(array $payload, string $creatorId): Order
+    public function createManualOrder(array $payload, string $creatorId, bool $adminBypass = false): Order
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload) {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload, $adminBypass) {
             // Use pessimistic locking for manual orders too
             $validated    = $this->repository->lockAndValidateItems($payload['items']);
             $subtotal     = $validated['subtotal'];
@@ -225,7 +225,7 @@ class OrderService
             $voucherDiscount = 0;
 
             if (! empty($payload['voucher_code'])) {
-                $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null, $payload['items'], true);
+                $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null, $payload['items'], true, $adminBypass);
                 if ($result['valid'] && $result['voucher']->type === 'product_discount') {
                     $voucher         = $result['voucher'];
                     $voucherDiscount = $voucher->calculateDiscount($subtotal);
@@ -318,11 +318,12 @@ class OrderService
 
     private function generateOrderNumber(): string
     {
-        $date = now()->format('Ymd');
+        $date   = now()->format('Ymd');
+        $prefix = 'ORD-' . $date;
 
         // Use DB lock to prevent duplicate order numbers under concurrent requests
         $lastOrder = Order::whereDate('created_at', now()->today())
-            ->where('order_number', 'LIKE', $date . '%')
+            ->where('order_number', 'LIKE', $prefix . '%')
             ->orderBy('order_number', 'desc')
             ->lockForUpdate()
             ->first();
@@ -331,6 +332,6 @@ class OrderService
             ? str_pad((int) substr($lastOrder->order_number, -4) + 1, 4, '0', STR_PAD_LEFT)
             : '0001';
 
-        return $date . $newSequence;
+        return $prefix . $newSequence;
     }
 }

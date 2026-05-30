@@ -57,6 +57,61 @@ class ProductController extends Controller implements HasMiddleware
         ]);
     }
 
+    public function getSkusForBulkEdit(\Illuminate\Http\Request $request): \Illuminate\Http\JsonResponse
+    {
+        $ids  = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string']])['ids'];
+        $skus = \App\Models\ProductSku::with('product:id,name')
+            ->whereIn('product_id', $ids)
+            ->get()
+            ->map(fn ($s) => [
+                'id'           => $s->id,
+                'product_id'   => $s->product_id,
+                'product_name' => $s->product->name ?? '-',
+                'sku_code'     => $s->sku_code,
+                'warehouse_sku'=> $s->warehouse_sku,
+                'price'        => (float) $s->price,
+                'cost_price'   => $s->cost_price ? (float) $s->cost_price : null,
+                'stock'        => (int) $s->stock,
+                'weight'       => (float) $s->weight,
+                'length'       => $s->length ? (float) $s->length : null,
+                'width'        => $s->width  ? (float) $s->width  : null,
+                'height'       => $s->height ? (float) $s->height : null,
+            ]);
+
+        return response()->json(['skus' => $skus]);
+    }
+
+    public function bulkUpdateSkus(\Illuminate\Http\Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'skus'               => ['required', 'array'],
+            'skus.*.id'          => ['required', 'string', 'exists:product_skus,id'],
+            'skus.*.price'       => ['required', 'numeric', 'min:0'],
+            'skus.*.cost_price'  => ['nullable', 'numeric', 'min:0'],
+            'skus.*.stock'       => ['required', 'integer', 'min:0'],
+            'skus.*.weight'      => ['required', 'numeric', 'min:1'],
+            'skus.*.length'      => ['nullable', 'numeric', 'min:0'],
+            'skus.*.width'       => ['nullable', 'numeric', 'min:0'],
+            'skus.*.height'      => ['nullable', 'numeric', 'min:0'],
+            'skus.*.warehouse_sku' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        foreach ($data['skus'] as $skuData) {
+            \App\Models\ProductSku::where('id', $skuData['id'])->update([
+                'price'         => $skuData['price'],
+                'cost_price'    => $skuData['cost_price'] ?? null,
+                'stock'         => $skuData['stock'],
+                'weight'        => $skuData['weight'],
+                'length'        => $skuData['length'] ?? null,
+                'width'         => $skuData['width'] ?? null,
+                'height'        => $skuData['height'] ?? null,
+                'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
+            ]);
+        }
+
+        return response()->json(['success' => true, 'updated' => count($data['skus'])]);
+    }
+
     public function store(StoreProductRequest $request)
     {
         try {

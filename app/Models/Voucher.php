@@ -53,6 +53,13 @@ class Voucher extends Model
     {
         $baseValue = $this->type === 'shipping_discount' ? $shippingCost : $subtotal;
 
+        // Gratis ongkir dengan nilai fixed 0 = gratis penuh seluruh ongkir.
+        if ($this->type === 'shipping_discount'
+            && $this->discount_type === 'fixed'
+            && (float) $this->discount_value <= 0) {
+            return $shippingCost;
+        }
+
         if ($this->discount_type === 'percentage') {
             $amount = $baseValue * ($this->discount_value / 100);
             if ($this->max_discount) {

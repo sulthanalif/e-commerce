@@ -69,7 +69,7 @@ class VoucherService
     /**
      * @param  array<int, array{product_id: int, price: float, qty: int}>  $cartItems
      */
-    public function validate(string $code, float $subtotal, ?string $userId = null, array $cartItems = [], bool $lock = false): array
+    public function validate(string $code, float $subtotal, ?string $userId = null, array $cartItems = [], bool $lock = false, bool $adminBypass = false): array
     {
         $voucher = $this->repository->findByCode($code, $lock);
 
@@ -79,6 +79,20 @@ class VoucherService
 
         if (! $voucher->isValid()) {
             return ['valid' => false, 'message' => 'Voucher tidak aktif atau sudah kadaluarsa.'];
+        }
+
+        // Admin/superadmin bypass — lewati semua syarat eligibility pengguna
+        if ($adminBypass) {
+            $eligibleProductIds = $voucher->products()->pluck('products.id')->toArray();
+            $discount = $voucher->calculateDiscount($subtotal);
+            return [
+                'valid'                => true,
+                'voucher'              => $voucher,
+                'message'              => 'Voucher diterapkan (akses admin): ' . $voucher->name,
+                'discount'             => $discount,
+                'eligible_product_ids' => $eligibleProductIds,
+                'product_discounts'    => [],
+            ];
         }
 
         // ── New-user eligibility ───────────────────────────────────────────────

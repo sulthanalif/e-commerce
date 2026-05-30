@@ -4,14 +4,17 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw, PackageSearch } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { useDataTable } from '@/composables/useDataTable';
 import { PaginatedResponse } from '@/types';
+import axios from 'axios';
 
 interface Product {
     id: string;
@@ -137,6 +140,24 @@ const submitPrices = () => {
 // ─── Columns ──────────────────────────────────
 const columns: ColumnDef<Product>[] = [
     {
+        id: 'select',
+        header: () => h('input', {
+            type: 'checkbox',
+            checked: props.products.data.length > 0 && selectedIds.value.size === props.products.data.length,
+            onChange: toggleAll,
+            class: 'cursor-pointer w-4 h-4 accent-primary',
+        }),
+        cell: ({ row }) => h('input', {
+            type: 'checkbox',
+            checked: selectedIds.value.has(row.original.id),
+            onChange: () => toggleSelect(row.original.id),
+            onClick: (e: Event) => e.stopPropagation(),
+            class: 'cursor-pointer w-4 h-4 accent-primary',
+        }),
+        enableSorting: false,
+        size: 40,
+    },
+    {
         accessorKey: 'image',
         header: 'Produk',
         cell: ({ row }) => {
@@ -236,6 +257,75 @@ const actionList = computed<ActionItem<Product>[]>(() => [
     }] : []),
 ]);
 
+// ─── Bulk SKU Update ──────────────────────────────────
+interface SkuRow {
+    id: string
+    product_id: string
+    product_name: string
+    sku_code: string
+    warehouse_sku: string | null
+    price: number
+    cost_price: number | null
+    stock: number
+    weight: number
+    length: number | null
+    width: number | null
+    height: number | null
+}
+
+const selectedIds       = ref<Set<string>>(new Set())
+const isBulkSkuOpen     = ref(false)
+const bulkSkuLoading    = ref(false)
+const bulkSkuSaving     = ref(false)
+const bulkSkuRows       = ref<SkuRow[]>([])
+const bulkSkuError      = ref<string | null>(null)
+
+const toggleSelect = (id: string) => {
+    const s = new Set(selectedIds.value)
+    s.has(id) ? s.delete(id) : s.add(id)
+    selectedIds.value = s
+}
+const toggleAll = () => {
+    if (selectedIds.value.size === props.products.data.length) {
+        selectedIds.value = new Set()
+    } else {
+        selectedIds.value = new Set(props.products.data.map(p => p.id))
+    }
+}
+
+const openBulkSku = async () => {
+    isBulkSkuOpen.value = true
+    bulkSkuLoading.value = true
+    bulkSkuError.value = null
+    try {
+        const res = await axios.get(route('master.products.bulk-skus'), {
+            params: { ids: Array.from(selectedIds.value) },
+        })
+        bulkSkuRows.value = res.data.skus
+    } catch {
+        bulkSkuError.value = 'Gagal memuat data SKU.'
+    } finally {
+        bulkSkuLoading.value = false
+    }
+}
+
+const saveBulkSku = async () => {
+    bulkSkuSaving.value = true
+    bulkSkuError.value = null
+    try {
+        await axios.patch(route('master.products.bulk-skus-update'), { skus: bulkSkuRows.value })
+        isBulkSkuOpen.value = false
+        selectedIds.value = new Set()
+        router.reload()
+    } catch (e: any) {
+        bulkSkuError.value = e?.response?.data?.message ?? 'Gagal menyimpan perubahan.'
+    } finally {
+        bulkSkuSaving.value = false
+    }
+}
+
+const fmtNum = (n: number) => new Intl.NumberFormat('id-ID').format(n)
+
 const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
 </script>
 
@@ -250,6 +340,11 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <p class="text-sm text-muted-foreground mt-1">Kelola katalog produk, varian harga, dan stok.</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <Button v-if="selectedIds.size > 0" variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" @click="openBulkSku">
+                        <PackageSearch class="h-4 w-4" />
+                        Update SKU
+                        <Badge class="ml-1 bg-orange-100 text-orange-700 border-orange-200">{{ selectedIds.size }}</Badge>
+                    </Button>
                     <Button variant="outline" class="gap-2" @click="isImportOpen = true">
                         <Upload class="h-4 w-4" /> Import
                     </Button>
@@ -604,5 +699,80 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
             :is-loading="isDeleteLoading"
             @confirm="onDelete"
         />
+
+        <!-- Bulk SKU Update Dialog -->
+        <Dialog v-model:open="isBulkSkuOpen">
+            <DialogContent class="!max-w-[95vw] w-[95vw] sm:!max-w-[95vw] max-h-[92vh] flex flex-col">
+                <DialogHeader class="shrink-0">
+                    <DialogTitle class="flex items-center gap-2">
+                        <PackageSearch class="w-5 h-5 text-orange-500" />
+                        Update SKU — {{ selectedIds.size }} produk dipilih
+                    </DialogTitle>
+                    <DialogDescription>Edit harga, stok, berat, dan dimensi SKU secara massal. Perubahan langsung disimpan.</DialogDescription>
+                </DialogHeader>
+
+                <div class="flex-1 overflow-auto min-h-0 mt-2">
+                    <div v-if="bulkSkuLoading" class="flex items-center justify-center py-16 text-muted-foreground text-sm gap-2">
+                        <RefreshCw class="w-4 h-4 animate-spin" /> Memuat SKU...
+                    </div>
+                    <div v-else-if="bulkSkuError" class="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{{ bulkSkuError }}</div>
+                    <table v-else class="w-full text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-muted/50 sticky top-0">
+                                <th class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b">Produk / SKU</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-48">Harga (Rp)</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-44">Modal (Rp)</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Stok</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Berat (g)</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">P (cm)</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">L (cm)</th>
+                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">T (cm)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(sku, i) in bulkSkuRows" :key="sku.id"
+                                :class="['border-b border-muted/60', i % 2 === 0 ? 'bg-white' : 'bg-muted/20']">
+                                <td class="px-3 py-2">
+                                    <p class="font-medium text-sm text-gray-700">{{ sku.product_name }}</p>
+                                    <p class="font-mono text-xs font-bold text-primary">{{ sku.sku_code }}</p>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <InputCurrency v-model="sku.price" class="h-9 text-sm w-full" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <InputCurrency v-model="sku.cost_price" class="h-9 text-sm w-full" placeholder="-" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <Input v-model.number="sku.stock" type="number" min="0" class="h-9 text-right text-sm w-full" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <Input v-model.number="sku.weight" type="number" min="1" class="h-9 text-right text-sm w-full" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <Input v-model.number="sku.length" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <Input v-model.number="sku.width" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                </td>
+                                <td class="px-3 py-2">
+                                    <Input v-model.number="sku.height" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="shrink-0 pt-4 border-t flex items-center justify-between gap-3">
+                    <p class="text-xs text-muted-foreground">{{ bulkSkuRows.length }} SKU dari {{ selectedIds.size }} produk</p>
+                    <div class="flex gap-2">
+                        <Button variant="outline" @click="isBulkSkuOpen = false">Batal</Button>
+                        <Button :disabled="bulkSkuSaving || bulkSkuLoading" class="gap-2" @click="saveBulkSku">
+                            <RefreshCw v-if="bulkSkuSaving" class="w-4 h-4 animate-spin" />
+                            {{ bulkSkuSaving ? 'Menyimpan...' : 'Simpan Semua Perubahan' }}
+                        </Button>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
     </AppLayout>
 </template>

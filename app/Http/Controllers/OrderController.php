@@ -241,10 +241,17 @@ class OrderController extends Controller
         return $pdf->download("Invoice-{$order->order_number}.pdf");
     }
 
-    public function receipt(string $id): HttpResponse
+    public function receipt(string $id): mixed
     {
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
+
+        if ($order->shipper_order_id) {
+            $url = $this->shipper->getDocument($order->shipper_order_id, 'RCP');
+            if ($url) {
+                return redirect($url);
+            }
+        }
 
         $pdf = Pdf::loadView('packing-slip', ['order' => $order])
             ->setPaper('a4', 'portrait');

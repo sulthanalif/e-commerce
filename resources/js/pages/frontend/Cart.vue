@@ -1,12 +1,64 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart } from '@/composables/useCart'
+import { useCart, type CartItem } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 import { useVoucher } from '@/composables/useVoucher'
 
-const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem } = useCart()
+const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem, getProductSkus, changeVariant } = useCart()
+
+const skuLabel = (productId: string, skuId: string): string => {
+    const sku = getProductSkus(productId).find(s => s.id === skuId)
+    if (!sku) return ''
+    return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
+}
+
+const hasVariants = (productId: string) => getProductSkus(productId).length > 1
+
+const onVariantChange = (item: CartItem, newSkuId: string) => {
+    if (!item.sku_id || item.sku_id === newSkuId) return
+    const newSku = getProductSkus(item.id).find(s => s.id === newSkuId)
+    if (newSku) {
+        changeVariant(item.id, item.sku_id, newSkuId, newSku.price)
+        openDropdown.value = null
+    }
+}
+
+// ─── Custom dropdown state ────────────────────────────────────
+const openDropdown = ref<string | null>(null)
+const dropdownPos  = ref({ top: 0, left: 0, minWidth: 0 })
+
+const dropdownKey = (item: CartItem) => `${item.id}_${item.sku_id}`
+
+const toggleDropdown = (item: CartItem, e: MouseEvent) => {
+    const key = dropdownKey(item)
+    if (openDropdown.value === key) {
+        openDropdown.value = null
+        return
+    }
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    dropdownPos.value = {
+        top:      rect.bottom + 6,
+        left:     rect.left,
+        minWidth: Math.max(rect.width, 200),
+    }
+    openDropdown.value = key
+}
+
+const closeDropdown = (e: MouseEvent) => {
+    if (!(e.target as HTMLElement).closest('.jp-variant-dropdown, .jp-variant-menu-teleport')) {
+        openDropdown.value = null
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('click', closeDropdown)
+    window.addEventListener('scroll', () => { openDropdown.value = null }, { passive: true })
+})
+onUnmounted(() => {
+    document.removeEventListener('click', closeDropdown)
+})
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 const { productVoucher } = useVoucher()
 
@@ -102,7 +154,7 @@ const stars = (rating: number) => {
                                 <div v-else aria-live="polite" aria-label="Daftar produk di keranjang">
                                     <div
                                         v-for="item in items"
-                                        :key="item.id"
+                                        :key="`${item.id}_${item.sku_id}`"
                                         class="jp-cart-item"
                                     >
                                         <div class="jp-cart-item-img">
@@ -113,14 +165,64 @@ const stars = (rating: number) => {
                                         <div class="jp-cart-item-info">
                                             <span class="jp-cart-item-brand">{{ item.brand }}</span>
                                             <Link :href="`/product/${item.id}`" class="jp-cart-item-name">{{ item.name }}</Link>
+                                            <!-- Custom variant dropdown -->
+                                            <div v-if="hasVariants(item.id)" class="jp-variant-dropdown">
+                                                <button
+                                                    type="button"
+                                                    class="jp-variant-trigger"
+                                                    :class="{ open: openDropdown === dropdownKey(item) }"
+                                                    @click.stop="toggleDropdown(item, $event)"
+                                                >
+                                                    <i class="fa-solid fa-tag jp-variant-trigger-icon"></i>
+                                                    <span class="jp-variant-trigger-label">{{ skuLabel(item.id, item.sku_id ?? '') || 'Pilih Varian' }}</span>
+                                                    <i class="fa-solid fa-chevron-down jp-variant-trigger-chevron"></i>
+                                                </button>
+                                                <Teleport to="body">
+                                                    <div
+                                                        v-show="openDropdown === dropdownKey(item)"
+                                                        class="jp-variant-menu-teleport"
+                                                        :style="{
+                                                            position: 'fixed',
+                                                            top:  dropdownPos.top  + 'px',
+                                                            left: dropdownPos.left + 'px',
+                                                            minWidth: dropdownPos.minWidth + 'px',
+                                                            zIndex: 9999,
+                                                        }"
+                                                    >
+                                                        <button
+                                                            v-for="sku in getProductSkus(item.id)"
+                                                            :key="sku.id"
+                                                            type="button"
+                                                            class="jp-variant-option"
+                                                            :class="{
+                                                                'jp-variant-option--active': sku.id === item.sku_id,
+                                                                'jp-variant-option--disabled': sku.stock <= 0,
+                                                            }"
+                                                            :disabled="sku.stock <= 0"
+                                                            @click.stop="onVariantChange(item, sku.id)"
+                                                        >
+                                                            <i class="fa-solid fa-check jp-variant-option-check"></i>
+                                                            <span class="jp-variant-option-text">
+                                                                {{ sku.attributes.map(a => a.value).join(' / ') || sku.sku_code }}
+                                                            </span>
+                                                            <span v-if="sku.stock <= 0" class="jp-variant-option-badge jp-variant-option-badge--sold">Habis</span>
+                                                            <span v-else-if="sku.stock <= 5" class="jp-variant-option-badge jp-variant-option-badge--low">Sisa {{ sku.stock }}</span>
+                                                        </button>
+                                                    </div>
+                                                </Teleport>
+                                            </div>
+                                            <div v-else-if="item.sku_id && skuLabel(item.id, item.sku_id)" class="jp-cart-variant-static">
+                                                <i class="fa-solid fa-tag" style="font-size:10px;"></i>
+                                                {{ skuLabel(item.id, item.sku_id) }}
+                                            </div>
                                             <div class="jp-cart-item-price-mobile">{{ fmt(item.price) }}</div>
                                         </div>
                                         <div class="jp-cart-item-price">{{ fmt(item.price) }}</div>
                                         <div class="jp-cart-item-qty">
                                             <div class="jp-qty-input" role="group" aria-label="Pilih jumlah">
-                                                <button class="jp-qty-btn" type="button" aria-label="Kurangi jumlah" @click="updateQty(item.id, item.qty - 1)">−</button>
-                                                <input class="jp-qty-value" type="number" :value="item.qty" min="1" max="99" aria-label="Jumlah" @change="updateQty(item.id, Number(($event.target as HTMLInputElement).value))">
-                                                <button class="jp-qty-btn" type="button" aria-label="Tambah jumlah" @click="updateQty(item.id, item.qty + 1)">+</button>
+                                                <button class="jp-qty-btn" type="button" aria-label="Kurangi jumlah" @click="updateQty(item.id, item.qty - 1, item.sku_id)">−</button>
+                                                <input class="jp-qty-value" type="number" :value="item.qty" min="1" max="99" aria-label="Jumlah" @change="updateQty(item.id, Number(($event.target as HTMLInputElement).value), item.sku_id)">
+                                                <button class="jp-qty-btn" type="button" aria-label="Tambah jumlah" @click="updateQty(item.id, item.qty + 1, item.sku_id)">+</button>
                                             </div>
                                         </div>
                                         <div class="jp-cart-item-subtotal">
@@ -133,7 +235,7 @@ const stars = (rating: number) => {
                                                 -{{ fmt(productVoucher.product_discounts?.[String(item.id)] ?? 0) }}
                                             </div>
                                         </div>
-                                        <button class="jp-cart-item-remove" type="button" :aria-label="`Hapus ${item.name}`" @click="removeItem(item.id)">
+                                        <button class="jp-cart-item-remove" type="button" :aria-label="`Hapus ${item.name}`" @click="removeItem(item.id, item.sku_id)">
                                             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                         </button>
                                     </div>
@@ -328,3 +430,162 @@ const stars = (rating: number) => {
         </main>
     </LandingLayout>
 </template>
+
+<style scoped>
+/* ── Variant dropdown trigger ─────────────────────────── */
+.jp-variant-dropdown {
+    position: relative;
+    display: inline-block;
+    margin-top: 6px;
+}
+
+.jp-variant-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1.5px solid var(--jp-border-color, #e5e7eb);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--jp-gray-700, #374151);
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    white-space: nowrap;
+    max-width: 220px;
+    line-height: 1.4;
+}
+
+.jp-variant-trigger:hover {
+    border-color: var(--jp-primary, #2563eb);
+    background: var(--jp-primary-subtle, rgba(37,99,235,.04));
+}
+
+.jp-variant-trigger.open {
+    border-color: var(--jp-primary, #2563eb);
+    box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+}
+
+.jp-variant-trigger-icon {
+    font-size: 10px;
+    color: var(--jp-primary, #2563eb);
+    flex-shrink: 0;
+}
+
+.jp-variant-trigger-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jp-variant-trigger-chevron {
+    font-size: 9px;
+    color: var(--jp-gray-400, #9ca3af);
+    flex-shrink: 0;
+    transition: transform 0.2s;
+}
+
+.jp-variant-trigger.open .jp-variant-trigger-chevron {
+    transform: rotate(180deg);
+}
+
+/* ── Dropdown menu panel (teleport ke body) ───────────── */
+.jp-variant-menu-teleport {
+    max-width: 300px;
+    background: #fff;
+    border: 1.5px solid var(--jp-border-color, #e5e7eb);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+    padding: 4px;
+    overflow: hidden;
+}
+
+/* ── Option item ──────────────────────────────────────── */
+.jp-variant-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--jp-gray-700, #374151);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    text-align: left;
+}
+
+.jp-variant-option:hover:not(:disabled) {
+    background: var(--jp-gray-50, #f9fafb);
+    color: var(--jp-gray-900, #111827);
+}
+
+.jp-variant-option--active {
+    background: var(--jp-primary-subtle, rgba(37,99,235,.08)) !important;
+    color: var(--jp-primary, #2563eb) !important;
+    font-weight: 600;
+}
+
+.jp-variant-option--disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.jp-variant-option-check {
+    font-size: 10px;
+    color: var(--jp-primary, #2563eb);
+    visibility: hidden;
+    flex-shrink: 0;
+    width: 10px;
+}
+
+.jp-variant-option--active .jp-variant-option-check {
+    visibility: visible;
+}
+
+.jp-variant-option-text {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Stock badges inside options ──────────────────────── */
+.jp-variant-option-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    line-height: 1.4;
+}
+
+.jp-variant-option-badge--sold {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.jp-variant-option-badge--low {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+/* ── Static label (produk 1 varian) ──────────────────── */
+.jp-cart-variant-static {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 5px;
+    font-size: 11px;
+    color: var(--jp-gray-500, #6b7280);
+    padding: 3px 8px;
+    background: var(--jp-gray-50, #f9fafb);
+    border: 1px solid var(--jp-border-color, #e5e7eb);
+    border-radius: 6px;
+}
+</style>

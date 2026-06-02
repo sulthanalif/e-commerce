@@ -22,7 +22,12 @@ class LandingpageSeeder extends Seeder
             'number'   => '0812-8009-7479',
             'email'    => 'info@jayapc.com',
             'day_open' => 'Senin–Sabtu 09.00–18.00 WIB',
-            'hot_sale' => '<i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong> &nbsp;|&nbsp; <i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong> &nbsp;|&nbsp; <i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong> &nbsp;|&nbsp; <i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis via <strong>WhatsApp</strong>',
+            'hot_sale' => [
+                ['icon' => 'fa-solid fa-bolt',         'title' => 'Gajian Sale',       'value' => 'Diskon s/d 50%'],
+                ['icon' => 'fa-solid fa-truck-fast',   'title' => 'Gratis Ongkir',     'value' => 'Min. Rp 500.000'],
+                ['icon' => 'fa-solid fa-shield-halved','title' => 'Garansi Resmi',     'value' => 'Distributor'],
+                ['icon' => 'fa-brands fa-whatsapp',    'title' => 'Konsultasi Gratis', 'value' => 'via WhatsApp'],
+            ],
             'navbar'   => [
                 [
                     'title'    => 'Gaming PC',

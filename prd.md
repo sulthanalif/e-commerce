@@ -704,7 +704,9 @@ npm run build:ssr          # SSR production build
 #### 3. Checkout (`/checkout`)
 - **Alamat pengiriman**: user login → pilih dari alamat tersimpan atau isi baru; guest → isi manual
 - **Ongkos kirim (real-time)**: saat kecamatan dipilih, frontend POST ke `/checkout/shipping-rates` → `ShipperService::getRates()` → Shipper API di-call 4x (`regular`, `express`, `same-day`, `trucking`) → rates difilter by `active_couriers` → digroup by `rate_type` → tampil sebagai **pill tabs kategori** (Regular | Express | Cargo | Same Day). Auto-rekomendasi: pilih otomatis kurir termurah di tab Regular (atau Cargo jika berat ≥ 10kg). User bisa switch tab untuk lihat kategori lain.
-- **Metode pembayaran**: Transfer Bank (pilih rekening toko dari `bank_accounts` di StoreSetting)
+- **Metode pembayaran**: Dua opsi tersedia:
+  - **Transfer Bank** — pilih rekening toko dari `bank_accounts` di StoreSetting
+  - **Midtrans** — VA bank, GoPay, ShopeePay, QRIS, Kartu Kredit, dll (otomatis terkonfirmasi)
 - User klik "Buat Pesanan" → `POST /checkout` → `OrderService::createFromCheckout()`:
   - Validasi stok semua item
   - Hitung ulang harga & diskon voucher di backend
@@ -714,12 +716,19 @@ npm run build:ssr          # SSR production build
   - Email notifikasi "Pesanan Diterima" dikirim via queue (`OrderPlacedMail`)
 - Redirect ke halaman detail order user `/order/{orderNumber}`
 - `useCart` dan `useVoucher` dibersihkan (`clearCart()` + `removeVoucher()`)
+- Jika Midtrans: Snap popup otomatis terbuka di halaman order detail
 
-#### 4. Upload Bukti Pembayaran
+#### 4. Pembayaran
+**Transfer Bank Manual:**
 - User transfer ke rekening toko sesuai nominal grand total
 - Di halaman `/order/{orderNumber}`, user upload foto bukti transfer → `POST /order/{orderNumber}/payment-proof`
 - File disimpan di storage, path tersimpan di `orders.payment_proof`
 - Status pesanan tetap `pending` sampai admin konfirmasi
+
+**Midtrans (Otomatis):**
+- Snap popup terbuka saat tiba di halaman order detail (via `autoOpenPayment` prop)
+- Tombol **"Bayar Sekarang"** tersedia jika user menutup popup sebelum bayar
+- Setelah bayar berhasil → Midtrans kirim webhook → status otomatis `paid` (tanpa konfirmasi admin)
 
 #### 5. Tracking Pesanan (User)
 - User buka `/order/{orderNumber}` untuk melihat status terkini
@@ -852,10 +861,96 @@ SHIPPER_API_KEY=<production_api_key>
 - **Voucher picker** — Daftar voucher tersedia di keranjang & checkout, dua slot bersamaan (produk + ongkir).
 
 ### Integrasi & API
+- **Midtrans Payment Gateway** — Snap popup (VA bank, GoPay, ShopeePay, QRIS, Kartu Kredit, Minimarket, Paylater). Pembayaran terkonfirmasi otomatis via webhook. Admin bisa konfigurasi API key & metode pembayaran aktif di `/settings/payment`.
 - **Shipper API v3** — Kalkulasi ongkir real-time (multi rate-type: regular + express + same-day + trucking), buat order, request pickup (dengan/tanpa timeslot), get order detail, parse tracking events, polling status otomatis. Filter kurir aktif by rate ID.
 - **API Wilayah Indonesia** — Data alamat bertingkat (provinsi → kab/kota → kecamatan → kelurahan → kode pos).
 
+---
+
+## Integrasi Midtrans Payment Gateway
+
+Package: `midtrans/midtrans-php` (^2.6)
+
+### Konfigurasi
+
+```env
+# .env (prioritas tertinggi — override StoreSetting)
+MIDTRANS_SERVER_KEY=
+MIDTRANS_CLIENT_KEY=
+MIDTRANS_ENVIRONMENT=sandbox   # sandbox | production
+```
+
+Konfigurasi juga bisa diset via admin panel di `/settings/payment` (disimpan di `StoreSetting`):
+
+| StoreSetting Key | Keterangan |
+|---|---|
+| `midtrans_server_key` | Server Key — rahasia, hanya di backend |
+| `midtrans_client_key` | Client Key — digunakan di frontend untuk Snap.js |
+| `midtrans_environment` | `sandbox` atau `production` |
+| `midtrans_enabled_payments` | JSON array kode metode pembayaran yang ditampilkan di Snap popup. Kosong = semua metode tampil. |
+
+### Metode Pembayaran yang Didukung
+
+| Grup | Kode |
+|---|---|
+| Kartu Kredit/Debit | `credit_card` |
+| Virtual Account | `bca_va`, `bni_va`, `bri_va`, `cimb_va`, `permata_va`, `other_va` |
+| E-Wallet & QRIS | `gopay`, `shopeepay`, `qris` |
+| Minimarket | `indomaret`, `alfamart` |
+| Paylater | `akulaku`, `kredivo` |
+
+### Alur Pembayaran Midtrans
+
+1. User pilih **"Bayar via Midtrans"** di Panel 3 Checkout
+2. `POST /checkout` → order dibuat (status: `pending`) + Snap token dibuat via `MidtransService::createSnapToken()`
+3. Token disimpan di `orders.midtrans_snap_token`
+4. User di-redirect ke `/order/{orderNumber}` → Snap popup otomatis terbuka (via `autoOpenPayment` prop + `onMounted`)
+5. User bayar melalui popup Midtrans (VA, QRIS, GoPay, Kartu Kredit, dll)
+6. Midtrans kirim webhook ke `POST /webhooks/midtrans` → `MidtransWebhookController::handle()`
+7. Webhook diverifikasi dengan signature SHA512
+8. Status order diupdate otomatis: `settlement/capture` → `paid`, `deny/cancel/expire` → `cancelled`
+9. Email `PaymentConfirmedMail` dikirim otomatis via queue
+
+### Kolom Order (Midtrans)
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `midtrans_snap_token` | text\|null | Token Snap (aktif saat status `pending`) |
+| `midtrans_transaction_id` | string\|null | ID transaksi dari Midtrans |
+| `midtrans_payment_type` | string\|null | Metode yang digunakan user (e.g. `gopay`, `bca_va`) |
+
+### MidtransService — Method Utama
+
+| Method | Keterangan |
+|---|---|
+| `configure()` | Set Config Midtrans dari .env / StoreSetting |
+| `createSnapToken(Order)` | Buat Snap token via Midtrans API, return string token |
+| `verifySignature(payload)` | Verifikasi signature webhook SHA512 |
+| `resolveLocalStatus(payload)` | Map `transaction_status` → status order lokal |
+| `clientKey()` | Ambil client key (.env prioritas, fallback StoreSetting) |
+| `isProduction()` | Cek environment production |
+
+### Webhook Endpoint
+
+```
+POST /webhooks/midtrans
+```
+
+- Dikecualikan dari CSRF via `bootstrap/app.php` → `validateCsrfTokens(except: ['webhooks/midtrans'])`
+- URL ini harus dikonfigurasi di Midtrans dashboard: **Settings → Payment → Notification URL**
+- Format URL production: `https://yourdomain.com/webhooks/midtrans`
+
+### Tombol "Bayar Sekarang" (OrderDetail)
+
+Muncul di `/order/{orderNumber}` jika:
+- `order.payment_method === 'midtrans'`
+- `order.status === 'pending'`
+- `order.midtrans_snap_token` tersedia
+
+Klik tombol → load `snap.js` dari CDN Midtrans → buka popup menggunakan token yang tersimpan di DB.
+
+---
+
 ## Belum Diimplementasikan / Roadmap
-- **Payment gateway** — Saat ini hanya transfer bank manual. Rencana: Midtrans atau Xendit.
 - **Notifikasi email guest order** — Guest tanpa akun tidak menerima email karena tidak ada email tersimpan.
 - **Push notification** — Notifikasi real-time di browser saat status order berubah.

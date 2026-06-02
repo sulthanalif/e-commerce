@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\StoreSetting;
+use Illuminate\Support\Facades\Log;
+
+class MidtransService
+{
+    public function configure(): void
+    {
+        \Midtrans\Config::$serverKey    = $this->serverKey();
+        \Midtrans\Config::$clientKey    = $this->clientKey();
+        \Midtrans\Config::$isProduction = $this->isProduction();
+        \Midtrans\Config::$isSanitized  = true;
+        \Midtrans\Config::$is3ds        = true;
+    }
+
+    public function createSnapToken(Order $order, ?string $midtransOrderId = null): ?string
+    {
+        try {
+            $this->configure();
+
+            $items = [];
+            foreach ($order->items as $item) {
+                $items[] = [
+                    'id'       => $item->id,
+                    'price'    => (int) round($item->price_at_purchase),
+                    'quantity' => (int) $item->quantity,
+                    'name'     => mb_substr($item->product_name, 0, 50),
+                ];
+            }
+
+            if ((float) $order->shipping_cost > 0) {
+                $items[] = [
+                    'id'       => 'shipping',
+                    'price'    => (int) round($order->shipping_cost),
+                    'quantity' => 1,
+                    'name'     => 'Ongkos Kirim',
+                ];
+            }
+
+            if ((float) $order->voucher_discount > 0) {
+                $items[] = [
+                    'id'       => 'voucher-discount',
+                    'price'    => -(int) round($order->voucher_discount),
+                    'quantity' => 1,
+                    'name'     => 'Diskon Voucher',
+                ];
+            }
+
+            $orderUrl = route('orders.show-user', $order->order_number);
+
+            $params = [
+                'transaction_details' => [
+                    'order_id'     => $midtransOrderId ?? $order->order_number,
+                    'gross_amount' => (int) round($order->grand_total),
+                ],
+                'customer_details' => [
+                    'first_name' => $order->receiver_name ?? $order->user?->name ?? 'Customer',
+                    'email'      => $order->user?->email ?? $order->guest_email ?? '',
+                    'phone'      => $order->receiver_phone ?? '',
+                ],
+                'item_details' => $items,
+                'callbacks'    => [
+                    'finish' => $orderUrl,
+                    'error'  => $orderUrl,
+                    'pending'=> $orderUrl,
+                ],
+            ];
+
+            $enabledPayments = $this->enabledPayments();
+            if (! empty($enabledPayments)) {
+                $params['enabled_payments'] = $enabledPayments;
+            }
+
+            return \Midtrans\Snap::getSnapToken($params);
+        } catch (\Exception $e) {
+            Log::error('Midtrans createSnapToken failed', [
+                'order'  => $order->order_number,
+                'error'  => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    public function verifySignature(array $payload): bool
+    {
+        $orderId     = $payload['order_id'] ?? '';
+        $statusCode  = $payload['status_code'] ?? '';
+        $grossAmount = $payload['gross_amount'] ?? '';
+        $serverKey   = $this->serverKey();
+        $expected    = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+
+        return hash_equals($expected, $payload['signature_key'] ?? '');
+    }
+
+    public function resolvePaymentLabel(array $payload): string
+    {
+        $type  = $payload['payment_type'] ?? '';
+        $store = strtolower($payload['store'] ?? '');
+
+        switch ($type) {
+            case 'bank_transfer':
+                $bank = '';
+                if (! empty($payload['va_numbers']) && is_array($payload['va_numbers'])) {
+                    $bank = strtoupper($payload['va_numbers'][0]['bank'] ?? '');
+                } elseif (! empty($payload['permata_va_number'])) {
+                    $bank = 'Permata';
+                }
+                return $bank ? "Midtrans - VA {$bank}" : 'Midtrans - Virtual Account';
+
+            case 'echannel':
+                return 'Midtrans - VA Mandiri';
+
+            case 'qris':
+                $acquirer = ucfirst(strtolower($payload['acquirer'] ?? ''));
+                return $acquirer ? "Midtrans - QRIS ({$acquirer})" : 'Midtrans - QRIS';
+
+            case 'gopay':
+                return 'Midtrans - GoPay';
+
+            case 'shopeepay':
+                return 'Midtrans - ShopeePay';
+
+            case 'credit_card':
+                return 'Midtrans - Kartu Kredit';
+
+            case 'cstore':
+                if ($store === 'indomaret') return 'Midtrans - Indomaret';
+                if ($store === 'alfamart')  return 'Midtrans - Alfamart';
+                return 'Midtrans - Minimarket';
+
+            case 'akulaku':
+                return 'Midtrans - Akulaku';
+
+            case 'kredivo':
+                return 'Midtrans - Kredivo';
+
+            default:
+                return 'Midtrans';
+        }
+    }
+
+    public function resolveLocalStatus(array $payload): string
+    {
+        $txStatus    = $payload['transaction_status'] ?? '';
+        $fraudStatus = $payload['fraud_status'] ?? 'accept';
+
+        if ($txStatus === 'capture') {
+            return $fraudStatus === 'accept' ? 'paid' : 'pending';
+        }
+        if ($txStatus === 'settlement') {
+            return 'paid';
+        }
+        if ($txStatus === 'pending') {
+            return 'pending';
+        }
+        if (in_array($txStatus, ['deny', 'cancel', 'expire', 'failure'])) {
+            return 'cancelled';
+        }
+
+        return 'pending';
+    }
+
+    public function testConnection(): array
+    {
+        try {
+            $this->configure();
+
+            if (! $this->serverKey()) {
+                return ['success' => false, 'message' => 'Server Key belum dikonfigurasi.'];
+            }
+
+            // Panggil status endpoint dengan order ID dummy.
+            // Jika key valid → Midtrans balas 404 "Transaction doesn't exist" (lempar exception).
+            // Jika key salah → Midtrans balas 401 "Access denied" (lempar exception).
+            \Midtrans\Transaction::status('JP_PING_' . time());
+
+            return ['success' => true, 'message' => 'Koneksi berhasil. API Key valid.'];
+        } catch (\Exception $e) {
+            $msg = $e->getMessage();
+
+            if (str_contains($msg, '404') || str_contains(strtolower($msg), "doesn't exist") || str_contains(strtolower($msg), 'not found')) {
+                return ['success' => true, 'message' => 'Koneksi ke Midtrans berhasil. API Key valid.'];
+            }
+
+            if (str_contains($msg, '401') || str_contains(strtolower($msg), 'unauthorized') || str_contains(strtolower($msg), 'access denied')) {
+                return ['success' => false, 'message' => 'API Key tidak valid. Periksa Server Key kamu.'];
+            }
+
+            return ['success' => false, 'message' => 'Gagal terhubung ke Midtrans: ' . $msg];
+        }
+    }
+
+    public function clientKey(): string
+    {
+        return env('MIDTRANS_CLIENT_KEY', '') ?: (StoreSetting::get('midtrans_client_key') ?? '');
+    }
+
+    public function isProduction(): bool
+    {
+        $env = env('MIDTRANS_ENVIRONMENT', '') ?: (StoreSetting::get('midtrans_environment') ?? 'sandbox');
+        return $env === 'production';
+    }
+
+    public function merchantId(): string
+    {
+        return StoreSetting::get('midtrans_merchant_id') ?? '';
+    }
+
+    private function serverKey(): string
+    {
+        return env('MIDTRANS_SERVER_KEY', '') ?: (StoreSetting::get('midtrans_server_key') ?? '');
+    }
+
+    private function enabledPayments(): array
+    {
+        $raw = StoreSetting::get('midtrans_enabled_payments', '[]');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        return is_array($decoded) ? $decoded : [];
+    }
+}

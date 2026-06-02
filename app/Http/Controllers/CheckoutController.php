@@ -9,6 +9,7 @@ use App\Models\Address;
 use App\Models\Order;
 use App\Models\ProductSku;
 use App\Models\Voucher;
+use App\Services\MidtransService;
 use App\Services\OrderService;
 use App\Services\ShipperService;
 use App\Services\VoucherService;
@@ -17,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,9 +26,10 @@ use Inertia\Response;
 class CheckoutController extends Controller
 {
     public function __construct(
-        private OrderService   $orderService,
-        private ShipperService $shipperService,
-        private VoucherService $voucherService,
+        private OrderService    $orderService,
+        private ShipperService  $shipperService,
+        private VoucherService  $voucherService,
+        private MidtransService $midtrans,
     ) {}
 
     public function index(): Response
@@ -169,18 +172,31 @@ class CheckoutController extends Controller
                 Mail::to($email)->queue(new OrderPlacedMail($order));
             }
 
+            $snapToken = null;
+            if ($order->payment_method === 'midtrans') {
+                $snapToken = $this->midtrans->createSnapToken($order);
+                if ($snapToken) {
+                    $order->update([
+                        'midtrans_snap_token' => $snapToken,
+                        'midtrans_order_id'   => $order->order_number,
+                    ]);
+                    session()->flash('midtrans_auto_open', true);
+                }
+            }
+
             return response()->json([
                 'success'      => true,
                 'order_number' => $order->order_number,
                 'order_id'     => $order->id,
                 'redirect'     => route('orders.show-user', $order->order_number),
+                'snap_token'   => $snapToken,
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 
-    public function showUserOrder(string $orderNumber): Response
+    public function showUserOrder(string $orderNumber, Request $request): mixed
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
 
@@ -190,9 +206,50 @@ class CheckoutController extends Controller
             abort(403);
         }
 
+        // Midtrans redirect dari tombol "Finish/Back to Merchant" — ada query params seperti
+        // ?transaction_status=settlement&order_id=xxx&status_code=200
+        if ($request->has('transaction_status') && str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans') && $order->status === 'pending') {
+            try {
+                $this->midtrans->configure();
+                $midtransId  = $order->midtrans_order_id ?? $order->order_number;
+                $result      = \Midtrans\Transaction::status($midtransId);
+                $payload     = json_decode(json_encode($result), true);
+                $localStatus = $this->midtrans->resolveLocalStatus($payload);
+
+                $order->update([
+                    'midtrans_transaction_id' => $payload['transaction_id'] ?? $order->midtrans_transaction_id,
+                    'midtrans_payment_type'   => $payload['payment_type'] ?? $order->midtrans_payment_type,
+                ]);
+
+                // Re-fetch sebelum update — webhook mungkin sudah proses duluan
+                $order->refresh();
+                if ($order->status === 'pending') {
+                    if ($localStatus === 'paid') {
+                        $order->update(['payment_method' => $this->midtrans->resolvePaymentLabel($payload)]);
+                        $this->orderService->updateStatus($order, 'paid', 'Pembayaran dikonfirmasi otomatis via Midtrans.');
+
+                        $email = $order->user?->email ?? $order->guest_email;
+                        if ($email) {
+                            Mail::to($email)->queue(new \App\Mail\PaymentConfirmedMail($order));
+                        }
+                    } elseif ($localStatus === 'cancelled') {
+                        $this->orderService->updateStatus($order, 'cancelled', 'Pembayaran dibatalkan/kadaluarsa via Midtrans.');
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::warning('Midtrans finish redirect status check failed', ['order' => $orderNumber, 'error' => $e->getMessage()]);
+            }
+
+            // Redirect ke URL bersih (tanpa query params Midtrans)
+            return redirect()->route('orders.show-user', $orderNumber);
+        }
+
         return Inertia::render('frontend/OrderDetail', [
-            'order'        => $this->formatOrderForUser($order),
-            'bankAccounts' => $this->bankAccounts(),
+            'order'                => $this->formatOrderForUser($order),
+            'bankAccounts'         => $this->bankAccounts(),
+            'autoOpenPayment'      => session('midtrans_auto_open', false),
+            'midtransClientKey'    => $this->midtrans->clientKey(),
+            'midtransIsProduction' => $this->midtrans->isProduction(),
         ]);
     }
 
@@ -268,6 +325,165 @@ class CheckoutController extends Controller
         ]);
     }
 
+    public function checkPayment(string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if (! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
+            return response()->json(['success' => false, 'message' => 'Bukan pesanan Midtrans.'], 422);
+        }
+
+        if (! in_array($order->status, ['pending', 'reviewing'])) {
+            return response()->json(['success' => true, 'status' => $order->status, 'already_paid' => true]);
+        }
+
+        try {
+            $this->midtrans->configure();
+            $midtransId  = $order->midtrans_order_id ?? $order->order_number;
+
+            // Retry hingga 3x dengan jeda 1 detik untuk handle race condition antara
+            // onSuccess Snap dan Midtrans API yang belum terupdate
+            $payload     = [];
+            $localStatus = 'pending';
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $result      = \Midtrans\Transaction::status($midtransId);
+                $payload     = json_decode(json_encode($result), true);
+                $localStatus = $this->midtrans->resolveLocalStatus($payload);
+                if ($localStatus === 'paid') break;
+                if ($attempt < 2) sleep(1);
+            }
+
+            $order->update([
+                'midtrans_transaction_id' => $payload['transaction_id'] ?? $order->midtrans_transaction_id,
+                'midtrans_payment_type'   => $payload['payment_type'] ?? $order->midtrans_payment_type,
+            ]);
+
+            // Re-fetch status terbaru dari DB — webhook mungkin sudah update selama retry sleep
+            $order->refresh();
+            if (! in_array($order->status, ['pending', 'reviewing'])) {
+                return response()->json(['success' => true, 'status' => $order->status, 'already_paid' => true]);
+            }
+
+            if ($localStatus === 'paid') {
+                $order->update(['payment_method' => $this->midtrans->resolvePaymentLabel($payload)]);
+                $this->orderService->updateStatus($order, 'paid', 'Pembayaran dikonfirmasi otomatis via Midtrans.');
+
+                $email = $order->user?->email ?? $order->guest_email;
+                if ($email) {
+                    \Illuminate\Support\Facades\Mail::to($email)->queue(new \App\Mail\PaymentConfirmedMail($order));
+                }
+            } elseif ($localStatus === 'cancelled') {
+                $this->orderService->updateStatus($order, 'cancelled', 'Pembayaran dibatalkan/kadaluarsa via Midtrans.');
+            }
+
+            return response()->json(['success' => true, 'status' => $localStatus]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function changePaymentMethod(string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if ($order->status !== 'pending' || ! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
+            return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diubah metode pembayarannya.'], 422);
+        }
+
+        $midtransOrderId = null;
+        if ($order->midtrans_snap_token) {
+            $this->midtrans->configure();
+            // Gunakan ID yang dikenal Midtrans (bisa ber-suffix dari retry sebelumnya)
+            $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+            $freed = false;
+            try {
+                \Midtrans\Transaction::expire($currentMidtransId);
+                $freed = true;
+            } catch (\Exception $e) {
+                try {
+                    \Midtrans\Transaction::cancel($currentMidtransId);
+                    $freed = true;
+                } catch (\Exception $e2) {
+                    Log::info('Midtrans expire+cancel skipped, will use new order_id', ['order' => $orderNumber]);
+                }
+            }
+            if (! $freed) {
+                $midtransOrderId = $order->order_number . '-' . time();
+            }
+        }
+
+        $snapToken = $this->midtrans->createSnapToken($order, $midtransOrderId);
+
+        if (! $snapToken) {
+            return response()->json(['success' => false, 'message' => 'Gagal membuat sesi pembayaran baru. Coba beberapa saat lagi.'], 500);
+        }
+
+        $order->update([
+            'midtrans_snap_token' => $snapToken,
+            'midtrans_order_id'   => $midtransOrderId ?? $order->order_number,
+        ]);
+
+        return response()->json(['success' => true, 'snap_token' => $snapToken]);
+    }
+
+    public function renewPayment(string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        if ($order->status !== 'pending' || ! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
+            return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diperbarui.'], 422);
+        }
+
+        $midtransOrderId = null;
+        if ($order->midtrans_snap_token) {
+            $this->midtrans->configure();
+            $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+            $freed = false;
+            try {
+                \Midtrans\Transaction::expire($currentMidtransId);
+                $freed = true;
+            } catch (\Exception $e) {
+                try {
+                    \Midtrans\Transaction::cancel($currentMidtransId);
+                    $freed = true;
+                } catch (\Exception $e2) {
+                    Log::info('Midtrans renew expire+cancel skipped, will use new order_id', ['order' => $orderNumber]);
+                }
+            }
+            if (! $freed) {
+                $midtransOrderId = $order->order_number . '-' . time();
+            }
+        }
+
+        $snapToken = $this->midtrans->createSnapToken($order, $midtransOrderId);
+
+        if (! $snapToken) {
+            return response()->json(['success' => false, 'message' => 'Gagal membuat token pembayaran. Coba beberapa saat lagi.'], 500);
+        }
+
+        $order->update([
+            'midtrans_snap_token' => $snapToken,
+            'midtrans_order_id'   => $midtransOrderId ?? $order->order_number,
+        ]);
+
+        return response()->json(['success' => true, 'snap_token' => $snapToken]);
+    }
+
     public function syncTracking(string $orderNumber): JsonResponse
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
@@ -318,8 +534,10 @@ class CheckoutController extends Controller
             'order_number'     => $order->order_number,
             'status'           => $order->status,
             'status_label'     => $order->status_label,
-            'payment_method'   => $order->payment_method,
-            'payment_proof'    => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
+            'payment_method'          => $order->payment_method,
+            'payment_proof'           => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
+            'midtrans_snap_token'     => $order->status === 'pending' ? $order->midtrans_snap_token : null,
+            'midtrans_payment_type'   => $order->midtrans_payment_type,
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,

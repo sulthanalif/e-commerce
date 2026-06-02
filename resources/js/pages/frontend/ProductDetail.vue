@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart } from '@/composables/useCart'
+import { useCart, type ProductSkuData, type SkuAttribute } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
-const { addItem: addToCart } = useCart()
+const { addItem: addToCart, saveProductSkus } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
 // ─── Prop interfaces ───────────────────────────────────────────
@@ -36,6 +36,7 @@ interface ProductData {
     rating: number
     reviews: number
     sold: number
+    skus?: ProductSkuData[]
 }
 
 interface RelatedProduct {
@@ -155,6 +156,41 @@ const activeTab = ref('deskripsi')
 const reviewHover = ref(0)
 const showStickyBar = ref(false)
 
+// ─── Variant selector ─────────────────────────────────────────
+const selectedAttrs = ref<Record<string, string>>({})
+
+const hasVariants = computed(() => (product.skus?.length ?? 0) > 1)
+
+const attributeGroups = computed((): Record<string, string[]> => {
+    const groups: Record<string, string[]> = {}
+    for (const sku of product.skus ?? []) {
+        for (const attr of sku.attributes) {
+            if (!groups[attr.name]) groups[attr.name] = []
+            if (!groups[attr.name].includes(attr.value)) groups[attr.name].push(attr.value)
+        }
+    }
+    return groups
+})
+
+const selectedSku = computed(() => {
+    const skus = product.skus ?? []
+    if (!skus.length) return null
+    const attrNames = Object.keys(selectedAttrs.value)
+    if (!attrNames.length) return skus[0]
+    return skus.find(sku => sku.attributes.every(attr => selectedAttrs.value[attr.name] === attr.value)) ?? skus[0]
+})
+
+const displayPrice = computed(() => selectedSku.value?.price ?? product.price)
+const displayOriginalPrice = computed(() => selectedSku.value?.original_price ?? product.originalPrice ?? null)
+const displaySkuId = computed(() => selectedSku.value?.id ?? product.sku_id)
+const displayStock = computed(() => selectedSku.value?.stock ?? 0)
+const maxQty = computed(() => Math.min(10, Math.max(1, displayStock.value || 10)))
+const isOutOfStock = computed(() => (selectedSku.value?.stock ?? 1) <= 0)
+
+watch(selectedSku, () => {
+    if (qty.value > maxQty.value) qty.value = maxQty.value
+})
+
 const reviewForm = useForm({
     name:   '',
     email:  '',
@@ -170,8 +206,8 @@ const reviewMsg = computed(() => {
 
 // ─── Discount ─────────────────────────────────────────────────
 const discountPct = computed(() => {
-    if (!product.originalPrice) return 0
-    return Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+    if (!displayOriginalPrice.value) return 0
+    return Math.round(((displayOriginalPrice.value - displayPrice.value) / displayOriginalPrice.value) * 100)
 })
 
 // ─── Helpers for badge display ────────────────────────────────
@@ -193,7 +229,7 @@ const stars = (rating: number) => {
 const selectImage = (idx: number) => { selectedImageIdx.value = idx }
 
 const decreaseQty = () => { if (qty.value > 1) qty.value-- }
-const increaseQty = () => { if (qty.value < 10) qty.value++ }
+const increaseQty = () => { if (qty.value < maxQty.value) qty.value++ }
 
 const firstImageSrc = product.images.find(m => !m.isVideo)?.src ?? product.images[0]?.src ?? ''
 
@@ -201,12 +237,19 @@ const cartMsg = ref<{ type: 'ok' | 'err'; text: string } | null>(null)
 let cartMsgTimer: ReturnType<typeof setTimeout>
 
 const handleAddToCart = () => {
-    if (!product.sku_id) {
+    if (!displaySkuId.value) {
         cartMsg.value = { type: 'err', text: 'Produk ini belum tersedia untuk dipesan. Hubungi kami via WhatsApp.' }
         return
     }
-    for (let i = 0; i < qty.value; i++) {
-        addToCart({ id: product.id, sku_id: product.sku_id, name: product.name, price: product.price, image: firstImageSrc, brand: product.brand })
+    if (isOutOfStock.value) {
+        cartMsg.value = { type: 'err', text: 'Stok habis untuk varian ini.' }
+        return
+    }
+    addToCart({ id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: firstImageSrc, brand: product.brand })
+    const currentQty = qty.value
+    if (currentQty > 1) {
+        const item = { id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: firstImageSrc, brand: product.brand }
+        for (let i = 1; i < currentQty; i++) addToCart(item)
     }
     cartMsg.value = { type: 'ok', text: `${qty.value} item berhasil ditambahkan ke keranjang!` }
     clearTimeout(cartMsgTimer)
@@ -214,8 +257,12 @@ const handleAddToCart = () => {
 }
 
 const handleBuyNow = () => {
-    if (!product.sku_id) {
+    if (!displaySkuId.value) {
         cartMsg.value = { type: 'err', text: 'Produk ini belum tersedia untuk dipesan. Hubungi kami via WhatsApp.' }
+        return
+    }
+    if (isOutOfStock.value) {
+        cartMsg.value = { type: 'err', text: 'Stok habis untuk varian ini.' }
         return
     }
     handleAddToCart()
@@ -247,7 +294,15 @@ const submitReview = () => {
 
 const handleScroll = () => { showStickyBar.value = window.scrollY > 400 }
 
-onMounted(() => { window.addEventListener('scroll', handleScroll) })
+onMounted(() => {
+    window.addEventListener('scroll', handleScroll)
+    if (product.skus?.length) {
+        saveProductSkus(product.id, product.skus)
+        for (const attr of product.skus[0].attributes) {
+            selectedAttrs.value[attr.name] = attr.value
+        }
+    }
+})
 onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 </script>
 
@@ -367,9 +422,9 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                             </div>
 
                             <div class="jp-product-price-wrap">
-                                <div class="jp-product-price-main">{{ fmt(product.price) }}</div>
-                                <div v-if="product.originalPrice" class="jp-product-price-original">
-                                    <span class="jp-product-price-was">{{ fmt(product.originalPrice) }}</span>
+                                <div class="jp-product-price-main">{{ fmt(displayPrice) }}</div>
+                                <div v-if="displayOriginalPrice" class="jp-product-price-original">
+                                    <span class="jp-product-price-was">{{ fmt(displayOriginalPrice) }}</span>
                                     <span class="jp-product-discount-pct">HEMAT {{ discountPct }}%</span>
                                 </div>
                                 <p class="jp-product-price-note">
@@ -383,24 +438,50 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 </div>
                             </div>
 
+                            <!-- Variant Selector -->
+                            <div v-if="hasVariants" class="jp-variant-selector">
+                                <div v-for="(values, attrName) in attributeGroups" :key="attrName" class="jp-variant-group">
+                                    <div class="jp-variant-label">
+                                        {{ attrName }}: <strong>{{ selectedAttrs[attrName] }}</strong>
+                                    </div>
+                                    <div class="jp-variant-options">
+                                        <button
+                                            v-for="val in values"
+                                            :key="val"
+                                            :class="['jp-variant-btn', { 'jp-variant-btn--active': selectedAttrs[attrName] === val }]"
+                                            type="button"
+                                            @click="selectedAttrs[attrName] = val"
+                                        >
+                                            {{ val }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div v-if="isOutOfStock" class="jp-variant-stock-warn">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Stok habis untuk varian ini
+                                </div>
+                                <div v-else class="jp-variant-stock-ok">
+                                    <i class="fa-solid fa-circle-check"></i> Stok tersedia: {{ displayStock }} unit
+                                </div>
+                            </div>
+
                             <!-- Qty + Actions -->
                             <div style="display:flex;flex-direction:column;gap:var(--jp-space-4);">
                                 <div style="display:flex;align-items:center;gap:var(--jp-space-4);">
                                     <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-700);">Jumlah:</span>
                                     <div class="jp-qty-input" role="group" aria-label="Pilih jumlah">
                                         <button class="jp-qty-btn" type="button" aria-label="Kurangi jumlah" @click="decreaseQty">−</button>
-                                        <input class="jp-qty-value" type="number" :value="qty" min="1" max="10" aria-label="Jumlah produk" @change="qty = Math.min(10, Math.max(1, Number(($event.target as HTMLInputElement).value)))">
+                                        <input class="jp-qty-value" type="number" :value="qty" min="1" :max="maxQty" aria-label="Jumlah produk" @change="qty = Math.min(maxQty, Math.max(1, Number(($event.target as HTMLInputElement).value)))">
                                         <button class="jp-qty-btn" type="button" aria-label="Tambah jumlah" @click="increaseQty">+</button>
                                     </div>
-                                    <span style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">Maks. 10 unit/transaksi</span>
+                                    <span style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">Maks. {{ maxQty }} unit/transaksi</span>
                                 </div>
 
                                 <div class="jp-product-action-row">
-                                    <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" :disabled="!product.sku_id" aria-label="Tambah ke keranjang" @click="handleAddToCart">
+                                    <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" :disabled="!displaySkuId || isOutOfStock" aria-label="Tambah ke keranjang" @click="handleAddToCart">
                                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                                         Tambah ke Keranjang
                                     </button>
-                                    <button class="jp-btn jp-btn-accent jp-btn-lg" type="button" :disabled="!product.sku_id" aria-label="Beli sekarang" @click="handleBuyNow">
+                                    <button class="jp-btn jp-btn-accent jp-btn-lg" type="button" :disabled="!displaySkuId || isOutOfStock" aria-label="Beli sekarang" @click="handleBuyNow">
                                         <i class="fa-solid fa-bolt" aria-hidden="true"></i>
                                         Beli Sekarang
                                     </button>
@@ -758,13 +839,13 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                             </div>
                         </div>
                     </div>
-                    <div class="jp-sticky-cart-price">{{ fmt(product.price) }}</div>
+                    <div class="jp-sticky-cart-price">{{ fmt(displayPrice) }}</div>
                     <div class="jp-sticky-cart-actions">
-                        <button class="jp-btn jp-btn-primary" type="button" :disabled="!product.sku_id" aria-label="Tambah ke keranjang" @click="handleAddToCart">
+                        <button class="jp-btn jp-btn-primary" type="button" :disabled="!displaySkuId || isOutOfStock" aria-label="Tambah ke keranjang" @click="handleAddToCart">
                             <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                             Tambah ke Keranjang
                         </button>
-                        <button class="jp-btn jp-btn-accent" type="button" :disabled="!product.sku_id" aria-label="Beli sekarang" @click="handleBuyNow">
+                        <button class="jp-btn jp-btn-accent" type="button" :disabled="!displaySkuId || isOutOfStock" aria-label="Beli sekarang" @click="handleBuyNow">
                             <i class="fa-solid fa-bolt" aria-hidden="true"></i>
                             Beli Sekarang
                         </button>
@@ -777,6 +858,80 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 </template>
 
 <style scoped>
+/* ── Variant selector ────────────────────────────────── */
+.jp-variant-selector {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jp-space-4);
+    padding: var(--jp-space-4);
+    background: var(--jp-gray-50, #f9fafb);
+    border: 1px solid var(--jp-border-color, #e5e7eb);
+    border-radius: var(--jp-radius-lg, 10px);
+    margin-bottom: var(--jp-space-2);
+}
+
+.jp-variant-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jp-space-2);
+}
+
+.jp-variant-label {
+    font-size: var(--jp-text-sm);
+    color: var(--jp-gray-600, #6b7280);
+}
+
+.jp-variant-label strong {
+    color: var(--jp-gray-800, #1f2937);
+}
+
+.jp-variant-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jp-space-2);
+}
+
+.jp-variant-btn {
+    padding: 6px 14px;
+    border: 1.5px solid var(--jp-border-color, #e5e7eb);
+    border-radius: 6px;
+    background: #fff;
+    font-size: var(--jp-text-sm);
+    font-weight: var(--jp-fw-medium, 500);
+    color: var(--jp-gray-700, #374151);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+    line-height: 1.4;
+}
+
+.jp-variant-btn:hover {
+    border-color: var(--jp-primary, #2563eb);
+    color: var(--jp-primary, #2563eb);
+}
+
+.jp-variant-btn--active {
+    border-color: var(--jp-primary, #2563eb);
+    background: var(--jp-primary-subtle, rgba(37,99,235,.08));
+    color: var(--jp-primary, #2563eb);
+    font-weight: var(--jp-fw-bold, 700);
+}
+
+.jp-variant-stock-warn {
+    font-size: var(--jp-text-xs);
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.jp-variant-stock-ok {
+    font-size: var(--jp-text-xs);
+    color: #16a34a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 /* ── Empty state ─────────────────────────────────────── */
 .jp-tab-empty {
     display: flex;

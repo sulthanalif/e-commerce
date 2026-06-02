@@ -55,6 +55,12 @@ Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])
 Route::get('/order/{orderNumber}/invoice', [CheckoutController::class, 'invoiceUser'])->name('orders.invoice-user');
 Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');
 Route::post('/order/{orderNumber}/sync-tracking', [CheckoutController::class, 'syncTracking'])->name('orders.sync-tracking');
+Route::post('/order/{orderNumber}/renew-payment', [CheckoutController::class, 'renewPayment'])->name('orders.renew-payment');
+Route::post('/order/{orderNumber}/check-payment', [CheckoutController::class, 'checkPayment'])->name('orders.check-payment');
+Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])->name('orders.change-payment');
+
+// Midtrans Webhook (no CSRF — dikecualikan via bootstrap/app.php)
+Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])->name('webhooks.midtrans');
 
 // Wilayah Indonesia API
 Route::prefix('api/region')->name('region.')->group(function () {
@@ -162,6 +168,7 @@ Route::middleware(['auth'])->group(function (){
 
         Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
         Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
+        Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
     });
 
     // Blog admin

@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/table'
 import {
     Save, ArrowLeft, Tag, Calendar, Package, Plus, Trash2,
-    Percent, DollarSign, Search, ImageOff,
+    Percent, DollarSign, Search, ImageOff, ListChecks,
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
@@ -135,6 +135,24 @@ const addProduct = (product: ProductOption) => {
             value:         0,
             nominal:       product.min_price,
         },
+    ]
+    productSearch.value = ''
+}
+
+const selectAll = () => {
+    const toAdd = filteredProducts.value
+    if (toAdd.length === 0) return
+    form.items = [
+        ...form.items,
+        ...toAdd.map(p => ({
+            product_id:    p.id,
+            product_name:  p.name,
+            product_image: p.image,
+            min_price:     p.min_price,
+            type:          'fixed' as const,
+            value:         0,
+            nominal:       p.min_price,
+        })),
     ]
     productSearch.value = ''
 }
@@ -309,6 +327,19 @@ const breadcrumbs = [
                                 class="pl-9"
                             />
                         </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="gap-2 shrink-0"
+                            :disabled="filteredProducts.length === 0"
+                            @click="selectAll"
+                        >
+                            <ListChecks class="w-4 h-4" />
+                            Pilih Semua
+                            <Badge v-if="filteredProducts.length > 0" variant="secondary" class="ml-0.5">
+                                {{ filteredProducts.length }}
+                            </Badge>
+                        </Button>
                     </div>
 
                     <!-- Dropdown hasil pencarian -->

@@ -10,13 +10,29 @@ export interface CartItem {
     qty: number
 }
 
-const CART_KEY = 'jp_cart'
+export interface SkuAttribute { name: string; value: string }
+export interface ProductSkuData {
+    id: string
+    sku_code: string
+    price: number
+    original_price: number | null
+    stock: number
+    attributes: SkuAttribute[]
+}
 
-const items = ref<CartItem[]>(JSON.parse(localStorage.getItem(CART_KEY) || '[]'))
+const CART_KEY     = 'jp_cart'
+const SKU_DATA_KEY = 'jp_product_skus'
+
+const items       = ref<CartItem[]>(JSON.parse(localStorage.getItem(CART_KEY) || '[]'))
+const productSkus = ref<Record<string, ProductSkuData[]>>(JSON.parse(localStorage.getItem(SKU_DATA_KEY) || '{}'))
 
 const save = () => {
     localStorage.setItem(CART_KEY, JSON.stringify(items.value))
     window.dispatchEvent(new Event('jp-cart-updated'))
+}
+
+const saveSkuData = () => {
+    localStorage.setItem(SKU_DATA_KEY, JSON.stringify(productSkus.value))
 }
 
 export function useCart() {
@@ -29,27 +45,45 @@ export function useCart() {
     )
 
     const addItem = (item: Omit<CartItem, 'qty'>) => {
-        const existing = items.value.find((i) => i.id === item.id)
+        const existing = items.value.find((i) => i.id === item.id && i.sku_id === item.sku_id)
         if (existing) {
             existing.qty = Math.min(existing.qty + 1, 99)
-            if (item.sku_id && !existing.sku_id) existing.sku_id = item.sku_id
         } else {
             items.value.push({ ...item, qty: 1 })
         }
         save()
     }
 
-    const removeItem = (id: string) => {
-        items.value = items.value.filter((i) => i.id !== id)
+    const removeItem = (id: string, skuId?: string) => {
+        items.value = skuId
+            ? items.value.filter(i => !(i.id === id && i.sku_id === skuId))
+            : items.value.filter(i => i.id !== id)
         save()
     }
 
-    const updateQty = (id: string, qty: number) => {
-        const item = items.value.find((i) => i.id === id)
+    const updateQty = (id: string, qty: number, skuId?: string) => {
+        const item = skuId
+            ? items.value.find(i => i.id === id && i.sku_id === skuId)
+            : items.value.find(i => i.id === id)
         if (item) {
             item.qty = Math.max(1, Math.min(qty, 99))
             save()
         }
+    }
+
+    // Ganti varian item di cart — merge qty jika sku target sudah ada
+    const changeVariant = (productId: string, oldSkuId: string, newSkuId: string, newPrice: number) => {
+        const current = items.value.find(i => i.id === productId && i.sku_id === oldSkuId)
+        if (!current) return
+        const target = items.value.find(i => i.id === productId && i.sku_id === newSkuId)
+        if (target) {
+            target.qty = Math.min(target.qty + current.qty, 99)
+            items.value = items.value.filter(i => !(i.id === productId && i.sku_id === oldSkuId))
+        } else {
+            current.sku_id = newSkuId
+            current.price  = newPrice
+        }
+        save()
     }
 
     const clearCart = () => {
@@ -61,6 +95,15 @@ export function useCart() {
         items.value = JSON.parse(localStorage.getItem(CART_KEY) || '[]')
     }
 
+    // Simpan data SKU produk untuk ditampilkan di halaman cart
+    const saveProductSkus = (productId: string, skus: ProductSkuData[]) => {
+        productSkus.value[productId] = skus
+        saveSkuData()
+    }
+
+    const getProductSkus = (productId: string): ProductSkuData[] =>
+        productSkus.value[productId] ?? []
+
     const updateSkuId = (productId: string, skuId: string) => {
         const item = items.value.find(i => i.id === productId)
         if (item) {
@@ -69,5 +112,9 @@ export function useCart() {
         }
     }
 
-    return { items, totalItems, totalPrice, addItem, removeItem, updateQty, clearCart, syncFromStorage, updateSkuId }
+    return {
+        items, totalItems, totalPrice,
+        addItem, removeItem, updateQty, clearCart, syncFromStorage,
+        changeVariant, saveProductSkus, getProductSkus, updateSkuId,
+    }
 }

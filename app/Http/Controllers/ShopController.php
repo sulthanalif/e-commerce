@@ -188,6 +188,26 @@ class ShopController extends Controller
             'rating'        => $avgRating,
             'reviews'       => $reviewCount,
             'sold'          => 0,
+            'skus'          => $p->skus->map(function ($sku) use ($discItem) {
+                $rawPrice = (float) $sku->price;
+                $discountedPrice = null;
+                if ($discItem) {
+                    $discountedPrice = $discItem->type === 'percentage'
+                        ? round($rawPrice * (1 - $discItem->value / 100))
+                        : max(0, $rawPrice - (float) $discItem->value);
+                }
+                return [
+                    'id'             => $sku->id,
+                    'sku_code'       => $sku->sku_code,
+                    'price'          => $discountedPrice ?? $rawPrice,
+                    'original_price' => $discountedPrice ? $rawPrice : null,
+                    'stock'          => (int) $sku->stock,
+                    'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                        'name'  => $av->attribute?->name ?? '',
+                        'value' => $av->value,
+                    ])->values()->toArray(),
+                ];
+            })->values()->toArray(),
         ];
 
         // Related products — same category, exclude current, limit 4

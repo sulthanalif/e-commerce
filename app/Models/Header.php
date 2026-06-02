@@ -23,6 +23,7 @@ class Header extends Model
     ];
 
     protected $casts = [
+        'hot_sale' => 'array',
         'navbar' => 'array',
         'jumbotron' => 'array',
         'footer' => 'array',

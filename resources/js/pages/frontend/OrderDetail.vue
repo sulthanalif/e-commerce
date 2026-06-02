@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3'
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { ArrowLeft, Package, Truck, CheckCircle, AlertCircle, Upload, XCircle, Clock, MapPin, CreditCard, FileText } from 'lucide-vue-next'
 import axios from 'axios'
@@ -35,6 +35,8 @@ interface Order {
     status_label: string
     payment_method: string
     payment_proof: string | null
+    midtrans_snap_token: string | null
+    midtrans_payment_type: string | null
     courier: string | null
     courier_service: string | null
     estimated_days: string | null
@@ -77,6 +79,9 @@ interface Order {
 const props = defineProps<{
     order: Order
     bankAccounts: BankAccount[]
+    autoOpenPayment?: boolean
+    midtransClientKey?: string
+    midtransIsProduction?: boolean
 }>()
 
 const page   = usePage()
@@ -195,6 +200,127 @@ const matchedBanks = computed(() => {
     const filtered = props.bankAccounts.filter(b => pm.includes(b.bank.toLowerCase()))
     // Fallback: jika tidak ada yang cocok (data lama / metode lain), tampilkan semua
     return filtered.length > 0 ? filtered : props.bankAccounts
+})
+
+// Midtrans Snap — cocokkan 'midtrans' maupun label hasil update seperti 'Midtrans - VA BCA'
+const isMidtransOrder = computed(() =>
+    (props.order.payment_method ?? '').toLowerCase().startsWith('midtrans')
+)
+const snapLoading        = ref(false)
+const snapError          = ref<string | null>(null)
+const changingMethod     = ref(false)
+const changeMethodError  = ref<string | null>(null)
+
+const loadSnapScript = (): Promise<void> => {
+    return new Promise((resolve, reject) => {
+        if ((window as any).snap) { resolve(); return }
+        const existing = document.getElementById('midtrans-snap-js')
+        if (existing) { existing.addEventListener('load', () => resolve()); return }
+        const script = document.createElement('script')
+        script.id = 'midtrans-snap-js'
+        script.src = props.midtransIsProduction
+            ? 'https://app.midtrans.com/snap/snap.js'
+            : 'https://app.sandbox.midtrans.com/snap/snap.js'
+        script.setAttribute('data-client-key', props.midtransClientKey ?? '')
+        script.onload  = () => resolve()
+        script.onerror = () => reject(new Error('Gagal memuat skrip Midtrans.'))
+        document.head.appendChild(script)
+    })
+}
+
+// Buka Snap popup dengan token yang diberikan.
+// allowRenew=true: jika onError terpicu (token expired/invalid), otomatis renew sekali.
+// allowRenew=false: setelah renew, error langsung ditampilkan tanpa coba lagi.
+const openWithToken = async (token: string, allowRenew = true): Promise<void> => {
+    await loadSnapScript()
+    ;(window as any).snap.pay(token, {
+        onSuccess: async () => {
+            try {
+                await axios.post(route('orders.check-payment', props.order.order_number))
+            } catch {}
+            window.location.reload()
+        },
+        onPending: () => { window.location.reload() },
+        onError: async () => {
+            if (allowRenew) {
+                // Token kemungkinan expired — coba renew sekali
+                await renewAndOpen()
+            } else {
+                snapError.value   = 'Pembayaran gagal. Silakan coba lagi.'
+                snapLoading.value = false
+            }
+        },
+        onClose: () => {
+            // User tutup popup — hentikan loading, token tetap tersimpan
+            // agar sesi (misal QRIS yang dipilih) bisa dilanjutkan saat buka lagi
+            snapLoading.value = false
+        },
+    })
+}
+
+// Minta token baru ke server (hanya jika token lama benar-benar expired),
+// lalu buka popup dengan token baru. Tidak ada retry setelah renew.
+const renewAndOpen = async (): Promise<void> => {
+    try {
+        const res = await axios.post(route('orders.renew-payment', props.order.order_number))
+        if (res.data.success) {
+            await openWithToken(res.data.snap_token, false)
+        } else {
+            snapError.value   = res.data.message ?? 'Gagal memperbarui pembayaran.'
+            snapLoading.value = false
+        }
+    } catch (e: any) {
+        snapError.value   = e?.response?.data?.message ?? 'Gagal terhubung ke server.'
+        snapLoading.value = false
+    }
+}
+
+// Tombol "Bayar Sekarang" — selalu reuse token yang tersimpan agar sesi
+// (metode pembayaran yang sudah dipilih user, misal QRIS) tetap terbuka.
+// Hanya generate token baru jika token expired (onError akan trigger renewAndOpen).
+const payNow = async () => {
+    snapLoading.value = true
+    snapError.value   = null
+    try {
+        const token = props.order.midtrans_snap_token
+        if (token) {
+            await openWithToken(token)
+        } else {
+            await renewAndOpen()
+        }
+    } catch (e: any) {
+        snapError.value   = e.message ?? 'Gagal membuka halaman pembayaran.'
+        snapLoading.value = false
+    }
+}
+
+const changePaymentMethod = async () => {
+    changingMethod.value    = true
+    changeMethodError.value = null
+    snapError.value         = null
+    try {
+        const res = await axios.post(route('orders.change-payment', props.order.order_number))
+        if (res.data.success) {
+            snapLoading.value = true   // kunci kedua tombol selama popup terbuka
+            await openWithToken(res.data.snap_token, false)
+            // onClose akan set snapLoading = false saat popup ditutup
+        } else {
+            changeMethodError.value = res.data.message ?? 'Gagal mengganti metode pembayaran.'
+        }
+    } catch (e: any) {
+        changeMethodError.value = e?.response?.data?.message ?? 'Gagal terhubung ke server.'
+        snapLoading.value = false
+    } finally {
+        changingMethod.value = false
+    }
+}
+
+onMounted(async () => {
+    if (props.autoOpenPayment && props.order.status === 'pending' && props.order.midtrans_snap_token) {
+        snapLoading.value = true
+        snapError.value   = null
+        await openWithToken(props.order.midtrans_snap_token)
+    }
 })
 </script>
 
@@ -355,8 +481,70 @@ const matchedBanks = computed(() => {
                         </div>
                     </div>
 
+                    <!-- Midtrans: Pembayaran Berhasil -->
+                    <div v-if="isMidtransOrder && ['paid', 'processing', 'shipping', 'completed'].includes(order.status)"
+                        style="background:#fff;border:1px solid #bbf7d0;border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);background:#f0fdf4;display:flex;align-items:center;gap:12px;">
+                            <CheckCircle style="width:24px;height:24px;color:#16a34a;flex-shrink:0;" />
+                            <div>
+                                <p style="font-weight:var(--jp-fw-semibold);color:#15803d;font-size:var(--jp-text-base);">Pembayaran Berhasil</p>
+                                <p style="font-size:var(--jp-text-sm);color:#16a34a;margin-top:2px;">
+                                    Pembayaran kamu telah kami terima dan dikonfirmasi melalui Midtrans
+                                    <span v-if="order.midtrans_payment_type"> · {{ order.midtrans_payment_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) }}</span>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Midtrans Payment Section -->
+                    <div v-if="isMidtransOrder && order.status === 'pending'"
+                        style="background:#fff;border:1px solid #bbf7d0;border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
+                        <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid #d1fae5;background:#f0fdf4;">
+                            <h2 style="font-weight:var(--jp-fw-semibold);color:#15803d;display:flex;align-items:center;gap:8px;">
+                                <i class="fa-solid fa-credit-card" style="color:#16a34a;"></i>
+                                Selesaikan Pembayaran
+                            </h2>
+                            <p style="font-size:var(--jp-text-sm);color:#16a34a;margin-top:4px;">
+                                Pembayaran kamu belum selesai. Klik tombol di bawah untuk membuka halaman pembayaran.
+                            </p>
+                        </div>
+                        <div style="padding:var(--jp-space-5);">
+                            <p v-if="snapError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
+                                <i class="fa-solid fa-triangle-exclamation"></i> {{ snapError }}
+                            </p>
+                            <button
+                                v-if="order.midtrans_snap_token"
+                                @click="payNow"
+                                :disabled="snapLoading"
+                                style="width:100%;padding:14px 20px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s;"
+                                :style="snapLoading ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'"
+                            >
+                                <i :class="snapLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-lock'"></i>
+                                {{ snapLoading ? 'Memuat...' : 'Bayar Sekarang' }}
+                            </button>
+                            <p v-if="changeMethodError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-top:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
+                                <i class="fa-solid fa-triangle-exclamation"></i> {{ changeMethodError }}
+                            </p>
+                            <button
+                                @click="changePaymentMethod"
+                                :disabled="changingMethod || snapLoading"
+                                style="width:100%;margin-top:var(--jp-space-3);padding:10px 20px;background:transparent;color:#6b7280;border:1.5px solid #d1d5db;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;"
+                                :style="(changingMethod || snapLoading) ? 'opacity:.5;cursor:not-allowed;' : 'opacity:1;'"
+                                class="hover:border-gray-400 hover:text-gray-700"
+                            >
+                                <i :class="changingMethod ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-arrows-rotate'"></i>
+                                {{ changingMethod ? 'Memproses...' : 'Ganti Metode Pembayaran' }}
+                            </button>
+                            <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);text-align:center;margin-top:var(--jp-space-3);">
+                                <i class="fa-solid fa-shield-halved" style="margin-right:3px;"></i>
+                                Pembayaran aman & terenkripsi via Midtrans
+                            </p>
+                        </div>
+                    </div>
+
                     <!-- Payment Proof Upload (pending & reviewing — reviewing = sudah upload, bisa ganti) -->
-                    <div v-if="['pending', 'reviewing'].includes(order.status)"
+                    <!-- Sembunyikan untuk pesanan Midtrans (pembayaran lewat gateway, bukan manual) -->
+                    <div v-if="['pending', 'reviewing'].includes(order.status) && !isMidtransOrder"
                         style="background:#fff;border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
                         <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);background:var(--jp-gray-50);">
                             <h2 style="font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);display:flex;align-items:center;gap:8px;">

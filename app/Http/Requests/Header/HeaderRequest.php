@@ -18,7 +18,10 @@ class HeaderRequest extends FormRequest
             'number'   => 'required|string',
             'email'    => 'required|email',
             'day_open' => 'required|string',
-            'hot_sale' => 'required|string',
+            'hot_sale'          => 'required|array',
+            'hot_sale.*.icon'   => 'nullable|string',
+            'hot_sale.*.title'  => 'required|string',
+            'hot_sale.*.value'  => 'nullable|string',
 
             // Validasi Navbar (Array of Objects with optional sections)
             'navbar'                              => 'required|array',

@@ -158,7 +158,13 @@ class OrderRepository implements OrderRepositoryInterface
 
     public function updateStatus(Order $order, string $status, ?string $note, ?string $adminId): Order
     {
+        // Re-fetch status di dalam transaksi untuk hindari race condition duplicate update
         return DB::transaction(function () use ($order, $status, $note, $adminId) {
+            $fresh = Order::lockForUpdate()->find($order->id);
+            if ($fresh && $fresh->status === $status) {
+                return $fresh;
+            }
+            $order = $fresh ?? $order;
             $timestamps = [
                 'paid'       => 'paid_at',
                 'processing' => 'processed_at',

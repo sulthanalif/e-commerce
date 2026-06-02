@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\StoreSetting;
+use App\Services\MidtransService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -11,6 +13,8 @@ use Inertia\Response;
 
 class PaymentController extends Controller
 {
+    public function __construct(private MidtransService $midtrans) {}
+
     public function index(): Response
     {
         $raw = StoreSetting::allAsArray();
@@ -19,6 +23,11 @@ class PaymentController extends Controller
             'bank_accounts'  => json_decode($raw['bank_accounts'] ?? '[]', true) ?? [],
             'tax_enabled'    => filter_var($raw['tax_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'tax_percentage' => (float) ($raw['tax_percentage'] ?? 11),
+            'midtrans_server_key'       => $raw['midtrans_server_key'] ?? '',
+            'midtrans_client_key'       => $raw['midtrans_client_key'] ?? '',
+            'midtrans_environment'      => $raw['midtrans_environment'] ?? 'sandbox',
+            'midtrans_enabled_payments' => json_decode($raw['midtrans_enabled_payments'] ?? '[]', true) ?? [],
+            'midtrans_merchant_id'      => $raw['midtrans_merchant_id'] ?? '',
         ];
 
         return Inertia::render('settings/Payment', [
@@ -35,10 +44,16 @@ class PaymentController extends Controller
             'bank_accounts.*.account_name'   => ['required', 'string', 'max:100'],
             'tax_enabled'                    => ['boolean'],
             'tax_percentage'                 => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'midtrans_server_key'            => ['nullable', 'string', 'max:200'],
+            'midtrans_client_key'            => ['nullable', 'string', 'max:200'],
+            'midtrans_environment'           => ['nullable', 'string', 'in:sandbox,production'],
+            'midtrans_enabled_payments'      => ['nullable', 'array'],
+            'midtrans_enabled_payments.*'    => ['string'],
+            'midtrans_merchant_id'           => ['nullable', 'string', 'max:50'],
         ]);
 
         foreach ($validated as $key => $value) {
-            if ($key === 'bank_accounts') {
+            if (in_array($key, ['bank_accounts', 'midtrans_enabled_payments'])) {
                 StoreSetting::set($key, json_encode($value ?? []));
             } elseif ($key === 'tax_enabled') {
                 StoreSetting::set($key, $value ? '1' : '0');
@@ -47,6 +62,11 @@ class PaymentController extends Controller
             }
         }
 
-        return back()->with('success', 'Pengaturan pembayaran & pajak berhasil disimpan.');
+        return back()->with('success', 'Pengaturan pembayaran berhasil disimpan.');
+    }
+
+    public function testMidtrans(): JsonResponse
+    {
+        return response()->json($this->midtrans->testConnection());
     }
 }

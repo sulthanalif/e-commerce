@@ -47,7 +47,14 @@ const props = defineProps<{
 const page = usePage()
 const authUser = computed(() => (page.props as any).auth?.user ?? null)
 
-const { items, totalPrice, clearCart, updateSkuId } = useCart()
+const { items, totalPrice, clearCart, updateSkuId, getProductSkus } = useCart()
+
+const skuLabel = (productId: string, skuId?: string): string => {
+    if (!skuId) return ''
+    const sku = getProductSkus(productId).find(s => s.id === skuId)
+    if (!sku) return ''
+    return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
+}
 const {
     productVoucher, shippingVoucher, productDiscount, isFreeShipping,
     discount, voucherLoading, voucherMsg, applyVoucher,
@@ -77,11 +84,12 @@ onMounted(async () => {
     await resolveStaleSkus()
 })
 
-const currentPanel = ref(1)
-const submitting = ref(false)
-const submitError = ref<string | null>(null)
-const orderSuccess = ref(false)
-const orderNumber = ref('')
+const currentPanel  = ref(1)
+const goNextLoading = ref(false)
+const submitting    = ref(false)
+const submitError   = ref<string | null>(null)
+const orderSuccess  = ref(false)
+const orderNumber   = ref('')
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
@@ -218,10 +226,12 @@ const shippingCost = computed(() => {
 const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount.value + shippingCost.value))
 
 // --- Payment ---
+const paymentType  = ref<'bank_transfer' | 'midtrans'>('bank_transfer')
 const selectedBank = ref<BankAccount | null>(props.bankAccounts[0] ?? null)
-const paymentMethod = computed(() =>
-    selectedBank.value ? `Transfer ${selectedBank.value.bank}` : 'Transfer Bank'
-)
+const paymentMethod = computed(() => {
+    if (paymentType.value === 'midtrans') return 'midtrans'
+    return selectedBank.value ? `Transfer ${selectedBank.value.bank}` : 'Transfer Bank'
+})
 const orderNote  = ref('')
 const agreeTerms = ref(false)
 
@@ -241,7 +251,12 @@ const goNext = async () => {
     if (currentPanel.value === 1 && !validatePanel1()) return
     if (currentPanel.value === 2 && !validatePanel2()) return
     if (currentPanel.value === 1) {
-        await fetchRates()
+        goNextLoading.value = true
+        try {
+            await fetchRates()
+        } finally {
+            goNextLoading.value = false
+        }
     }
     currentPanel.value++
 }
@@ -374,6 +389,10 @@ const submitOrder = async () => {
                                             <div style="flex:1;min-width:0;">
                                                 <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</p>
                                                 <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">{{ item.brand }} · Qty {{ item.qty }}</p>
+                                                <p v-if="skuLabel(item.id, item.sku_id)" style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:3px;display:flex;align-items:center;gap:4px;">
+                                                    <i class="fa-solid fa-tag" style="font-size:9px;color:var(--jp-primary);"></i>
+                                                    {{ skuLabel(item.id, item.sku_id) }}
+                                                </p>
                                                 <p v-if="!item.sku_id" style="font-size:var(--jp-text-xs);color:#dc2626;margin-top:2px;">
                                                     <i class="fa-solid fa-triangle-exclamation"></i> Produk tidak tersedia — hapus dari <a href="/cart" style="color:#dc2626;text-decoration:underline;">keranjang</a>
                                                 </p>
@@ -386,8 +405,11 @@ const submitOrder = async () => {
                                             <i class="fa-solid fa-triangle-exclamation"></i>
                                             Hapus produk yang tidak tersedia terlebih dahulu sebelum melanjutkan.
                                         </p>
-                                        <button type="button" class="jp-btn jp-btn-primary jp-checkout-next" :disabled="!validatePanel1()" @click="goNext" aria-label="Lanjut ke alamat pengiriman">
-                                            Lanjut ke Alamat <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                        <button type="button" class="jp-btn jp-btn-primary jp-checkout-next" :disabled="!validatePanel1() || goNextLoading" @click="goNext" aria-label="Lanjut ke alamat pengiriman">
+                                            <i v-if="goNextLoading" class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                            <template v-else>
+                                                Lanjut ke Alamat <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                            </template>
                                         </button>
                                     </div>
                                 </div>
@@ -553,45 +575,93 @@ const submitOrder = async () => {
                                     </div>
                                     <div class="jp-checkout-form-body" style="display:flex;flex-direction:column;gap:var(--jp-space-5);">
 
-                                        <!-- Bank Transfer Info -->
-                                        <div style="background:var(--jp-primary-subtle);border:1px solid var(--jp-primary-200,#bfdbfe);border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
-                                            <i class="fa-solid fa-circle-info" style="color:var(--jp-primary);margin-top:2px;flex-shrink:0;"></i>
-                                            <div style="font-size:var(--jp-text-sm);color:var(--jp-gray-700);line-height:var(--jp-lh-relaxed);">
-                                                Transfer ke salah satu rekening di bawah, lalu upload bukti pembayaran di halaman detail pesanan. Pesanan akan diproses setelah pembayaran dikonfirmasi.
-                                            </div>
-                                        </div>
-
-                                        <!-- Selectable Bank Cards -->
-                                        <div v-if="bankAccounts.length > 0">
-                                            <p class="jp-form-label" style="margin-bottom:var(--jp-space-2);">Pilih Rekening Tujuan Transfer</p>
+                                        <!-- Payment Type Toggle -->
+                                        <div>
+                                            <p class="jp-form-label" style="margin-bottom:var(--jp-space-2);">Pilih Metode Pembayaran</p>
                                             <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                                <label
-                                                    v-for="bank in bankAccounts"
-                                                    :key="bank.account_number"
-                                                    :style="[
-                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
-                                                        selectedBank?.account_number === bank.account_number
-                                                            ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
-                                                            : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);'
-                                                    ]"
-                                                >
-                                                    <input type="radio" name="bank_select" :value="bank" v-model="selectedBank" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
-                                                    <div style="flex:1;min-width:0;">
-                                                        <div style="display:flex;align-items:center;gap:var(--jp-space-2);">
-                                                            <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">{{ bank.bank }}</span>
-                                                            <span style="font-size:var(--jp-text-sm);font-family:monospace;letter-spacing:.04em;color:var(--jp-gray-700);">{{ bank.account_number }}</span>
-                                                        </div>
-                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">a.n. {{ bank.account_name }}</div>
+                                                <!-- Transfer Bank -->
+                                                <label :style="[
+                                                    'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                    paymentType === 'bank_transfer'
+                                                        ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
+                                                        : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);'
+                                                ]">
+                                                    <input type="radio" name="payment_type" value="bank_transfer" v-model="paymentType" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
+                                                    <i class="fa-solid fa-building-columns" style="color:var(--jp-primary);font-size:18px;flex-shrink:0;"></i>
+                                                    <div style="flex:1;">
+                                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">Transfer Bank Manual</div>
+                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:1px;">Upload bukti transfer, dikonfirmasi oleh admin</div>
                                                     </div>
-                                                    <span v-if="selectedBank?.account_number === bank.account_number" style="font-size:var(--jp-text-xs);font-weight:600;color:var(--jp-primary);background:#dbeafe;padding:2px 10px;border-radius:999px;flex-shrink:0;">Dipilih</span>
+                                                </label>
+                                                <!-- Midtrans -->
+                                                <label :style="[
+                                                    'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                    paymentType === 'midtrans'
+                                                        ? 'background:#f0fdf4;border:2px solid #22c55e;'
+                                                        : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);'
+                                                ]">
+                                                    <input type="radio" name="payment_type" value="midtrans" v-model="paymentType" style="width:16px;height:16px;accent-color:#22c55e;flex-shrink:0;">
+                                                    <i class="fa-solid fa-credit-card" style="color:#22c55e;font-size:18px;flex-shrink:0;"></i>
+                                                    <div style="flex:1;">
+                                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">
+                                                            Bayar via Midtrans
+                                                            <span style="margin-left:6px;font-size:10px;background:#dcfce7;color:#15803d;padding:1px 8px;border-radius:999px;font-weight:700;">Otomatis</span>
+                                                        </div>
+                                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:1px;">VA, GoPay, ShopeePay, QRIS, Kartu Kredit, dll</div>
+                                                    </div>
                                                 </label>
                                             </div>
                                         </div>
 
-                                        <!-- No bank accounts -->
-                                        <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
-                                            <i class="fa-solid fa-building-columns" style="font-size:1.5rem;display:block;margin-bottom:var(--jp-space-2);color:var(--jp-gray-300);"></i>
-                                            Informasi rekening belum tersedia. Hubungi kami via WhatsApp.
+                                        <!-- Bank Transfer section (tampil saat pilih bank_transfer) -->
+                                        <template v-if="paymentType === 'bank_transfer'">
+                                            <div style="background:var(--jp-primary-subtle);border:1px solid var(--jp-primary-200,#bfdbfe);border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
+                                                <i class="fa-solid fa-circle-info" style="color:var(--jp-primary);margin-top:2px;flex-shrink:0;"></i>
+                                                <div style="font-size:var(--jp-text-sm);color:var(--jp-gray-700);line-height:var(--jp-lh-relaxed);">
+                                                    Transfer ke salah satu rekening di bawah, lalu upload bukti pembayaran di halaman detail pesanan. Pesanan akan diproses setelah pembayaran dikonfirmasi.
+                                                </div>
+                                            </div>
+
+                                            <!-- Selectable Bank Cards -->
+                                            <div v-if="bankAccounts.length > 0">
+                                                <p class="jp-form-label" style="margin-bottom:var(--jp-space-2);">Pilih Rekening Tujuan Transfer</p>
+                                                <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                                    <label
+                                                        v-for="bank in bankAccounts"
+                                                        :key="bank.account_number"
+                                                        :style="[
+                                                            'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                            selectedBank?.account_number === bank.account_number
+                                                                ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
+                                                                : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);'
+                                                        ]"
+                                                    >
+                                                        <input type="radio" name="bank_select" :value="bank" v-model="selectedBank" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
+                                                        <div style="flex:1;min-width:0;">
+                                                            <div style="display:flex;align-items:center;gap:var(--jp-space-2);">
+                                                                <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">{{ bank.bank }}</span>
+                                                                <span style="font-size:var(--jp-text-sm);font-family:monospace;letter-spacing:.04em;color:var(--jp-gray-700);">{{ bank.account_number }}</span>
+                                                            </div>
+                                                            <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">a.n. {{ bank.account_name }}</div>
+                                                        </div>
+                                                        <span v-if="selectedBank?.account_number === bank.account_number" style="font-size:var(--jp-text-xs);font-weight:600;color:var(--jp-primary);background:#dbeafe;padding:2px 10px;border-radius:999px;flex-shrink:0;">Dipilih</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <!-- No bank accounts -->
+                                            <div v-else style="padding:var(--jp-space-4);background:var(--jp-gray-50);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-gray-500);text-align:center;">
+                                                <i class="fa-solid fa-building-columns" style="font-size:1.5rem;display:block;margin-bottom:var(--jp-space-2);color:var(--jp-gray-300);"></i>
+                                                Informasi rekening belum tersedia. Hubungi kami via WhatsApp.
+                                            </div>
+                                        </template>
+
+                                        <!-- Midtrans section (tampil saat pilih midtrans) -->
+                                        <div v-if="paymentType === 'midtrans'" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
+                                            <i class="fa-solid fa-shield-halved" style="color:#16a34a;margin-top:2px;flex-shrink:0;"></i>
+                                            <div style="font-size:var(--jp-text-sm);color:#15803d;line-height:var(--jp-lh-relaxed);">
+                                                Setelah pesanan dibuat, halaman pembayaran Midtrans akan terbuka otomatis. Pilih metode pembayaran favorit kamu — VA bank, GoPay, ShopeePay, QRIS, atau kartu kredit. Pembayaran langsung terkonfirmasi tanpa perlu upload bukti.
+                                            </div>
                                         </div>
 
                                         <!-- Voucher — hanya bisa input di panel ini -->
@@ -677,7 +747,11 @@ const submitOrder = async () => {
                                     <div v-for="item in items" :key="item.sku_id" class="jp-summary-row" style="align-items:flex-start;gap:var(--jp-space-3);">
                                         <div style="flex:1;min-width:0;">
                                             <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);line-height:var(--jp-lh-snug);">{{ item.name }}</div>
-                                            <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">Qty: {{ item.qty }}</div>
+                                            <div v-if="skuLabel(item.id, item.sku_id)" style="font-size:var(--jp-text-xs);color:var(--jp-primary);margin-top:2px;display:flex;align-items:center;gap:3px;font-weight:500;">
+                                                <i class="fa-solid fa-tag" style="font-size:9px;"></i>
+                                                {{ skuLabel(item.id, item.sku_id) }}
+                                            </div>
+                                            <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:1px;">Qty: {{ item.qty }}</div>
                                         </div>
                                         <span class="jp-summary-value">{{ fmt(item.price * item.qty) }}</span>
                                     </div>

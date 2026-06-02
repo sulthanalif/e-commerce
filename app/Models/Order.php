@@ -22,6 +22,7 @@ class Order extends Model
         'shipper_destination_area_id', 'shipper_rate_id',
         'shipper_tracking_events',
         'payment_proof', 'notes',
+        'midtrans_snap_token', 'midtrans_order_id', 'midtrans_transaction_id', 'midtrans_payment_type',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
-import { computed } from 'vue'
-import { CreditCard, Plus, Trash2, CheckCircle } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { CreditCard, Plus, Trash2, CheckCircle, Eye, EyeOff } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,7 +17,37 @@ interface Settings {
     bank_accounts: BankAccount[]
     tax_enabled: boolean
     tax_percentage: number
+    midtrans_server_key: string
+    midtrans_client_key: string
+    midtrans_environment: string
+    midtrans_enabled_payments: string[]
+    midtrans_merchant_id: string
 }
+
+const MIDTRANS_PAYMENT_METHODS = [
+    { group: 'Kartu Kredit/Debit', methods: [{ code: 'credit_card', label: 'Kartu Kredit/Debit (Visa, Mastercard, JCB)' }] },
+    { group: 'Virtual Account', methods: [
+        { code: 'bca_va',      label: 'BCA Virtual Account' },
+        { code: 'bni_va',      label: 'BNI Virtual Account' },
+        { code: 'bri_va',      label: 'BRI Virtual Account' },
+        { code: 'cimb_va',     label: 'CIMB Virtual Account' },
+        { code: 'permata_va',  label: 'Permata Virtual Account' },
+        { code: 'other_va',    label: 'Virtual Account Lainnya' },
+    ]},
+    { group: 'E-Wallet & QRIS', methods: [
+        { code: 'gopay',       label: 'GoPay' },
+        { code: 'shopeepay',   label: 'ShopeePay' },
+        { code: 'qris',        label: 'QRIS (semua dompet digital)' },
+    ]},
+    { group: 'Minimarket', methods: [
+        { code: 'indomaret',   label: 'Indomaret' },
+        { code: 'alfamart',    label: 'Alfamart' },
+    ]},
+    { group: 'Paylater', methods: [
+        { code: 'akulaku',     label: 'Akulaku' },
+        { code: 'kredivo',     label: 'Kredivo' },
+    ]},
+]
 
 const props = defineProps<{
     settings: Settings
@@ -26,10 +56,34 @@ const props = defineProps<{
 const page = usePage()
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
 
+const showServerKey = ref(false)
+
+// Test koneksi Midtrans
+const testingConnection = ref(false)
+const connectionResult  = ref<{ success: boolean; message: string } | null>(null)
+
+const testMidtransConnection = async () => {
+    testingConnection.value = true
+    connectionResult.value  = null
+    try {
+        const res = await (await import('axios')).default.get(route('admin-settings.payment.test-midtrans'))
+        connectionResult.value = res.data
+    } catch (e: any) {
+        connectionResult.value = { success: false, message: e?.response?.data?.message ?? 'Gagal menghubungi server.' }
+    } finally {
+        testingConnection.value = false
+    }
+}
+
 const form = useForm({
     bank_accounts: (props.settings.bank_accounts ?? []) as BankAccount[],
     tax_enabled: props.settings.tax_enabled ?? false,
     tax_percentage: props.settings.tax_percentage ?? 11,
+    midtrans_merchant_id: props.settings.midtrans_merchant_id ?? '',
+    midtrans_server_key: props.settings.midtrans_server_key ?? '',
+    midtrans_client_key: props.settings.midtrans_client_key ?? '',
+    midtrans_environment: props.settings.midtrans_environment ?? 'sandbox',
+    midtrans_enabled_payments: (props.settings.midtrans_enabled_payments ?? []) as string[],
 })
 
 const addBank = () => {
@@ -135,6 +189,126 @@ const submit = () => {
                         </div>
                         <p class="text-xs text-gray-400">Akan ditampilkan di halaman keranjang & checkout sebagai "Sudah termasuk PPN {{ form.tax_percentage }}%"</p>
                         <p v-if="form.errors.tax_percentage" class="text-xs text-red-500">{{ form.errors.tax_percentage }}</p>
+                    </div>
+                </div>
+
+                <!-- Midtrans Payment Gateway -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+                    <div>
+                        <h2 class="font-semibold text-gray-800">Payment Gateway (Midtrans)</h2>
+                        <p class="text-sm text-gray-500 mt-1">
+                            Konfigurasi Midtrans Snap untuk menerima pembayaran otomatis.
+                            Dapatkan API key di
+                            <a href="https://dashboard.sandbox.midtrans.com/settings/config_info" target="_blank" class="text-primary underline">dashboard sandbox</a> atau
+                            <a href="https://dashboard.midtrans.com/settings/config_info" target="_blank" class="text-primary underline">dashboard production</a>.
+                        </p>
+                    </div>
+
+                    <!-- Merchant ID -->
+                    <div class="space-y-1.5">
+                        <Label>Merchant ID <span class="text-xs text-gray-400">(untuk referensi, tersedia di dashboard Midtrans)</span></Label>
+                        <Input
+                            v-model="form.midtrans_merchant_id"
+                            placeholder="G123456789"
+                            class="font-mono text-xs max-w-xs"
+                        />
+                        <p v-if="form.errors.midtrans_merchant_id" class="text-xs text-red-500">{{ form.errors.midtrans_merchant_id }}</p>
+                    </div>
+
+                    <!-- Environment -->
+                    <div class="space-y-2">
+                        <Label>Environment</Label>
+                        <div class="flex gap-3">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="radio" v-model="form.midtrans_environment" value="sandbox" class="accent-primary" />
+                                <span class="text-sm font-medium">Sandbox <span class="text-xs text-gray-400">(testing)</span></span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="radio" v-model="form.midtrans_environment" value="production" class="accent-primary" />
+                                <span class="text-sm font-medium text-green-700">Production</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Server Key -->
+                    <div class="space-y-1.5">
+                        <Label>Server Key <span class="text-xs text-gray-400">(rahasia — jangan bagikan)</span></Label>
+                        <div class="flex gap-2">
+                            <Input
+                                v-model="form.midtrans_server_key"
+                                :type="showServerKey ? 'text' : 'password'"
+                                placeholder="SB-Mid-server-xxxxxxxx atau Mid-server-xxxxxxxx"
+                                class="font-mono text-xs"
+                            />
+                            <Button type="button" variant="outline" size="sm" @click="showServerKey = !showServerKey" class="shrink-0">
+                                <component :is="showServerKey ? EyeOff : Eye" class="w-4 h-4" />
+                            </Button>
+                        </div>
+                        <p v-if="form.errors.midtrans_server_key" class="text-xs text-red-500">{{ form.errors.midtrans_server_key }}</p>
+                    </div>
+
+                    <!-- Client Key -->
+                    <div class="space-y-1.5">
+                        <Label>Client Key <span class="text-xs text-gray-400">(aman untuk ditampilkan di frontend)</span></Label>
+                        <Input
+                            v-model="form.midtrans_client_key"
+                            placeholder="SB-Mid-client-xxxxxxxx atau Mid-client-xxxxxxxx"
+                            class="font-mono text-xs"
+                        />
+                        <p v-if="form.errors.midtrans_client_key" class="text-xs text-red-500">{{ form.errors.midtrans_client_key }}</p>
+                    </div>
+
+                    <!-- Test Connection -->
+                    <div class="pt-1">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="testingConnection || !form.midtrans_server_key"
+                            @click="testMidtransConnection"
+                            class="gap-1.5"
+                        >
+                            <span v-if="testingConnection" class="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
+                            <span v-else class="text-base leading-none">⚡</span>
+                            {{ testingConnection ? 'Mengecek...' : 'Cek Koneksi Midtrans' }}
+                        </Button>
+                        <p class="text-xs text-gray-400 mt-1.5">Simpan dulu sebelum cek koneksi agar menggunakan key terbaru.</p>
+
+                        <!-- Result -->
+                        <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm font-medium rounded-lg px-3 py-2 w-fit"
+                            :class="connectionResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'">
+                            <span>{{ connectionResult.success ? '✅' : '❌' }}</span>
+                            {{ connectionResult.message }}
+                        </div>
+                    </div>
+
+                    <!-- Enabled Payment Methods -->
+                    <div class="space-y-3">
+                        <div>
+                            <Label>Metode Pembayaran yang Ditampilkan</Label>
+                            <p class="text-xs text-gray-400 mt-0.5">Kosongkan semua untuk menampilkan semua metode yang tersedia di akun Midtrans kamu.</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div v-for="group in MIDTRANS_PAYMENT_METHODS" :key="group.group" class="space-y-1.5">
+                                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{{ group.group }}</p>
+                                <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    <label
+                                        v-for="method in group.methods"
+                                        :key="method.code"
+                                        class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-gray-100 hover:border-primary/30 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            :value="method.code"
+                                            v-model="form.midtrans_enabled_payments"
+                                            class="w-4 h-4 rounded accent-primary"
+                                        />
+                                        <span class="text-sm text-gray-700">{{ method.label }}</span>
+                                        <span class="ml-auto font-mono text-xs text-gray-300">{{ method.code }}</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

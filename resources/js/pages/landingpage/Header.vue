@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash, Trash2, Flame, Save, Phone, Mail, Clock, Megaphone, Globe, Layout, Info, Upload, X, ChevronDown, ChevronRight } from 'lucide-vue-next';
+import { Plus, Trash, Trash2, Flame, Save, Phone, Megaphone, Globe, Layout, Info, Upload, ChevronRight } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 interface NavSectionItem {
@@ -43,12 +40,18 @@ interface JumbotronItem {
     button2: { text: string; link: string; icon: string; is_wa: boolean };
 }
 
+interface HotSaleItem {
+    icon: string;
+    title: string;
+    value: string;
+}
+
 interface HeaderData {
     id?: string;
     number: string;
     email: string;
     day_open: string;
-    hot_sale: string;
+    hot_sale: HotSaleItem[];
     navbar: NavItem[];
     jumbotron: JumbotronItem[];
     footer: Array<{ icon: string; title: string; sub_title: string }>;
@@ -63,7 +66,9 @@ const form = useForm({
     number: props.header?.number ?? '',
     email: props.header?.email ?? '',
     day_open: props.header?.day_open ?? '',
-    hot_sale: props.header?.hot_sale ?? '',
+    hot_sale: Array.isArray(props.header?.hot_sale) && props.header.hot_sale.length > 0
+        ? props.header.hot_sale.map((h: any) => ({ icon: h.icon ?? '', title: h.title ?? '', value: h.value ?? '' }))
+        : [{ icon: '', title: '', value: '' }],
     navbar: (props.header?.navbar ?? []).length > 0
         ? (props.header.navbar as any[]).map((nav: any) => ({
             title: nav.title ?? '',
@@ -94,6 +99,9 @@ const form = useForm({
     })) ?? [{ title: '', title_accent: '', sub_title: '', label_icon: 'fa-solid fa-bolt', description: '', image: null, preview_url: null, button: { text: '', link: '', icon: '' }, button2: { text: '', link: '', icon: '', is_wa: false } }],
     footer: props.header?.footer ?? [{ icon: '', title: '', sub_title: '' }],
 });
+
+const addHotSale = () => form.hot_sale.push({ icon: '', title: '', value: '' });
+const removeHotSale = (i: number) => form.hot_sale.splice(i, 1);
 
 const addNavItem = () => form.navbar.push({ title: '', link: '', is_sale: false, sections: [] });
 const removeNavItem = (i: number) => form.navbar.splice(i, 1);
@@ -179,15 +187,43 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                     </Card>
 
                     <Card>
-                        <CardHeader>
+                        <CardHeader class="flex flex-row items-center justify-between border-b mb-2">
                             <CardTitle class="flex items-center gap-2 text-lg"><Megaphone class="w-4 h-4 text-primary" /> Pengumuman (Hot Sale)</CardTitle>
+                            <Button type="button" variant="outline" size="sm" @click="addHotSale">
+                                <Plus class="w-4 h-4 mr-1" /> Tambah
+                            </Button>
                         </CardHeader>
-                        <CardContent>
-                            <div class="space-y-2">
-                                <Label>Teks Promosi — Mendukung HTML & ikon Font Awesome</Label>
-                                <Textarea v-model="form.hot_sale" rows="4" placeholder='<i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong>' />
-                                <p class="text-[10px] text-muted-foreground">Contoh ikon: <code>fa-solid fa-bolt</code>, <code>fa-solid fa-truck-fast</code></p>
+                        <CardContent class="space-y-3 pt-3">
+                            <div v-for="(item, idx) in form.hot_sale" :key="idx" class="rounded-lg border p-3 space-y-2 bg-muted/30">
+                                <div class="flex items-start justify-between gap-4">
+                                    <div class="space-y-1 flex-1">
+                                        <Label class="text-[10px] uppercase font-bold text-muted-foreground">Ikon (FA Class)</Label>
+                                        <div class="flex items-center gap-2">
+                                            <i v-if="item.icon" :class="item.icon" class="text-primary text-sm w-4 text-center flex-shrink-0"></i>
+                                            <Input v-model="item.icon" placeholder="fa-solid fa-bolt" />
+                                        </div>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        class="h-7 w-7 mt-5 flex-shrink-0 text-destructive hover:bg-red-50"
+                                        :disabled="form.hot_sale.length <= 1"
+                                        @click="removeHotSale(idx)"
+                                    >
+                                        <Trash2 class="w-3 h-3" />
+                                    </Button>
+                                </div>
+                                <div class="space-y-1">
+                                    <Label class="text-[10px] uppercase font-bold text-muted-foreground">Title</Label>
+                                    <Input v-model="item.title" placeholder="Gajian Sale" />
+                                </div>
+                                <div class="space-y-1">
+                                    <Label class="text-[10px] uppercase font-bold text-muted-foreground">Value</Label>
+                                    <Input v-model="item.value" placeholder="Diskon s/d 50%" />
+                                </div>
                             </div>
+                            <p class="text-[10px] text-muted-foreground">Setiap item ditampilkan bergantian di topbar halaman depan.</p>
                         </CardContent>
                     </Card>
                 </div>
@@ -471,7 +507,15 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                     <!-- Topbar -->
                     <div style="background:#1a1a2e;color:#94a3b8;padding:.4rem 1.5rem;font-size:.68rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;overflow:hidden;">
                         <div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;">
-                            <span v-if="form.hot_sale" v-html="form.hot_sale"></span>
+                            <template v-if="form.hot_sale.some(h => h.title)">
+                                <template v-for="(h, hi) in form.hot_sale.filter(h => h.title)" :key="hi">
+                                    <span>
+                                        <i v-if="h.icon" :class="h.icon" style="margin-right:.3rem;color:#f59e0b;"></i>
+                                        {{ h.title }}<template v-if="h.value"> — {{ h.value }}</template>
+                                    </span>
+                                    <span v-if="hi < form.hot_sale.filter(h => h.title).length - 1" style="margin:0 .5rem;opacity:.4;">|</span>
+                                </template>
+                            </template>
                             <span v-else><i class="fa-solid fa-bolt" style="color:#f59e0b;margin-right:.3rem;"></i> Gajian Sale — Diskon s/d <strong style="color:#fff;">50%</strong></span>
                         </div>
                         <div style="display:flex;gap:1rem;flex-shrink:0;white-space:nowrap;">

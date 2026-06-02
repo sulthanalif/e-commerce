@@ -13,7 +13,7 @@ const siteHeader = computed(() => (page.props as any).siteHeader as {
     number?: string
     email?: string
     day_open?: string
-    hot_sale?: string
+    hot_sale?: Array<{ icon?: string; title: string; value: string }>
     navbar?: Array<{
         title: string
         link: string
@@ -308,10 +308,21 @@ onUnmounted(() => {
 
                 <div class="jp-topbar-marquee" aria-label="Info promo">
                     <div class="jp-topbar-marquee-track" aria-hidden="true">
-                        <template v-if="siteHeader?.hot_sale">
-                            <span class="jp-topbar-item" v-html="siteHeader.hot_sale"></span>
-                            <span class="jp-topbar-sep">|</span>
-                            <span class="jp-topbar-item" v-html="siteHeader.hot_sale"></span>
+                        <template v-if="siteHeader?.hot_sale?.length">
+                            <template v-for="(item, i) in siteHeader.hot_sale" :key="i">
+                                <span class="jp-topbar-item">
+                                    <i v-if="item.icon" :class="item.icon"></i>
+                                    {{ item.title }}<template v-if="item.value"> — {{ item.value }}</template>
+                                </span>
+                                <span class="jp-topbar-sep">|</span>
+                            </template>
+                            <template v-for="(item, i) in siteHeader.hot_sale" :key="'r' + i">
+                                <span class="jp-topbar-item">
+                                    <i v-if="item.icon" :class="item.icon"></i>
+                                    {{ item.title }}<template v-if="item.value"> — {{ item.value }}</template>
+                                </span>
+                                <span class="jp-topbar-sep">|</span>
+                            </template>
                         </template>
                         <template v-else>
                             <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>

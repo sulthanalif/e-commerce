@@ -9,7 +9,7 @@ readonly class HeaderDto
     public string $number;
     public string $email;
     public string $day_open;
-    public string $hot_sale;
+    public array $hot_sale;
     public Collection $navbar;
     public Collection $jumbotron;
     public Collection $footer;

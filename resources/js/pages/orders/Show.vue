@@ -55,6 +55,7 @@ interface Order {
     total_product_price: number
     shipping_cost: number
     voucher_discount: number
+    shipping_voucher_discount: number
     grand_total: number
     voucher_code: string | null
     shipping_voucher_code: string | null
@@ -423,8 +424,13 @@ const paymentMethodLabel: Record<string, string> = {
                                         {{ order.shipping_voucher_code }}
                                     </span>
                                 </span>
-                                <span :class="order.shipping_cost === 0 ? 'text-green-600 font-medium' : ''">
-                                    {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                <span class="flex items-center gap-2">
+                                    <span v-if="order.shipping_voucher_discount > 0" class="line-through text-gray-400 text-xs">
+                                        {{ fmt(order.shipping_cost + order.shipping_voucher_discount) }}
+                                    </span>
+                                    <span :class="order.shipping_cost === 0 ? 'text-green-600 font-medium' : ''">
+                                        {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                    </span>
                                 </span>
                             </div>
                             <div class="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-200">

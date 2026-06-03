@@ -54,6 +54,7 @@ interface Order {
     total_product_price: number
     shipping_cost: number
     voucher_discount: number
+    shipping_voucher_discount: number
     grand_total: number
     voucher_code: string | null
     shipping_voucher_code: string | null
@@ -644,8 +645,13 @@ onMounted(async () => {
                                     <span>Ongkos Kirim
                                         <span v-if="order.shipping_voucher_code" style="font-size:11px;color:#16a34a;font-family:monospace;">({{ order.shipping_voucher_code }})</span>
                                     </span>
-                                    <span :style="order.shipping_cost === 0 ? 'color:#16a34a;font-weight:600;' : ''">
-                                        {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                    <span style="display:flex;align-items:center;gap:6px;">
+                                        <span v-if="order.shipping_voucher_discount > 0" style="text-decoration:line-through;color:#9ca3af;font-size:12px;">
+                                            {{ fmt(order.shipping_cost + order.shipping_voucher_discount) }}
+                                        </span>
+                                        <span :style="order.shipping_cost === 0 ? 'color:#16a34a;font-weight:600;' : ''">
+                                            {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
+                                        </span>
                                     </span>
                                 </div>
                                 <div style="display:flex;justify-content:space-between;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:var(--jp-gray-900);padding-top:var(--jp-space-2);border-top:1px solid var(--jp-gray-200);margin-top:var(--jp-space-1);">

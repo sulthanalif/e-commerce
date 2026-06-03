@@ -48,6 +48,24 @@ const siteFooter = computed(() => (page.props as any).siteFooter as {
 
 const siteLogo = computed(() => (page.props as any).logo as string | null)
 
+// ─── Navbar Search ────────────────────────────────────────────────────────────
+const navSearchQuery  = ref('')
+const mobileSearchQuery = ref('')
+
+const submitSearch = (query: string) => {
+    const q = query.trim()
+    if (!q) return
+    router.get(route('shop'), { q }, { preserveState: false })
+}
+
+const onNavSearchKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') submitSearch(navSearchQuery.value)
+}
+
+const onMobileSearchKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') submitSearch(mobileSearchQuery.value)
+}
+
 interface FaqItem { question: string; answer: string }
 
 const helpSupport = computed(() => (page.props as any).helpSupport as {
@@ -423,9 +441,12 @@ onUnmounted(() => {
 
                 <!-- Search -->
                 <div class="jp-navbar-search" role="search" aria-label="Cari produk">
-                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"></i>
+                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"
+                       style="cursor:pointer;" @click="submitSearch(navSearchQuery)"></i>
                     <input type="search" placeholder="Cari GPU, CPU, RAM..."
-                           aria-label="Cari produk" autocomplete="off" id="jpNavSearch">
+                           aria-label="Cari produk" autocomplete="off" id="jpNavSearch"
+                           v-model="navSearchQuery"
+                           @keydown="onNavSearchKeydown">
                 </div>
 
                 <!-- Actions -->
@@ -480,9 +501,12 @@ onUnmounted(() => {
         <div class="offcanvas-body" style="padding: 0;">
             <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--jp-border-color);">
                 <div class="jp-search-wrap" style="position:relative;">
-                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"></i>
+                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"
+                       style="cursor:pointer;" @click="submitSearch(mobileSearchQuery)"></i>
                     <input type="search" class="jp-form-control" placeholder="Cari produk..."
-                           aria-label="Cari produk" style="padding-left: 2.5rem;">
+                           aria-label="Cari produk" style="padding-left: 2.5rem;"
+                           v-model="mobileSearchQuery"
+                           @keydown="onMobileSearchKeydown">
                 </div>
             </div>
             <ul class="jp-mobile-nav list-unstyled mb-0">

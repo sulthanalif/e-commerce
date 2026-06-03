@@ -624,6 +624,9 @@ class CheckoutController extends Controller
                 'quantity'         => $item->quantity,
                 'price_at_purchase'=> (float) $item->price_at_purchase,
                 'subtotal'         => (float) $item->price_at_purchase * $item->quantity,
+                'variant_label'    => $item->productSku?->attributeValues
+                    ->map(fn ($v) => $v->attribute->name . ': ' . $v->value)
+                    ->join(' / ') ?: null,
             ])->toArray(),
             'status_histories' => $order->statusHistories->map(fn ($h) => [
                 'status'     => $h->status,

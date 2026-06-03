@@ -13,6 +13,7 @@ interface OrderItem {
     quantity: number
     price_at_purchase: number
     subtotal: number
+    variant_label: string | null
 }
 
 interface StatusHistory {
@@ -658,6 +659,7 @@ onUnmounted(() => {
                                 </div>
                                 <div style="flex:1;min-width:0;">
                                     <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.product_name }}</p>
+                                    <p v-if="item.variant_label" style="font-size:var(--jp-text-xs);color:#6366f1;margin-top:2px;">{{ item.variant_label }}</p>
                                     <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);font-family:monospace;margin-top:2px;">{{ item.sku_code }}</p>
                                     <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">{{ item.quantity }} × {{ fmt(item.price_at_purchase) }}</p>
                                 </div>

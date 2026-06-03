@@ -20,6 +20,7 @@ interface OrderItem {
     quantity: number
     price_at_purchase: number
     subtotal: number
+    variant_label: string | null
 }
 
 interface StatusHistory {
@@ -393,6 +394,7 @@ const paymentMethodLabel: Record<string, string> = {
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <p class="font-medium text-gray-800 text-sm truncate">{{ item.product_name }}</p>
+                                    <p v-if="item.variant_label" class="text-xs text-indigo-600 mt-0.5">{{ item.variant_label }}</p>
                                     <p class="text-xs text-gray-400 font-mono">{{ item.sku_code }}</p>
                                 </div>
                                 <div class="text-right flex-shrink-0">

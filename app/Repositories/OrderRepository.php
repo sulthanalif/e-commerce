@@ -42,14 +42,14 @@ class OrderRepository implements OrderRepositoryInterface
     {
         return Order::with([
             'user', 'sales', 'address', 'voucher',
-            'items.productSku.product',
+            'items.productSku.attributeValues.attribute',
             'statusHistories.creator',
         ])->find($id);
     }
 
     public function findByOrderNumber(string $orderNumber): ?Order
     {
-        return Order::with(['items', 'address', 'statusHistories'])
+        return Order::with(['items.productSku.attributeValues.attribute', 'address', 'statusHistories'])
             ->where('order_number', $orderNumber)
             ->first();
     }

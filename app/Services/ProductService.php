@@ -7,6 +7,7 @@ use App\Helpers\Formatter;
 use App\Helpers\ImageHandler;
 use App\Interfaces\ProductRepositoryInterface;
 use App\Jobs\ProcessProductImages;
+use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -36,9 +37,23 @@ class ProductService
         return $this->repository->findByIdForEdit($id);
     }
 
+    private function makeUniqueSlug(string $name, ?string $excludeId = null): string
+    {
+        $base = $this->formatter->formatSlug($name);
+        $slug = $base;
+        $i    = 2;
+        while (Product::where('slug', $slug)
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
+    }
+
     public function storeProduct(StoreProductDto $dto)
     {
-        $slug = $this->formatter->formatSlug($dto->name);
+        $slug = $this->makeUniqueSlug($dto->name);
 
         $product = DB::transaction(
             fn () => $this->repository->storeProduct($dto, $slug, array_fill(0, count($dto->images), ''))
@@ -56,20 +71,23 @@ class ProductService
     public function updateProduct(StoreProductDto $dto, string $id)
     {
         $product = $this->repository->findById($id);
-        $slug    = $this->formatter->formatSlug($dto->name);
+        $slug    = $this->makeUniqueSlug($dto->name, $id);
 
-        // Delete files for images removed by the user
-        $keepIds = $dto->existing_image_order;
-        foreach ($product->images as $img) {
-            if (! in_array($img->id, $keepIds)) {
-                $this->imageHandler->delete($img->image_path);
+        $keepIds       = $dto->existing_image_order;
+        $imagesToDelete = $product->images->filter(fn ($img) => ! in_array($img->id, $keepIds));
+
+        $product = DB::transaction(function () use ($id, $dto, $slug, $imagesToDelete) {
+            // Delete DB records inside transaction so it rolls back on failure
+            foreach ($imagesToDelete as $img) {
                 $img->delete();
             }
-        }
+            return $this->repository->updateProduct($id, $dto, $slug, array_fill(0, count($dto->images), ''));
+        });
 
-        $product = DB::transaction(
-            fn () => $this->repository->updateProduct($id, $dto, $slug, array_fill(0, count($dto->images), ''))
-        );
+        // Delete actual files only after a successful commit
+        foreach ($imagesToDelete as $img) {
+            $this->imageHandler->delete($img->image_path);
+        }
 
         if (! empty($dto->images)) {
             $newImageIds  = $product->images

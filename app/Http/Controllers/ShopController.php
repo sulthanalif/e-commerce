@@ -15,7 +15,7 @@ class ShopController extends Controller
     public function index(Request $request)
     {
         $products = Product::where('is_active', true)
-            ->with(['images', 'category', 'brand', 'skus',
+            ->with(['images', 'category', 'brand', 'skus.attributeValues.attribute',
                 'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
                     ->where('is_active', true)
                     ->whereDate('start_date', '<=', today())
@@ -47,6 +47,26 @@ class ShopController extends Controller
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
                     'discounted_price' => $discounted,
                     'specs'            => $specs,
+                    'skus'             => $p->skus->map(function ($sku) use ($discItem) {
+                        $raw = (float) $sku->price;
+                        $disc = null;
+                        if ($discItem) {
+                            $disc = $discItem->type === 'percentage'
+                                ? round($raw * (1 - $discItem->value / 100))
+                                : max(0, $raw - (float) $discItem->value);
+                        }
+                        return [
+                            'id'             => $sku->id,
+                            'sku_code'       => $sku->sku_code,
+                            'price'          => $disc ?? $raw,
+                            'original_price' => $disc ? $raw : null,
+                            'stock'          => (int) $sku->stock,
+                            'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                                'name'  => $av->attribute?->name ?? '',
+                                'value' => $av->value,
+                            ])->values()->toArray(),
+                        ];
+                    })->values()->toArray(),
                 ];
             });
 

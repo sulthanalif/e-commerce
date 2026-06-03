@@ -43,7 +43,7 @@ class LandingPageController extends Controller
         $products = Product::whereIn('id', $setting->product_ids)
             ->where('is_active', true)
             ->with([
-                'images', 'skus',
+                'images', 'skus.attributeValues.attribute',
                 'discountItems' => fn ($q) => $q
                     ->whereHas('discount', fn ($dq) => $dq
                         ->where('is_active', true)
@@ -63,12 +63,33 @@ class LandingPageController extends Controller
                 }
                 return [
                     'id'               => $p->id,
+                    'sku_id'           => $p->skus->first()?->id,
                     'name'             => $p->name,
                     'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'        => $minPrice,
                     'discount_type'    => $discItem?->type,
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
                     'discounted_price' => $discounted,
+                    'skus'             => $p->skus->map(function ($sku) use ($discItem) {
+                        $raw  = (float) $sku->price;
+                        $disc = null;
+                        if ($discItem) {
+                            $disc = $discItem->type === 'percentage'
+                                ? round($raw * (1 - $discItem->value / 100))
+                                : max(0, $raw - (float) $discItem->value);
+                        }
+                        return [
+                            'id'             => $sku->id,
+                            'sku_code'       => $sku->sku_code,
+                            'price'          => $disc ?? $raw,
+                            'original_price' => $disc ? $raw : null,
+                            'stock'          => (int) $sku->stock,
+                            'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                                'name'  => $av->attribute?->name ?? '',
+                                'value' => $av->value,
+                            ])->values()->toArray(),
+                        ];
+                    })->values()->toArray(),
                 ];
             })
             ->values()
@@ -152,7 +173,7 @@ class LandingPageController extends Controller
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
             'featured_products' => Product::where('is_featured', true)
                                     ->with([
-                                        'images', 'category', 'skus',
+                                        'images', 'category', 'skus.attributeValues.attribute',
                                         'discountItems' => fn ($q) => $q
                                             ->whereHas('discount', fn ($dq) => $dq
                                                 ->where('is_active', true)
@@ -173,6 +194,7 @@ class LandingPageController extends Controller
 
                                         return [
                                             'id'               => $p->id,
+                                            'sku_id'           => $p->skus->first()?->id,
                                             'name'             => $p->name,
                                             'slug'             => $p->slug,
                                             'category'         => $p->category->name ?? 'Uncategorized',
@@ -182,6 +204,26 @@ class LandingPageController extends Controller
                                             'discount_type'    => $discItem?->type,
                                             'discount_value'   => $discItem ? (float) $discItem->value : null,
                                             'discounted_price' => $discounted,
+                                            'skus'             => $p->skus->map(function ($sku) use ($discItem) {
+                                                $raw  = (float) $sku->price;
+                                                $disc = null;
+                                                if ($discItem) {
+                                                    $disc = $discItem->type === 'percentage'
+                                                        ? round($raw * (1 - $discItem->value / 100))
+                                                        : max(0, $raw - (float) $discItem->value);
+                                                }
+                                                return [
+                                                    'id'             => $sku->id,
+                                                    'sku_code'       => $sku->sku_code,
+                                                    'price'          => $disc ?? $raw,
+                                                    'original_price' => $disc ? $raw : null,
+                                                    'stock'          => (int) $sku->stock,
+                                                    'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                                                        'name'  => $av->attribute?->name ?? '',
+                                                        'value' => $av->value,
+                                                    ])->values()->toArray(),
+                                                ];
+                                            })->values()->toArray(),
                                         ];
                                     }),
 

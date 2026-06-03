@@ -78,14 +78,21 @@ const form = useForm({
     images: [] as File[],
     existing_image_order: [] as string[],
     attributes: props.product?.attributes ?? [],
-    skus: props.product?.skus?.map(sku => ({
-        ...sku,
-        warehouse_sku: sku.warehouse_sku ?? '',
-        name: sku.name ?? sku.attribute_values?.map((av: any) => av.value).join(' / '),
-        length: sku.length ?? null,
-        width:  sku.width  ?? null,
-        height: sku.height ?? null,
-    })) ?? [],
+    skus: props.product?.skus?.map(sku => {
+        const variant_values: Record<string, string> = sku.attribute_values
+            ? Object.fromEntries(sku.attribute_values.map((av: any) => [av.attribute?.name, av.value]))
+            : (sku.variant_values ?? {});
+        const name = Object.values(variant_values).join(' / ') || sku.sku_code;
+        return {
+            ...sku,
+            warehouse_sku:  sku.warehouse_sku ?? '',
+            name,
+            variant_values,
+            length: sku.length ?? null,
+            width:  sku.width  ?? null,
+            height: sku.height ?? null,
+        };
+    }) ?? [],
 });
 
 interface MediaItem {

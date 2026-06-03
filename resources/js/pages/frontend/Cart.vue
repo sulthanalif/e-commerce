@@ -14,7 +14,7 @@ const skuLabel = (productId: string, skuId: string): string => {
     return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
 }
 
-const hasVariants = (productId: string) => getProductSkus(productId).length > 1
+const hasVariants = (productId: string) => getProductSkus(productId).length >= 1
 
 const onVariantChange = (item: CartItem, newSkuId: string) => {
     if (!item.sku_id || item.sku_id === newSkuId) return
@@ -170,8 +170,12 @@ const stars = (rating: number) => {
                                                 <button
                                                     type="button"
                                                     class="jp-variant-trigger"
-                                                    :class="{ open: openDropdown === dropdownKey(item) }"
-                                                    @click.stop="toggleDropdown(item, $event)"
+                                                    :class="{
+                                                        open: openDropdown === dropdownKey(item),
+                                                        'jp-variant-trigger--single': getProductSkus(item.id).length <= 1,
+                                                    }"
+                                                    :disabled="getProductSkus(item.id).length <= 1"
+                                                    @click.stop="getProductSkus(item.id).length > 1 && toggleDropdown(item, $event)"
                                                 >
                                                     <i class="fa-solid fa-tag jp-variant-trigger-icon"></i>
                                                     <span class="jp-variant-trigger-label">{{ skuLabel(item.id, item.sku_id ?? '') || 'Pilih Varian' }}</span>
@@ -210,10 +214,6 @@ const stars = (rating: number) => {
                                                         </button>
                                                     </div>
                                                 </Teleport>
-                                            </div>
-                                            <div v-else-if="item.sku_id && skuLabel(item.id, item.sku_id)" class="jp-cart-variant-static">
-                                                <i class="fa-solid fa-tag" style="font-size:10px;"></i>
-                                                {{ skuLabel(item.id, item.sku_id) }}
                                             </div>
                                             <div class="jp-cart-item-price-mobile">{{ fmt(item.price) }}</div>
                                         </div>
@@ -585,17 +585,19 @@ const stars = (rating: number) => {
     color: #d97706;
 }
 
-/* ── Static label (produk 1 varian) ──────────────────── */
-.jp-cart-variant-static {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 5px;
-    font-size: 11px;
-    color: var(--jp-gray-500, #6b7280);
-    padding: 3px 8px;
-    background: var(--jp-gray-50, #f9fafb);
-    border: 1px solid var(--jp-border-color, #e5e7eb);
-    border-radius: 6px;
+/* ── Single SKU — tampil tapi tidak interaktif ────────── */
+.jp-variant-trigger--single {
+    cursor: default;
+    opacity: 0.75;
+}
+
+.jp-variant-trigger--single:hover {
+    border-color: var(--jp-border-color, #e5e7eb);
+    background: #fff;
+    box-shadow: none;
+}
+
+.jp-variant-trigger--single .jp-variant-trigger-chevron {
+    display: none;
 }
 </style>

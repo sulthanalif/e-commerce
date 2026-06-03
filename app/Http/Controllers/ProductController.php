@@ -25,9 +25,8 @@ class ProductController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:product-page', only: ['index']),
-            new Middleware('can:product-create', only: ['store']),
-            new Middleware('can:product-create', only: ['create']),
-            new Middleware('can:product-edit', only: ['update']),
+            new Middleware('can:product-create', only: ['create', 'store']),
+            new Middleware('can:product-edit', only: ['edit', 'update']),
             new Middleware('can:product-delete', only: ['destroy']),
         ];
     }

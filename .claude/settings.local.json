@@ -84,7 +84,14 @@
       "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\" -Recurse -Name)",
       "Bash(Select-String -Pattern \"route|api\")",
       "Bash(npx tsc *)",
-      "Bash(Select-String -Pattern \"voucher|Voucher|useVoucher|VoucherModal|Checkout\")"
+      "Bash(Select-String -Pattern \"voucher|Voucher|useVoucher|VoucherModal|Checkout\")",
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\app\\\\Http\\\\Requests\" -Recurse -Filter \"*Product*\" -ErrorAction SilentlyContinue)",
+      "Bash(php -l app/Helpers/Formatter.php)",
+      "Bash(php -l app/Services/ProductService.php)",
+      "Bash(php -l app/Http/Controllers/LandingPageController.php)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000)",
+      "PowerShell(netstat *)",
+      "Bash(node *)"
     ]
   }
 }

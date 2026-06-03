@@ -112,6 +112,21 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi NVIDIA',
                 'tags'         => ['gpu', 'nvidia', '4k', 'flagship', 'gaming'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 290, '1440p' => 210, '4k' => 97]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 340, '1440p' => 250, '4k' => 112]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 380, '1440p' => 290, '4k' => 185]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 680, '1440p' => 520, '4k' => 295]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 320, '1440p' => 240, '4k' => 120]],
+                    ],
+                    'office'  => [],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Blender (GPU Render)', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -159,6 +174,20 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi NVIDIA',
                 'tags'         => ['gpu', 'nvidia', 'gaming', '1440p'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 235, '1440p' => 158, '4k' => 70]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 275, '1440p' => 185, '4k' => 82]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 310, '1440p' => 225, '4k' => 132]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 530, '1440p' => 380, '4k' => 200]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 265, '1440p' => 188, '4k' => 90]],
+                    ],
+                    'office'  => [],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -207,6 +236,20 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi AMD',
                 'tags'         => ['gpu', 'amd', '4k', 'flagship', 'rdna3'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 220, '1440p' => 150, '4k' => 65]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 260, '1440p' => 175, '4k' => 78]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 295, '1440p' => 215, '4k' => 125]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 500, '1440p' => 355, '4k' => 185]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 250, '1440p' => 175, '4k' => 82]],
+                    ],
+                    'office'  => [],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -255,6 +298,20 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi ASUS',
                 'tags'         => ['gpu', 'nvidia', 'asus', 'rog', 'oc'],
                 'is_featured'  => false,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 245, '1440p' => 168, '4k' => 74]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 285, '1440p' => 195, '4k' => 87]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 325, '1440p' => 240, '4k' => 140]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 555, '1440p' => 400, '4k' => 210]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 275, '1440p' => 196, '4k' => 94]],
+                    ],
+                    'office'  => [],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -297,6 +354,17 @@ class ProductSeeder extends Seeder
                 'warranty'     => '2 Tahun Garansi Resmi AMD',
                 'tags'         => ['gpu', 'amd', 'budget', '1080p'],
                 'is_featured'  => false,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 72, '1440p' => 48, '4k' => null]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 165, '1440p' => 110, '4k' => null]],
+                        ['game' => 'Valorant', 'image' => '', 'fps' => ['1080p' => 250, '1440p' => 180, '4k' => null]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 195, '1440p' => 135, '4k' => null]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 95, '1440p' => 62, '4k' => null]],
+                    ],
+                    'office'  => [],
+                    'editing' => [],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -345,6 +413,25 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi AMD',
                 'tags'         => ['cpu', 'amd', 'zen5', 'workstation', 'flagship'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 220, '1440p' => 200, '4k' => 130]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 580, '1440p' => 520, '4k' => 320]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 310, '1440p' => 280, '4k' => 190]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel (pivot besar)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Microsoft Word', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome (50+ tab)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Blender (CPU Render)', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -389,6 +476,24 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi AMD',
                 'tags'         => ['cpu', 'amd', '3d-vcache', 'gaming', 'kompetitif'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 205, '1440p' => 188, '4k' => 120]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 620, '1440p' => 555, '4k' => 340]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 305, '1440p' => 275, '4k' => 185]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 265, '1440p' => 240, '4k' => 155]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 278, '1440p' => 252, '4k' => 162]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome (multi-tab)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -434,6 +539,25 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi Intel',
                 'tags'         => ['cpu', 'intel', 'gaming', 'workstation'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 195, '1440p' => 178, '4k' => 115]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 590, '1440p' => 530, '4k' => 325]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 298, '1440p' => 268, '4k' => 178]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 255, '1440p' => 230, '4k' => 148]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel (pivot besar)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Microsoft Word', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome (50+ tab)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -477,6 +601,24 @@ class ProductSeeder extends Seeder
                 'warranty'     => '3 Tahun Garansi Resmi Intel',
                 'tags'         => ['cpu', 'intel', 'budget', 'gaming'],
                 'is_featured'  => false,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 155, '1440p' => 140, '4k' => 88]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 420, '1440p' => 375, '4k' => 230]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 245, '1440p' => 215, '4k' => 135]],
+                        ['game' => 'Valorant', 'image' => '', 'fps' => ['1080p' => 350, '1440p' => 295, '4k' => 175]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Microsoft Word', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Varian',
@@ -1110,6 +1252,26 @@ class ProductSeeder extends Seeder
                 'warranty'     => '1 Tahun Garansi Unit + 3 Tahun Komponen',
                 'tags'         => ['pre-built', 'gaming', 'flagship', '4k', 'siap-pakai'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 295, '1440p' => 215, '4k' => 100]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 345, '1440p' => 255, '4k' => 115]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 385, '1440p' => 295, '4k' => 190]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 690, '1440p' => 530, '4k' => 300]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 325, '1440p' => 245, '4k' => 125]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel (pivot besar)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome (50+ tab)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro (4K)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Blender (GPU Render)', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Spesifikasi',
@@ -1149,6 +1311,24 @@ class ProductSeeder extends Seeder
                 'warranty'     => '1 Tahun Garansi Unit + 3 Tahun Komponen',
                 'tags'         => ['pre-built', 'gaming', '1440p', 'siap-pakai'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [
+                        ['game' => 'Cyberpunk 2077', 'image' => '', 'fps' => ['1080p' => 238, '1440p' => 162, '4k' => 72]],
+                        ['game' => 'Hogwarts Legacy', 'image' => '', 'fps' => ['1080p' => 278, '1440p' => 188, '4k' => 84]],
+                        ['game' => 'GTA V', 'image' => '', 'fps' => ['1080p' => 315, '1440p' => 228, '4k' => 135]],
+                        ['game' => 'CS2', 'image' => '', 'fps' => ['1080p' => 540, '1440p' => 385, '4k' => 205]],
+                        ['game' => 'Elden Ring', 'image' => '', 'fps' => ['1080p' => 270, '1440p' => 192, '4k' => 93]],
+                    ],
+                    'office' => [
+                        ['app' => 'Microsoft Excel', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Premiere Pro', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'DaVinci Resolve', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Spesifikasi',
@@ -1189,6 +1369,19 @@ class ProductSeeder extends Seeder
                 'warranty'     => '1 Tahun Garansi Unit',
                 'tags'         => ['pre-built', 'office', 'budget', 'siap-pakai'],
                 'is_featured'  => false,
+                'performance_data' => [
+                    'gaming' => [],
+                    'office' => [
+                        ['app' => 'Microsoft Word', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Microsoft Excel', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Lancar'],
+                        ['app' => 'Canva Desktop', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Spesifikasi',
@@ -1236,6 +1429,20 @@ class ProductSeeder extends Seeder
                 'warranty'     => '2 Tahun Garansi Unit',
                 'tags'         => ['aio', 'all-in-one', 'amd', 'kantor'],
                 'is_featured'  => true,
+                'performance_data' => [
+                    'gaming' => [],
+                    'office' => [
+                        ['app' => 'Microsoft Word', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Microsoft Excel', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Google Chrome', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Zoom / Teams', 'image' => '', 'level' => 'Sangat Lancar'],
+                        ['app' => 'Canva Desktop', 'image' => '', 'level' => 'Lancar'],
+                    ],
+                    'editing' => [
+                        ['app' => 'Adobe Photoshop', 'image' => '', 'level' => 'Cukup'],
+                        ['app' => 'Canva Desktop', 'image' => '', 'level' => 'Sangat Lancar'],
+                    ],
+                ],
                 'skus'         => [
                     [
                         'attr'          => 'Spesifikasi',
@@ -1270,6 +1477,7 @@ class ProductSeeder extends Seeder
                 'slug'              => Str::slug($data['name']) . '-' . Str::random(4),
                 'description'       => $data['description'],
                 'specifications'    => $data['specifications'] ?? null,
+                'performance_data'  => $data['performance_data'] ?? null,
                 'short_description' => $data['short_description'] ?? null,
                 'warranty'          => $data['warranty'] ?? null,
                 'tags'              => $data['tags'] ?? null,

@@ -187,8 +187,16 @@ class ProductRepository implements ProductRepositoryInterface
             }
         }
 
+        // Reload relations in case brand_id / category_id changed in the update above
+        $product->refresh();
         $brand    = $product->brand;
         $category = $product->category;
+
+        // Delete SKUs removed by the user (those not present in the submitted list)
+        $submittedSkuIds = collect($dto->skus)->pluck('id')->filter()->values()->toArray();
+        $product->skus()
+            ->when(! empty($submittedSkuIds), fn ($q) => $q->whereNotIn('id', $submittedSkuIds))
+            ->delete();
 
         // Rebuild attributeMap for new SKU attribute value creation
         $attributeMap = [];
@@ -217,7 +225,8 @@ class ProductRepository implements ProductRepositoryInterface
                     $dto->name,
                     $brand?->name,
                     $category?->name ?? '',
-                    $variantValues
+                    $variantValues,
+                    $product->online_code, // reuse product's base code so all SKUs share same prefix
                 );
 
                 $sku = $product->skus()->create([

@@ -32,8 +32,9 @@ const props = defineProps<{
     partnerBrand?: {
         brand_name: string; brand_slug: string
         products: {
-            id: string; name: string; image: string; min_price: number
+            id: string; sku_id?: string; name: string; image: string; min_price: number
             discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
+            skus?: import('@/composables/useCart').ProductSkuData[]
         }[]
         banner_badge?: string | null
         banner_title?: string | null
@@ -46,12 +47,13 @@ const props = defineProps<{
     } | null
     featured?: { subtitle?: string; title?: string; max_display?: number }
     featured_products?: {
-        id: string; name: string; slug: string; category: string; image: string
+        id: string; sku_id?: string; name: string; slug: string; category: string; image: string
         min_price: number
         category_id?: string | null
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null
+        skus?: import('@/composables/useCart').ProductSkuData[]
     }[]
     tab_categories?: { id: string; name: string }[]
     brands?: {
@@ -59,7 +61,7 @@ const props = defineProps<{
     }[]
 }>()
 
-const { addItem: addToCart } = useCart()
+const { addItem: addToCart, saveProductSkus } = useCart()
 const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
 
 // ─── Hero Carousel ────────────────────────────────────────────
@@ -418,7 +420,7 @@ onUnmounted(() => stopAutoplay())
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: partnerBrand.brand_name })">
+                                        @click="() => { addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: partnerBrand.brand_name }); if (p.skus?.length) saveProductSkus(p.id, p.skus) }">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>
@@ -576,7 +578,7 @@ onUnmounted(() => stopAutoplay())
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        @click="addToCart({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category })">
+                                        @click="() => { addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category }); if (p.skus?.length) saveProductSkus(p.id, p.skus) }">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>

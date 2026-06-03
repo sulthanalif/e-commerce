@@ -14,7 +14,9 @@ class Formatter
 
     public function formatSlug(string $name): string
     {
-        return strtolower(trim(preg_replace('/\s+/', '-', $name), '-'));
+        $slug = strtolower($name);
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+        return trim($slug, '-');
     }
 
     public function generateOrderNumber(): string

@@ -5,7 +5,7 @@ import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 
-const { addItem: addToCart } = useCart()
+const { addItem: addToCart, saveProductSkus } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
 // ─── Types ────────────────────────────────────────────────────
@@ -22,6 +22,7 @@ interface ProductProp {
     discount_value?: number | null
     discounted_price?: number | null
     specs: string[]
+    skus?: import('@/composables/useCart').ProductSkuData[]
 }
 
 interface CategoryProp {
@@ -48,6 +49,7 @@ type Product = {
     originalPrice?: number | null
     image: string
     specs: string[]
+    skus?: import('@/composables/useCart').ProductSkuData[]
     badge?: string
     badgeType?: string
     rating: number
@@ -92,6 +94,7 @@ const mapDbProduct = (p: ProductProp): Product => {
         reviews: 0,
         category: p.category,
         sold: 0,
+        skus: p.skus ?? [],
     }
 }
 
@@ -300,6 +303,7 @@ const setPriceRange = (min: number | null, max: number | null) => {
 const handleAddToCart = (p: Product) => {
     if (!p.sku_id) return
     addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.price, image: p.image, brand: p.brand })
+    if (p.skus?.length) saveProductSkus(p.id, p.skus)
 }
 
 const handleToggleWishlist = (p: Product) => {

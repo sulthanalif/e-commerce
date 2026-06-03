@@ -41,8 +41,9 @@ class CheckoutController extends Controller
             : collect();
 
         return Inertia::render('frontend/Checkout', [
-            'addresses'    => $addresses,
-            'bankAccounts' => $this->bankAccounts(),
+            'addresses'              => $addresses,
+            'bankAccounts'           => $this->bankAccounts(),
+            'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
         ]);
     }
 
@@ -204,19 +205,45 @@ class CheckoutController extends Controller
                 Mail::to($email)->queue(new OrderPlacedMail($order));
             }
 
-            $snapToken = null;
+            $snapToken    = null;
+            $midtransMethod = $request->validated()['midtrans_method'] ?? null;
+
             if ($order->payment_method === 'midtrans') {
-                $snapToken = $this->midtrans->createSnapToken($order);
-                if ($snapToken) {
-                    $order->update([
-                        'midtrans_snap_token' => $snapToken,
-                        'midtrans_order_id'   => $order->order_number,
-                    ]);
+                $order->update(['selected_midtrans_method' => $midtransMethod]);
+
+                if ($midtransMethod && ! $this->midtrans->isSnapOnlyMethod($midtransMethod)) {
+                    // Pakai timestamp suffix agar tidak collision dengan transaksi lama dari order yang sama
+                    $coreOrderId    = $order->order_number . '-' . time();
+                    $paymentDetails = $this->midtrans->createCoreCharge($order, $midtransMethod, $coreOrderId);
+                    if ($paymentDetails) {
+                        $order->update([
+                            'midtrans_payment_details' => $paymentDetails,
+                            'midtrans_order_id'        => $coreOrderId,
+                            'midtrans_payment_type'    => $paymentDetails['type'] ?? $midtransMethod,
+                        ]);
+                    }
+                    // $paymentDetails null berarti gagal di Midtrans — order tetap dibuat, user bisa retry di order detail
+                } elseif ($midtransMethod && $this->midtrans->isSnapOnlyMethod($midtransMethod)) {
+                    // Metode Snap: credit_card, akulaku, kredivo
+                    $snapToken = $this->midtrans->createSnapTokenForMethod($order, $midtransMethod);
+                    if ($snapToken) {
+                        $order->update([
+                            'midtrans_snap_token' => $snapToken,
+                            'midtrans_order_id'   => $order->order_number,
+                        ]);
+                    }
+                } else {
+                    // Fallback: tidak ada method dipilih, pakai Snap biasa
+                    $snapToken = $this->midtrans->createSnapToken($order);
+                    if ($snapToken) {
+                        $order->update([
+                            'midtrans_snap_token' => $snapToken,
+                            'midtrans_order_id'   => $order->order_number,
+                        ]);
+                    }
                 }
             }
 
-            // Gunakan query param ?pay=1 agar halaman order langsung buka popup.
-            // Lebih reliabel dibanding session flash yang kadang tidak terbawa.
             $redirect = route('orders.show-user', $order->order_number)
                 . ($snapToken ? '?pay=1' : '');
 
@@ -281,11 +308,12 @@ class CheckoutController extends Controller
         }
 
         return Inertia::render('frontend/OrderDetail', [
-            'order'                => $this->formatOrderForUser($order),
-            'bankAccounts'         => $this->bankAccounts(),
-            'autoOpenPayment'      => $request->boolean('pay'),
-            'midtransClientKey'    => $this->midtrans->clientKey(),
-            'midtransIsProduction' => $this->midtrans->isProduction(),
+            'order'                  => $this->formatOrderForUser($order),
+            'bankAccounts'           => $this->bankAccounts(),
+            'autoOpenPayment'        => $request->boolean('pay'),
+            'midtransClientKey'      => $this->midtrans->clientKey(),
+            'midtransIsProduction'   => $this->midtrans->isProduction(),
+            'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
         ]);
     }
 
@@ -423,8 +451,14 @@ class CheckoutController extends Controller
         }
     }
 
-    public function changePaymentMethod(string $orderNumber): JsonResponse
+    public function changePaymentMethod(Request $request, string $orderNumber): JsonResponse
     {
+        $request->validate([
+            'payment_type'    => ['required', 'string', 'in:bank_transfer,midtrans'],
+            'midtrans_method' => ['nullable', 'string', 'max:50'],
+            'bank_name'       => ['nullable', 'string', 'max:100'],
+        ]);
+
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
 
@@ -432,50 +466,104 @@ class CheckoutController extends Controller
             abort(403);
         }
 
-        if ($order->status !== 'pending' || ! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
+        if ($order->status !== 'pending') {
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diubah metode pembayarannya.'], 422);
         }
 
-        // Midtrans tidak mengizinkan reuse order_id meski transaksi lama sudah di-expire/cancel.
-        // Selalu pakai suffix timestamp agar order_id unik setiap kali buat token baru.
-        $midtransOrderId = $order->order_number . '-' . time();
-
-        // Best-effort: expire/cancel token lama agar tidak menggantung di dashboard Midtrans.
+        // Expire/cancel transaksi Midtrans lama jika ada.
         $this->midtrans->configure();
         $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
-        try {
-            \Midtrans\Transaction::expire($currentMidtransId);
-        } catch (\Exception $e) {
+        if ($currentMidtransId) {
             try {
-                \Midtrans\Transaction::cancel($currentMidtransId);
-            } catch (\Exception $e2) {
-                Log::info('Midtrans change-payment: expire+cancel skipped', [
-                    'order'            => $order->order_number,
-                    'midtrans_id'      => $currentMidtransId,
-                    'expire_error'     => $e->getMessage(),
-                    'cancel_error'     => $e2->getMessage(),
-                ]);
+                \Midtrans\Transaction::expire($currentMidtransId);
+            } catch (\Exception $e) {
+                try {
+                    \Midtrans\Transaction::cancel($currentMidtransId);
+                } catch (\Exception $e2) {
+                    Log::info('Midtrans change-payment: expire+cancel skipped', [
+                        'order'        => $order->order_number,
+                        'midtrans_id'  => $currentMidtransId,
+                        'expire_error' => $e->getMessage(),
+                        'cancel_error' => $e2->getMessage(),
+                    ]);
+                }
             }
         }
 
-        $snapToken = $this->midtrans->createSnapToken($order, $midtransOrderId);
+        if ($request->payment_type === 'bank_transfer') {
+            $bankName = $request->bank_name ?? 'Bank';
+            $order->update([
+                'payment_method'           => "Transfer {$bankName}",
+                'midtrans_snap_token'      => null,
+                'midtrans_order_id'        => null,
+                'midtrans_payment_type'    => null,
+                'midtrans_payment_details' => null,
+                'selected_midtrans_method' => null,
+            ]);
 
-        if (! $snapToken) {
-            return response()->json(['success' => false, 'message' => 'Gagal membuat sesi pembayaran baru. Coba beberapa saat lagi.'], 500);
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'status'   => $order->status,
+                'note'     => 'Metode pembayaran diubah ke Transfer Bank Manual oleh pelanggan.',
+            ]);
+
+            return response()->json(['success' => true, 'payment_type' => 'bank_transfer']);
         }
 
-        $order->update([
-            'midtrans_snap_token' => $snapToken,
-            'midtrans_order_id'   => $midtransOrderId,
-        ]);
+        // Midtrans
+        $midtransMethod  = $request->midtrans_method;
+        $midtransOrderId = $order->order_number . '-' . time();
+        $snapToken       = null;
+        $paymentDetails  = null;
+
+        if ($midtransMethod && ! $this->midtrans->isSnapOnlyMethod($midtransMethod)) {
+            try {
+                $paymentDetails = $this->midtrans->createCoreCharge($order, $midtransMethod, $midtransOrderId);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+            if (! $paymentDetails) {
+                return response()->json(['success' => false, 'message' => 'Gagal membuat transaksi pembayaran baru. Coba beberapa saat lagi.'], 500);
+            }
+            $order->update([
+                'payment_method'           => 'midtrans',
+                'midtrans_payment_details' => $paymentDetails,
+                'midtrans_order_id'        => $midtransOrderId,
+                'midtrans_snap_token'      => null,
+                'midtrans_payment_type'    => $paymentDetails['type'] ?? $midtransMethod,
+                'selected_midtrans_method' => $midtransMethod,
+            ]);
+        } else {
+            $method    = $midtransMethod ?? null;
+            $snapToken = $method
+                ? $this->midtrans->createSnapTokenForMethod($order, $method, $midtransOrderId)
+                : $this->midtrans->createSnapToken($order, $midtransOrderId);
+
+            if (! $snapToken) {
+                return response()->json(['success' => false, 'message' => 'Gagal membuat sesi pembayaran baru. Coba beberapa saat lagi.'], 500);
+            }
+            $order->update([
+                'payment_method'           => 'midtrans',
+                'midtrans_snap_token'      => $snapToken,
+                'midtrans_order_id'        => $midtransOrderId,
+                'midtrans_payment_details' => null,
+                'selected_midtrans_method' => $method,
+            ]);
+        }
 
         OrderStatusHistory::create([
             'order_id' => $order->id,
             'status'   => $order->status,
-            'note'     => 'Metode pembayaran diubah oleh pelanggan, sesi Midtrans baru dibuat.',
+            'note'     => 'Metode pembayaran diubah oleh pelanggan' . ($midtransMethod ? " ke {$midtransMethod}" : '') . '.',
         ]);
 
-        return response()->json(['success' => true, 'snap_token' => $snapToken]);
+        return response()->json([
+            'success'         => true,
+            'payment_type'    => 'midtrans',
+            'snap_token'      => $snapToken,
+            'payment_details' => $paymentDetails,
+            'midtrans_method' => $midtransMethod,
+        ]);
     }
 
     public function renewPayment(string $orderNumber): JsonResponse
@@ -491,10 +579,10 @@ class CheckoutController extends Controller
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diperbarui.'], 422);
         }
 
-        // Selalu pakai suffix timestamp — order_id Midtrans tidak bisa di-reuse.
-        $midtransOrderId = $order->order_number . '-' . time();
+        $midtransOrderId   = $order->order_number . '-' . time();
+        $midtransMethod    = $order->selected_midtrans_method;
 
-        // Best-effort: expire/cancel token lama.
+        // Best-effort: expire/cancel transaksi lama.
         $this->midtrans->configure();
         $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
         try {
@@ -512,7 +600,32 @@ class CheckoutController extends Controller
             }
         }
 
-        $snapToken = $this->midtrans->createSnapToken($order, $midtransOrderId);
+        if ($midtransMethod && ! $this->midtrans->isSnapOnlyMethod($midtransMethod)) {
+            // Core API renewal
+            $paymentDetails = $this->midtrans->createCoreCharge($order, $midtransMethod, $midtransOrderId);
+            if (! $paymentDetails) {
+                return response()->json(['success' => false, 'message' => 'Gagal memperbarui detail pembayaran. Coba beberapa saat lagi.'], 500);
+            }
+
+            $order->update([
+                'midtrans_payment_details' => $paymentDetails,
+                'midtrans_order_id'        => $midtransOrderId,
+                'midtrans_payment_type'    => $paymentDetails['type'] ?? $midtransMethod,
+            ]);
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'status'   => $order->status,
+                'note'     => 'Detail pembayaran Midtrans diperbarui oleh pelanggan.',
+            ]);
+
+            return response()->json(['success' => true, 'payment_details' => $paymentDetails]);
+        }
+
+        // Snap renewal (credit_card, akulaku, kredivo, atau fallback)
+        $snapToken = $midtransMethod
+            ? $this->midtrans->createSnapTokenForMethod($order, $midtransMethod, $midtransOrderId)
+            : $this->midtrans->createSnapToken($order, $midtransOrderId);
 
         if (! $snapToken) {
             return response()->json(['success' => false, 'message' => 'Gagal membuat token pembayaran. Coba beberapa saat lagi.'], 500);
@@ -575,6 +688,44 @@ class CheckoutController extends Controller
         ]);
     }
 
+    public function qrImage(string $orderNumber): mixed
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+
+        if (auth()->check() && $order->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        $details = $order->midtrans_payment_details ?? [];
+        $qrUrl   = $details['qr_code_url'] ?? null;
+
+        abort_if(! $qrUrl, 404);
+
+        // Fetch gambar QR dari Midtrans dengan server key sebagai Basic Auth username
+        $this->midtrans->configure();
+        $serverKey = \App\Models\StoreSetting::get('midtrans_server_key')
+            ?? env('MIDTRANS_SERVER_KEY', '');
+
+        try {
+            $response = \Illuminate\Support\Facades\Http::withBasicAuth($serverKey, '')
+                ->timeout(10)
+                ->get($qrUrl);
+
+            if (! $response->ok()) {
+                abort(404);
+            }
+
+            $contentType = $response->header('Content-Type') ?? 'image/png';
+
+            return response($response->body(), 200)
+                ->header('Content-Type', $contentType)
+                ->header('Cache-Control', 'private, max-age=1800');
+        } catch (\Exception $e) {
+            abort(503);
+        }
+    }
+
     private function formatOrderForUser(Order $order): array
     {
         return [
@@ -584,8 +735,10 @@ class CheckoutController extends Controller
             'status_label'     => $order->status_label,
             'payment_method'          => $order->payment_method,
             'payment_proof'           => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
-            'midtrans_snap_token'     => $order->status === 'pending' ? $order->midtrans_snap_token : null,
-            'midtrans_payment_type'   => $order->midtrans_payment_type,
+            'midtrans_snap_token'       => $order->status === 'pending' ? $order->midtrans_snap_token : null,
+            'midtrans_payment_type'     => $order->midtrans_payment_type,
+            'midtrans_payment_details'  => $order->status === 'pending' ? $order->midtrans_payment_details : null,
+            'selected_midtrans_method'  => $order->selected_midtrans_method,
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,

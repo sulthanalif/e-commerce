@@ -23,6 +23,7 @@ class Order extends Model
         'shipper_tracking_events',
         'payment_proof', 'notes',
         'midtrans_snap_token', 'midtrans_order_id', 'midtrans_transaction_id', 'midtrans_payment_type',
+        'midtrans_payment_details', 'selected_midtrans_method',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];
@@ -41,7 +42,8 @@ class Order extends Model
         'shipped_at'               => 'datetime',
         'completed_at'             => 'datetime',
         'cancelled_at'             => 'datetime',
-        'shipper_tracking_events'  => 'array',
+        'shipper_tracking_events'   => 'array',
+        'midtrans_payment_details'  => 'array',
     ];
 
     public const STATUSES = [

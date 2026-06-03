@@ -38,6 +38,8 @@ interface Order {
     payment_proof: string | null
     midtrans_snap_token: string | null
     midtrans_payment_type: string | null
+    midtrans_payment_details: Record<string, any> | null
+    selected_midtrans_method: string | null
     courier: string | null
     courier_service: string | null
     estimated_days: string | null
@@ -85,7 +87,54 @@ const props = defineProps<{
     autoOpenPayment?: boolean
     midtransClientKey?: string
     midtransIsProduction?: boolean
+    midtransEnabledMethods: string[]
 }>()
+
+const MIDTRANS_METHOD_LABELS: Record<string, { label: string; icon: string }> = {
+    credit_card: { label: 'Kartu Kredit/Debit',     icon: 'fa-solid fa-credit-card' },
+    bca_va:      { label: 'BCA Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    bni_va:      { label: 'BNI Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    bri_va:      { label: 'BRI Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    cimb_va:     { label: 'CIMB Virtual Account',    icon: 'fa-solid fa-building-columns' },
+    permata_va:  { label: 'Permata Virtual Account', icon: 'fa-solid fa-building-columns' },
+    other_va:    { label: 'Virtual Account Lain',    icon: 'fa-solid fa-building-columns' },
+    gopay:       { label: 'GoPay',                   icon: 'fa-solid fa-mobile-screen' },
+    shopeepay:   { label: 'ShopeePay',               icon: 'fa-solid fa-mobile-screen' },
+    qris:        { label: 'QRIS',                    icon: 'fa-solid fa-qrcode' },
+    indomaret:   { label: 'Indomaret',               icon: 'fa-solid fa-store' },
+    alfamart:    { label: 'Alfamart',                icon: 'fa-solid fa-store' },
+    akulaku:     { label: 'Akulaku',                 icon: 'fa-solid fa-clock' },
+    kredivo:     { label: 'Kredivo',                 icon: 'fa-solid fa-clock' },
+}
+
+const SNAP_ONLY_METHODS = ['credit_card', 'akulaku', 'kredivo']
+
+const MIDTRANS_GROUPS = [
+    { key: 'va',         label: 'Virtual Account', icon: 'fa-solid fa-building-columns', methods: ['bca_va','bni_va','bri_va','cimb_va','permata_va','other_va'] },
+    { key: 'ewallet',    label: 'E-Wallet & QRIS', icon: 'fa-solid fa-qrcode',           methods: ['gopay','shopeepay','qris'] },
+    { key: 'minimarket', label: 'Minimarket',       icon: 'fa-solid fa-store',            methods: ['indomaret','alfamart'] },
+    { key: 'paylater',   label: 'Paylater',         icon: 'fa-solid fa-clock',            methods: ['akulaku','kredivo'] },
+]
+
+const QRIS_MAX_AMOUNT = 10_000_000  // Batas QRIS per BI PADG No.24/1/PADG/2022
+
+const modalEnabledSet = computed(() => new Set(
+    props.midtransEnabledMethods.length > 0
+        ? props.midtransEnabledMethods
+        : Object.keys(MIDTRANS_METHOD_LABELS)
+))
+
+const modalShowCreditCard = computed(() => modalEnabledSet.value.has('credit_card'))
+
+// True jika grand_total order melebihi batas QRIS
+const qrisDisabledByLimit = computed(() => props.order.grand_total > QRIS_MAX_AMOUNT)
+
+const filteredModalMidtransGroups = computed(() =>
+    MIDTRANS_GROUPS.map(g => ({
+        ...g,
+        methods: g.methods.filter(c => modalEnabledSet.value.has(c)),
+    })).filter(g => g.methods.length > 0)
+)
 
 const page   = usePage()
 const isAuth = computed(() => !!(page.props as any).auth?.user)
@@ -209,10 +258,119 @@ const matchedBanks = computed(() => {
 const isMidtransOrder = computed(() =>
     (props.order.payment_method ?? '').toLowerCase().startsWith('midtrans')
 )
+
+// True jika order menggunakan Core API (VA, QRIS, e-wallet, minimarket) — bukan Snap popup
+const isCoreApiPayment = computed(() => {
+    const method = props.order.selected_midtrans_method
+    return isMidtransOrder.value && !!method && !SNAP_ONLY_METHODS.includes(method)
+})
+
+const paymentDetails = ref<Record<string, any> | null>(props.order.midtrans_payment_details ?? null)
+
 const snapLoading        = ref(false)
 const snapError          = ref<string | null>(null)
 const changingMethod     = ref(false)
 const changeMethodError  = ref<string | null>(null)
+
+// --- Copy to clipboard ---
+const copiedKey = ref<string | null>(null)
+const copyToClipboard = async (text: string, key: string) => {
+    try {
+        await navigator.clipboard.writeText(text)
+        copiedKey.value = key
+        setTimeout(() => { copiedKey.value = null }, 2000)
+    } catch {}
+}
+
+// --- Ganti Metode Modal ---
+const showChangeMethodModal = ref(false)
+const modalStep             = ref<1 | 2>(1)
+const modalPaymentType      = ref<'bank_transfer' | 'midtrans'>('midtrans')
+const modalSelectedBank     = ref<BankAccount | null>(props.bankAccounts[0] ?? null)
+const modalMidtransMethod   = ref<string>('')
+const modalLoading          = ref(false)
+const modalError            = ref<string | null>(null)
+const openModalGroup        = ref<string | null>(null)
+
+const toggleModalGroup = (key: string) => {
+    openModalGroup.value = openModalGroup.value === key ? null : key
+}
+
+const openChangeMethodModal = () => {
+    modalStep.value           = 1
+    modalPaymentType.value    = 'midtrans'
+    modalSelectedBank.value   = props.bankAccounts[0] ?? null
+    modalMidtransMethod.value = ''
+    openModalGroup.value      = filteredModalMidtransGroups.value[0]?.key ?? null
+    modalError.value          = null
+    showChangeMethodModal.value = true
+}
+
+const closeChangeMethodModal = () => {
+    showChangeMethodModal.value = false
+}
+
+const confirmChangeMethod = async () => {
+    modalLoading.value = true
+    modalError.value   = null
+    try {
+        const payload: Record<string, any> = { payment_type: modalPaymentType.value }
+        if (modalPaymentType.value === 'bank_transfer') {
+            payload.bank_name = modalSelectedBank.value?.bank ?? ''
+        } else {
+            payload.midtrans_method = modalMidtransMethod.value || null
+        }
+
+        const res = await axios.post(route('orders.change-payment', props.order.order_number), payload)
+        if (res.data.success) {
+            closeChangeMethodModal()
+            if (res.data.payment_type === 'bank_transfer') {
+                window.location.reload()
+            } else if (res.data.snap_token) {
+                snapLoading.value = true
+                snapError.value   = null
+                await openWithToken(res.data.snap_token, false)
+            } else if (res.data.payment_details) {
+                paymentDetails.value = res.data.payment_details
+                window.location.reload()
+            }
+        } else {
+            modalError.value = res.data.message ?? 'Gagal mengganti metode pembayaran.'
+        }
+    } catch (e: any) {
+        modalError.value = e?.response?.data?.message ?? 'Gagal terhubung ke server.'
+    } finally {
+        modalLoading.value = false
+    }
+}
+
+// --- Cek & Perbarui Detail Pembayaran (tombol terpisah) ---
+const checkLoading  = ref(false)
+const checkMessage  = ref<string | null>(null)
+const checkError    = ref<string | null>(null)
+
+// "Cek Pembayaran" — hanya polling status; jika paid → reload
+const checkPaymentStatus = async () => {
+    checkLoading.value = true
+    checkMessage.value = null
+    checkError.value   = null
+    try {
+        const res    = await axios.post(route('orders.check-payment', props.order.order_number))
+        const status = res.data.status ?? ''
+        if (res.data.already_paid || status === 'paid') {
+            window.location.reload()
+        } else if (status === 'cancelled') {
+            checkMessage.value = 'Transaksi sudah expired. Gunakan "Ganti Metode Pembayaran" untuk membuat transaksi baru.'
+        } else {
+            checkMessage.value = 'Pembayaran belum diterima. Pastikan kamu sudah menyelesaikan pembayaran.'
+        }
+    } catch (e: any) {
+        checkError.value = e?.response?.data?.message ?? 'Gagal memeriksa status pembayaran.'
+    } finally {
+        checkLoading.value = false
+    }
+}
+
 
 // Countdown bayar
 const countdown = ref('')
@@ -311,25 +469,8 @@ const payNow = async () => {
     }
 }
 
-const changePaymentMethod = async () => {
-    changingMethod.value    = true
-    changeMethodError.value = null
-    snapError.value         = null
-    try {
-        const res = await axios.post(route('orders.change-payment', props.order.order_number))
-        if (res.data.success) {
-            snapLoading.value = true   // kunci kedua tombol selama popup terbuka
-            await openWithToken(res.data.snap_token, false)
-            // onClose akan set snapLoading = false saat popup ditutup
-        } else {
-            changeMethodError.value = res.data.message ?? 'Gagal mengganti metode pembayaran.'
-        }
-    } catch (e: any) {
-        changeMethodError.value = e?.response?.data?.message ?? 'Gagal terhubung ke server.'
-        snapLoading.value = false
-    } finally {
-        changingMethod.value = false
-    }
+const changePaymentMethod = () => {
+    openChangeMethodModal()
 }
 
 onMounted(async () => {
@@ -525,46 +666,127 @@ onUnmounted(() => {
                     <!-- Midtrans Payment Section -->
                     <div v-if="isMidtransOrder && order.status === 'pending'"
                         style="background:#fff;border:1px solid #bbf7d0;border-radius:var(--jp-radius-xl);margin-bottom:var(--jp-space-4);overflow:hidden;">
+                        <!-- Header -->
                         <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid #d1fae5;background:#f0fdf4;">
                             <h2 style="font-weight:var(--jp-fw-semibold);color:#15803d;display:flex;align-items:center;gap:8px;">
                                 <i class="fa-solid fa-credit-card" style="color:#16a34a;"></i>
                                 Selesaikan Pembayaran
                             </h2>
-                            <p style="font-size:var(--jp-text-sm);color:#16a34a;margin-top:4px;">
-                                Pembayaran kamu belum selesai. Klik tombol di bawah untuk membuka halaman pembayaran.
-                            </p>
                             <div v-if="countdown" style="margin-top:var(--jp-space-3);display:inline-flex;align-items:center;gap:8px;background:#dcfce7;border:1px solid #86efac;border-radius:var(--jp-radius-lg);padding:6px 14px;">
                                 <i class="fa-regular fa-clock" style="color:#15803d;"></i>
                                 <span style="font-size:var(--jp-text-sm);color:#15803d;">Batas waktu bayar:</span>
                                 <span style="font-family:monospace;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:#166534;letter-spacing:.04em;">{{ countdown }}</span>
                             </div>
                         </div>
+
                         <div style="padding:var(--jp-space-5);">
+                            <!-- Feedback messages -->
                             <p v-if="snapError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
                                 <i class="fa-solid fa-triangle-exclamation"></i> {{ snapError }}
                             </p>
-                            <button
-                                @click="payNow"
-                                :disabled="snapLoading || changingMethod"
-                                style="width:100%;padding:14px 20px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s;"
-                                :style="(snapLoading || changingMethod) ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'"
-                            >
-                                <i :class="snapLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-lock'"></i>
-                                {{ snapLoading ? 'Memuat...' : 'Bayar Sekarang' }}
-                            </button>
-                            <p v-if="changeMethodError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-top:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
-                                <i class="fa-solid fa-triangle-exclamation"></i> {{ changeMethodError }}
+                            <p v-if="checkMessage" style="font-size:var(--jp-text-sm);color:#92400e;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fffbeb;border:1px solid #fde68a;border-radius:var(--jp-radius-lg);">
+                                <i class="fa-solid fa-circle-info" style="margin-right:4px;"></i> {{ checkMessage }}
                             </p>
-                            <button
-                                @click="changePaymentMethod"
-                                :disabled="changingMethod || snapLoading"
-                                style="width:100%;margin-top:var(--jp-space-3);padding:10px 20px;background:transparent;color:#6b7280;border:1.5px solid #d1d5db;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;"
-                                :style="(changingMethod || snapLoading) ? 'opacity:.5;cursor:not-allowed;' : 'opacity:1;'"
-                                class="hover:border-gray-400 hover:text-gray-700"
-                            >
-                                <i :class="changingMethod ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-arrows-rotate'"></i>
-                                {{ changingMethod ? 'Memproses...' : 'Ganti Metode Pembayaran' }}
+                            <p v-if="checkError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
+                                <i class="fa-solid fa-triangle-exclamation"></i> {{ checkError }}
+                            </p>
+
+                            <!-- === Core API: VA Bank === -->
+                            <template v-if="isCoreApiPayment && paymentDetails?.type === 'bank_transfer'">
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);margin-bottom:var(--jp-space-4);">
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:var(--jp-space-2);text-transform:uppercase;letter-spacing:.05em;">Nomor Virtual Account</p>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--jp-space-3);">
+                                        <div>
+                                            <p style="font-size:var(--jp-text-xs);font-weight:700;color:var(--jp-gray-500);text-transform:uppercase;letter-spacing:.05em;">{{ (paymentDetails?.bank ?? '').toUpperCase() }}</p>
+                                            <p style="font-family:monospace;font-size:1.25rem;font-weight:700;color:var(--jp-gray-900);letter-spacing:.08em;margin-top:2px;">{{ paymentDetails?.va_number }}</p>
+                                        </div>
+                                        <button @click="copyToClipboard(paymentDetails?.va_number ?? '', 'va')"
+                                            style="padding:8px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;flex-shrink:0;display:flex;align-items:center;gap:6px;">
+                                            <i :class="copiedKey === 'va' ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                                            {{ copiedKey === 'va' ? 'Disalin!' : 'Salin' }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:var(--jp-space-4);">Transfer tepat sesuai nominal. Pembayaran dikonfirmasi otomatis.</p>
+                            </template>
+
+                            <!-- === Core API: QRIS === -->
+                            <template v-else-if="isCoreApiPayment && paymentDetails?.type === 'qris'">
+                                <div style="text-align:center;margin-bottom:var(--jp-space-4);">
+                                    <!-- qr_direct_url: publicly accessible (merchants-app Midtrans), tidak butuh auth -->
+                                    <!-- Fallback ke proxy jika v2 URL tidak ada -->
+                                    <img
+                                        :src="paymentDetails?.qr_direct_url ?? route('orders.qr-image', order.order_number)"
+                                        alt="QRIS"
+                                        style="width:220px;height:220px;border:2px solid #e2e8f0;border-radius:var(--jp-radius-lg);display:inline-block;background:#f8fafc;"
+                                    />
+                                    <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);margin-top:var(--jp-space-3);">Scan QR code di atas menggunakan aplikasi e-wallet atau mobile banking apapun.</p>
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:4px;">Berlaku sampai {{ paymentDetails?.expiry_time ?? '-' }}</p>
+                                </div>
+                            </template>
+
+                            <!-- === Core API: GoPay / ShopeePay === -->
+                            <template v-else-if="isCoreApiPayment && (paymentDetails?.type === 'gopay' || paymentDetails?.type === 'shopeepay')">
+                                <div style="text-align:center;margin-bottom:var(--jp-space-4);">
+                                    <img
+                                        :src="paymentDetails?.qr_direct_url ?? route('orders.qr-image', order.order_number)"
+                                        alt="QR Code"
+                                        style="width:220px;height:220px;border:2px solid #e2e8f0;border-radius:var(--jp-radius-lg);display:inline-block;background:#f8fafc;"
+                                    />
+                                    <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);margin-top:var(--jp-space-3);">Scan QR atau buka aplikasi {{ paymentDetails?.type === 'gopay' ? 'GoPay/Gojek' : 'ShopeePay' }}.</p>
+                                    <a v-if="paymentDetails?.deeplink_url" :href="paymentDetails.deeplink_url"
+                                        style="display:inline-flex;align-items:center;gap:6px;margin-top:var(--jp-space-3);padding:10px 20px;background:#16a34a;color:#fff;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;text-decoration:none;">
+                                        <i class="fa-solid fa-mobile-screen"></i>
+                                        Buka {{ paymentDetails?.type === 'gopay' ? 'GoPay' : 'ShopeePay' }}
+                                    </a>
+                                </div>
+                            </template>
+
+                            <!-- === Core API: Minimarket === -->
+                            <template v-else-if="isCoreApiPayment && paymentDetails?.type === 'cstore'">
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);margin-bottom:var(--jp-space-4);">
+                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:var(--jp-space-2);text-transform:uppercase;letter-spacing:.05em;">Kode Pembayaran {{ paymentDetails?.store }}</p>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--jp-space-3);">
+                                        <p style="font-family:monospace;font-size:1.25rem;font-weight:700;color:var(--jp-gray-900);letter-spacing:.08em;">{{ paymentDetails?.payment_code }}</p>
+                                        <button @click="copyToClipboard(paymentDetails?.payment_code ?? '', 'code')"
+                                            style="padding:8px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;flex-shrink:0;display:flex;align-items:center;gap:6px;">
+                                            <i :class="copiedKey === 'code' ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                                            {{ copiedKey === 'code' ? 'Disalin!' : 'Salin' }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:var(--jp-space-4);">Tunjukkan kode ini ke kasir {{ paymentDetails?.store }}.</p>
+                            </template>
+
+                            <!-- === Snap popup (credit card, paylater, atau tidak ada method dipilih) === -->
+                            <template v-else-if="!isCoreApiPayment">
+                                <p style="font-size:var(--jp-text-sm);color:#16a34a;margin-bottom:var(--jp-space-4);">
+                                    Klik tombol di bawah untuk membuka halaman pembayaran.
+                                </p>
+                                <button @click="payNow" :disabled="snapLoading"
+                                    style="width:100%;padding:14px 20px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s;"
+                                    :style="snapLoading ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'">
+                                    <i :class="snapLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-lock'"></i>
+                                    {{ snapLoading ? 'Memuat...' : 'Bayar Sekarang' }}
+                                </button>
+                            </template>
+
+                            <!-- Tombol Cek Status untuk Core API -->
+                            <button v-if="isCoreApiPayment" @click="checkPaymentStatus" :disabled="checkLoading"
+                                style="width:100%;margin-top:var(--jp-space-3);padding:11px 20px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s;"
+                                :style="checkLoading ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'">
+                                <i :class="checkLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-circle-check'"></i>
+                                {{ checkLoading ? 'Mengecek...' : 'Cek Status Pembayaran' }}
                             </button>
+
+                            <!-- Ganti Metode -->
+                            <button @click="changePaymentMethod" :disabled="snapLoading || checkLoading"
+                                style="width:100%;margin-top:var(--jp-space-2);padding:10px 20px;background:transparent;color:#6b7280;border:1.5px solid #d1d5db;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;"
+                                :style="(snapLoading || checkLoading) ? 'opacity:.5;cursor:not-allowed;' : 'opacity:1;'">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                Ganti Metode Pembayaran
+                            </button>
+
                             <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);text-align:center;margin-top:var(--jp-space-3);">
                                 <i class="fa-solid fa-shield-halved" style="margin-right:3px;"></i>
                                 Pembayaran aman & terenkripsi via Midtrans
@@ -758,5 +980,160 @@ onUnmounted(() => {
                 </div>
             </section>
         </main>
+
+        <!-- Modal: Ganti Metode Pembayaran -->
+        <Teleport to="body">
+            <div v-if="showChangeMethodModal"
+                style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;"
+                @click.self="closeChangeMethodModal"
+            >
+                <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);" @click="closeChangeMethodModal"></div>
+                <div style="position:relative;width:100%;max-width:480px;background:#fff;border-radius:var(--jp-radius-xl);box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
+
+                    <!-- Modal Header -->
+                    <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);display:flex;align-items:center;justify-content:space-between;background:var(--jp-gray-50);">
+                        <h3 style="font-size:var(--jp-text-base);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">
+                            <i class="fa-solid fa-arrows-rotate" style="color:var(--jp-primary);margin-right:8px;"></i>
+                            Ganti Metode Pembayaran
+                        </h3>
+                        <button @click="closeChangeMethodModal" style="border:none;background:none;color:var(--jp-gray-400);font-size:18px;cursor:pointer;padding:4px;line-height:1;">&times;</button>
+                    </div>
+
+                    <div style="padding:var(--jp-space-5);">
+                        <p v-if="modalError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-4);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
+                            <i class="fa-solid fa-triangle-exclamation"></i> {{ modalError }}
+                        </p>
+
+                        <!-- Langkah 1: Pilih jenis pembayaran -->
+                        <template v-if="modalStep === 1">
+                            <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Pilih jenis pembayaran</p>
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                <label :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;', modalPaymentType === 'bank_transfer' ? 'background:#eff6ff;border:2px solid var(--jp-primary);' : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);']">
+                                    <input type="radio" name="modal_payment_type" value="bank_transfer" v-model="modalPaymentType" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
+                                    <i class="fa-solid fa-building-columns" style="color:var(--jp-primary);font-size:18px;flex-shrink:0;"></i>
+                                    <div style="flex:1;">
+                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">Transfer Bank Manual</div>
+                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:1px;">Upload bukti transfer, dikonfirmasi oleh admin</div>
+                                    </div>
+                                </label>
+                                <label :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;', modalPaymentType === 'midtrans' ? 'background:#f0fdf4;border:2px solid #22c55e;' : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);']">
+                                    <input type="radio" name="modal_payment_type" value="midtrans" v-model="modalPaymentType" style="width:16px;height:16px;accent-color:#22c55e;flex-shrink:0;">
+                                    <i class="fa-solid fa-credit-card" style="color:#22c55e;font-size:18px;flex-shrink:0;"></i>
+                                    <div style="flex:1;">
+                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">
+                                            Bayar via Midtrans
+                                            <span style="margin-left:6px;font-size:10px;background:#dcfce7;color:#15803d;padding:1px 8px;border-radius:999px;font-weight:700;">Otomatis</span>
+                                        </div>
+                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:1px;">VA, QRIS, GoPay, ShopeePay, Kartu Kredit, dll</div>
+                                    </div>
+                                </label>
+                            </div>
+                            <div style="display:flex;gap:var(--jp-space-3);margin-top:var(--jp-space-5);">
+                                <button @click="closeChangeMethodModal" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;">Batal</button>
+                                <button @click="modalStep = 2" style="flex:2;padding:11px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;">
+                                    Lanjut <i class="fa-solid fa-arrow-right" style="margin-left:4px;"></i>
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- Langkah 2a: Transfer Bank — pilih rekening -->
+                        <template v-else-if="modalStep === 2 && modalPaymentType === 'bank_transfer'">
+                            <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Pilih rekening tujuan transfer</p>
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-5);">
+                                <label
+                                    v-for="bank in bankAccounts"
+                                    :key="bank.account_number"
+                                    :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;', modalSelectedBank?.account_number === bank.account_number ? 'background:#eff6ff;border:2px solid var(--jp-primary);' : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);']"
+                                >
+                                    <input type="radio" name="modal_bank" :value="bank" v-model="modalSelectedBank" style="width:16px;height:16px;accent-color:var(--jp-primary);flex-shrink:0;">
+                                    <div style="flex:1;min-width:0;">
+                                        <div style="display:flex;align-items:center;gap:var(--jp-space-2);">
+                                            <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-bold);color:var(--jp-gray-800);">{{ bank.bank }}</span>
+                                            <span style="font-size:var(--jp-text-sm);font-family:monospace;letter-spacing:.04em;color:var(--jp-gray-700);">{{ bank.account_number }}</span>
+                                        </div>
+                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:2px;">a.n. {{ bank.account_name }}</div>
+                                    </div>
+                                </label>
+                            </div>
+                            <div style="display:flex;gap:var(--jp-space-3);">
+                                <button @click="modalStep = 1" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;"><i class="fa-solid fa-arrow-left" style="margin-right:4px;"></i> Kembali</button>
+                                <button @click="confirmChangeMethod" :disabled="modalLoading || !modalSelectedBank" style="flex:2;padding:11px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;" :style="(modalLoading || !modalSelectedBank) ? 'opacity:.6;cursor:not-allowed;' : ''">
+                                    <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
+                                    {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- Langkah 2b: Midtrans — pilih metode spesifik (grouped accordion) -->
+                        <template v-else-if="modalStep === 2 && modalPaymentType === 'midtrans'">
+                            <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Pilih metode Midtrans</p>
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-5);max-height:360px;overflow-y:auto;">
+
+                                <!-- Kartu Kredit — langsung tanpa dropdown -->
+                                <label v-if="modalShowCreditCard"
+                                    :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:13px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;', modalMidtransMethod === 'credit_card' ? 'background:#f0fdf4;border:2px solid #22c55e;' : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);']"
+                                >
+                                    <input type="radio" name="modal_midtrans_method" value="credit_card" v-model="modalMidtransMethod" style="width:16px;height:16px;accent-color:#22c55e;flex-shrink:0;">
+                                    <i class="fa-solid fa-credit-card" style="color:#22c55e;font-size:16px;flex-shrink:0;width:18px;text-align:center;"></i>
+                                    <span style="flex:1;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">Kartu Kredit/Debit</span>
+                                    <span v-if="modalMidtransMethod === 'credit_card'" style="font-size:var(--jp-text-xs);font-weight:600;color:#15803d;background:#dcfce7;padding:2px 10px;border-radius:999px;">Dipilih</span>
+                                </label>
+
+                                <!-- Grup-grup -->
+                                <div v-for="grp in filteredModalMidtransGroups" :key="grp.key"
+                                    :style="['border-radius:var(--jp-radius-lg);overflow:hidden;transition:all .15s;', grp.methods.some(c => c === modalMidtransMethod) ? 'border:2px solid #22c55e;' : 'border:2px solid var(--jp-gray-200);']"
+                                >
+                                    <button type="button" @click="toggleModalGroup(grp.key)"
+                                        style="width:100%;display:flex;align-items:center;gap:var(--jp-space-3);padding:13px 16px;background:var(--jp-bg-surface);border:none;cursor:pointer;text-align:left;"
+                                    >
+                                        <i :class="grp.icon" style="color:#22c55e;font-size:16px;flex-shrink:0;width:18px;text-align:center;"></i>
+                                        <div style="flex:1;min-width:0;">
+                                            <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">{{ grp.label }}</div>
+                                            <div v-if="grp.methods.some(c => c === modalMidtransMethod)" style="font-size:var(--jp-text-xs);color:#15803d;margin-top:1px;">
+                                                {{ MIDTRANS_METHOD_LABELS[modalMidtransMethod]?.label }}
+                                            </div>
+                                            <div v-else style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:1px;">Pilih metode</div>
+                                        </div>
+                                        <span v-if="grp.methods.some(c => c === modalMidtransMethod)" style="font-size:var(--jp-text-xs);font-weight:600;color:#15803d;background:#dcfce7;padding:2px 10px;border-radius:999px;flex-shrink:0;margin-right:4px;">Dipilih</span>
+                                        <i :class="openModalGroup === grp.key ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" style="color:var(--jp-gray-400);font-size:12px;flex-shrink:0;"></i>
+                                    </button>
+                                    <div v-if="openModalGroup === grp.key"
+                                        style="border-top:1px solid var(--jp-gray-100);background:var(--jp-gray-50);padding:var(--jp-space-2) var(--jp-space-3);display:flex;flex-direction:column;gap:6px;"
+                                    >
+                                        <template v-for="code in grp.methods" :key="code">
+                                            <div v-if="code === 'qris' && qrisDisabledByLimit"
+                                                style="display:flex;align-items:center;gap:var(--jp-space-3);padding:10px 12px;border-radius:var(--jp-radius-md);background:#fafafa;border:1.5px solid #e5e7eb;opacity:.55;cursor:not-allowed;"
+                                            >
+                                                <i class="fa-solid fa-qrcode" style="color:#9ca3af;font-size:14px;flex-shrink:0;width:16px;text-align:center;"></i>
+                                                <div style="flex:1;">
+                                                    <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-500);">QRIS</div>
+                                                    <div style="font-size:var(--jp-text-xs);color:#ef4444;margin-top:1px;">Tidak tersedia untuk transaksi > Rp 10 juta (batas BI)</div>
+                                                </div>
+                                            </div>
+                                            <label v-else
+                                                :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:10px 12px;border-radius:var(--jp-radius-md);cursor:pointer;transition:all .15s;', modalMidtransMethod === code ? 'background:#f0fdf4;border:1.5px solid #22c55e;' : 'background:#fff;border:1.5px solid #e5e7eb;']"
+                                            >
+                                                <input type="radio" name="modal_midtrans_method" :value="code" v-model="modalMidtransMethod" style="width:15px;height:15px;accent-color:#22c55e;flex-shrink:0;">
+                                                <i :class="MIDTRANS_METHOD_LABELS[code]?.icon" style="color:#22c55e;font-size:14px;flex-shrink:0;width:16px;text-align:center;"></i>
+                                                <span style="font-size:var(--jp-text-sm);color:var(--jp-gray-800);">{{ MIDTRANS_METHOD_LABELS[code]?.label ?? code }}</span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+
+                            </div>
+                            <div style="display:flex;gap:var(--jp-space-3);">
+                                <button @click="modalStep = 1" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;"><i class="fa-solid fa-arrow-left" style="margin-right:4px;"></i> Kembali</button>
+                                <button @click="confirmChangeMethod" :disabled="modalLoading || !modalMidtransMethod" style="flex:2;padding:11px 16px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;" :style="(modalLoading || !modalMidtransMethod) ? 'opacity:.6;cursor:not-allowed;' : ''">
+                                    <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
+                                    {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
+                                </button>
+                            </div>
+                        </template>
+
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </LandingLayout>
 </template>

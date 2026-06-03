@@ -43,7 +43,67 @@ interface ShippingRate {
 const props = defineProps<{
     addresses: Address[]
     bankAccounts: BankAccount[]
+    midtransEnabledMethods: string[]
 }>()
+
+const MIDTRANS_METHOD_LABELS: Record<string, { label: string; icon: string }> = {
+    credit_card: { label: 'Kartu Kredit/Debit',     icon: 'fa-solid fa-credit-card' },
+    bca_va:      { label: 'BCA Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    bni_va:      { label: 'BNI Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    bri_va:      { label: 'BRI Virtual Account',     icon: 'fa-solid fa-building-columns' },
+    cimb_va:     { label: 'CIMB Virtual Account',    icon: 'fa-solid fa-building-columns' },
+    permata_va:  { label: 'Permata Virtual Account', icon: 'fa-solid fa-building-columns' },
+    other_va:    { label: 'Virtual Account Lain',    icon: 'fa-solid fa-building-columns' },
+    gopay:       { label: 'GoPay',                   icon: 'fa-solid fa-mobile-screen' },
+    shopeepay:   { label: 'ShopeePay',               icon: 'fa-solid fa-mobile-screen' },
+    qris:        { label: 'QRIS',                    icon: 'fa-solid fa-qrcode' },
+    indomaret:   { label: 'Indomaret',               icon: 'fa-solid fa-store' },
+    alfamart:    { label: 'Alfamart',                icon: 'fa-solid fa-store' },
+    akulaku:     { label: 'Akulaku',                 icon: 'fa-solid fa-clock' },
+    kredivo:     { label: 'Kredivo',                 icon: 'fa-solid fa-clock' },
+}
+
+// Grup dropdown (Kartu Kredit ditampilkan langsung tanpa dropdown)
+const MIDTRANS_GROUPS = [
+    { key: 'va',          label: 'Virtual Account',   icon: 'fa-solid fa-building-columns', methods: ['bca_va','bni_va','bri_va','cimb_va','permata_va','other_va'] },
+    { key: 'ewallet',     label: 'E-Wallet & QRIS',   icon: 'fa-solid fa-qrcode',           methods: ['gopay','shopeepay','qris'] },
+    { key: 'minimarket',  label: 'Minimarket',         icon: 'fa-solid fa-store',            methods: ['indomaret','alfamart'] },
+    { key: 'paylater',    label: 'Paylater',           icon: 'fa-solid fa-clock',            methods: ['akulaku','kredivo'] },
+]
+
+const QRIS_MAX_AMOUNT = 10_000_000  // Batas QRIS per BI PADG No.24/1/PADG/2022
+
+const enabledSet = computed(() => new Set(
+    props.midtransEnabledMethods.length > 0
+        ? props.midtransEnabledMethods
+        : Object.keys(MIDTRANS_METHOD_LABELS)
+))
+
+// True jika total order melebihi batas QRIS Bank Indonesia
+const qrisDisabledByLimit = computed(() => grandTotal.value > QRIS_MAX_AMOUNT)
+
+const showCreditCard = computed(() => enabledSet.value.has('credit_card'))
+
+const filteredMidtransGroups = computed(() =>
+    MIDTRANS_GROUPS.map(g => ({
+        ...g,
+        methods: g.methods.filter(c => enabledSet.value.has(c)),
+    })).filter(g => g.methods.length > 0)
+)
+
+const openMidtransGroup = ref<string | null>(null)
+
+const toggleMidtransGroup = (key: string) => {
+    openMidtransGroup.value = openMidtransGroup.value === key ? null : key
+}
+
+// Auto-open grup yang berisi metode terpilih
+const syncOpenGroup = () => {
+    const sel = selectedMidtransMethod.value
+    if (!sel) return
+    const grp = filteredMidtransGroups.value.find(g => g.methods.includes(sel))
+    openMidtransGroup.value = grp?.key ?? null
+}
 
 const page = usePage()
 const authUser = computed(() => (page.props as any).auth?.user ?? null)
@@ -247,9 +307,16 @@ const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount
 // --- Payment ---
 const paymentType  = ref<'bank_transfer' | 'midtrans'>('bank_transfer')
 const selectedBank = ref<BankAccount | null>(props.bankAccounts[0] ?? null)
+const selectedMidtransMethod = ref<string>('')
 const paymentMethod = computed(() => {
     if (paymentType.value === 'midtrans') return 'midtrans'
     return selectedBank.value ? `Transfer ${selectedBank.value.bank}` : 'Transfer Bank'
+})
+
+watch(paymentType, (val) => {
+    if (val === 'midtrans' && openMidtransGroup.value === null) {
+        openMidtransGroup.value = filteredMidtransGroups.value[0]?.key ?? null
+    }
 })
 const orderNote  = ref('')
 const agreeTerms = ref(false)
@@ -303,6 +370,7 @@ const submitOrder = async () => {
     const payload: Record<string, unknown> = {
         cart_items: cartItems,
         payment_method: paymentMethod.value,
+        midtrans_method: paymentType.value === 'midtrans' ? (selectedMidtransMethod.value || null) : null,
         notes: orderNote.value,
         courier: selectedRate.value?.courier ?? '',
         courier_service: selectedRate.value?.service ?? '',
@@ -682,13 +750,77 @@ const submitOrder = async () => {
                                             </div>
                                         </template>
 
-                                        <!-- Midtrans section (tampil saat pilih midtrans) -->
-                                        <div v-if="paymentType === 'midtrans'" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
-                                            <i class="fa-solid fa-shield-halved" style="color:#16a34a;margin-top:2px;flex-shrink:0;"></i>
-                                            <div style="font-size:var(--jp-text-sm);color:#15803d;line-height:var(--jp-lh-relaxed);">
-                                                Setelah pesanan dibuat, halaman pembayaran Midtrans akan terbuka otomatis. Pilih metode pembayaran favorit kamu — VA bank, GoPay, ShopeePay, QRIS, atau kartu kredit. Pembayaran langsung terkonfirmasi tanpa perlu upload bukti.
+                                        <!-- Midtrans section: grouped accordion -->
+                                        <template v-if="paymentType === 'midtrans'">
+                                            <div>
+                                                <p class="jp-form-label" style="margin-bottom:var(--jp-space-2);">Pilih Metode Pembayaran Midtrans</p>
+                                                <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+
+                                                    <!-- Kartu Kredit — langsung tanpa dropdown -->
+                                                    <label v-if="showCreditCard"
+                                                        :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:13px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;', selectedMidtransMethod === 'credit_card' ? 'background:#f0fdf4;border:2px solid #22c55e;' : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);']"
+                                                    >
+                                                        <input type="radio" name="midtrans_method" value="credit_card" v-model="selectedMidtransMethod" style="width:16px;height:16px;accent-color:#22c55e;flex-shrink:0;">
+                                                        <i class="fa-solid fa-credit-card" style="color:#22c55e;font-size:16px;flex-shrink:0;width:18px;text-align:center;"></i>
+                                                        <span style="flex:1;font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">Kartu Kredit/Debit</span>
+                                                        <span v-if="selectedMidtransMethod === 'credit_card'" style="font-size:var(--jp-text-xs);font-weight:600;color:#15803d;background:#dcfce7;padding:2px 10px;border-radius:999px;">Dipilih</span>
+                                                    </label>
+
+                                                    <!-- Grup-grup dengan dropdown -->
+                                                    <div v-for="grp in filteredMidtransGroups" :key="grp.key"
+                                                        :style="['border-radius:var(--jp-radius-lg);overflow:hidden;transition:all .15s;', grp.methods.some(c => c === selectedMidtransMethod) ? 'border:2px solid #22c55e;' : 'border:2px solid var(--jp-gray-200);']"
+                                                    >
+                                                        <!-- Header grup -->
+                                                        <button type="button" @click="toggleMidtransGroup(grp.key)"
+                                                            style="width:100%;display:flex;align-items:center;gap:var(--jp-space-3);padding:13px 16px;background:var(--jp-bg-surface);border:none;cursor:pointer;text-align:left;"
+                                                        >
+                                                            <i :class="grp.icon" style="color:#22c55e;font-size:16px;flex-shrink:0;width:18px;text-align:center;"></i>
+                                                            <div style="flex:1;min-width:0;">
+                                                                <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">{{ grp.label }}</div>
+                                                                <div v-if="grp.methods.some(c => c === selectedMidtransMethod)" style="font-size:var(--jp-text-xs);color:#15803d;margin-top:1px;">
+                                                                    {{ MIDTRANS_METHOD_LABELS[selectedMidtransMethod]?.label }}
+                                                                </div>
+                                                                <div v-else style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:1px;">Pilih metode</div>
+                                                            </div>
+                                                            <span v-if="grp.methods.some(c => c === selectedMidtransMethod)" style="font-size:var(--jp-text-xs);font-weight:600;color:#15803d;background:#dcfce7;padding:2px 10px;border-radius:999px;flex-shrink:0;margin-right:4px;">Dipilih</span>
+                                                            <i :class="openMidtransGroup === grp.key ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'" style="color:var(--jp-gray-400);font-size:12px;flex-shrink:0;"></i>
+                                                        </button>
+
+                                                        <!-- Sub-metode -->
+                                                        <div v-if="openMidtransGroup === grp.key"
+                                                            style="border-top:1px solid var(--jp-gray-100);background:var(--jp-gray-50);padding:var(--jp-space-2) var(--jp-space-3);display:flex;flex-direction:column;gap:6px;"
+                                                        >
+                                                            <template v-for="code in grp.methods" :key="code">
+                                                                <!-- QRIS disabled jika > 10 jt -->
+                                                                <div v-if="code === 'qris' && qrisDisabledByLimit"
+                                                                    style="display:flex;align-items:center;gap:var(--jp-space-3);padding:10px 12px;border-radius:var(--jp-radius-md);background:#fafafa;border:1.5px solid #e5e7eb;opacity:.55;cursor:not-allowed;"
+                                                                >
+                                                                    <i class="fa-solid fa-qrcode" style="color:#9ca3af;font-size:15px;flex-shrink:0;width:18px;text-align:center;"></i>
+                                                                    <div style="flex:1;">
+                                                                        <div style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-500);">QRIS</div>
+                                                                        <div style="font-size:var(--jp-text-xs);color:#ef4444;margin-top:1px;">Tidak tersedia untuk transaksi > Rp 10 juta (batas BI)</div>
+                                                                    </div>
+                                                                </div>
+                                                                <label v-else
+                                                                    :style="['display:flex;align-items:center;gap:var(--jp-space-3);padding:10px 12px;border-radius:var(--jp-radius-md);cursor:pointer;transition:all .15s;', selectedMidtransMethod === code ? 'background:#f0fdf4;border:1.5px solid #22c55e;' : 'background:#fff;border:1.5px solid #e5e7eb;']"
+                                                                >
+                                                                    <input type="radio" name="midtrans_method" :value="code" v-model="selectedMidtransMethod" style="width:15px;height:15px;accent-color:#22c55e;flex-shrink:0;">
+                                                                    <i :class="MIDTRANS_METHOD_LABELS[code]?.icon" style="color:#22c55e;font-size:14px;flex-shrink:0;width:16px;text-align:center;"></i>
+                                                                    <span style="font-size:var(--jp-text-sm);color:var(--jp-gray-800);">{{ MIDTRANS_METHOD_LABELS[code]?.label ?? code }}</span>
+                                                                </label>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+
+                                                </div>
                                             </div>
-                                        </div>
+
+                                            <!-- Info keamanan -->
+                                            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--jp-radius-lg);padding:var(--jp-space-3) var(--jp-space-4);display:flex;gap:var(--jp-space-3);align-items:flex-start;">
+                                                <i class="fa-solid fa-shield-halved" style="color:#16a34a;margin-top:1px;flex-shrink:0;font-size:12px;"></i>
+                                                <span style="font-size:var(--jp-text-xs);color:#15803d;">Pembayaran aman & terenkripsi via Midtrans. Konfirmasi otomatis tanpa perlu upload bukti.</span>
+                                            </div>
+                                        </template>
 
                                         <!-- Voucher — hanya bisa input di panel ini -->
                                         <div style="border:1px solid var(--jp-gray-200);border-radius:var(--jp-radius-lg);overflow:hidden;">

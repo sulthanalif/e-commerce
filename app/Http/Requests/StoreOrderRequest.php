@@ -27,6 +27,7 @@ class StoreOrderRequest extends FormRequest
             'shipping_cost'       => ['required', 'numeric', 'min:0'],
             'estimated_days'      => ['nullable', 'string', 'max:50'],
             'payment_method'      => ['required', 'string', 'max:50'],
+            'midtrans_method'     => ['nullable', 'string', 'max:50'],
             'voucher_code'                => ['nullable', 'string', 'max:50'],
             'shipping_voucher_code'       => ['nullable', 'string', 'max:50'],
             'notes'                       => ['nullable', 'string', 'max:500'],

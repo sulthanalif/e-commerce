@@ -22,34 +22,7 @@ class MidtransService
         try {
             $this->configure();
 
-            $items = [];
-            foreach ($order->items as $item) {
-                $items[] = [
-                    'id'       => $item->id,
-                    'price'    => (int) round($item->price_at_purchase),
-                    'quantity' => (int) $item->quantity,
-                    'name'     => mb_substr($item->product_name, 0, 50),
-                ];
-            }
-
-            if ((float) $order->shipping_cost > 0) {
-                $items[] = [
-                    'id'       => 'shipping',
-                    'price'    => (int) round($order->shipping_cost),
-                    'quantity' => 1,
-                    'name'     => 'Ongkos Kirim',
-                ];
-            }
-
-            if ((float) $order->voucher_discount > 0) {
-                $items[] = [
-                    'id'       => 'voucher-discount',
-                    'price'    => -(int) round($order->voucher_discount),
-                    'quantity' => 1,
-                    'name'     => 'Diskon Voucher',
-                ];
-            }
-
+            $items    = $this->buildItemDetails($order);
             $orderUrl = route('orders.show-user', $order->order_number);
 
             $params = [
@@ -233,10 +206,253 @@ class MidtransService
         return env('MIDTRANS_SERVER_KEY', '') ?: (StoreSetting::get('midtrans_server_key') ?? '');
     }
 
-    private function enabledPayments(): array
+    public function enabledPayments(): array
     {
         $raw = StoreSetting::get('midtrans_enabled_payments', '[]');
         $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
         return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Metode yang harus tetap pakai Snap popup (tokenisasi kartu / redirect paylater).
+     */
+    public function isSnapOnlyMethod(string $methodCode): bool
+    {
+        return in_array($methodCode, ['credit_card', 'akulaku', 'kredivo']);
+    }
+
+    /**
+     * Buat Snap token untuk metode tertentu (credit_card, akulaku, kredivo).
+     * Snap token dibatasi hanya ke methodCode tersebut.
+     */
+    public function createSnapTokenForMethod(Order $order, string $methodCode, ?string $midtransOrderId = null): ?string
+    {
+        try {
+            $this->configure();
+
+            $items = $this->buildItemDetails($order);
+            $orderUrl = route('orders.show-user', $order->order_number);
+
+            $params = [
+                'transaction_details' => [
+                    'order_id'     => $midtransOrderId ?? $order->order_number,
+                    'gross_amount' => (int) round($order->grand_total),
+                ],
+                'customer_details' => [
+                    'first_name' => $order->receiver_name ?? $order->user?->name ?? 'Customer',
+                    'email'      => $order->user?->email ?? $order->guest_email ?? '',
+                    'phone'      => $order->receiver_phone ?? '',
+                ],
+                'item_details'     => $items,
+                'enabled_payments' => [$methodCode],
+                'callbacks'        => [
+                    'finish'  => $orderUrl,
+                    'error'   => $orderUrl,
+                    'pending' => $orderUrl,
+                ],
+            ];
+
+            return \Midtrans\Snap::getSnapToken($params);
+        } catch (\Exception $e) {
+            Log::error('Midtrans createSnapTokenForMethod failed', [
+                'order'  => $order->order_number,
+                'method' => $methodCode,
+                'error'  => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    /**
+     * Buat Core API charge untuk metode VA, QRIS, e-wallet, minimarket.
+     * Mengembalikan array detail pembayaran (VA number, QR code URL, dsb.) atau null jika gagal.
+     * @throws \InvalidArgumentException jika metode tidak diizinkan untuk nominal ini
+     */
+    public function createCoreCharge(Order $order, string $methodCode, ?string $midtransOrderId = null): ?array
+    {
+        // QRIS dibatasi maksimal Rp 10.000.000 per transaksi (BI PADG No.24/1/PADG/2022)
+        if ($methodCode === 'qris' && (float) $order->grand_total > 10_000_000) {
+            throw new \InvalidArgumentException('QRIS tidak dapat digunakan untuk transaksi di atas Rp 10.000.000 sesuai ketentuan Bank Indonesia.');
+        }
+
+        try {
+            $this->configure();
+
+            $items    = $this->buildItemDetails($order);
+            $orderId  = $midtransOrderId ?? $order->order_number;
+
+            $baseParams = [
+                'transaction_details' => [
+                    'order_id'     => $orderId,
+                    'gross_amount' => (int) round($order->grand_total),
+                ],
+                'customer_details' => [
+                    'first_name' => $order->receiver_name ?? $order->user?->name ?? 'Customer',
+                    'email'      => $order->user?->email ?? $order->guest_email ?? '',
+                    'phone'      => $order->receiver_phone ?? '',
+                ],
+                'item_details' => $items,
+            ];
+
+            $paymentParams = $this->buildCorePaymentParams($methodCode);
+            if ($paymentParams === null) {
+                return null;
+            }
+
+            $params  = array_merge($baseParams, $paymentParams);
+            $result  = \Midtrans\CoreApi::charge($params);
+            $response = json_decode(json_encode($result), true);
+
+            return $this->parseCoreChargeResponse($methodCode, $response);
+        } catch (\Exception $e) {
+            Log::error('Midtrans createCoreCharge failed', [
+                'order'  => $order->order_number,
+                'method' => $methodCode,
+                'error'  => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    private function buildItemDetails(Order $order): array
+    {
+        $items = [];
+        foreach ($order->items as $item) {
+            $items[] = [
+                'id'       => $item->id,
+                'price'    => (int) round($item->price_at_purchase),
+                'quantity' => (int) $item->quantity,
+                'name'     => mb_substr($item->product_name, 0, 50),
+            ];
+        }
+
+        if ((float) $order->shipping_cost > 0) {
+            $items[] = [
+                'id'       => 'shipping',
+                'price'    => (int) round($order->shipping_cost),
+                'quantity' => 1,
+                'name'     => 'Ongkos Kirim',
+            ];
+        }
+
+        if ((float) $order->voucher_discount > 0) {
+            $items[] = [
+                'id'       => 'voucher-discount',
+                'price'    => -(int) round($order->voucher_discount),
+                'quantity' => 1,
+                'name'     => 'Diskon Voucher',
+            ];
+        }
+
+        return $items;
+    }
+
+    private function buildCorePaymentParams(string $methodCode): ?array
+    {
+        $bankMap = [
+            'bca_va'     => 'bca',
+            'bni_va'     => 'bni',
+            'bri_va'     => 'bri',
+            'cimb_va'    => 'cimb',
+            'permata_va' => 'permata',
+        ];
+
+        if (isset($bankMap[$methodCode])) {
+            return [
+                'payment_type'  => 'bank_transfer',
+                'bank_transfer' => ['bank' => $bankMap[$methodCode]],
+            ];
+        }
+
+        if ($methodCode === 'other_va') {
+            return [
+                'payment_type'  => 'bank_transfer',
+                'bank_transfer' => ['bank' => 'bni'],
+            ];
+        }
+
+        if ($methodCode === 'qris') {
+            return ['payment_type' => 'qris'];
+        }
+
+        if ($methodCode === 'gopay') {
+            return [
+                'payment_type' => 'gopay',
+                'gopay'        => ['enable_callback' => false, 'callback_url' => ''],
+            ];
+        }
+
+        if ($methodCode === 'shopeepay') {
+            return [
+                'payment_type' => 'shopeepay',
+                'shopeepay'    => ['callback_url' => ''],
+            ];
+        }
+
+        if ($methodCode === 'indomaret') {
+            return [
+                'payment_type' => 'cstore',
+                'cstore'       => ['store' => 'Indomaret'],
+            ];
+        }
+
+        if ($methodCode === 'alfamart') {
+            return [
+                'payment_type' => 'cstore',
+                'cstore'       => ['store' => 'Alfamart'],
+            ];
+        }
+
+        return null;
+    }
+
+    private function parseCoreChargeResponse(string $methodCode, array $response): array
+    {
+        $details = [
+            'method_code'    => $methodCode,
+            'transaction_id' => $response['transaction_id'] ?? null,
+            'expiry_time'    => $response['expiry_time'] ?? null,
+        ];
+
+        $vaMethodCodes = ['bca_va', 'bni_va', 'bri_va', 'cimb_va', 'permata_va', 'other_va'];
+
+        if (in_array($methodCode, $vaMethodCodes)) {
+            $details['type'] = 'bank_transfer';
+            if (! empty($response['va_numbers'][0])) {
+                $details['bank']      = strtolower($response['va_numbers'][0]['bank'] ?? '');
+                $details['va_number'] = $response['va_numbers'][0]['va_number'] ?? '';
+            } elseif (! empty($response['permata_va_number'])) {
+                $details['bank']      = 'permata';
+                $details['va_number'] = $response['permata_va_number'];
+            }
+        } elseif ($methodCode === 'qris') {
+            $details['type']      = 'qris';
+            $details['acquirer']  = $response['acquirer'] ?? '';
+            $details['qr_string'] = $response['qr_string'] ?? null;
+            foreach (($response['actions'] ?? []) as $action) {
+                if ($action['name'] === 'generate-qr-code') {
+                    $details['qr_code_url'] = $action['url'];       // v1: butuh server-key auth
+                } elseif ($action['name'] === 'generate-qr-code-v2') {
+                    $details['qr_direct_url'] = $action['url'];     // v2: publicly accessible
+                }
+            }
+        } elseif (in_array($methodCode, ['gopay', 'shopeepay'])) {
+            $details['type'] = $methodCode;
+            foreach (($response['actions'] ?? []) as $action) {
+                if ($action['name'] === 'generate-qr-code') {
+                    $details['qr_code_url'] = $action['url'];       // v1: butuh server-key auth
+                } elseif ($action['name'] === 'generate-qr-code-v2') {
+                    $details['qr_direct_url'] = $action['url'];     // v2: publicly accessible
+                } elseif ($action['name'] === 'deeplink-redirect') {
+                    $details['deeplink_url'] = $action['url'];
+                }
+            }
+        } elseif (in_array($methodCode, ['indomaret', 'alfamart'])) {
+            $details['type']         = 'cstore';
+            $details['store']        = ucfirst($methodCode);
+            $details['payment_code'] = $response['payment_code'] ?? '';
+        }
+
+        return $details;
     }
 }

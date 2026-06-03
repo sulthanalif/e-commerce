@@ -80,7 +80,11 @@
       "WebSearch",
       "WebFetch(domain:merchant-api.shipper.id)",
       "WebFetch(domain:logistics-docs.shipper.id)",
-      "Bash(powershell *)"
+      "Bash(powershell *)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\" -Recurse -Name)",
+      "Bash(Select-String -Pattern \"route|api\")",
+      "Bash(npx tsc *)",
+      "Bash(Select-String -Pattern \"voucher|Voucher|useVoucher|VoucherModal|Checkout\")"
     ]
   }
 }

@@ -319,15 +319,25 @@ const stars = (rating: number) => {
 
                                 <div class="jp-order-summary-footer">
                                     <Link
+                                        v-if="items.length > 0"
                                         href="/checkout"
                                         class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
-                                        :class="{ disabled: items.length === 0 }"
                                         aria-label="Lanjut ke checkout"
-                                        :aria-disabled="items.length === 0"
                                     >
                                         <i class="fa-solid fa-lock" aria-hidden="true"></i>
                                         Lanjut ke Checkout
                                     </Link>
+                                    <button
+                                        v-else
+                                        type="button"
+                                        class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
+                                        disabled
+                                        aria-label="Keranjang kosong"
+                                        style="opacity:0.45;cursor:not-allowed;"
+                                    >
+                                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                        Lanjut ke Checkout
+                                    </button>
                                     <a
                                         href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20mau%20order"
                                         class="jp-btn jp-btn-wa jp-btn-block"

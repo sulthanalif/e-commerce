@@ -205,8 +205,8 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                         </button>
                         <button type="button" @click="singleForm.type = 'shipping_discount'"
                             :class="['border rounded-lg p-3 text-left transition-colors', singleForm.type === 'shipping_discount' ? 'border-primary bg-primary/5' : 'border-gray-200 hover:bg-gray-50']">
-                            <p class="font-semibold text-sm">Gratis Ongkir</p>
-                            <p class="text-xs text-gray-500 mt-0.5">Potongan biaya pengiriman</p>
+                            <p class="font-semibold text-sm">Diskon Ongkir</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Potongan sebagian atau seluruh biaya pengiriman</p>
                         </button>
                     </div>
                     <p v-if="singleForm.errors.type" class="text-xs text-red-500">{{ singleForm.errors.type }}</p>
@@ -245,8 +245,43 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                     </div>
                 </template>
                 <template v-else>
-                    <div class="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-700">
-                        Voucher gratis ongkir akan memotong seluruh biaya pengiriman hingga 0.
+                    <div class="space-y-1.5">
+                        <Label>Jenis Potongan Ongkir <span class="text-red-500">*</span></Label>
+                        <div class="flex gap-3">
+                            <button type="button" @click="singleForm.discount_type = 'percentage'"
+                                :class="['flex-1 border rounded-lg p-2.5 text-sm font-semibold transition-colors', singleForm.discount_type === 'percentage' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 text-gray-600 hover:bg-gray-50']">
+                                Persentase (%)
+                            </button>
+                            <button type="button" @click="singleForm.discount_type = 'fixed'"
+                                :class="['flex-1 border rounded-lg p-2.5 text-sm font-semibold transition-colors', singleForm.discount_type === 'fixed' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 text-gray-600 hover:bg-gray-50']">
+                                Nominal (Rp)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <Label>
+                                Nilai Potongan <span class="text-red-500">*</span>
+                                <span class="text-gray-400 font-normal">({{ singleForm.discount_type === 'percentage' ? '%' : 'Rp' }})</span>
+                            </Label>
+                            <Input v-model="singleForm.discount_value" type="number" min="0"
+                                :max="singleForm.discount_type === 'percentage' ? 100 : undefined" placeholder="0" />
+                            <p class="text-xs text-gray-400">
+                                {{ singleForm.discount_type === 'fixed' ? 'Isi 0 untuk memotong seluruh ongkir (gratis ongkir)' : 'Persen dari total biaya pengiriman' }}
+                            </p>
+                            <p v-if="singleForm.errors.discount_value" class="text-xs text-red-500">{{ singleForm.errors.discount_value }}</p>
+                        </div>
+                        <div v-if="singleForm.discount_type === 'percentage'" class="space-y-1.5">
+                            <Label>Maks. Potongan (Rp) <span class="text-gray-400 font-normal">opsional</span></Label>
+                            <Input v-model="singleForm.max_discount" type="number" min="0" placeholder="Tidak terbatas" />
+                            <p v-if="singleForm.errors.max_discount" class="text-xs text-red-500">{{ singleForm.errors.max_discount }}</p>
+                        </div>
+                    </div>
+
+                    <div v-if="singleForm.discount_type === 'fixed' && (!singleForm.discount_value || Number(singleForm.discount_value) === 0)"
+                         class="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-700">
+                        Nilai 0 = Gratis Ongkir penuh — seluruh biaya pengiriman akan dipotong menjadi 0.
                     </div>
                 </template>
             </div>
@@ -455,8 +490,8 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                         </button>
                         <button type="button" @click="bulkForm.type = 'shipping_discount'"
                             :class="['border rounded-lg p-3 text-left transition-colors', bulkForm.type === 'shipping_discount' ? 'border-primary bg-primary/5' : 'border-gray-200 hover:bg-gray-50']">
-                            <p class="font-semibold text-sm">Gratis Ongkir</p>
-                            <p class="text-xs text-gray-500 mt-0.5">Potongan biaya pengiriman</p>
+                            <p class="font-semibold text-sm">Diskon Ongkir</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Potongan sebagian atau seluruh biaya pengiriman</p>
                         </button>
                     </div>
                 </div>
@@ -493,8 +528,42 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
                     </div>
                 </template>
                 <template v-else>
-                    <div class="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-700">
-                        Voucher gratis ongkir akan memotong seluruh biaya pengiriman hingga 0.
+                    <div class="space-y-1.5">
+                        <Label>Jenis Potongan Ongkir <span class="text-red-500">*</span></Label>
+                        <div class="flex gap-3">
+                            <button type="button" @click="bulkForm.discount_type = 'percentage'"
+                                :class="['flex-1 border rounded-lg p-2.5 text-sm font-semibold transition-colors', bulkForm.discount_type === 'percentage' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 text-gray-600 hover:bg-gray-50']">
+                                Persentase (%)
+                            </button>
+                            <button type="button" @click="bulkForm.discount_type = 'fixed'"
+                                :class="['flex-1 border rounded-lg p-2.5 text-sm font-semibold transition-colors', bulkForm.discount_type === 'fixed' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 text-gray-600 hover:bg-gray-50']">
+                                Nominal (Rp)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <Label>
+                                Nilai Potongan <span class="text-red-500">*</span>
+                                <span class="text-gray-400 font-normal">({{ bulkForm.discount_type === 'percentage' ? '%' : 'Rp' }})</span>
+                            </Label>
+                            <Input v-model="bulkForm.discount_value" type="number" min="0"
+                                :max="bulkForm.discount_type === 'percentage' ? 100 : undefined" placeholder="0" />
+                            <p class="text-xs text-gray-400">
+                                {{ bulkForm.discount_type === 'fixed' ? 'Isi 0 untuk memotong seluruh ongkir (gratis ongkir)' : 'Persen dari total biaya pengiriman' }}
+                            </p>
+                            <p v-if="bulkForm.errors.discount_value" class="text-xs text-red-500">{{ bulkForm.errors.discount_value }}</p>
+                        </div>
+                        <div v-if="bulkForm.discount_type === 'percentage'" class="space-y-1.5">
+                            <Label>Maks. Potongan (Rp) <span class="text-gray-400 font-normal">opsional</span></Label>
+                            <Input v-model="bulkForm.max_discount" type="number" min="0" placeholder="Tidak terbatas" />
+                        </div>
+                    </div>
+
+                    <div v-if="bulkForm.discount_type === 'fixed' && (!bulkForm.discount_value || Number(bulkForm.discount_value) === 0)"
+                         class="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-700">
+                        Nilai 0 = Gratis Ongkir penuh — seluruh biaya pengiriman akan dipotong menjadi 0.
                     </div>
                 </template>
             </div>

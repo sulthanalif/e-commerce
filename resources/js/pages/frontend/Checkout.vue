@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -56,9 +56,10 @@ const skuLabel = (productId: string, skuId?: string): string => {
     return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
 }
 const {
-    productVoucher, shippingVoucher, productDiscount, isFreeShipping,
+    productVoucher, shippingVoucher, productDiscount, shippingDiscount, isFreeShipping,
     discount, voucherLoading, voucherMsg, applyVoucher,
     removeProductVoucher, removeShippingVoucher, removeVoucher,
+    autoApplyBest,
 } = useVoucher()
 
 const showVoucherModal = ref(false)
@@ -81,7 +82,12 @@ const resolveStaleSkus = async () => {
 }
 
 onMounted(async () => {
+    removeVoucher()         // bersihkan sisa voucher dari sesi sebelumnya
     await resolveStaleSkus()
+})
+
+onUnmounted(() => {
+    removeVoucher()         // bersihkan saat user meninggalkan halaman checkout
 })
 
 const currentPanel  = ref(1)
@@ -216,11 +222,21 @@ const fetchRates = async () => {
 
 watch(selectedAddressId, fetchRates)
 
+// Reset voucher saat keluar dari panel pembayaran, auto-apply kembali saat masuk
+watch(currentPanel, (panel) => {
+    if (panel === 3) {
+        autoApplyBest(totalPrice.value, cartItemsPayload.value, selectedRate.value?.price)
+    } else {
+        removeVoucher()
+    }
+})
+
 
 // --- Totals ---
 const shippingCost = computed(() => {
-    if (isFreeShipping.value) return 0
-    return selectedRate.value?.price ?? 0
+    const rate = selectedRate.value?.price ?? 0
+    if (!isFreeShipping.value) return rate
+    return Math.max(0, rate - shippingDiscount.value)
 })
 
 const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount.value + shippingCost.value))
@@ -687,8 +703,11 @@ const submitOrder = async () => {
                                                     </div>
                                                     <div v-if="shippingVoucher" style="display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
                                                         <div style="min-width:0;">
-                                                            <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">Gratis Ongkir</span>
+                                                            <span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 7px;border-radius:999px;font-weight:700;margin-right:4px;">
+                                                                {{ shippingDiscount >= (selectedRate?.price ?? 0) && shippingDiscount > 0 ? 'Gratis Ongkir' : 'Diskon Ongkir' }}
+                                                            </span>
                                                             <span style="font-size:var(--jp-text-sm);font-weight:700;color:#15803d;font-family:monospace;">{{ shippingVoucher.code }}</span>
+                                                            <div v-if="shippingDiscount > 0" style="font-size:var(--jp-text-xs);color:#16a34a;margin-top:2px;">-{{ fmt(shippingDiscount) }}</div>
                                                         </div>
                                                         <button type="button" @click="removeShippingVoucher" style="color:#9ca3af;background:none;border:none;cursor:pointer;font-size:18px;padding:0;" aria-label="Hapus voucher ongkir">×</button>
                                                     </div>
@@ -844,6 +863,7 @@ const submitOrder = async () => {
             :show="showVoucherModal"
             :subtotal="totalPrice"
             :cart-items="cartItemsPayload"
+            :shipping-cost="selectedRate?.price"
             @close="showVoucherModal = false"
         />
 

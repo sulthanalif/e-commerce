@@ -76,121 +76,110 @@ Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('p
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 
-Route::middleware(['auth'])->group(function (){
+Route::middleware(['auth'])->group(function () {
+    // ── Frontend user routes (semua role bisa akses) ───────────────────────────
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
 
-    // Verified email required for profile/password edits and address management
     Route::middleware(['verified'])->group(function () {
         Route::patch('/account', [AccountController::class, 'updateProfile'])->name('account.profile.update');
         Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.profile.password');
 
-        // Address management
         Route::post('/account/addresses', [AccountController::class, 'storeAddress'])->name('account.addresses.store');
         Route::put('/account/addresses/{address}', [AccountController::class, 'updateAddress'])->name('account.addresses.update');
         Route::delete('/account/addresses/{address}', [AccountController::class, 'destroyAddress'])->name('account.addresses.destroy');
         Route::patch('/account/addresses/{address}/default', [AccountController::class, 'setDefaultAddress'])->name('account.addresses.set-default');
     });
 
-    // User order history
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
-
-    // User loyalty points
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
 
-    Route::get('dashboard', function () {
-        if (auth()->user()->hasRole('user')) {
-            return redirect()->route('home');
-        }
-        return Inertia::render('Dashboard');
-    })->name('dashboard');
+    // ── Admin panel routes (hanya superadmin & sales) ──────────────────────────
+    Route::middleware(['role:superadmin|sales'])->group(function () {
 
-    Route::middleware(['throttle:30,1'])->group(function () {
-        Route::resource('users', UserController::class);
-        Route::resource('roles', RoleController::class);
-        Route::resource('permissions', PermissionController::class);
-    });
+        Route::get('dashboard', fn() => Inertia::render('Dashboard'))->name('dashboard');
 
-    Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
-        Route::resource('categories', CategoryController::class);
-        // Custom product routes — HARUS sebelum resource agar tidak tertangkap products/{product}
-        Route::prefix('products')->name('products.')->group(function () {
-            Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
-            Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
-            Route::get('export/prices',          [ProductImportController::class, 'exportPrices'])->name('export.prices');
-            Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
-            Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
-            Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
-            Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
-            Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
+        Route::middleware(['throttle:30,1'])->group(function () {
+            Route::resource('users', UserController::class);
+            Route::resource('roles', RoleController::class);
+            Route::resource('permissions', PermissionController::class);
         });
-        Route::resource('products', ProductController::class);
-        Route::resource('brands', BrandController::class);
-        Route::resource('pc-packages', PcPackageController::class)->except(['show']);
-    });
 
-    Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
-
-    // Transaksi group (admin)
-    Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
-        // Voucher
-        Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
-        Route::resource('vouchers', VoucherController::class);
-
-        // Orders
-        Route::prefix('orders')->name('orders.')->group(function () {
-            Route::get('/', [OrderController::class, 'index'])->name('index');
-            Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
-            Route::post('/', [ManualOrderController::class, 'store'])->name('store');
-            Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
-            Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
-            Route::get('/{id}', [OrderController::class, 'show'])->name('show');
-            Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
-            Route::get('/{id}/receipt', [OrderController::class, 'receipt'])->name('receipt');
-            Route::get('/{id}/shipper-label', [OrderController::class, 'shipperLabel'])->name('shipper-label');
-            Route::post('/{id}/create-shipper', [OrderController::class, 'createShipperOrder'])->name('create-shipper');
-            Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
-            Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
-            Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
-            Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
-            Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
+        Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
+            Route::resource('categories', CategoryController::class);
+            Route::prefix('products')->name('products.')->group(function () {
+                Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
+                Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
+                Route::get('export/prices',          [ProductImportController::class, 'exportPrices'])->name('export.prices');
+                Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
+                Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
+                Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
+                Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
+                Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
+            });
+            Route::resource('products', ProductController::class);
+            Route::resource('brands', BrandController::class);
+            Route::resource('pc-packages', PcPackageController::class)->except(['show']);
         });
-    });
 
-    // Settings group (admin)
-    Route::prefix('settings')->name('admin-settings.')->middleware('throttle:60,1')->group(function () {
-        Route::get('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'index'])->name('profile.index');
-        Route::put('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'update'])->name('profile.update');
+        Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
 
-        Route::get('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'index'])->name('shipping.index');
-        Route::put('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'update'])->name('shipping.update');
-        Route::get('/shipping/search-area', [\App\Http\Controllers\Settings\ShippingController::class, 'searchArea'])->name('shipping.search-area');
-        Route::get('/shipping/test-connection', [\App\Http\Controllers\Settings\ShippingController::class, 'testConnection'])->name('shipping.test-connection');
+        Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
+            Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
+            Route::resource('vouchers', VoucherController::class);
 
-        Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
-        Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
-        Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
-    });
+            Route::prefix('orders')->name('orders.')->group(function () {
+                Route::get('/', [OrderController::class, 'index'])->name('index');
+                Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
+                Route::post('/', [ManualOrderController::class, 'store'])->name('store');
+                Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
+                Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
+                Route::get('/{id}', [OrderController::class, 'show'])->name('show');
+                Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
+                Route::get('/{id}/receipt', [OrderController::class, 'receipt'])->name('receipt');
+                Route::get('/{id}/shipper-label', [OrderController::class, 'shipperLabel'])->name('shipper-label');
+                Route::post('/{id}/create-shipper', [OrderController::class, 'createShipperOrder'])->name('create-shipper');
+                Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
+                Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
+                Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
+                Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
+                Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
+            });
+        });
 
-    // Blog admin
-    Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
-        Route::resource('posts', BlogPostController::class)->except(['show']);
-        Route::resource('categories', BlogCategoryController::class)->except(['show', 'create', 'edit']);
-        Route::resource('tags', BlogTagController::class)->except(['show', 'create', 'edit']);
-        Route::post('upload-image', [BlogPostController::class, 'uploadImage'])->name('upload-image');
-    });
+        Route::prefix('settings')->name('admin-settings.')->middleware('throttle:60,1')->group(function () {
+            Route::get('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'index'])->name('profile.index');
+            Route::put('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'update'])->name('profile.update');
 
-    Route::prefix('landingpage')->name('landingpage.')->group(function () {
-        Route::resource('header', HeaderController::class)->only(['index', 'update']);
-        Route::resource('gaming-pc', GamingPcController::class)->only(['index', 'update']);
-        Route::resource('searching-category', SearchingCategoryController::class)->only(['index', 'update']);
-        Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
-        Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
-        Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
-        Route::resource('footer', FooterController::class)->only(['index', 'update']);
-        Route::resource('partner-brand', PartnerBrandSectionController::class)->only(['index', 'update']);
-        Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
-    })->middleware('can:landingpage-page');
+            Route::get('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'index'])->name('shipping.index');
+            Route::put('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'update'])->name('shipping.update');
+            Route::get('/shipping/search-area', [\App\Http\Controllers\Settings\ShippingController::class, 'searchArea'])->name('shipping.search-area');
+            Route::get('/shipping/test-connection', [\App\Http\Controllers\Settings\ShippingController::class, 'testConnection'])->name('shipping.test-connection');
 
+            Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
+            Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
+            Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+        });
+
+        Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
+            Route::resource('posts', BlogPostController::class)->except(['show']);
+            Route::resource('categories', BlogCategoryController::class)->except(['show', 'create', 'edit']);
+            Route::resource('tags', BlogTagController::class)->except(['show', 'create', 'edit']);
+            Route::post('upload-image', [BlogPostController::class, 'uploadImage'])->name('upload-image');
+        });
+
+        Route::prefix('landingpage')->name('landingpage.')->middleware('can:landingpage-page')->group(function () {
+            Route::resource('header', HeaderController::class)->only(['index', 'update']);
+            Route::resource('gaming-pc', GamingPcController::class)->only(['index', 'update']);
+            Route::resource('searching-category', SearchingCategoryController::class)->only(['index', 'update']);
+            Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
+            Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
+            Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
+            Route::resource('footer', FooterController::class)->only(['index', 'update']);
+            Route::resource('partner-brand', PartnerBrandSectionController::class)->only(['index', 'update']);
+            Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
+        });
+
+    }); // end role:superadmin|sales
 });
 
 require __DIR__.'/settings.php';

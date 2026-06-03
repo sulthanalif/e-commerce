@@ -1,6 +1,15 @@
 import { ref, computed } from 'vue'
 import axios from 'axios'
 
+interface AvailableVoucher {
+    code: string
+    type: string
+    discount_type: string
+    discount_value: number
+    max_discount: number | null
+    min_order: number | null
+}
+
 export interface AppliedVoucher {
     code: string
     name: string
@@ -58,15 +67,16 @@ const persist = (v: VoucherSlots) => {
 }
 
 export function useVoucher() {
-    const productVoucher  = computed(() => vouchers.value.product)
-    const shippingVoucher = computed(() => vouchers.value.shipping)
-    const productDiscount = computed(() => vouchers.value.product?.discount ?? 0)
-    const isFreeShipping  = computed(() => !!vouchers.value.shipping)
+    const productVoucher   = computed(() => vouchers.value.product)
+    const shippingVoucher  = computed(() => vouchers.value.shipping)
+    const productDiscount  = computed(() => vouchers.value.product?.discount ?? 0)
+    const shippingDiscount = computed(() => vouchers.value.shipping?.discount ?? 0)
+    const isFreeShipping   = computed(() => !!vouchers.value.shipping)
 
     // `discount` = product discount only; shipping effect is via isFreeShipping + shippingCost=0
     const discount = productDiscount
 
-    const applyVoucher = async (code: string, subtotal: number, cartItems: CartItem[] = []) => {
+    const applyVoucher = async (code: string, subtotal: number, cartItems: CartItem[] = [], shippingCost?: number) => {
         const trimmed = code.trim().toUpperCase()
         if (!trimmed) {
             voucherMsg.value = { type: 'error', text: 'Masukkan kode voucher.' }
@@ -78,6 +88,7 @@ export function useVoucher() {
             const res = await axios.post(route('checkout.voucher'), {
                 code: trimmed,
                 subtotal,
+                shipping_cost: shippingCost,
                 cart_items: cartItems.map(item => ({
                     ...item,
                     product_id: String(item.product_id)
@@ -120,11 +131,78 @@ export function useVoucher() {
         voucherMsg.value = null
     }
 
+    // Hitung estimasi nilai diskon voucher berdasarkan subtotal & shipping cost
+    const estimateValue = (v: AvailableVoucher, subtotal: number, shippingCost = 25000): number => {
+        if (v.min_order && subtotal < v.min_order) return -1
+        if (v.type === 'shipping_discount') {
+            if (v.discount_type === 'fixed' && v.discount_value === 0) return shippingCost
+            if (v.discount_type === 'percentage') {
+                const raw = shippingCost * (v.discount_value / 100)
+                return v.max_discount ? Math.min(raw, v.max_discount) : raw
+            }
+            return Math.min(v.discount_value, shippingCost)
+        }
+        if (v.discount_type === 'percentage') {
+            const raw = subtotal * (v.discount_value / 100)
+            return v.max_discount ? Math.min(raw, v.max_discount) : raw
+        }
+        return v.discount_value
+    }
+
+    // Terapkan voucher terbaik secara otomatis (silent — tanpa pesan ke user)
+    const autoApplyBest = async (subtotal: number, cartItems: CartItem[], shippingCost?: number) => {
+        const needProduct  = !vouchers.value.product
+        const needShipping = !vouchers.value.shipping && shippingCost !== undefined
+        if (!needProduct && !needShipping) return
+
+        try {
+            const res = await axios.get(route('checkout.vouchers'))
+            const list: AvailableVoucher[] = res.data
+
+            const silentApply = async (v: AvailableVoucher) => {
+                const r = await axios.post(route('checkout.voucher'), {
+                    code: v.code,
+                    subtotal,
+                    shipping_cost: v.type === 'shipping_discount' ? shippingCost : undefined,
+                    cart_items: cartItems.map(i => ({ ...i, product_id: String(i.product_id) })),
+                })
+                const applied: AppliedVoucher = { eligible_product_ids: [], product_discounts: {}, ...r.data.voucher }
+                if (applied.type === 'shipping_discount') {
+                    vouchers.value = { ...vouchers.value, shipping: applied }
+                } else {
+                    vouchers.value = { ...vouchers.value, product: applied }
+                }
+                persist(vouchers.value)
+            }
+
+            if (needProduct) {
+                const best = list
+                    .filter(v => v.type === 'product_discount')
+                    .sort((a, b) => estimateValue(b, subtotal) - estimateValue(a, subtotal))[0]
+                if (best && estimateValue(best, subtotal) > 0) {
+                    try { await silentApply(best) } catch { /* ignore */ }
+                }
+            }
+
+            if (needShipping) {
+                const best = list
+                    .filter(v => v.type === 'shipping_discount')
+                    .sort((a, b) => estimateValue(b, subtotal, shippingCost) - estimateValue(a, subtotal, shippingCost))[0]
+                if (best && estimateValue(best, subtotal, shippingCost!) > 0) {
+                    try { await silentApply(best) } catch { /* ignore */ }
+                }
+            }
+        } catch {
+            // silently fail — guest / network error
+        }
+    }
+
     return {
         // primary API
         productVoucher,
         shippingVoucher,
         productDiscount,
+        shippingDiscount,
         isFreeShipping,
         discount,
         voucherLoading,
@@ -133,5 +211,7 @@ export function useVoucher() {
         removeProductVoucher,
         removeShippingVoucher,
         removeVoucher,
+        estimateValue,
+        autoApplyBest,
     }
 }

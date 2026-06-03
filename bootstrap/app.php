@@ -30,5 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Redirect user tanpa role admin ke home alih-alih 403 mentah
+        $exceptions->render(function (\Spatie\Permission\Exceptions\UnauthorizedException $e, $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Akses ditolak.'], 403);
+            }
+            return redirect()->route('home')->with('error', 'Kamu tidak memiliki akses ke halaman tersebut.');
+        });
     })->create();

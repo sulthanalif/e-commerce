@@ -7,6 +7,7 @@ const props = defineProps<{
     show: boolean
     subtotal: number
     cartItems: CartItem[]
+    shippingCost?: number
 }>()
 
 const emit = defineEmits(['close'])
@@ -15,6 +16,7 @@ const {
     productVoucher, shippingVoucher,
     voucherLoading, voucherMsg, applyVoucher,
     removeProductVoucher, removeShippingVoucher,
+    estimateValue,
 } = useVoucher()
 
 const couponCode = ref('')
@@ -57,17 +59,35 @@ const handleEsc = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && props.show) emit('close')
 }
 
+// Voucher terbaik per tipe (untuk badge "Terbaik")
+const bestProductCode = computed(() => {
+    const eligible = availableVouchers.value
+        .filter(v => v.type === 'product_discount' && estimateValue(v, props.subtotal) > 0)
+        .sort((a, b) => estimateValue(b, props.subtotal) - estimateValue(a, props.subtotal))
+    return eligible[0]?.code ?? null
+})
+
+const bestShippingCode = computed(() => {
+    const estShipping = props.shippingCost ?? 25000
+    const eligible = availableVouchers.value
+        .filter(v => v.type === 'shipping_discount' && estimateValue(v, props.subtotal, estShipping) > 0)
+        .sort((a, b) => estimateValue(b, props.subtotal, estShipping) - estimateValue(a, props.subtotal, estShipping))
+    return eligible[0]?.code ?? null
+})
+
+const isBest = (v: AvailableVoucher) =>
+    v.code === bestProductCode.value || v.code === bestShippingCode.value
+
 const filteredVouchers = computed(() => {
+    const estShipping = props.shippingCost ?? 25000
     let list = [...availableVouchers.value]
-    
-    // 1. Filter by Tab
+
     if (activeTab.value === 'product') {
         list = list.filter(v => v.type === 'product_discount')
     } else if (activeTab.value === 'shipping') {
         list = list.filter(v => v.type === 'shipping_discount')
     }
 
-    // 2. Filter by search query
     if (searchQuery.value.trim()) {
         const q = searchQuery.value.toLowerCase()
         list = list.filter(v =>
@@ -76,24 +96,28 @@ const filteredVouchers = computed(() => {
         )
     }
 
-    // 3. Sort: Applied vouchers go to top
+    // Sort: applied → eligible (by estimated benefit desc) → ineligible
     return list.sort((a, b) => {
-        const aApplied = isApplied(a.code) ? 1 : 0
-        const bApplied = isApplied(b.code) ? 1 : 0
-        return bApplied - aApplied
+        const aApplied = isApplied(a.code) ? 2 : 0
+        const bApplied = isApplied(b.code) ? 2 : 0
+        if (aApplied !== bApplied) return bApplied - aApplied
+        const aVal = estimateValue(a, props.subtotal, estShipping)
+        const bVal = estimateValue(b, props.subtotal, estShipping)
+        return bVal - aVal
     })
 })
 
 const handleApplyManual = async () => {
     if (!couponCode.value.trim()) return
-    await applyVoucher(couponCode.value, props.subtotal, props.cartItems)
+    await applyVoucher(couponCode.value, props.subtotal, props.cartItems, props.shippingCost)
     if (voucherMsg.value?.type === 'success') {
         couponCode.value = ''
     }
 }
 
-const selectVoucher = (code: string) => {
-    applyVoucher(code, props.subtotal, props.cartItems)
+const selectVoucher = (v: AvailableVoucher) => {
+    const sc = v.type === 'shipping_discount' ? props.shippingCost : undefined
+    applyVoucher(v.code, props.subtotal, props.cartItems, sc)
 }
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
@@ -118,7 +142,13 @@ const formatDate = (dateStr: string | null) => {
 }
 
 const voucherLabel = (v: AvailableVoucher): string => {
-    if (v.type === 'shipping_discount') return 'Gratis Ongkir'
+    if (v.type === 'shipping_discount') {
+        if (v.discount_type === 'percentage') {
+            const base = `Diskon Ongkir ${v.discount_value}%`
+            return v.max_discount ? `${base} (maks. ${fmt(v.max_discount)})` : base
+        }
+        return v.discount_value > 0 ? `Potongan Ongkir ${fmt(v.discount_value)}` : 'Gratis Ongkir'
+    }
     if (v.discount_type === 'percentage') {
         const base = `Diskon ${v.discount_value}%`
         return v.max_discount ? `${base} (maks. ${fmt(v.max_discount)})` : base
@@ -242,11 +272,14 @@ const isApplied = (code: string) => {
                                         <div class="jp-v-card-icon-area" :class="v.type">
                                             <i :class="v.type === 'shipping_discount' ? 'fa-solid fa-truck-fast' : 'fa-solid fa-tag'"></i>
                                         </div>
-                                        
+
                                         <div class="jp-v-card-main">
                                             <div class="jp-v-card-top">
                                                 <span class="jp-v-card-code">{{ v.code }}</span>
                                                 <span class="jp-v-card-badge" :class="v.type">{{ voucherLabel(v) }}</span>
+                                                <span v-if="isBest(v) && !isApplied(v.code)" class="jp-v-badge-best">
+                                                    <i class="fa-solid fa-star"></i> Terbaik
+                                                </span>
                                             </div>
                                             <h4 class="jp-v-card-title">{{ v.name }}</h4>
                                             
@@ -283,7 +316,7 @@ const isApplied = (code: string) => {
                                                 type="button"
                                                 class="jp-btn-v-apply"
                                                 :disabled="voucherLoading || (v.min_order && subtotal < v.min_order)"
-                                                @click="selectVoucher(v.code)"
+                                                @click="selectVoucher(v)"
                                             >
                                                 Pakai
                                             </button>
@@ -594,6 +627,18 @@ const isApplied = (code: string) => {
 }
 .jp-v-card-badge.product_discount { background: #dbeafe; color: #1d4ed8; }
 .jp-v-card-badge.shipping_discount { background: #dcfce7; color: #15803d; }
+
+.jp-v-badge-best {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #fef3c7;
+    color: #b45309;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
 
 .jp-v-card-title {
     font-size: 0.875rem;

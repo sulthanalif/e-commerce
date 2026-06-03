@@ -39,7 +39,14 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 
 const discountDisplay = (v: Voucher) => {
-    if (v.type === 'shipping_discount') return 'Gratis Ongkir'
+    if (v.type === 'shipping_discount') {
+        if (v.discount_type === 'percentage') {
+            let s = `Diskon Ongkir ${v.discount_value}%`
+            if (v.max_discount) s += ` (maks. ${fmt(v.max_discount)})`
+            return s
+        }
+        return v.discount_value > 0 ? `Potongan Ongkir ${fmt(v.discount_value)}` : 'Gratis Ongkir'
+    }
     if (v.discount_type === 'percentage') {
         let s = `${v.discount_value}%`
         if (v.max_discount) s += ` (maks. ${fmt(v.max_discount)})`

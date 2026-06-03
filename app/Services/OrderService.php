@@ -97,7 +97,7 @@ class OrderService
                 $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, $userId, $cartItems, true);
                 if ($result['valid'] && $result['voucher']->type === 'product_discount') {
                     $voucher         = $result['voucher'];
-                    $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                    $voucherDiscount = $result['discount'];
                     $voucherId       = $voucher->id;
                     $voucherCode     = $voucher->code;
                 } else {
@@ -228,7 +228,7 @@ class OrderService
                 $result = $this->voucherService->validate($payload['voucher_code'], $subtotal, null, $payload['items'], true, $adminBypass);
                 if ($result['valid'] && $result['voucher']->type === 'product_discount') {
                     $voucher         = $result['voucher'];
-                    $voucherDiscount = $voucher->calculateDiscount($subtotal);
+                    $voucherDiscount = $result['discount'];
                     $voucherId       = $voucher->id;
                     $voucherCode     = $voucher->code;
                 }

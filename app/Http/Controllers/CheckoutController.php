@@ -59,16 +59,40 @@ class CheckoutController extends Controller
             ->where(function ($q) {
                 $q->whereNull('quota')->orWhereColumn('used_count', '<', 'quota');
             })
-            ->select(['id', 'code', 'name', 'description', 'type', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'end_date', 'per_user_limit'])
+            ->select(['id', 'code', 'name', 'description', 'type', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'end_date', 'per_user_limit', 'never_ordered', 'max_registration_days'])
             ->get()
             ->filter(function ($v) use ($userId) {
-                // Hide vouchers where user already hit per_user_limit
-                if ($userId && $v->per_user_limit > 0) {
-                    $used = \App\Models\VoucherUsage::where('voucher_id', $v->id)
-                        ->where('user_id', $userId)
-                        ->count();
-                    return $used < $v->per_user_limit;
+                // Sembunyikan voucher new-user dari guest
+                if (($v->never_ordered || $v->max_registration_days) && ! $userId) {
+                    return false;
                 }
+
+                if ($userId) {
+                    // Sembunyikan voucher never_ordered dari user yang sudah pernah order
+                    if ($v->never_ordered) {
+                        $hasPaidOrder = \App\Models\Order::where('user_id', $userId)
+                            ->whereIn('status', ['paid', 'processing', 'shipping', 'completed'])
+                            ->exists();
+                        if ($hasPaidOrder) return false;
+                    }
+
+                    // Sembunyikan voucher max_registration_days dari user yang sudah lama daftar
+                    if ($v->max_registration_days) {
+                        $user = \App\Models\User::find($userId);
+                        if ($user && $user->created_at->diffInDays(now()) > $v->max_registration_days) {
+                            return false;
+                        }
+                    }
+
+                    // Sembunyikan voucher yang per_user_limit sudah habis
+                    if ($v->per_user_limit > 0) {
+                        $used = \App\Models\VoucherUsage::where('voucher_id', $v->id)
+                            ->where('user_id', $userId)
+                            ->count();
+                        if ($used >= $v->per_user_limit) return false;
+                    }
+                }
+
                 return true;
             })
             ->map(fn ($v) => [
@@ -124,6 +148,7 @@ class CheckoutController extends Controller
         $request->validate([
             'code'                   => ['required', 'string'],
             'subtotal'               => ['required', 'numeric', 'min:0'],
+            'shipping_cost'          => ['nullable', 'numeric', 'min:0'],
             'cart_items'             => ['nullable', 'array'],
             'cart_items.*.product_id'=> ['required', 'string'],
             'cart_items.*.price'     => ['required', 'numeric', 'min:0'],
@@ -143,7 +168,13 @@ class CheckoutController extends Controller
             return response()->json(['valid' => false, 'message' => $result['message']], 422);
         }
 
-        $voucher = $result['voucher'];
+        $voucher  = $result['voucher'];
+        $discount = $result['discount'];
+
+        // Untuk voucher ongkir, hitung diskon aktual menggunakan shipping_cost yang dikirim frontend
+        if ($voucher->type === 'shipping_discount' && $request->filled('shipping_cost')) {
+            $discount = $voucher->calculateDiscount((float) $request->subtotal, (float) $request->shipping_cost);
+        }
 
         return response()->json([
             'valid'   => true,
@@ -152,7 +183,7 @@ class CheckoutController extends Controller
                 'code'                => $voucher->code,
                 'name'                => $voucher->name,
                 'type'                => $voucher->type,
-                'discount'            => $result['discount'],
+                'discount'            => $discount,
                 'eligible_product_ids'=> $result['eligible_product_ids'],
                 'product_discounts'   => $result['product_discounts'],
             ],

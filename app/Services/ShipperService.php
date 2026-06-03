@@ -75,6 +75,13 @@ class ShipperService
                 return $allRates;
             }
 
+            // Jika kurir aktif sudah dikonfigurasi tapi tidak ada yang tersedia untuk rute ini,
+            // kembalikan array kosong agar user tahu tidak ada kurir yang bisa dipilih.
+            // Fallback hanya dipakai jika admin belum konfigurasi Shipper sama sekali.
+            if (! empty($activeCouriers)) {
+                return [];
+            }
+
             return $this->fallbackRates();
         } catch (\Exception $e) {
             Log::error('Shipper getRates exception', ['error' => $e->getMessage()]);
@@ -482,17 +489,26 @@ class ShipperService
 
     private function formatRates(array $response, array $activeCouriers = [], float $handlingFee = 0): array
     {
-        $rates = [];
+        // Jika admin belum pilih kurir sama sekali, kembalikan kosong
+        // agar tidak ada kurir tidak terautentikasi yang muncul ke user.
+        if (empty($activeCouriers)) {
+            return [];
+        }
+
+        $rates    = [];
         $pricings = $response['data']['pricings'] ?? [];
 
         foreach ($pricings as $pricing) {
-            $rateId     = (string) ($pricing['rate']['id'] ?? '');
-            $logisticId = (string) ($pricing['logistic']['id'] ?? '');
+            $rateId = (string) ($pricing['rate']['id'] ?? '');
 
-            // Support both new format (rate IDs) and old format (logistic IDs) in active_couriers
-            if (! empty($activeCouriers)
-                && ! in_array($rateId, $activeCouriers)
-                && ! in_array($logisticId, $activeCouriers)) {
+            // Strict: hanya tampilkan rate_id yang dipilih admin di pengaturan
+            if (! in_array($rateId, $activeCouriers)) {
+                continue;
+            }
+
+            // Lewati rate yang harganya 0 atau tidak tersedia ("Pricing is not available")
+            $finalPrice = (float) ($pricing['final_price'] ?? 0);
+            if ($finalPrice <= 0) {
                 continue;
             }
 
@@ -503,7 +519,7 @@ class ShipperService
                 'service'      => $pricing['rate']['name'] ?? '',
                 'service_code' => $rateId,
                 'rate_type'    => $pricing['rate']['type'] ?? '',
-                'price'        => ($pricing['final_price'] ?? 0) + $handlingFee,
+                'price'        => $finalPrice + $handlingFee,
                 'etd'          => ($pricing['min_day'] ?? 0) . '-' . ($pricing['max_day'] ?? 0) . ' hari',
             ];
         }

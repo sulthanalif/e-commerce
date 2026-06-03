@@ -55,9 +55,9 @@ Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])
 Route::get('/order/{orderNumber}/invoice', [CheckoutController::class, 'invoiceUser'])->name('orders.invoice-user');
 Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');
 Route::post('/order/{orderNumber}/sync-tracking', [CheckoutController::class, 'syncTracking'])->name('orders.sync-tracking');
-Route::post('/order/{orderNumber}/renew-payment', [CheckoutController::class, 'renewPayment'])->name('orders.renew-payment');
-Route::post('/order/{orderNumber}/check-payment', [CheckoutController::class, 'checkPayment'])->name('orders.check-payment');
-Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])->name('orders.change-payment');
+Route::post('/order/{orderNumber}/renew-payment', [CheckoutController::class, 'renewPayment'])->name('orders.renew-payment')->middleware('throttle:5,1');
+Route::post('/order/{orderNumber}/check-payment', [CheckoutController::class, 'checkPayment'])->name('orders.check-payment')->middleware('throttle:20,1');
+Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])->name('orders.change-payment')->middleware('throttle:5,1');
 
 // Midtrans Webhook (no CSRF — dikecualikan via bootstrap/app.php)
 Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])->name('webhooks.midtrans');

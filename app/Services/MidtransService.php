@@ -138,6 +138,21 @@ class MidtransService
             case 'kredivo':
                 return 'Midtrans - Kredivo';
 
+            case 'dana':
+                return 'Midtrans - DANA';
+
+            case 'ovo':
+                return 'Midtrans - OVO';
+
+            case 'linkaja':
+                return 'Midtrans - LinkAja';
+
+            case 'uob_ezpay':
+                return 'Midtrans - UOB EZPay';
+
+            case 'other_va':
+                return 'Midtrans - Virtual Account';
+
             default:
                 return 'Midtrans';
         }
@@ -159,6 +174,9 @@ class MidtransService
         }
         if (in_array($txStatus, ['deny', 'cancel', 'expire', 'failure'])) {
             return 'cancelled';
+        }
+        if (in_array($txStatus, ['refund', 'partial_refund', 'chargeback', 'partial_chargeback'])) {
+            return 'refunded';
         }
 
         return 'pending';

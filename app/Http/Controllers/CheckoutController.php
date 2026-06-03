@@ -7,6 +7,7 @@ use App\Http\Requests\UploadPaymentProofRequest;
 use App\Mail\OrderPlacedMail;
 use App\Models\Address;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\ProductSku;
 use App\Models\Voucher;
 use App\Services\MidtransService;
@@ -40,7 +41,7 @@ class CheckoutController extends Controller
             : collect();
 
         return Inertia::render('frontend/Checkout', [
-            'addresses'  => $addresses,
+            'addresses'    => $addresses,
             'bankAccounts' => $this->bankAccounts(),
         ]);
     }
@@ -211,15 +212,19 @@ class CheckoutController extends Controller
                         'midtrans_snap_token' => $snapToken,
                         'midtrans_order_id'   => $order->order_number,
                     ]);
-                    session()->flash('midtrans_auto_open', true);
                 }
             }
+
+            // Gunakan query param ?pay=1 agar halaman order langsung buka popup.
+            // Lebih reliabel dibanding session flash yang kadang tidak terbawa.
+            $redirect = route('orders.show-user', $order->order_number)
+                . ($snapToken ? '?pay=1' : '');
 
             return response()->json([
                 'success'      => true,
                 'order_number' => $order->order_number,
                 'order_id'     => $order->id,
-                'redirect'     => route('orders.show-user', $order->order_number),
+                'redirect'     => $redirect,
                 'snap_token'   => $snapToken,
             ]);
         } catch (\Exception $e) {
@@ -278,7 +283,7 @@ class CheckoutController extends Controller
         return Inertia::render('frontend/OrderDetail', [
             'order'                => $this->formatOrderForUser($order),
             'bankAccounts'         => $this->bankAccounts(),
-            'autoOpenPayment'      => session('midtrans_auto_open', false),
+            'autoOpenPayment'      => $request->boolean('pay'),
             'midtransClientKey'    => $this->midtrans->clientKey(),
             'midtransIsProduction' => $this->midtrans->isProduction(),
         ]);
@@ -431,25 +436,25 @@ class CheckoutController extends Controller
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diubah metode pembayarannya.'], 422);
         }
 
-        $midtransOrderId = null;
-        if ($order->midtrans_snap_token) {
-            $this->midtrans->configure();
-            // Gunakan ID yang dikenal Midtrans (bisa ber-suffix dari retry sebelumnya)
-            $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
-            $freed = false;
+        // Midtrans tidak mengizinkan reuse order_id meski transaksi lama sudah di-expire/cancel.
+        // Selalu pakai suffix timestamp agar order_id unik setiap kali buat token baru.
+        $midtransOrderId = $order->order_number . '-' . time();
+
+        // Best-effort: expire/cancel token lama agar tidak menggantung di dashboard Midtrans.
+        $this->midtrans->configure();
+        $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+        try {
+            \Midtrans\Transaction::expire($currentMidtransId);
+        } catch (\Exception $e) {
             try {
-                \Midtrans\Transaction::expire($currentMidtransId);
-                $freed = true;
-            } catch (\Exception $e) {
-                try {
-                    \Midtrans\Transaction::cancel($currentMidtransId);
-                    $freed = true;
-                } catch (\Exception $e2) {
-                    Log::info('Midtrans expire+cancel skipped, will use new order_id', ['order' => $orderNumber]);
-                }
-            }
-            if (! $freed) {
-                $midtransOrderId = $order->order_number . '-' . time();
+                \Midtrans\Transaction::cancel($currentMidtransId);
+            } catch (\Exception $e2) {
+                Log::info('Midtrans change-payment: expire+cancel skipped', [
+                    'order'            => $order->order_number,
+                    'midtrans_id'      => $currentMidtransId,
+                    'expire_error'     => $e->getMessage(),
+                    'cancel_error'     => $e2->getMessage(),
+                ]);
             }
         }
 
@@ -461,7 +466,13 @@ class CheckoutController extends Controller
 
         $order->update([
             'midtrans_snap_token' => $snapToken,
-            'midtrans_order_id'   => $midtransOrderId ?? $order->order_number,
+            'midtrans_order_id'   => $midtransOrderId,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id' => $order->id,
+            'status'   => $order->status,
+            'note'     => 'Metode pembayaran diubah oleh pelanggan, sesi Midtrans baru dibuat.',
         ]);
 
         return response()->json(['success' => true, 'snap_token' => $snapToken]);
@@ -480,24 +491,24 @@ class CheckoutController extends Controller
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diperbarui.'], 422);
         }
 
-        $midtransOrderId = null;
-        if ($order->midtrans_snap_token) {
-            $this->midtrans->configure();
-            $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
-            $freed = false;
+        // Selalu pakai suffix timestamp — order_id Midtrans tidak bisa di-reuse.
+        $midtransOrderId = $order->order_number . '-' . time();
+
+        // Best-effort: expire/cancel token lama.
+        $this->midtrans->configure();
+        $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+        try {
+            \Midtrans\Transaction::expire($currentMidtransId);
+        } catch (\Exception $e) {
             try {
-                \Midtrans\Transaction::expire($currentMidtransId);
-                $freed = true;
-            } catch (\Exception $e) {
-                try {
-                    \Midtrans\Transaction::cancel($currentMidtransId);
-                    $freed = true;
-                } catch (\Exception $e2) {
-                    Log::info('Midtrans renew expire+cancel skipped, will use new order_id', ['order' => $orderNumber]);
-                }
-            }
-            if (! $freed) {
-                $midtransOrderId = $order->order_number . '-' . time();
+                \Midtrans\Transaction::cancel($currentMidtransId);
+            } catch (\Exception $e2) {
+                Log::info('Midtrans renew-payment: expire+cancel skipped', [
+                    'order'        => $order->order_number,
+                    'midtrans_id'  => $currentMidtransId,
+                    'expire_error' => $e->getMessage(),
+                    'cancel_error' => $e2->getMessage(),
+                ]);
             }
         }
 
@@ -509,7 +520,13 @@ class CheckoutController extends Controller
 
         $order->update([
             'midtrans_snap_token' => $snapToken,
-            'midtrans_order_id'   => $midtransOrderId ?? $order->order_number,
+            'midtrans_order_id'   => $midtransOrderId,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id' => $order->id,
+            'status'   => $order->status,
+            'note'     => 'Token pembayaran Midtrans diperbarui oleh pelanggan.',
         ]);
 
         return response()->json(['success' => true, 'snap_token' => $snapToken]);
@@ -583,6 +600,7 @@ class CheckoutController extends Controller
             'grand_total'               => (float) $order->grand_total,
             'voucher_code'              => $order->voucher_code,
             'shipping_voucher_code'     => $order->shipping_voucher_code,
+            'payment_deadline'      => $order->payment_deadline,
             'notes'                 => $order->notes,
             'receiver_name'    => $order->receiver_name,
             'receiver_phone'   => $order->receiver_phone,

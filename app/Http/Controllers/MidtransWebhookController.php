@@ -8,6 +8,7 @@ use App\Services\MidtransService;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -49,16 +50,47 @@ class MidtransWebhookController extends Controller
 
         $localStatus = $this->midtrans->resolveLocalStatus($payload);
 
-        if ($localStatus === 'paid' && in_array($order->status, ['pending', 'reviewing'])) {
-            $order->update(['payment_method' => $this->midtrans->resolvePaymentLabel($payload)]);
-            $this->orderService->updateStatus($order, 'paid', 'Pembayaran dikonfirmasi otomatis via Midtrans.');
+        // Jika notifikasi datang dari transaksi LAMA (bukan midtrans_order_id aktif),
+        // abaikan status cancelled/expire agar tidak membatalkan order yang sedang aktif.
+        $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+        $isCurrentTransaction = ($midtransOrderId === $currentMidtransId);
+        if (! $isCurrentTransaction && $localStatus === 'cancelled') {
+            Log::info('Midtrans webhook: skip cancel dari transaksi lama', [
+                'webhook_order_id'    => $midtransOrderId,
+                'current_midtrans_id' => $currentMidtransId,
+                'order_number'        => $order->order_number,
+            ]);
+            return response()->json(['message' => 'OK']);
+        }
 
+        $shouldSendPaidEmail = false;
+
+        DB::transaction(function () use ($order, $localStatus, $payload, &$shouldSendPaidEmail) {
+            $locked = Order::lockForUpdate()->find($order->id);
+            if (! $locked) return;
+
+            if ($localStatus === 'paid' && in_array($locked->status, ['pending', 'reviewing'])) {
+                $locked->update(['payment_method' => $this->midtrans->resolvePaymentLabel($payload)]);
+                $this->orderService->updateStatus($locked, 'paid', 'Pembayaran dikonfirmasi otomatis via Midtrans.');
+                $shouldSendPaidEmail = true;
+            } elseif ($localStatus === 'cancelled' && in_array($locked->status, ['pending', 'reviewing'])) {
+                $this->orderService->updateStatus($locked, 'cancelled', 'Pembayaran dibatalkan/kadaluarsa via Midtrans.');
+            } elseif ($localStatus === 'refunded') {
+                Log::warning('Midtrans refund/chargeback notification received', [
+                    'order_id'          => $locked->id,
+                    'order_number'      => $locked->order_number,
+                    'order_status'      => $locked->status,
+                    'transaction_status'=> $payload['transaction_status'] ?? null,
+                    'transaction_id'    => $payload['transaction_id'] ?? null,
+                ]);
+            }
+        });
+
+        if ($shouldSendPaidEmail) {
             $email = $order->user?->email ?? $order->guest_email;
             if ($email) {
                 Mail::to($email)->queue(new PaymentConfirmedMail($order));
             }
-        } elseif ($localStatus === 'cancelled' && in_array($order->status, ['pending', 'reviewing'])) {
-            $this->orderService->updateStatus($order, 'cancelled', 'Pembayaran dibatalkan/kadaluarsa via Midtrans.');
         }
 
         return response()->json(['message' => 'OK']);

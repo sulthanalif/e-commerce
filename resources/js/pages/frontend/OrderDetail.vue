@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { ArrowLeft, Package, Truck, CheckCircle, AlertCircle, Upload, XCircle, Clock, MapPin, CreditCard, FileText } from 'lucide-vue-next'
 import axios from 'axios'
@@ -56,6 +56,7 @@ interface Order {
     voucher_discount: number
     shipping_voucher_discount: number
     grand_total: number
+    payment_deadline: string | null
     voucher_code: string | null
     shipping_voucher_code: string | null
     notes: string | null
@@ -212,6 +213,20 @@ const snapError          = ref<string | null>(null)
 const changingMethod     = ref(false)
 const changeMethodError  = ref<string | null>(null)
 
+// Countdown bayar
+const countdown = ref('')
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+
+const updateCountdown = () => {
+    if (!props.order.payment_deadline) { countdown.value = ''; return }
+    const diff = new Date(props.order.payment_deadline).getTime() - Date.now()
+    if (diff <= 0) { countdown.value = 'Batas waktu habis'; return }
+    const h = Math.floor(diff / 3600000)
+    const m = Math.floor((diff % 3600000) / 60000)
+    const s = Math.floor((diff % 60000) / 1000)
+    countdown.value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+}
+
 const loadSnapScript = (): Promise<void> => {
     return new Promise((resolve, reject) => {
         if ((window as any).snap) { resolve(); return }
@@ -317,11 +332,20 @@ const changePaymentMethod = async () => {
 }
 
 onMounted(async () => {
+    if (props.order.payment_deadline && ['pending', 'reviewing'].includes(props.order.status)) {
+        updateCountdown()
+        countdownTimer = setInterval(updateCountdown, 1000)
+    }
+
     if (props.autoOpenPayment && props.order.status === 'pending' && props.order.midtrans_snap_token) {
         snapLoading.value = true
         snapError.value   = null
         await openWithToken(props.order.midtrans_snap_token)
     }
+})
+
+onUnmounted(() => {
+    if (countdownTimer) clearInterval(countdownTimer)
 })
 </script>
 
@@ -508,17 +532,21 @@ onMounted(async () => {
                             <p style="font-size:var(--jp-text-sm);color:#16a34a;margin-top:4px;">
                                 Pembayaran kamu belum selesai. Klik tombol di bawah untuk membuka halaman pembayaran.
                             </p>
+                            <div v-if="countdown" style="margin-top:var(--jp-space-3);display:inline-flex;align-items:center;gap:8px;background:#dcfce7;border:1px solid #86efac;border-radius:var(--jp-radius-lg);padding:6px 14px;">
+                                <i class="fa-regular fa-clock" style="color:#15803d;"></i>
+                                <span style="font-size:var(--jp-text-sm);color:#15803d;">Batas waktu bayar:</span>
+                                <span style="font-family:monospace;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:#166534;letter-spacing:.04em;">{{ countdown }}</span>
+                            </div>
                         </div>
                         <div style="padding:var(--jp-space-5);">
                             <p v-if="snapError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-3);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
                                 <i class="fa-solid fa-triangle-exclamation"></i> {{ snapError }}
                             </p>
                             <button
-                                v-if="order.midtrans_snap_token"
                                 @click="payNow"
-                                :disabled="snapLoading"
+                                :disabled="snapLoading || changingMethod"
                                 style="width:100%;padding:14px 20px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s;"
-                                :style="snapLoading ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'"
+                                :style="(snapLoading || changingMethod) ? 'opacity:.6;cursor:not-allowed;' : 'opacity:1;'"
                             >
                                 <i :class="snapLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-lock'"></i>
                                 {{ snapLoading ? 'Memuat...' : 'Bayar Sekarang' }}
@@ -555,6 +583,11 @@ onMounted(async () => {
                             <p style="font-size:var(--jp-text-sm);color:var(--jp-gray-500);margin-top:4px;">
                                 {{ matchedBanks.length > 1 ? 'Transfer ke salah satu rekening berikut' : 'Transfer ke rekening berikut' }}, lalu upload bukti transfer.
                             </p>
+                            <div v-if="countdown" style="margin-top:var(--jp-space-3);display:inline-flex;align-items:center;gap:8px;background:#fef9c3;border:1px solid #fde047;border-radius:var(--jp-radius-lg);padding:6px 14px;">
+                                <i class="fa-regular fa-clock" style="color:#854d0e;"></i>
+                                <span style="font-size:var(--jp-text-sm);color:#854d0e;">Batas waktu bayar:</span>
+                                <span style="font-family:monospace;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:#713f12;letter-spacing:.04em;">{{ countdown }}</span>
+                            </div>
                         </div>
                         <div style="padding:var(--jp-space-5);">
 

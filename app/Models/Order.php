@@ -27,7 +27,7 @@ class Order extends Model
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];
 
-    protected $appends = ['status_label'];
+    protected $appends = ['status_label', 'payment_deadline'];
 
     protected $casts = [
         'total_product_price' => 'decimal:2',
@@ -97,5 +97,13 @@ class Order extends Model
     public function getStatusLabelAttribute(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function getPaymentDeadlineAttribute(): ?string
+    {
+        if (! in_array($this->status, ['pending', 'reviewing'])) {
+            return null;
+        }
+        return $this->created_at->addHours(24)->toIso8601String();
     }
 }

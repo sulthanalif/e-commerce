@@ -91,7 +91,14 @@
       "Bash(php -l app/Http/Controllers/LandingPageController.php)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000)",
       "PowerShell(netstat *)",
-      "Bash(node *)"
+      "Bash(node *)",
+      "Bash(findstr /i \"payment\\\\|checkout\\\\|transaction\\\\|order\")",
+      "Bash(php -l app/Http/Controllers/MidtransWebhookController.php)",
+      "Bash(php -l app/Http/Controllers/CheckoutController.php)",
+      "Bash(php -l app/Services/MidtransService.php)",
+      "Bash(php -l app/Models/Order.php)",
+      "Bash(php -l app/Console/Commands/AutoCancelOrders.php)",
+      "Bash(xargs grep -l \"protected function schedule\")"
     ]
   }
 }

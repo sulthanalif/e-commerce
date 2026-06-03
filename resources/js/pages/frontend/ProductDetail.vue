@@ -11,6 +11,9 @@ const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 // ─── Prop interfaces ───────────────────────────────────────────
 interface SpecRow { label: string; value: string }
 interface SpecSection { section: string; rows: SpecRow[] }
+interface GameEntry { game: string; image: string; fps: Record<string, number | null> }
+interface AppEntry { app: string; image: string; level: string }
+interface PerformanceData { gaming?: GameEntry[]; office?: AppEntry[]; editing?: AppEntry[] }
 
 interface MediaItem { src: string; alt: string; isVideo: boolean }
 
@@ -31,6 +34,7 @@ interface ProductData {
     description?: string
     keySpecs: { icon: string; label: string }[]
     specs: SpecSection[]
+    performanceData?: PerformanceData | null
     reviewList: { id: string; initials: string; name: string; date: string; rating: number; text: string }[]
     ratingBars: { star: string; width: number; count: number }[]
     rating: number
@@ -155,6 +159,29 @@ const qty = ref(1)
 const activeTab = ref('deskripsi')
 const reviewHover = ref(0)
 const showStickyBar = ref(false)
+const activePerformanceTab = ref<'gaming' | 'office' | 'editing'>('gaming')
+const activeResolution = ref<'1080p' | '1440p' | '4k'>('1080p')
+
+const availableResolutions = computed(() => {
+    const games = product.performanceData?.gaming ?? []
+    const resolutions: ('1080p' | '1440p' | '4k')[] = ['1080p', '1440p', '4k']
+    return resolutions.filter(r => games.some(g => g.fps?.[r] != null && g.fps?.[r] !== 0))
+})
+
+const levelColor = (level: string) => {
+    if (level === 'Sangat Lancar') return 'color:#15803d;background:#dcfce7;border:1px solid #bbf7d0;'
+    if (level === 'Lancar') return 'color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0;'
+    if (level === 'Cukup') return 'color:#b45309;background:#fef9c3;border:1px solid #fde68a;'
+    return 'color:#b91c1c;background:#fee2e2;border:1px solid #fecaca;'
+}
+
+// Auto-select first available resolution on mount
+const initResolution = () => {
+    if (availableResolutions.value.length && !availableResolutions.value.includes(activeResolution.value)) {
+        activeResolution.value = availableResolutions.value[0]
+    }
+}
+watch(availableResolutions, initResolution, { immediate: true })
 
 // ─── Variant selector ─────────────────────────────────────────
 const selectedAttrs = ref<Record<string, string>>({})
@@ -534,6 +561,120 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
                                     <span class="jp-product-meta-label">Rakit Gratis</span>
                                     <span class="jp-product-meta-value">Beli komponen di Jaya PC, kami rakit PC gratis oleh teknisi profesional</span>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Performance Section -->
+            <section v-if="product.performanceData && (product.performanceData.gaming?.length || product.performanceData.office?.length || product.performanceData.editing?.length)" class="jp-section jp-section-sm" aria-label="Data performa produk">
+                <div class="jp-container">
+                    <div class="jp-detail-tabs">
+
+                        <!-- Tab nav — sama persis gaya jp-detail-tab-nav -->
+                        <div class="jp-detail-tab-nav" style="justify-content:space-between;flex-wrap:wrap;gap:8px;" role="tablist" aria-label="Tab performa produk">
+                            <div style="display:flex;gap:0;">
+                                <button v-if="product.performanceData.gaming?.length" type="button"
+                                    :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'gaming' }]"
+                                    role="tab" :aria-selected="activePerformanceTab === 'gaming'"
+                                    @click="activePerformanceTab = 'gaming'">
+                                    🎮 Gaming Performance
+                                </button>
+                                <button v-if="product.performanceData.office?.length" type="button"
+                                    :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'office' }]"
+                                    role="tab" :aria-selected="activePerformanceTab === 'office'"
+                                    @click="activePerformanceTab = 'office'">
+                                    💼 Office Support
+                                </button>
+                                <button v-if="product.performanceData.editing?.length" type="button"
+                                    :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'editing' }]"
+                                    role="tab" :aria-selected="activePerformanceTab === 'editing'"
+                                    @click="activePerformanceTab = 'editing'">
+                                    🎬 Editing Support
+                                </button>
+                            </div>
+
+                            <!-- Resolution toggle (gaming only) -->
+                            <div v-if="activePerformanceTab === 'gaming'" style="display:flex;gap:4px;align-items:center;padding:0 4px;">
+                                <button v-for="res in (['1080p','1440p','4k'] as const)" :key="res" type="button"
+                                    :disabled="!availableResolutions.includes(res)"
+                                    @click="availableResolutions.includes(res) && (activeResolution = res)"
+                                    :class="['jp-variant-btn', { 'jp-variant-btn--active': activeResolution === res }]"
+                                    :style="!availableResolutions.includes(res) ? 'opacity:.35;cursor:not-allowed;' : ''"
+                                    style="padding:4px 12px;font-size:12px;">
+                                    {{ res === '4k' ? '4K' : res }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tab content wrapper -->
+                        <div class="jp-detail-tab-content active" style="padding-top:20px;">
+
+                            <!-- FPS note -->
+                            <p v-if="activePerformanceTab === 'gaming'" style="font-size:11px;color:var(--jp-gray-400,#9ca3af);margin:0 0 16px;display:flex;align-items:center;gap:5px;">
+                                <i class="fa-solid fa-circle-info" style="color:#2563eb;"></i>
+                                Data FPS berdasarkan konfigurasi hardware produk ini
+                            </p>
+
+                            <!-- Gaming cards -->
+                            <div v-if="activePerformanceTab === 'gaming'" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;">
+                                <div v-for="entry in product.performanceData.gaming" :key="entry.game"
+                                    style="background:#fff;border:1.5px solid #e5e7eb;border-radius:12px;overflow:hidden;transition:border-color .2s,box-shadow .2s;"
+                                    onmouseover="this.style.borderColor='#2563eb';this.style.boxShadow='0 2px 12px rgba(37,99,235,.1)'"
+                                    onmouseout="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'">
+                                    <div style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#f3f4f6;">
+                                        <img v-if="entry.image" :src="entry.image" :alt="entry.game"
+                                            style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+                                        <div v-else style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;">🎮</div>
+                                    </div>
+                                    <div style="padding:10px 10px 12px;">
+                                        <p style="font-size:11px;color:#6b7280;margin:0 0 6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ entry.game }}</p>
+                                        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:4px 8px;text-align:center;">
+                                            <span style="font-size:18px;font-weight:800;color:#1d4ed8;">
+                                                {{ entry.fps?.[activeResolution] != null ? entry.fps[activeResolution] : '—' }}
+                                            </span>
+                                            <span style="font-size:10px;color:#6b7280;margin-left:3px;">FPS</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Office cards -->
+                            <div v-if="activePerformanceTab === 'office'" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;">
+                                <div v-for="entry in product.performanceData.office" :key="entry.app"
+                                    style="background:#fff;border:1.5px solid #e5e7eb;border-radius:12px;overflow:hidden;transition:border-color .2s,box-shadow .2s;"
+                                    onmouseover="this.style.borderColor='#2563eb';this.style.boxShadow='0 2px 12px rgba(37,99,235,.1)'"
+                                    onmouseout="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'">
+                                    <div style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#f3f4f6;">
+                                        <img v-if="entry.image" :src="entry.image" :alt="entry.app"
+                                            style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+                                        <div v-else style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;">💼</div>
+                                    </div>
+                                    <div style="padding:10px 10px 12px;">
+                                        <p style="font-size:11px;color:#6b7280;margin:0 0 6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ entry.app }}</p>
+                                        <span :style="levelColor(entry.level)" style="display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">{{ entry.level }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Editing cards -->
+                            <div v-if="activePerformanceTab === 'editing'" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;">
+                                <div v-for="entry in product.performanceData.editing" :key="entry.app"
+                                    style="background:#fff;border:1.5px solid #e5e7eb;border-radius:12px;overflow:hidden;transition:border-color .2s,box-shadow .2s;"
+                                    onmouseover="this.style.borderColor='#2563eb';this.style.boxShadow='0 2px 12px rgba(37,99,235,.1)'"
+                                    onmouseout="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'">
+                                    <div style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#f3f4f6;">
+                                        <img v-if="entry.image" :src="entry.image" :alt="entry.app"
+                                            style="width:100%;height:100%;object-fit:cover;" loading="lazy" />
+                                        <div v-else style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;">🎬</div>
+                                    </div>
+                                    <div style="padding:10px 10px 12px;">
+                                        <p style="font-size:11px;color:#6b7280;margin:0 0 6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ entry.app }}</p>
+                                        <span :style="levelColor(entry.level)" style="display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">{{ entry.level }}</span>
+                                    </div>
                                 </div>
                             </div>
 

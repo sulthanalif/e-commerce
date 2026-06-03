@@ -25,13 +25,15 @@ class Product extends Model
         'brand_id',
         'is_active',
         'is_featured',
+        'performance_data',
     ];
 
     protected $casts = [
-        'is_active'      => 'boolean',
-        'is_featured'    => 'boolean',
-        'tags'           => 'array',
-        'specifications' => 'array',
+        'is_active'        => 'boolean',
+        'is_featured'      => 'boolean',
+        'tags'             => 'array',
+        'specifications'   => 'array',
+        'performance_data' => 'array',
     ];
 
     public function category()

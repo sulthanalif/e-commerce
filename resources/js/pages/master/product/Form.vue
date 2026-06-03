@@ -30,6 +30,10 @@ interface Brand {
 interface SpecRow { label: string; value: string }
 interface SpecSection { section: string; rows: SpecRow[] }
 
+interface GameEntry { game: string; image: string; fps: { '1080p'?: number | null; '1440p'?: number | null; '4k'?: number | null } }
+interface AppEntry { app: string; image: string; level: string }
+interface PerformanceData { gaming: GameEntry[]; office: AppEntry[]; editing: AppEntry[] }
+
 interface Product {
     id: string;
     product_code: string;
@@ -39,6 +43,7 @@ interface Product {
     category_id: string;
     description: string;
     specifications: SpecSection[] | null;
+    performance_data: PerformanceData | null;
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
@@ -66,6 +71,7 @@ const form = useForm({
     category_id: props.product?.category_id?.toString() ?? '',
     description: props.product?.description ?? '',
     specifications: (props.product?.specifications ?? []) as SpecSection[],
+    performance_data: (props.product?.performance_data ?? { gaming: [], office: [], editing: [] }) as PerformanceData,
     short_description: props.product?.short_description ?? '',
     warranty: props.product?.warranty ?? '',
     tags: (props.product?.tags ?? []) as string[],
@@ -108,6 +114,7 @@ const saveToDraft = () => {
         category_id:       form.category_id,
         description:       form.description,
         specifications:    form.specifications,
+        performance_data:  form.performance_data,
         short_description: form.short_description,
         warranty:          form.warranty,
         tags:              form.tags,
@@ -122,6 +129,19 @@ const addSpecSection = () => {
 const removeSpecSection = (si: number) => form.specifications.splice(si, 1);
 const addSpecRow = (si: number) => form.specifications[si].rows.push({ label: '', value: '' });
 const removeSpecRow = (si: number, ri: number) => form.specifications[si].rows.splice(ri, 1);
+
+// --- PERFORMANCE DATA ---
+const activePerformanceAdminTab = ref<'gaming' | 'office' | 'editing'>('gaming');
+const PERFORMANCE_LEVELS = ['Sangat Lancar', 'Lancar', 'Cukup', 'Berat'];
+
+const addGameEntry = () => form.performance_data.gaming.push({ game: '', image: '', fps: { '1080p': null, '1440p': null, '4k': null } });
+const removeGameEntry = (i: number) => form.performance_data.gaming.splice(i, 1);
+
+const addOfficeEntry = () => form.performance_data.office.push({ app: '', image: '', level: 'Lancar' });
+const removeOfficeEntry = (i: number) => form.performance_data.office.splice(i, 1);
+
+const addEditingEntry = () => form.performance_data.editing.push({ app: '', image: '', level: 'Lancar' });
+const removeEditingEntry = (i: number) => form.performance_data.editing.splice(i, 1);
 
 const loadFromDraft = () => {
     if (isEdit.value) return;
@@ -555,6 +575,130 @@ const breadcrumbs = [
 
                                 <Button type="button" variant="ghost" size="sm" class="text-primary text-xs" @click="addSpecRow(si)">
                                     <Plus class="w-3 h-3 mr-1" /> Tambah Baris
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Performance Data -->
+                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                        <CardHeader class="border-b pb-3">
+                            <div>
+                                <CardTitle>Performance Data</CardTitle>
+                                <p class="text-xs text-muted-foreground mt-0.5">Data performa produk untuk ditampilkan di halaman detail (opsional)</p>
+                            </div>
+                        </CardHeader>
+                        <CardContent class="pt-4 space-y-4">
+                            <!-- Tab switcher -->
+                            <div class="flex gap-1 border rounded-lg p-1 bg-muted/30 w-fit">
+                                <button type="button" v-for="tab in [{ key: 'gaming', label: '🎮 Gaming' }, { key: 'office', label: '💼 Office' }, { key: 'editing', label: '🎬 Editing' }]" :key="tab.key"
+                                    @click="activePerformanceAdminTab = tab.key as any"
+                                    :class="['px-4 py-1.5 rounded-md text-sm font-medium transition-colors', activePerformanceAdminTab === tab.key ? 'bg-white shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground']">
+                                    {{ tab.label }}
+                                </button>
+                            </div>
+
+                            <!-- Gaming Tab -->
+                            <div v-if="activePerformanceAdminTab === 'gaming'" class="space-y-3">
+                                <div v-if="form.performance_data.gaming.length === 0" class="py-6 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                                    Belum ada data gaming.<br>
+                                    <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Game</span> untuk memulai.</span>
+                                </div>
+                                <div v-for="(entry, i) in form.performance_data.gaming" :key="i" class="rounded-xl border bg-muted/10 p-4 space-y-3">
+                                    <div class="flex items-center gap-2">
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">Nama Game</Label>
+                                            <Input v-model="entry.game" placeholder="Contoh: GTA V" class="bg-white" />
+                                        </div>
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">URL Gambar Cover</Label>
+                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                        </div>
+                                        <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-destructive shrink-0 mt-5" @click="removeGameEntry(i)">
+                                            <Trash class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-3">
+                                        <div class="space-y-1">
+                                            <Label class="text-xs text-muted-foreground">FPS 1080p</Label>
+                                            <Input type="number" v-model.number="entry.fps['1080p']" placeholder="153" class="bg-white" />
+                                        </div>
+                                        <div class="space-y-1">
+                                            <Label class="text-xs text-muted-foreground">FPS 1440p</Label>
+                                            <Input type="number" v-model.number="entry.fps['1440p']" placeholder="97" class="bg-white" />
+                                        </div>
+                                        <div class="space-y-1">
+                                            <Label class="text-xs text-muted-foreground">FPS 4K</Label>
+                                            <Input type="number" v-model.number="entry.fps['4k']" placeholder="45" class="bg-white" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <Button type="button" variant="outline" size="sm" @click="addGameEntry">
+                                    <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Game
+                                </Button>
+                            </div>
+
+                            <!-- Office Tab -->
+                            <div v-if="activePerformanceAdminTab === 'office'" class="space-y-3">
+                                <div v-if="form.performance_data.office.length === 0" class="py-6 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                                    Belum ada data office.<br>
+                                    <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Aplikasi</span> untuk memulai.</span>
+                                </div>
+                                <div v-for="(entry, i) in form.performance_data.office" :key="i" class="rounded-xl border bg-muted/10 p-4">
+                                    <div class="flex items-end gap-2">
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">Nama Aplikasi</Label>
+                                            <Input v-model="entry.app" placeholder="Contoh: Microsoft Word" class="bg-white" />
+                                        </div>
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">URL Gambar Logo</Label>
+                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                        </div>
+                                        <div class="w-40 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">Level Performa</Label>
+                                            <select v-model="entry.level" class="w-full h-9 rounded-md border bg-white px-3 text-sm">
+                                                <option v-for="lvl in PERFORMANCE_LEVELS" :key="lvl" :value="lvl">{{ lvl }}</option>
+                                            </select>
+                                        </div>
+                                        <Button type="button" variant="ghost" size="icon" class="h-9 w-9 text-destructive shrink-0" @click="removeOfficeEntry(i)">
+                                            <Trash class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <Button type="button" variant="outline" size="sm" @click="addOfficeEntry">
+                                    <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Aplikasi
+                                </Button>
+                            </div>
+
+                            <!-- Editing Tab -->
+                            <div v-if="activePerformanceAdminTab === 'editing'" class="space-y-3">
+                                <div v-if="form.performance_data.editing.length === 0" class="py-6 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
+                                    Belum ada data editing.<br>
+                                    <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Aplikasi</span> untuk memulai.</span>
+                                </div>
+                                <div v-for="(entry, i) in form.performance_data.editing" :key="i" class="rounded-xl border bg-muted/10 p-4">
+                                    <div class="flex items-end gap-2">
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">Nama Aplikasi</Label>
+                                            <Input v-model="entry.app" placeholder="Contoh: Adobe Premiere Pro" class="bg-white" />
+                                        </div>
+                                        <div class="flex-1 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">URL Gambar Logo</Label>
+                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                        </div>
+                                        <div class="w-40 space-y-1">
+                                            <Label class="text-xs text-muted-foreground">Level Performa</Label>
+                                            <select v-model="entry.level" class="w-full h-9 rounded-md border bg-white px-3 text-sm">
+                                                <option v-for="lvl in PERFORMANCE_LEVELS" :key="lvl" :value="lvl">{{ lvl }}</option>
+                                            </select>
+                                        </div>
+                                        <Button type="button" variant="ghost" size="icon" class="h-9 w-9 text-destructive shrink-0" @click="removeEditingEntry(i)">
+                                            <Trash class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <Button type="button" variant="outline" size="sm" @click="addEditingEntry">
+                                    <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Aplikasi
                                 </Button>
                             </div>
                         </CardContent>

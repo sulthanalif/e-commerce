@@ -104,6 +104,7 @@ class ProductRepository implements ProductRepositoryInterface
             'short_description' => $dto->short_description,
             'warranty'          => $dto->warranty,
             'tags'              => $dto->tags,
+            'performance_data'  => $dto->performance_data,
             'is_active'         => true,
         ]);
 
@@ -167,6 +168,7 @@ class ProductRepository implements ProductRepositoryInterface
             'short_description' => $dto->short_description,
             'warranty'          => $dto->warranty,
             'tags'              => $dto->tags,
+            'performance_data'  => $dto->performance_data,
         ]);
 
         // Reorder existing images based on user-defined order

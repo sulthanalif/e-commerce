@@ -135,6 +135,9 @@ class ShopController extends Controller
         // Specs from DB JSON or empty
         $specs = $p->specifications ?? [];
 
+        // Performance data
+        $performanceData = $p->performance_data ?? null;
+
         // Price logic
         $price = $discounted ?? $minPrice;
         $originalPrice = $discounted ? $minPrice : null;
@@ -181,9 +184,10 @@ class ShopController extends Controller
             'badge'         => $badge,
             'badgeType'     => $badgeType,
             'description'   => $p->description,
-            'keySpecs'      => $keySpecs,
-            'specs'         => $specs,
-            'reviewList'    => $reviewList,
+            'keySpecs'        => $keySpecs,
+            'specs'           => $specs,
+            'performanceData' => $performanceData,
+            'reviewList'      => $reviewList,
             'ratingBars'    => $ratingBars,
             'rating'        => $avgRating,
             'reviews'       => $reviewCount,

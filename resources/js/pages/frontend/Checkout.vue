@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useVoucher } from '@/composables/useVoucher'
+import { usePhoneInput } from '@/composables/usePhoneInput'
 import WilayahSelector, { type WilayahSelection } from '@/components/forms/WilayahSelector.vue'
 import VoucherModal from '@/components/frontend/VoucherModal.vue'
 import axios from 'axios'
@@ -114,6 +115,8 @@ const manualAddress = ref({
     province: '', city: '', district: '', village: '', postal_code: '',
 })
 const manualAreaId = ref('')
+const phone = usePhoneInput()
+watch(phone.value, (v) => { manualAddress.value.phone_number = v })
 
 const onWilayahChange = (sel: WilayahSelection) => {
     const prevDistrict = manualAddress.value.district
@@ -259,7 +262,8 @@ const validatePanel2 = () => {
     if (hasAddresses.value) return !!selectedAddressId.value && !!selectedRate.value
     const m = manualAddress.value
     const emailOk = !!authUser.value || !!(guestEmail.value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.value))
-    return !!(m.receiver_name && m.phone_number && m.full_address &&
+    const phoneOk = phone.validate()
+    return !!(m.receiver_name && phoneOk && m.full_address &&
         m.province && m.city && m.district && m.postal_code && selectedRate.value && emailOk)
 }
 
@@ -477,7 +481,13 @@ const submitOrder = async () => {
                                                 </div>
                                                 <div class="jp-form-group" style="margin:0;">
                                                     <label class="jp-form-label" for="phone_number">No. WhatsApp <span class="required">*</span></label>
-                                                    <input type="tel" id="phone_number" class="jp-form-control" placeholder="08123456789" v-model="manualAddress.phone_number" required>
+                                                    <input type="tel" id="phone_number" class="jp-form-control" placeholder="08123456789"
+                                                        :value="phone.value.value"
+                                                        @input="phone.onInput(($event.target as HTMLInputElement).value)"
+                                                        @blur="phone.onBlur()"
+                                                        :class="{ 'is-invalid': phone.error.value }"
+                                                        required>
+                                                    <p v-if="phone.error.value" style="font-size:var(--jp-text-xs);color:#ef4444;margin-top:4px;">{{ phone.error.value }}</p>
                                                 </div>
                                             </div>
                                             <div class="jp-form-group" style="margin:0;">

@@ -98,7 +98,8 @@
       "Bash(php -l app/Services/MidtransService.php)",
       "Bash(php -l app/Models/Order.php)",
       "Bash(php -l app/Console/Commands/AutoCancelOrders.php)",
-      "Bash(xargs grep -l \"protected function schedule\")"
+      "Bash(xargs grep -l \"protected function schedule\")",
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\js\" -Directory)"
     ]
   }
 }

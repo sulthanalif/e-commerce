@@ -3,6 +3,7 @@ import { Head, useForm, usePage, Link, router } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import WilayahSelector, { type WilayahSelection } from '@/components/forms/WilayahSelector.vue'
 import { computed, ref } from 'vue'
+import { normalizePhone, validatePhone } from '@/composables/usePhoneInput'
 
 interface Address {
     id: string
@@ -124,10 +125,27 @@ const openAddressForm = (addr?: Address) => {
 const cancelAddressForm = () => {
     showAddressForm.value = false
     editingAddress.value = null
+    phoneError.value = ''
     addressForm.reset()
 }
 
+const phoneError = ref('')
+
+const onPhoneInput = (raw: string) => {
+    addressForm.phone_number = normalizePhone(raw)
+    if (phoneError.value) phoneError.value = validatePhone(addressForm.phone_number)
+}
+
+const onPhoneBlur = () => {
+    phoneError.value = validatePhone(addressForm.phone_number)
+}
+
 const submitAddress = () => {
+    phoneError.value = validatePhone(addressForm.phone_number)
+    if (phoneError.value) return
+
+    addressForm.phone_number = normalizePhone(addressForm.phone_number)
+
     if (editingAddress.value) {
         addressForm.put(route('account.addresses.update', editingAddress.value.id), {
             preserveScroll: true,
@@ -364,8 +382,13 @@ const s = {
                                 </div>
                                 <div>
                                     <label :style="s.label">No. HP / WhatsApp <span style="color:#ef4444;">*</span></label>
-                                    <input v-model="addressForm.phone_number" type="tel" :style="s.input" placeholder="08123456789">
-                                    <p v-if="addressForm.errors.phone_number" :style="s.err">{{ addressForm.errors.phone_number }}</p>
+                                    <input type="tel" :style="s.input + (phoneError || addressForm.errors.phone_number ? 'border-color:#ef4444;' : '')"
+                                        placeholder="08123456789"
+                                        :value="addressForm.phone_number"
+                                        @input="onPhoneInput(($event.target as HTMLInputElement).value)"
+                                        @blur="onPhoneBlur()">
+                                    <p v-if="phoneError" :style="s.err">{{ phoneError }}</p>
+                                    <p v-else-if="addressForm.errors.phone_number" :style="s.err">{{ addressForm.errors.phone_number }}</p>
                                 </div>
                             </div>
 

@@ -22,6 +22,23 @@ class ShipperService
         return StoreSetting::get('shipper_api_key', '');
     }
 
+    private function normalizePhone(?string $phone): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $phone ?? '');
+
+        // Ubah awalan 62 → 0 agar jadi format 08XXXXXXXXX
+        if (str_starts_with($digits, '62')) {
+            $digits = '0' . substr($digits, 2);
+        }
+
+        // Shipper butuh min 8 digit, max 15, dan harus diawali 08
+        if (strlen($digits) < 8 || ! str_starts_with($digits, '08')) {
+            return '';
+        }
+
+        return $digits;
+    }
+
     private function http(): \Illuminate\Http\Client\PendingRequest
     {
         $request = Http::withHeaders([
@@ -242,10 +259,20 @@ class ShipperService
         }
 
         $storeName        = StoreSetting::get('store_name', 'Toko');
-        $storePhone       = StoreSetting::get('store_phone', '00000000000');
+        $storePhone       = StoreSetting::get('store_phone', '');
         $storeAddress     = StoreSetting::get('store_address', '-');
         // Insurance wajib true — mayoritas kurir di Shipper API mensyaratkan use_insurance=true
         $insuranceEnabled = true;
+
+        $consigneePhone = $this->normalizePhone($order->receiver_phone);
+        if (! $consigneePhone) {
+            return ['success' => false, 'message' => 'Nomor telepon penerima (consignee) tidak valid atau kosong. Pastikan nomor diawali 08 dan minimal 8 digit.'];
+        }
+
+        $consignerPhone = $this->normalizePhone($storePhone);
+        if (! $consignerPhone) {
+            return ['success' => false, 'message' => 'Nomor telepon toko (consigner) tidak valid. Periksa pengaturan Nomor Telepon Toko di Store Settings.'];
+        }
 
         $totalWeight = $order->items->sum(fn ($i) => $i->quantity * 500); // 500g per item default
         $totalWeight = max(1, $totalWeight);
@@ -256,11 +283,11 @@ class ShipperService
             'external_id'  => $order->order_number,
             'consigner'    => [
                 'name'         => $storeName,
-                'phone_number' => preg_replace('/[^0-9]/', '', $storePhone),
+                'phone_number' => $consignerPhone,
             ],
             'consignee'    => [
                 'name'         => $order->receiver_name ?? 'Penerima',
-                'phone_number' => preg_replace('/[^0-9]/', '', $order->receiver_phone ?? '00000000000'),
+                'phone_number' => $consigneePhone,
             ],
             'origin'       => [
                 'address' => $storeAddress,

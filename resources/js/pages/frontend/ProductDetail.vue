@@ -581,19 +581,19 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'gaming' }]"
                                     role="tab" :aria-selected="activePerformanceTab === 'gaming'"
                                     @click="activePerformanceTab = 'gaming'">
-                                    🎮 Gaming Performance
+                                    <i class="fa-solid fa-gamepad" aria-hidden="true"></i> Gaming Performance
                                 </button>
                                 <button v-if="product.performanceData.office?.length" type="button"
                                     :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'office' }]"
                                     role="tab" :aria-selected="activePerformanceTab === 'office'"
                                     @click="activePerformanceTab = 'office'">
-                                    💼 Office Support
+                                    <i class="fa-solid fa-briefcase" aria-hidden="true"></i> Office Support
                                 </button>
                                 <button v-if="product.performanceData.editing?.length" type="button"
                                     :class="['jp-detail-tab-btn', { active: activePerformanceTab === 'editing' }]"
                                     role="tab" :aria-selected="activePerformanceTab === 'editing'"
                                     @click="activePerformanceTab = 'editing'">
-                                    🎬 Editing Support
+                                    <i class="fa-solid fa-film" aria-hidden="true"></i> Editing Support
                                 </button>
                             </div>
 

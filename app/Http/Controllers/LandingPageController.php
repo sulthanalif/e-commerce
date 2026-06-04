@@ -70,6 +70,7 @@ class LandingPageController extends Controller
                 $minPrice      = (float) $p->skus->min('price');
                 $discItem      = null;
                 $discounted    = null;
+                $bestOriginal  = null;
                 $bestSkuId     = null;
                 $discountLabel = null;
                 foreach ($p->skus as $sku) {
@@ -79,21 +80,23 @@ class LandingPageController extends Controller
                     $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
                     if ($discounted === null || $fp < $discounted) {
                         $discounted    = $fp;
+                        $bestOriginal  = $raw;
                         $discItem      = $di;
                         $bestSkuId     = $sku->id;
                         $discountLabel = $eventLabels[$di->discount_id] ?? null;
                     }
                 }
                 return [
-                    'id'               => $p->id,
-                    'sku_id'           => $bestSkuId ?? $p->skus->first()?->id,
-                    'name'             => $p->name,
-                    'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
-                    'min_price'        => $minPrice,
-                    'discount_type'    => $discItem?->type,
-                    'discount_value'   => $discItem ? (float) $discItem->value : null,
-                    'discounted_price' => $discounted,
-                    'discount_label'   => $discountLabel,
+                    'id'                  => $p->id,
+                    'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
+                    'name'                => $p->name,
+                    'image'               => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
+                    'min_price'           => $minPrice,
+                    'best_original_price' => $bestOriginal,
+                    'discount_type'       => $discItem?->type,
+                    'discount_value'      => $discItem ? (float) $discItem->value : null,
+                    'discounted_price'    => $discounted,
+                    'discount_label'      => $discountLabel,
                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                         $raw  = (float) $sku->price;
                         $di   = $sku->discountItems->first();
@@ -210,6 +213,7 @@ class LandingPageController extends Controller
                                         $minPrice      = (float) $p->skus->min('price');
                                         $discItem      = null;
                                         $discounted    = null;
+                                        $bestOriginal  = null;
                                         $bestSkuId     = null;
                                         $discountLabel = null;
                                         foreach ($p->skus as $sku) {
@@ -219,6 +223,7 @@ class LandingPageController extends Controller
                                             $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
                                             if ($discounted === null || $fp < $discounted) {
                                                 $discounted    = $fp;
+                                                $bestOriginal  = $raw;
                                                 $discItem      = $di;
                                                 $bestSkuId     = $sku->id;
                                                 $discountLabel = $eventLabels[$di->discount_id] ?? null;
@@ -226,18 +231,19 @@ class LandingPageController extends Controller
                                         }
 
                                         return [
-                                            'id'               => $p->id,
-                                            'sku_id'           => $bestSkuId ?? $p->skus->first()?->id,
-                                            'name'             => $p->name,
-                                            'slug'             => $p->slug,
-                                            'category'         => $p->category->name ?? 'Uncategorized',
-                                            'category_id'      => $p->category?->id,
-                                            'image'            => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
-                                            'min_price'        => $minPrice,
-                                            'discount_type'    => $discItem?->type,
-                                            'discount_value'   => $discItem ? (float) $discItem->value : null,
-                                            'discounted_price' => $discounted,
-                                            'discount_label'   => $discountLabel,
+                                            'id'                  => $p->id,
+                                            'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
+                                            'name'                => $p->name,
+                                            'slug'                => $p->slug,
+                                            'category'            => $p->category->name ?? 'Uncategorized',
+                                            'category_id'         => $p->category?->id,
+                                            'image'               => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
+                                            'min_price'           => $minPrice,
+                                            'best_original_price' => $bestOriginal,
+                                            'discount_type'       => $discItem?->type,
+                                            'discount_value'      => $discItem ? (float) $discItem->value : null,
+                                            'discounted_price'    => $discounted,
+                                            'discount_label'      => $discountLabel,
                                             'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                                                 $raw  = (float) $sku->price;
                                                 $di   = $sku->discountItems->first();

@@ -16,11 +16,16 @@ const skuLabel = (productId: string, skuId: string): string => {
 
 const hasVariants = (productId: string) => getProductSkus(productId).length >= 1
 
+const skuOriginalPrice = (item: CartItem): number | null => {
+    if (!item.sku_id) return null
+    return getProductSkus(item.id).find(s => s.id === item.sku_id)?.original_price ?? null
+}
+
 const onVariantChange = (item: CartItem, newSkuId: string) => {
     if (!item.sku_id || item.sku_id === newSkuId) return
     const newSku = getProductSkus(item.id).find(s => s.id === newSkuId)
     if (newSku) {
-        changeVariant(item.id, item.sku_id, newSkuId, newSku.price)
+        changeVariant(item.id, item.sku_id, newSkuId, newSku.price, newSku.image)
         openDropdown.value = null
     }
 }
@@ -215,9 +220,11 @@ const stars = (rating: number) => {
                                                     </div>
                                                 </Teleport>
                                             </div>
-                                            <div class="jp-cart-item-price-mobile">{{ fmt(item.price) }}</div>
                                         </div>
-                                        <div class="jp-cart-item-price">{{ fmt(item.price) }}</div>
+                                        <div class="jp-cart-item-price">
+                                            <span :class="skuOriginalPrice(item) ? 'jp-price-sale' : ''">{{ fmt(item.price) }}</span>
+                                            <span v-if="skuOriginalPrice(item)" class="jp-price-original" style="display:block;">{{ fmt(skuOriginalPrice(item)!) }}</span>
+                                        </div>
                                         <div class="jp-cart-item-qty">
                                             <div class="jp-qty-input" role="group" aria-label="Pilih jumlah">
                                                 <button class="jp-qty-btn" type="button" aria-label="Kurangi jumlah" @click="updateQty(item.id, item.qty - 1, item.sku_id)">−</button>

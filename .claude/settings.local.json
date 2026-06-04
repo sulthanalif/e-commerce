@@ -101,7 +101,11 @@
       "Bash(xargs grep -l \"protected function schedule\")",
       "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\js\" -Directory)",
       "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\views\" -Recurse -Include \"*.blade.php\")",
-      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\js\" -Recurse -Include \"*.vue\" -ErrorAction SilentlyContinue)"
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\e-commerce\\\\resources\\\\js\" -Recurse -Include \"*.vue\" -ErrorAction SilentlyContinue)",
+      "Bash(xargs grep -l \"jp-btn\")",
+      "Bash(grep -v \"//\\\\|style\\\\|wishlist\\\\|originalPrice\\\\|discount\\\\|badge\\\\|width\\\\|height\\\\|error\\\\|lazy\")",
+      "Bash(grep -v \"//\\\\|style\\\\|logo\\\\|icon\\\\|fa-\\\\|badge\\\\|map\\\\|wa\\\\|whatsapp\\\\|svg\")",
+      "Bash(grep -v \"//\\\\|style\\\\|discount_value\\\\|discount_type\\\\|shipping\\\\|voucher\\\\|payment\\\\|total\\\\|admin\\\\|service\\\\|cod\\\\|label\\\\|insurance\")"
     ]
   }
 }

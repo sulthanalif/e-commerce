@@ -74,16 +74,18 @@ export function useCart() {
     }
 
     // Ganti varian item di cart — merge qty jika sku target sudah ada
-    const changeVariant = (productId: string, oldSkuId: string, newSkuId: string, newPrice: number) => {
+    const changeVariant = (productId: string, oldSkuId: string, newSkuId: string, newPrice: number, newImage?: string | null) => {
         const current = items.value.find(i => i.id === productId && i.sku_id === oldSkuId)
         if (!current) return
         const target = items.value.find(i => i.id === productId && i.sku_id === newSkuId)
         if (target) {
             target.qty = Math.min(target.qty + current.qty, 99)
+            if (newImage) target.image = newImage
             items.value = items.value.filter(i => !(i.id === productId && i.sku_id === oldSkuId))
         } else {
             current.sku_id = newSkuId
             current.price  = newPrice
+            if (newImage) current.image = newImage
         }
         save()
     }

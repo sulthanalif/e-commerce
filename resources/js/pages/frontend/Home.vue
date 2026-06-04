@@ -33,6 +33,7 @@ const props = defineProps<{
         brand_name: string; brand_slug: string
         products: {
             id: string; sku_id?: string; name: string; image: string; min_price: number
+            best_original_price?: number | null
             discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
             discount_label?: string | null
             skus?: import('@/composables/useCart').ProductSkuData[]
@@ -50,6 +51,7 @@ const props = defineProps<{
     featured_products?: {
         id: string; sku_id?: string; name: string; slug: string; category: string; image: string
         min_price: number
+        best_original_price?: number | null
         category_id?: string | null
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
@@ -496,7 +498,7 @@ onUnmounted(() => {
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">
                                         <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
-                                        <div class="jp-price-original">{{ fmt(p.min_price) }}</div>
+                                        <div class="jp-price-original">{{ fmt(p.best_original_price ?? p.min_price) }}</div>
                                     </template>
                                     <template v-else>
                                         <div class="jp-price">{{ fmt(p.min_price) }}</div>
@@ -652,7 +654,7 @@ onUnmounted(() => {
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">
                                         <div class="jp-price jp-price-sale">{{ fmt(p.discounted_price) }}</div>
-                                        <div class="jp-price-original">{{ fmt(p.min_price) }}</div>
+                                        <div class="jp-price-original">{{ fmt(p.best_original_price ?? p.min_price) }}</div>
                                     </template>
                                     <template v-else>
                                         <div class="jp-price">{{ fmt(p.min_price) }}</div>

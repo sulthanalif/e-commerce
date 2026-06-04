@@ -110,6 +110,11 @@ const authUser = computed(() => (page.props as any).auth?.user ?? null)
 
 const { items, totalPrice, clearCart, updateSkuId, getProductSkus } = useCart()
 
+const skuOriginalPrice = (productId: string, skuId?: string): number | null => {
+    if (!skuId) return null
+    return getProductSkus(productId).find(s => s.id === skuId)?.original_price ?? null
+}
+
 const skuLabel = (productId: string, skuId?: string): string => {
     if (!skuId) return ''
     const sku = getProductSkus(productId).find(s => s.id === skuId)
@@ -471,21 +476,24 @@ const submitOrder = async () => {
                                         <h2 class="jp-checkout-form-title">Produk yang Dipesan</h2>
                                     </div>
                                     <div class="jp-checkout-form-body">
-                                        <div v-for="item in items" :key="item.sku_id ?? item.id" style="display:flex;align-items:center;gap:var(--jp-space-3);padding:var(--jp-space-3) 0;border-bottom:1px solid var(--jp-gray-100);">
-                                            <img v-if="item.image" :src="item.image" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--jp-gray-100);" :alt="item.name" />
-                                            <div v-else style="width:52px;height:52px;border-radius:8px;background:var(--jp-gray-100);flex-shrink:0;"></div>
-                                            <div style="flex:1;min-width:0;">
-                                                <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</p>
-                                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">{{ item.brand }} · Qty {{ item.qty }}</p>
-                                                <p v-if="skuLabel(item.id, item.sku_id)" style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:3px;display:flex;align-items:center;gap:4px;">
-                                                    <i class="fa-solid fa-tag" style="font-size:9px;color:var(--jp-primary);"></i>
+                                        <div v-for="item in items" :key="item.sku_id ?? item.id" style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--jp-gray-100);">
+                                            <img v-if="item.image" :src="item.image" style="width:48px;height:48px;object-fit:contain;border-radius:6px;background:var(--jp-gray-50);flex-shrink:0;" :alt="item.name" @error="($event.target as HTMLImageElement).src='/images/default.jpg'" />
+                                            <div v-else style="width:48px;height:48px;border-radius:6px;background:var(--jp-gray-100);flex-shrink:0;"></div>
+                                            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">
+                                                <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</p>
+                                                <p style="font-size:0.72rem;color:var(--jp-gray-400);margin:0;">{{ item.brand }} · Qty {{ item.qty }}</p>
+                                                <p v-if="skuLabel(item.id, item.sku_id)" style="font-size:0.72rem;color:var(--jp-primary);margin:0;display:flex;align-items:center;gap:3px;font-weight:500;">
+                                                    <i class="fa-solid fa-tag" style="font-size:8px;"></i>
                                                     {{ skuLabel(item.id, item.sku_id) }}
                                                 </p>
-                                                <p v-if="!item.sku_id" style="font-size:var(--jp-text-xs);color:#dc2626;margin-top:2px;">
-                                                    <i class="fa-solid fa-triangle-exclamation"></i> Produk tidak tersedia — hapus dari <a href="/cart" style="color:#dc2626;text-decoration:underline;">keranjang</a>
+                                                <p v-if="!item.sku_id" style="font-size:0.72rem;color:#dc2626;margin:0;">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i> Tidak tersedia — <a href="/cart" style="color:#dc2626;text-decoration:underline;">hapus</a>
                                                 </p>
                                             </div>
-                                            <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);flex-shrink:0;">{{ fmt(item.price * item.qty) }}</span>
+                                            <div style="flex-shrink:0;text-align:right;">
+                                                <span :style="skuOriginalPrice(item.id, item.sku_id) ? 'font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-danger,#dc2626);' : 'font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);'">{{ fmt(item.price * item.qty) }}</span>
+                                                <span v-if="skuOriginalPrice(item.id, item.sku_id)" style="display:block;font-size:0.72rem;color:var(--jp-gray-400);text-decoration:line-through;">{{ fmt(skuOriginalPrice(item.id, item.sku_id)! * item.qty) }}</span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="jp-checkout-form-body" style="padding-top:0;">
@@ -914,7 +922,10 @@ const submitOrder = async () => {
                                             </div>
                                             <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:1px;">Qty: {{ item.qty }}</div>
                                         </div>
-                                        <span class="jp-summary-value">{{ fmt(item.price * item.qty) }}</span>
+                                        <div style="text-align:right;flex-shrink:0;">
+                                            <span class="jp-summary-value" :style="skuOriginalPrice(item.id, item.sku_id) ? 'color:var(--jp-danger,#dc2626);' : ''">{{ fmt(item.price * item.qty) }}</span>
+                                            <span v-if="skuOriginalPrice(item.id, item.sku_id)" style="display:block;font-size:var(--jp-text-xs);color:var(--jp-gray-400);text-decoration:line-through;">{{ fmt(skuOriginalPrice(item.id, item.sku_id)! * item.qty) }}</span>
+                                        </div>
                                     </div>
                                 </div>
 

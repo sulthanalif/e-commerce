@@ -46,10 +46,11 @@ class ShopController extends Controller
         return ['price' => $final, 'original' => $raw, 'discItem' => $di, 'label' => $label];
     }
 
-    /** Return [discItem|null, discounted|null, bestSkuId|null, label|null] */
+    /** Return [discItem|null, discounted|null, bestSkuId|null, label|null, bestOriginal|null] */
     private function bestProductDiscount($skus): array
     {
         $best         = null;
+        $bestOriginal = null;
         $bestDiscItem = null;
         $bestSkuId    = null;
         $bestLabel    = null;
@@ -57,12 +58,13 @@ class ShopController extends Controller
             $info = $this->skuFinalPrice($sku);
             if ($info['original'] !== null && ($best === null || $info['price'] < $best)) {
                 $best         = $info['price'];
+                $bestOriginal = $info['original'];
                 $bestDiscItem = $info['discItem'];
                 $bestSkuId    = $sku->id;
                 $bestLabel    = $info['label'];
             }
         }
-        return [$bestDiscItem, $best, $bestSkuId, $bestLabel];
+        return [$bestDiscItem, $best, $bestSkuId, $bestLabel, $bestOriginal];
     }
 
     public function index(Request $request)
@@ -81,22 +83,23 @@ class ShopController extends Controller
             ->get()
             ->map(function ($p) {
                 $minPrice = (float) $p->skus->min('price');
-                [$discItem, $discounted, $bestSkuId, $discountLabel] = $this->bestProductDiscount($p->skus);
+                [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
                 $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
 
                 return [
-                    'id'               => $p->id,
-                    'sku_id'           => $bestSkuId ?? $p->skus->first()?->id,
-                    'name'             => $p->name,
-                    'brand'            => $p->brand?->name ?? '',
-                    'brand_slug'       => $p->brand?->slug ?? '',
-                    'category'         => $p->category?->slug ?? '',
-                    'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
-                    'min_price'        => $minPrice,
-                    'discount_type'    => $discItem?->type,
-                    'discount_value'   => $discItem ? (float) $discItem->value : null,
-                    'discounted_price' => $discounted,
-                    'discount_label'   => $discountLabel,
+                    'id'                 => $p->id,
+                    'sku_id'             => $bestSkuId ?? $p->skus->first()?->id,
+                    'name'               => $p->name,
+                    'brand'              => $p->brand?->name ?? '',
+                    'brand_slug'         => $p->brand?->slug ?? '',
+                    'category'           => $p->category?->slug ?? '',
+                    'image'              => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
+                    'min_price'          => $minPrice,
+                    'best_original_price'=> $bestOriginal,
+                    'discount_type'      => $discItem?->type,
+                    'discount_value'     => $discItem ? (float) $discItem->value : null,
+                    'discounted_price'   => $discounted,
+                    'discount_label'     => $discountLabel,
                     'specs'            => $specs,
                     'skus'             => $p->skus->map(function ($sku) {
                         $info = $this->skuFinalPrice($sku);
@@ -142,13 +145,14 @@ class ShopController extends Controller
                 'reviews',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
+                    'image',
                     'discountItems' => $activeDiscount,
                 ]),
             ])
             ->findOrFail($id);
 
         $minPrice = (float) $p->skus->min('price');
-        [$discItem, $discounted, $bestSkuId, $discountLabel] = $this->bestProductDiscount($p->skus);
+        [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
 
         // Badge logic
         $badge = null;
@@ -226,7 +230,7 @@ class ShopController extends Controller
             'categorySlug'    => $p->category?->slug ?? '',
             'sku'             => $firstSku?->sku_code ?? '',
             'price'           => $discounted ?? $minPrice,
-            'originalPrice'   => $discounted ? $minPrice : null,
+            'originalPrice'   => $discounted ? $bestOriginal : null,
             'images'          => $media->toArray(),
             'thumbs'          => $thumbs,
             'badge'           => $badge,
@@ -249,6 +253,7 @@ class ShopController extends Controller
                     'original_price' => $info['original'],
                     'stock'          => (int) $sku->stock,
                     'discount_label' => $info['label'],
+                    'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
                     'attributes'     => $sku->attributeValues->map(fn ($av) => [
                         'name'  => $av->attribute?->name ?? '',
                         'value' => $av->value,
@@ -271,8 +276,8 @@ class ShopController extends Controller
             ->limit(4)
             ->get()
             ->map(function ($rp) {
-                $rpMinPrice                                      = (float) $rp->skus->min('price');
-                [$rpDiscItem, $rpDiscounted, , $rpLabel]         = $this->bestProductDiscount($rp->skus);
+                $rpMinPrice                                          = (float) $rp->skus->min('price');
+                [$rpDiscItem, $rpDiscounted, , $rpLabel, $rpOriginal] = $this->bestProductDiscount($rp->skus);
                 $rpBadge     = null;
                 $rpBadgeType = null;
                 if ($rpDiscItem && $rpLabel) {
@@ -290,7 +295,7 @@ class ShopController extends Controller
                     'name'          => $rp->name,
                     'brand'         => $rp->brand?->name ?? '',
                     'price'         => $rpDiscounted ?? $rpMinPrice,
-                    'originalPrice' => $rpDiscounted ? $rpMinPrice : null,
+                    'originalPrice' => $rpDiscounted ? $rpOriginal : null,
                     'image'         => $rpImage,
                     'specs'         => $rpSpecs,
                     'rating'        => 0,

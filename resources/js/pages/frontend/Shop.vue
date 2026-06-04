@@ -20,6 +20,7 @@ interface ProductProp {
     category: string
     image: string
     min_price: number
+    best_original_price?: number | null
     discount_type?: 'percentage' | 'fixed' | null
     discount_value?: number | null
     discounted_price?: number | null
@@ -71,7 +72,7 @@ const props = defineProps<{
 // ─── Map DB products to internal Product shape ─────────────────
 const mapDbProduct = (p: ProductProp): Product => {
     const price = p.discounted_price != null ? p.discounted_price : p.min_price
-    const originalPrice = p.discounted_price != null ? p.min_price : null
+    const originalPrice = p.discounted_price != null ? (p.best_original_price ?? p.min_price) : null
     let badge: string | undefined
     let badgeType: string | undefined
     if (p.discount_label) {

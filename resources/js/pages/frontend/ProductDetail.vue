@@ -295,8 +295,35 @@ const stars = (rating: number) => {
     return { full, half, empty: 5 - full - half }
 }
 
+// ─── SKU image sync ───────────────────────────────────────────
+const skuImageOverride = ref<string | null>(null)
+
+watch(selectedSku, (sku) => {
+    const img = sku?.image ?? null
+    if (!img) {
+        skuImageOverride.value = null
+        return
+    }
+    const imgFile = img.split('/').pop() ?? ''
+    const idx = product.images.findIndex(m => m.src === img || (imgFile && m.src.includes(imgFile)))
+    if (idx !== -1) {
+        selectedImageIdx.value = idx
+        skuImageOverride.value = null
+    } else {
+        skuImageOverride.value = img
+    }
+})
+
+const activeMedia = computed(() => {
+    if (skuImageOverride.value) return { src: skuImageOverride.value, alt: product.name, isVideo: false }
+    return product.images[selectedImageIdx.value] ?? product.images[0]
+})
+
 // ─── Methods ──────────────────────────────────────────────────
-const selectImage = (idx: number) => { selectedImageIdx.value = idx }
+const selectImage = (idx: number) => {
+    selectedImageIdx.value = idx
+    skuImageOverride.value = null
+}
 
 const decreaseQty = () => { if (qty.value > 1) qty.value-- }
 const increaseQty = () => { if (qty.value < maxQty.value) qty.value++ }
@@ -315,10 +342,10 @@ const handleAddToCart = () => {
         cartMsg.value = { type: 'err', text: 'Stok habis untuk varian ini.' }
         return
     }
-    addToCart({ id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: firstImageSrc, brand: product.brand })
+    addToCart({ id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: selectedSku.value?.image ?? firstImageSrc, brand: product.brand })
     const currentQty = qty.value
     if (currentQty > 1) {
-        const item = { id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: firstImageSrc, brand: product.brand }
+        const item = { id: product.id, sku_id: displaySkuId.value, name: product.name, price: displayPrice.value, image: selectedSku.value?.image ?? firstImageSrc, brand: product.brand }
         for (let i = 1; i < currentQty; i++) addToCart(item)
     }
     cartMsg.value = { type: 'ok', text: `${qty.value} item berhasil ditambahkan ke keranjang!` }
@@ -406,8 +433,8 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                             <div class="jp-gallery-main" :aria-label="`Media produk ${product.name}`">
                                 <!-- Video -->
                                 <video
-                                    v-if="product.images[selectedImageIdx]?.isVideo"
-                                    :src="product.images[selectedImageIdx].src"
+                                    v-if="activeMedia.isVideo"
+                                    :src="activeMedia.src"
                                     controls
                                     playsinline
                                     style="width:100%;height:100%;object-fit:contain;border-radius:inherit;"
@@ -415,8 +442,8 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 <!-- Image -->
                                 <img
                                     v-else
-                                    :src="product.images[selectedImageIdx]?.src"
-                                    :alt="product.images[selectedImageIdx]?.alt ?? product.name"
+                                    :src="activeMedia.src"
+                                    :alt="activeMedia.alt"
                                     loading="eager"
                                     width="600" height="600"
                                     @error="($event.target as HTMLImageElement).src = '/images/default.jpg'"
@@ -436,7 +463,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 >
                                     <i :class="isInWishlist(product.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" aria-hidden="true"></i>
                                 </button>
-                                <div v-if="!product.images[selectedImageIdx]?.isVideo" class="jp-gallery-zoom-hint" aria-hidden="true">
+                                <div v-if="!activeMedia.isVideo" class="jp-gallery-zoom-hint" aria-hidden="true">
                                     <i class="fa-solid fa-magnifying-glass-plus"></i> Klik untuk zoom
                                 </div>
                             </div>
@@ -444,7 +471,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 <div
                                     v-for="(thumb, idx) in product.thumbs"
                                     :key="idx"
-                                    :class="['jp-gallery-thumb', { active: selectedImageIdx === idx }]"
+                                    :class="['jp-gallery-thumb', { active: !skuImageOverride && selectedImageIdx === idx }]"
                                     role="listitem"
                                     tabindex="0"
                                     :aria-label="`Media ${idx + 1}`"

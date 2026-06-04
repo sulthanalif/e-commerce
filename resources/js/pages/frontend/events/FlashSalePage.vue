@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
-import { ShoppingCart, Heart, Home, ChevronRight } from 'lucide-vue-next'
+import { Home, ChevronRight } from 'lucide-vue-next'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 interface ProductSku {
@@ -68,157 +68,189 @@ const units = computed(() => [
     <Head :title="`${event.name} — Flash Sale`" />
     <LandingLayout>
 
-        <!-- ── Urgent marquee bar ──────────────────────────────────────────── -->
-        <div class="text-white overflow-hidden py-2" :style="`background: ${tc}`">
-            <div class="flex whitespace-nowrap" style="animation: marquee 20s linear infinite; width: max-content">
-                <span v-for="i in 8" :key="i" class="inline-flex items-center gap-3 px-6 text-xs font-bold tracking-wider uppercase shrink-0">
+        <!-- ── Marquee bar ────────────────────────────────────────────────── -->
+        <div class="overflow-hidden py-2.5" :style="`background:${tc}`">
+            <div class="marquee-track flex whitespace-nowrap select-none">
+                <span v-for="i in 10" :key="i"
+                    class="inline-flex items-center gap-4 px-8 text-[11px] font-black tracking-[0.18em] uppercase text-white shrink-0">
                     ⚡ {{ event.config?.sale_badge || 'FLASH SALE' }}
-                    <span class="opacity-50">•</span>
+                    <span class="opacity-40">◆</span>
                     STOK TERBATAS
-                    <span class="opacity-50">•</span>
+                    <span class="opacity-40">◆</span>
                     HARGA TERENDAH HARI INI
-                    <span class="opacity-50">•</span>
+                    <span class="opacity-40">◆</span>
                 </span>
             </div>
         </div>
 
         <!-- ── Hero ───────────────────────────────────────────────────────── -->
-        <section
-            class="relative overflow-hidden"
-            :style="`background: linear-gradient(160deg, #0a0a0a 0%, #1c0303 50%, #2d0505 100%)`"
-        >
-            <!-- Glow orbs -->
-            <div class="pointer-events-none absolute inset-0 overflow-hidden">
-                <div class="absolute -top-32 left-1/3 w-[600px] h-[600px] rounded-full blur-[120px] opacity-25"
-                    :style="`background: ${tc}`" />
-                <div class="absolute bottom-0 right-0 w-80 h-80 rounded-full blur-[100px] opacity-15"
-                    :style="`background: ${tc}`" />
-            </div>
+        <section class="relative overflow-hidden" style="background:#0a0a0a">
 
-            <!-- Banner image -->
+            <!-- Radial glow merah di tengah-bawah -->
+            <div class="pointer-events-none absolute inset-0"
+                :style="`background: radial-gradient(ellipse 90% 60% at 50% 100%, ${tc}30 0%, transparent 65%)`" />
+
+            <!-- Glow sudut kiri atas -->
+            <div class="pointer-events-none absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full blur-[160px]"
+                :style="`background:${tc}; opacity:0.10`" />
+
+            <!-- Banner image (jika ada) -->
             <div v-if="event.banner_image"
-                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.08]"
-                :style="`background-image: url('${event.banner_image}')`" />
+                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.07]"
+                :style="`background-image:url('${event.banner_image}')`" />
 
-            <div class="relative container mx-auto px-4 py-14 md:py-20 text-center text-white">
-                <!-- Badge -->
-                <div class="inline-flex items-center gap-2 mb-5 text-xs font-black tracking-[0.2em] uppercase px-4 py-1.5 rounded-full border"
-                    :style="`color:${tc}; border-color:${tc}60; background:${tc}18`">
+            <!-- Content -->
+            <div class="relative z-10 container mx-auto px-4 py-16 md:py-20 flex flex-col items-center text-center text-white">
+
+                <!-- Badge pill -->
+                <div class="inline-flex items-center gap-2 mb-8 text-[11px] font-black tracking-[0.22em] uppercase px-5 py-2 rounded-full"
+                    :style="`background:${tc}; color:white; box-shadow: 0 4px 20px ${tc}60`">
                     ⚡ {{ event.config?.sale_badge || 'FLASH SALE' }}
                 </div>
 
                 <!-- Title -->
-                <h1 class="text-5xl md:text-7xl lg:text-8xl font-black leading-[0.9] mb-4 tracking-tight"
-                    :style="`color:${tc}; text-shadow: 0 0 60px ${tc}60`">
+                <h1 class="text-5xl md:text-7xl lg:text-8xl font-black leading-tight tracking-tight mb-4 max-w-3xl text-white">
                     {{ event.headline || event.name }}
                 </h1>
 
-                <p class="text-base md:text-lg text-white/60 max-w-lg mx-auto mb-10">
+                <!-- Garis dekoratif -->
+                <div class="w-14 h-1 rounded-full mb-6" :style="`background:${tc}`"></div>
+
+                <!-- Subheadline -->
+                <p class="text-base md:text-lg text-white/65 max-w-sm mx-auto mb-10 leading-relaxed">
                     {{ event.subheadline || 'Penawaran terbatas! Segera dapatkan produk favoritmu sebelum kehabisan.' }}
                 </p>
 
                 <!-- Countdown -->
-                <div class="inline-flex flex-col items-center gap-3">
-                    <p class="text-xs font-semibold tracking-[0.15em] uppercase text-white/40">Berakhir dalam</p>
-                    <div class="flex items-center gap-2 md:gap-3">
+                <div class="flex flex-col items-center gap-3 mb-10">
+                    <p class="text-[10px] font-bold tracking-[0.22em] uppercase text-white/35">⏱ Berakhir Dalam</p>
+                    <div class="flex items-center gap-1.5 md:gap-2">
                         <template v-for="(unit, i) in units" :key="unit.label">
-                            <div class="flex flex-col items-center">
-                                <div class="w-16 h-16 md:w-20 md:h-20 lg:w-24 lg:h-24 rounded-2xl flex items-center justify-center relative overflow-hidden border"
-                                    :style="`background: rgba(255,255,255,0.05); border-color:${tc}30`">
-                                    <div class="absolute inset-0 opacity-30" :style="`background: linear-gradient(to bottom, ${tc}, transparent)`" />
-                                    <span class="relative z-10 text-2xl md:text-3xl lg:text-4xl font-black font-mono text-white tabular-nums">
+                            <div class="flex flex-col items-center gap-1.5">
+                                <div class="w-[72px] h-[72px] md:w-[86px] md:h-[86px] rounded-xl flex items-center justify-center"
+                                    :style="`background:rgba(255,255,255,0.05); border:1.5px solid ${tc}50; box-shadow: 0 0 16px ${tc}20`">
+                                    <span class="text-[2.1rem] md:text-[2.4rem] font-black font-mono text-white tabular-nums leading-none"
+                                        :style="`text-shadow: 0 0 24px ${tc}80`">
                                         {{ pad(unit.val) }}
                                     </span>
                                 </div>
-                                <span class="mt-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-widest text-white/40">
+                                <span class="text-[10px] font-semibold uppercase tracking-widest text-white/35">
                                     {{ unit.label }}
                                 </span>
                             </div>
-                            <span v-if="i < 3" class="text-2xl font-black text-white/30 mb-5 self-start mt-4">:</span>
+                            <!-- Separator titik dua center dengan kotak angka -->
+                            <span v-if="i < 3"
+                                class="text-white/30 text-2xl font-black leading-none self-center mb-4">:</span>
                         </template>
                     </div>
                 </div>
 
                 <!-- CTA -->
-                <div class="mt-10">
-                    <a href="#products"
-                        class="inline-flex items-center gap-2 font-bold px-8 py-3.5 rounded-full text-white transition-all hover:scale-105 hover:brightness-110 active:scale-95"
-                        :style="`background: ${tc}; box-shadow: 0 8px 30px ${tc}60`">
-                        Lihat Semua Produk <ChevronRight class="h-4 w-4" />
-                    </a>
-                </div>
+                <a href="#products"
+                    class="inline-flex items-center gap-2.5 font-bold px-8 py-3.5 rounded-full text-sm transition-all hover:scale-105 active:scale-95"
+                    style="background:white; color:#111827; box-shadow: 0 6px 24px rgba(255,255,255,0.15)">
+                    Lihat Semua Produk
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-white"
+                        :style="`background:${tc}`">
+                        <ChevronRight class="h-3 w-3" />
+                    </span>
+                </a>
+
             </div>
         </section>
 
         <!-- ── Breadcrumb ──────────────────────────────────────────────────── -->
-        <nav class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-muted-foreground border-b">
-            <Link href="/" class="hover:text-foreground flex items-center gap-1">
-                <Home class="h-3.5 w-3.5" /> Beranda
-            </Link>
-            <ChevronRight class="h-3 w-3 opacity-40" />
-            <span class="font-medium" :style="`color: ${tc}`">{{ event.name }}</span>
+        <nav class="bg-white border-b">
+            <div class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-gray-500">
+                <Link href="/" class="hover:text-gray-800 flex items-center gap-1 transition-colors">
+                    <Home class="h-3.5 w-3.5" /> Beranda
+                </Link>
+                <ChevronRight class="h-3 w-3 opacity-40" />
+                <span class="font-semibold" :style="`color:${tc}`">{{ event.name }}</span>
+            </div>
         </nav>
 
         <!-- ── Products ────────────────────────────────────────────────────── -->
-        <section id="products" class="container mx-auto px-4 pt-8 pb-20">
-            <div class="flex items-center gap-3 mb-7">
-                <span class="inline-block w-1 h-7 rounded-full" :style="`background:${tc}`"></span>
-                <h2 class="text-xl md:text-2xl font-black">Produk Flash Sale</h2>
-                <span class="text-sm text-muted-foreground bg-muted rounded-full px-2.5 py-0.5 tabular-nums">
-                    {{ products.length }} produk
-                </span>
-            </div>
+        <section id="products" class="bg-gray-50 py-10 md:py-14">
+            <div class="container mx-auto px-4">
 
-            <div v-if="!products.length" class="py-24 text-center text-muted-foreground">
-                <p class="text-5xl mb-4">⚡</p>
-                <p class="text-lg font-semibold">Belum ada produk di event ini.</p>
-            </div>
-
-            <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
-                <article v-for="p in products" :key="p.id"
-                    class="group relative flex flex-col rounded-2xl bg-card border overflow-hidden
-                           hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
-
-                    <!-- Discount badge -->
-                    <div v-if="discPct(p)"
-                        class="absolute top-2.5 left-2.5 z-10 w-10 h-10 rounded-full flex items-center justify-center text-[11px] font-black text-white shadow-md"
-                        :style="`background:${tc}`">
-                        -{{ discPct(p) }}%
-                    </div>
-
-                    <!-- Wishlist -->
-                    <button type="button"
-                        class="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-white/90 dark:bg-black/50 shadow flex items-center justify-center transition-transform hover:scale-110"
-                        :class="isInWishlist(p.id) ? 'text-red-500' : 'text-muted-foreground'"
-                        @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
-                        <Heart class="h-3.5 w-3.5" :class="{'fill-current': isInWishlist(p.id)}" />
-                    </button>
-
-                    <Link :href="route('product.detail', p.id)" class="flex flex-col flex-1">
-                        <div class="aspect-square overflow-hidden bg-muted">
-                            <img :src="p.image" :alt="p.name"
-                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <!-- Section header -->
+                <div class="flex items-center justify-between mb-8">
+                    <div class="flex items-center gap-3">
+                        <span class="w-1.5 h-10 rounded-full flex-shrink-0" :style="`background:${tc}`"></span>
+                        <div>
+                            <h2 class="text-2xl font-black text-gray-900 leading-tight">Produk Flash Sale</h2>
+                            <p class="text-sm text-gray-500 mt-0.5">⚡ {{ products.length }} produk penawaran terbatas</p>
                         </div>
-                        <div class="p-3 flex-1 flex flex-col gap-1">
-                            <p class="text-[13px] font-medium line-clamp-2 leading-snug flex-1">{{ p.name }}</p>
-                            <div v-if="p.discounted_price" class="mt-1">
-                                <p class="text-[11px] text-muted-foreground line-through leading-none">{{ fmtPrice(p.min_price) }}</p>
-                                <p class="text-sm font-black leading-tight" :style="`color:${tc}`">{{ fmtPrice(p.discounted_price) }}</p>
+                    </div>
+                    <a href="#" class="hidden sm:flex items-center gap-1.5 text-sm font-semibold transition-colors hover:opacity-80" :style="`color:${tc}`">
+                        Lihat Semua <ChevronRight class="h-4 w-4" />
+                    </a>
+                </div>
+
+                <!-- Empty -->
+                <div v-if="!products.length" class="bg-white rounded-2xl py-20 text-center shadow-sm">
+                    <p class="text-5xl mb-4">⚡</p>
+                    <p class="text-lg font-bold text-gray-700">Belum ada produk di event ini</p>
+                    <p class="text-sm text-gray-400 mt-1">Pantau terus, produk baru segera hadir!</p>
+                </div>
+
+                <!-- Grid -->
+                <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
+                    <article v-for="p in products" :key="p.id"
+                        class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md hover:-translate-y-1 transition-all duration-200">
+
+                        <!-- Image area -->
+                        <div class="relative">
+                            <Link :href="route('product.detail', p.id)">
+                                <div class="aspect-square bg-gray-50 overflow-hidden">
+                                    <img :src="p.image || '/images/default.jpg'" :alt="p.name"
+                                        class="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
+                                        @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
+                                </div>
+                            </Link>
+                            <!-- Discount badge -->
+                            <div v-if="discPct(p)"
+                                class="absolute top-2.5 left-2.5 h-9 w-9 rounded-full flex items-center justify-center text-[11px] font-black text-white shadow-md"
+                                :style="`background:${tc}`">
+                                -{{ discPct(p) }}%
                             </div>
-                            <p v-else class="text-sm font-black mt-1">{{ fmtPrice(p.min_price) }}</p>
+                            <!-- Wishlist -->
+                            <button
+                                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white shadow-md border border-gray-100 flex items-center justify-center text-sm transition-all hover:scale-110"
+                                :class="isInWishlist(p.id) ? 'text-red-500' : 'text-gray-400'"
+                                :aria-label="isInWishlist(p.id) ? 'Hapus wishlist' : 'Tambah wishlist'"
+                                @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
+                                <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
+                            </button>
                         </div>
-                    </Link>
 
-                    <div class="px-3 pb-3">
-                        <button type="button"
-                            class="w-full py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-95"
-                            :style="`background:${tc}`"
-                            :disabled="!p.skus?.length"
-                            @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                            <ShoppingCart class="h-3.5 w-3.5" /> Beli Sekarang
-                        </button>
-                    </div>
-                </article>
+                        <!-- Body -->
+                        <div class="p-3 flex-1 flex flex-col gap-2">
+                            <Link :href="route('product.detail', p.id)">
+                                <h3 class="text-[13px] font-semibold text-gray-800 line-clamp-2 leading-snug hover:opacity-70 transition-opacity">{{ p.name }}</h3>
+                            </Link>
+                            <div class="mt-auto pt-2 border-t border-gray-100">
+                                <p v-if="p.discounted_price" class="text-[11px] text-gray-400 line-through leading-none mb-1">{{ fmtPrice(p.min_price) }}</p>
+                                <p class="text-base font-black leading-tight" :style="p.discounted_price ? `color:${tc}` : 'color:#111827'">
+                                    {{ fmtPrice(p.discounted_price ?? p.min_price) }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="px-3 pb-3">
+                            <button
+                                class="w-full py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                                :style="`background:${tc}`"
+                                :disabled="!p.skus?.length"
+                                @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
+                                <i class="fa-solid fa-bag-shopping"></i> Beli Sekarang
+                            </button>
+                        </div>
+                    </article>
+                </div>
+
             </div>
         </section>
 
@@ -228,7 +260,11 @@ const units = computed(() => [
 </template>
 
 <style scoped>
-@keyframes marquee {
+.marquee-track {
+    animation: marquee-scroll 28s linear infinite;
+    width: max-content;
+}
+@keyframes marquee-scroll {
     0%   { transform: translateX(0) }
     100% { transform: translateX(-50%) }
 }

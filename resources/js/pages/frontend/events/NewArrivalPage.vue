@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
-import { ShoppingCart, Heart, Home, ChevronRight, ArrowUpRight, Sparkles } from 'lucide-vue-next'
+import { Home, ChevronRight, ArrowUpRight, Sparkles } from 'lucide-vue-next'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 interface ProductSku {
@@ -115,84 +115,105 @@ const stats = computed(() => [
         </section>
 
         <!-- ── Breadcrumb ──────────────────────────────────────────────────── -->
-        <nav class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-muted-foreground border-b">
-            <Link href="/" class="hover:text-foreground flex items-center gap-1">
-                <Home class="h-3.5 w-3.5" /> Beranda
-            </Link>
-            <ChevronRight class="h-3 w-3 opacity-40" />
-            <span class="font-medium" :style="`color:${tc}`">{{ event.name }}</span>
+        <nav class="bg-white border-b">
+            <div class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-gray-500">
+                <Link href="/" class="hover:text-gray-800 flex items-center gap-1 transition-colors">
+                    <Home class="h-3.5 w-3.5" /> Beranda
+                </Link>
+                <ChevronRight class="h-3 w-3 opacity-40" />
+                <span class="font-semibold" :style="`color:${tc}`">{{ event.name }}</span>
+            </div>
         </nav>
 
         <!-- ── Products ────────────────────────────────────────────────────── -->
-        <section id="products" class="container mx-auto px-4 pt-8 pb-20">
-            <div class="flex items-center gap-3 mb-7">
-                <span class="inline-block w-1 h-7 rounded-full" :style="`background:${tc}`"></span>
-                <h2 class="text-xl md:text-2xl font-black">Koleksi Terbaru</h2>
-                <span class="text-sm text-muted-foreground bg-muted rounded-full px-2.5 py-0.5 tabular-nums">
-                    {{ products.length }} produk
-                </span>
-            </div>
+        <section id="products" class="bg-gray-50 py-10 md:py-14">
+            <div class="container mx-auto px-4">
 
-            <div v-if="!products.length" class="py-24 text-center text-muted-foreground">
-                <Sparkles class="h-14 w-14 mx-auto mb-4 opacity-20" />
-                <p class="text-lg font-semibold">Belum ada produk baru saat ini.</p>
-                <Link :href="route('shop')"
-                    class="mt-3 inline-flex items-center gap-1 text-sm hover:underline font-medium"
-                    :style="`color:${tc}`">
-                    Lihat semua produk <ArrowUpRight class="h-3.5 w-3.5" />
-                </Link>
-            </div>
-
-            <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
-                <article v-for="p in products" :key="p.id"
-                    class="group relative flex flex-col rounded-2xl bg-card border overflow-hidden
-                           hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
-
-                    <!-- NEW pill -->
-                    <div class="absolute top-2.5 left-2.5 z-10 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow"
-                        :style="`background:${tc}`">
-                        NEW
-                    </div>
-                    <!-- Discount -->
-                    <div v-if="discPct(p)"
-                        class="absolute top-2.5 left-12 z-10 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow bg-rose-500">
-                        -{{ discPct(p) }}%
-                    </div>
-
-                    <button type="button"
-                        class="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-white/90 dark:bg-black/50 shadow flex items-center justify-center transition-transform hover:scale-110"
-                        :class="isInWishlist(p.id) ? 'text-red-500' : 'text-muted-foreground'"
-                        @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
-                        <Heart class="h-3.5 w-3.5" :class="{'fill-current': isInWishlist(p.id)}" />
-                    </button>
-
-                    <Link :href="route('product.detail', p.id)" class="flex flex-col flex-1">
-                        <div class="aspect-square overflow-hidden bg-muted">
-                            <img :src="p.image" :alt="p.name"
-                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <!-- Section header -->
+                <div class="flex items-center justify-between mb-8">
+                    <div class="flex items-center gap-3">
+                        <span class="w-1.5 h-10 rounded-full flex-shrink-0" :style="`background:${tc}`"></span>
+                        <div>
+                            <h2 class="text-2xl font-black text-gray-900 leading-tight">Koleksi Terbaru</h2>
+                            <p class="text-sm text-gray-500 mt-0.5">
+                                <Sparkles class="inline h-3.5 w-3.5 -mt-0.5 mr-0.5" /> {{ products.length }} produk baru hadir
+                            </p>
                         </div>
-                        <div class="p-3 flex-1 flex flex-col gap-1">
-                            <p class="text-[13px] font-medium line-clamp-2 leading-snug flex-1">{{ p.name }}</p>
-                            <div v-if="p.discounted_price" class="mt-1">
-                                <p class="text-[11px] text-muted-foreground line-through leading-none">{{ fmtPrice(p.min_price) }}</p>
-                                <p class="text-sm font-black leading-tight" :style="`color:${tc}`">{{ fmtPrice(p.discounted_price) }}</p>
-                            </div>
-                            <p v-else class="text-sm font-black mt-1">{{ fmtPrice(p.min_price) }}</p>
-                        </div>
+                    </div>
+                    <Link :href="route('shop')"
+                        class="hidden sm:flex items-center gap-1.5 text-sm font-semibold transition-colors hover:opacity-80"
+                        :style="`color:${tc}`">
+                        Semua Produk <ArrowUpRight class="h-4 w-4" />
                     </Link>
+                </div>
 
-                    <div class="px-3 pb-3">
-                        <button type="button"
-                            class="w-full py-2.5 rounded-xl text-xs font-bold border-2 flex items-center justify-center gap-1.5 transition-all active:scale-95"
-                            :style="`border-color:${tc}; color:${tc}`"
-                            @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=tc; el.style.color='white' }"
-                            @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=''; el.style.color=tc }"
-                            :disabled="!p.skus?.length"
-                            @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                            <ShoppingCart class="h-3.5 w-3.5" /> Tambah Keranjang
-                        </button>
-                    </div>
-                </article>
+                <!-- Empty -->
+                <div v-if="!products.length" class="bg-white rounded-2xl py-20 text-center shadow-sm">
+                    <Sparkles class="h-12 w-12 mx-auto mb-4 text-gray-200" />
+                    <p class="text-lg font-bold text-gray-700">Belum ada produk baru saat ini</p>
+                    <p class="text-sm text-gray-400 mt-1">Koleksi terbaru segera hadir!</p>
+                    <Link :href="route('shop')" class="mt-4 inline-flex items-center gap-1 text-sm font-semibold hover:underline" :style="`color:${tc}`">
+                        Lihat semua produk <ArrowUpRight class="h-3.5 w-3.5" />
+                    </Link>
+                </div>
+
+                <!-- Grid -->
+                <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
+                    <article v-for="p in products" :key="p.id"
+                        class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md hover:-translate-y-1 transition-all duration-200">
+
+                        <!-- Image area -->
+                        <div class="relative">
+                            <Link :href="route('product.detail', p.id)">
+                                <div class="aspect-square bg-gray-50 overflow-hidden">
+                                    <img :src="p.image || '/images/default.jpg'" :alt="p.name"
+                                        class="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
+                                        @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
+                                </div>
+                            </Link>
+                            <!-- Badges -->
+                            <div class="absolute top-2.5 left-2.5 flex flex-col gap-1">
+                                <span class="text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow" :style="`background:${tc}`">NEW</span>
+                                <span v-if="discPct(p)" class="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow">-{{ discPct(p) }}%</span>
+                            </div>
+                            <!-- Wishlist -->
+                            <button
+                                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white shadow-md border border-gray-100 flex items-center justify-center text-sm transition-all hover:scale-110"
+                                :class="isInWishlist(p.id) ? 'text-red-500' : 'text-gray-400'"
+                                :aria-label="isInWishlist(p.id) ? 'Hapus wishlist' : 'Tambah wishlist'"
+                                @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
+                                <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
+                            </button>
+                        </div>
+
+                        <!-- Body -->
+                        <div class="p-3 flex-1 flex flex-col gap-2">
+                            <Link :href="route('product.detail', p.id)">
+                                <h3 class="text-[13px] font-semibold text-gray-800 line-clamp-2 leading-snug hover:opacity-70 transition-opacity">{{ p.name }}</h3>
+                            </Link>
+                            <div class="mt-auto pt-2 border-t border-gray-100">
+                                <p v-if="p.discounted_price" class="text-[11px] text-gray-400 line-through leading-none mb-1">{{ fmtPrice(p.min_price) }}</p>
+                                <p class="text-base font-black leading-tight" :style="p.discounted_price ? `color:${tc}` : 'color:#111827'">
+                                    {{ fmtPrice(p.discounted_price ?? p.min_price) }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="px-3 pb-3">
+                            <button
+                                class="w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed border-2"
+                                :style="`border-color:${tc}; color:${tc}`"
+                                :disabled="!p.skus?.length"
+                                @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=tc; el.style.color='white' }"
+                                @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=''; el.style.color=tc }"
+                                @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
+                                <i class="fa-solid fa-bag-shopping"></i> Tambah Keranjang
+                            </button>
+                        </div>
+                    </article>
+                </div>
+
             </div>
         </section>
 

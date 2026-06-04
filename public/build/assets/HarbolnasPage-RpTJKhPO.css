@@ -1,1 +1,0 @@
-@keyframes dotFloat-d7b934aa{0%{transform:translateY(0) rotate(var(--r, 0deg))}to{transform:translateY(-12px) rotate(calc(var(--r, 0deg) + 15deg))}}@keyframes spin-d7b934aa{to{transform:rotate(360deg)}}@keyframes bounce-d7b934aa{0%,to{transform:translateY(0)}50%{transform:translateY(-8px)}}

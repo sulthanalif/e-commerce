@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
-use App\Models\Brand;
 use App\Models\PcPackage;
 use App\Models\Product;
+use App\Models\ProductSku;
 use App\Services\PcPackageService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -44,16 +44,16 @@ class PcPackageController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'                       => 'required|string|max:150',
-            'type'                       => 'required|in:gaming,kreator,office,workstation',
-            'budget_tier'                => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
-            'badge'                      => 'nullable|string|max:50',
-            'description'                => 'nullable|string',
-            'is_active'                  => 'required|boolean',
-            'order'                      => 'required|integer|min:0',
-            'items'                      => 'array',
-            'items.*.component_slot'     => 'required|string',
-            'items.*.product_id'         => 'required|exists:products,id',
+            'name'                          => 'required|string|max:150',
+            'type'                          => 'required|in:gaming,kreator,office,workstation',
+            'budget_tier'                   => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'badge'                         => 'nullable|string|max:50',
+            'description'                   => 'nullable|string',
+            'is_active'                     => 'required|boolean',
+            'order'                         => 'required|integer|min:0',
+            'items'                         => 'array',
+            'items.*.component_slot'        => 'required|string',
+            'items.*.product_sku_id'        => 'required|exists:product_skus,id',
         ]);
 
         $this->validateRequiredSlots($data['items'] ?? []);
@@ -69,7 +69,7 @@ class PcPackageController extends Controller
 
         $items = $package->items->map(fn ($i) => [
             'component_slot' => $i->component_slot,
-            'product_id'     => $i->product_id,
+            'product_sku_id' => $i->product_sku_id,
         ])->toArray();
 
         return Inertia::render('master/pc-packages/Form', [
@@ -81,16 +81,16 @@ class PcPackageController extends Controller
     public function update(Request $request, PcPackage $pcPackage)
     {
         $data = $request->validate([
-            'name'                       => 'required|string|max:150',
-            'type'                       => 'required|in:gaming,kreator,office,workstation',
-            'budget_tier'                => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
-            'badge'                      => 'nullable|string|max:50',
-            'description'                => 'nullable|string',
-            'is_active'                  => 'required|boolean',
-            'order'                      => 'required|integer|min:0',
-            'items'                      => 'array',
-            'items.*.component_slot'     => 'required|string',
-            'items.*.product_id'         => 'required|exists:products,id',
+            'name'                          => 'required|string|max:150',
+            'type'                          => 'required|in:gaming,kreator,office,workstation',
+            'budget_tier'                   => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'badge'                         => 'nullable|string|max:50',
+            'description'                   => 'nullable|string',
+            'is_active'                     => 'required|boolean',
+            'order'                         => 'required|integer|min:0',
+            'items'                         => 'array',
+            'items.*.component_slot'        => 'required|string',
+            'items.*.product_sku_id'        => 'required|exists:product_skus,id',
         ]);
 
         $this->validateRequiredSlots($data['items'] ?? []);
@@ -126,15 +126,18 @@ class PcPackageController extends Controller
     private function productOptions(): array
     {
         return Product::where('is_active', true)
-            ->with(['brand', 'skus', 'category'])
+            ->with(['brand', 'category', 'skus.attributeValues'])
             ->get()
-            ->map(fn ($p) => [
-                'id'       => $p->id,
-                'name'     => $p->name,
-                'brand'    => $p->brand?->name ?? '',
-                'category' => $p->category?->name ?? '',
-                'price'    => (float) $p->skus->min('price'),
-            ])
+            ->flatMap(fn ($p) => $p->skus->map(fn ($sku) => [
+                'id'         => $sku->id,
+                'product_id' => $p->id,
+                'name'       => $p->name,
+                'brand'      => $p->brand?->name ?? '',
+                'category'   => $p->category?->name ?? '',
+                'price'      => (float) $sku->price,
+                'variant'    => $sku->attributeValues->map(fn ($av) => $av->value)->implode(', '),
+            ]))
+            ->values()
             ->toArray();
     }
 }

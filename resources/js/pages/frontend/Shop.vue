@@ -4,9 +4,11 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
+import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
-const { addItem: addToCart, saveProductSkus } = useCart()
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
+
+const modalProduct = ref<ModalProduct | null>(null)
 
 // ─── Types ────────────────────────────────────────────────────
 interface ProductProp {
@@ -21,6 +23,7 @@ interface ProductProp {
     discount_type?: 'percentage' | 'fixed' | null
     discount_value?: number | null
     discounted_price?: number | null
+    discount_label?: string | null
     specs: string[]
     skus?: import('@/composables/useCart').ProductSkuData[]
 }
@@ -71,12 +74,9 @@ const mapDbProduct = (p: ProductProp): Product => {
     const originalPrice = p.discounted_price != null ? p.min_price : null
     let badge: string | undefined
     let badgeType: string | undefined
-    if (p.discount_type === 'percentage' && p.discount_value != null) {
+    if (p.discount_label) {
         badgeType = 'sale'
-        badge = `DISKON ${p.discount_value}%`
-    } else if (p.discount_type === 'fixed' && p.discount_value != null) {
-        badgeType = 'sale'
-        badge = 'DISKON'
+        badge = p.discount_label
     }
     return {
         id: p.id,
@@ -301,9 +301,8 @@ const setPriceRange = (min: number | null, max: number | null) => {
 }
 
 const handleAddToCart = (p: Product) => {
-    if (!p.sku_id) return
-    addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.price, image: p.image, brand: p.brand })
-    if (p.skus?.length) saveProductSkus(p.id, p.skus)
+    if (!p.skus?.length) return
+    modalProduct.value = { id: p.id, name: p.name, brand: p.brand, image: p.image, skus: p.skus }
 }
 
 const handleToggleWishlist = (p: Product) => {
@@ -776,4 +775,6 @@ const badgeClass = (type?: string) => {
         </div>
 
     </LandingLayout>
+
+    <AddToCartModal :product="modalProduct" @close="modalProduct = null" />
 </template>

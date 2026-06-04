@@ -208,11 +208,54 @@ const selectedSku = computed(() => {
 })
 
 const displayPrice = computed(() => selectedSku.value?.price ?? product.price)
-const displayOriginalPrice = computed(() => selectedSku.value?.original_price ?? product.originalPrice ?? null)
-const displaySkuId = computed(() => selectedSku.value?.id ?? product.sku_id)
-const displayStock = computed(() => selectedSku.value?.stock ?? 0)
-const maxQty = computed(() => Math.min(10, Math.max(1, displayStock.value || 10)))
-const isOutOfStock = computed(() => (selectedSku.value?.stock ?? 1) <= 0)
+const displayOriginalPrice = computed(() =>
+    selectedSku.value
+        ? (selectedSku.value.original_price ?? null)
+        : (product.originalPrice ?? null)
+)
+const displaySkuId   = computed(() => selectedSku.value?.id       ?? product.sku_id)
+const displaySkuCode = computed(() => selectedSku.value?.sku_code ?? product.sku)
+const displayStock   = computed(() => selectedSku.value?.stock    ?? 0)
+const maxQty         = computed(() => Math.min(10, Math.max(1, displayStock.value || 10)))
+const isOutOfStock   = computed(() => (selectedSku.value?.stock ?? 1) <= 0)
+
+const skuAttrIconMap: Record<string, string> = {
+    'kapasitas': 'fa-solid fa-memory',
+    'varian':    'fa-solid fa-memory',
+    'warna':     'fa-solid fa-palette',
+}
+const skuAttrIcon = (attrName: string) => {
+    const lower = attrName.toLowerCase()
+    for (const [key, icon] of Object.entries(skuAttrIconMap)) {
+        if (lower.includes(key)) return icon
+    }
+    return 'fa-solid fa-tag'
+}
+
+const displayKeySpecs = computed(() => {
+    const attrs = selectedSku.value?.attributes
+    if (attrs?.length) {
+        return attrs.map(a => ({ icon: skuAttrIcon(a.name), label: a.value }))
+    }
+    return product.keySpecs ?? []
+})
+
+const displayDiscountLabel = computed(() =>
+    selectedSku.value?.discount_label ?? null
+)
+
+// Auto-select the first discounted SKU (or first SKU) so variant buttons are highlighted
+// and the correct SKU data is shown immediately
+const initSkuSelection = () => {
+    const skus = product.skus ?? []
+    if (!skus.length) return
+    const target = skus.find(s => s.original_price !== null) ?? skus[0]
+    if (!target.attributes.length) return
+    const attrs: Record<string, string> = {}
+    for (const attr of target.attributes) attrs[attr.name] = attr.value
+    selectedAttrs.value = attrs
+}
+initSkuSelection()
 
 watch(selectedSku, () => {
     if (qty.value > maxQty.value) qty.value = maxQty.value
@@ -379,8 +422,11 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     @error="($event.target as HTMLImageElement).src = '/images/default.jpg'"
                                 >
                                 <div class="jp-gallery-badges">
-                                    <span v-if="product.badge" :class="['jp-badge', badgeClass(product.badgeType)]">{{ product.badge }}</span>
-                                    <span class="jp-badge jp-badge-new">Stok Tersedia</span>
+                                    <span
+                                        v-if="displayDiscountLabel || product.badge"
+                                        :class="['jp-badge', displayDiscountLabel ? 'jp-badge-sale' : badgeClass(product.badgeType)]"
+                                    >{{ displayDiscountLabel ?? product.badge }}</span>
+                                    <span v-if="!isOutOfStock" class="jp-badge jp-badge-new">Stok Tersedia</span>
                                 </div>
                                 <button
                                     class="jp-gallery-wishlist"
@@ -422,8 +468,11 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 
                             <div class="jp-product-info-top">
                                 <span class="jp-product-brand-label">{{ product.brand }}</span>
-                                <span v-if="product.badge" :class="['jp-badge', badgeClass(product.badgeType)]">{{ product.badge }}</span>
-                                <span class="jp-product-sku">SKU: {{ product.sku }}</span>
+                                <span
+                                    v-if="displayDiscountLabel || product.badge"
+                                    :class="['jp-badge', displayDiscountLabel ? 'jp-badge-sale' : badgeClass(product.badgeType)]"
+                                >{{ displayDiscountLabel ?? product.badge }}</span>
+                                <span class="jp-product-sku">SKU: {{ displaySkuCode }}</span>
                             </div>
 
                             <h1 class="jp-product-title">{{ product.name }}</h1>
@@ -442,9 +491,9 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     <i class="fa-solid fa-fire" aria-hidden="true" style="color:var(--jp-accent);"></i>
                                     {{ product.sold }} terjual
                                 </span>
-                                <span class="jp-product-stock in-stock">
-                                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                                    Stok Tersedia
+                                <span :class="['jp-product-stock', isOutOfStock ? 'out-stock' : 'in-stock']">
+                                    <i :class="isOutOfStock ? 'fa-solid fa-circle-xmark' : 'fa-solid fa-circle-check'" aria-hidden="true"></i>
+                                    {{ isOutOfStock ? 'Stok Habis' : 'Stok Tersedia' }}
                                 </span>
                             </div>
 
@@ -459,7 +508,7 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     Cicilan 0% mulai Rp 937.500/bulan (24 bulan via BCA/Mandiri/BNI)
                                 </p>
                                 <div class="jp-product-key-specs">
-                                    <span v-for="s in product.keySpecs" :key="s.label" class="jp-key-spec">
+                                    <span v-for="s in displayKeySpecs" :key="s.label" class="jp-key-spec">
                                         <i :class="s.icon"></i> {{ s.label }}
                                     </span>
                                 </div>

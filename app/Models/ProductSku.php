@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\ProductImage;
 
 class ProductSku extends Model
 {
@@ -13,6 +14,7 @@ class ProductSku extends Model
 
     protected $fillable = [
         'product_id',
+        'image_id',
         'sku_code',
         'warehouse_sku',
         'price',
@@ -36,6 +38,11 @@ class ProductSku extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function image()
+    {
+        return $this->belongsTo(ProductImage::class, 'image_id');
     }
 
     public function attributeValues()

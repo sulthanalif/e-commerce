@@ -18,6 +18,8 @@ export interface ProductSkuData {
     original_price: number | null
     stock: number
     attributes: SkuAttribute[]
+    discount_label?: string | null
+    image?: string | null
 }
 
 const CART_KEY     = 'jp_cart'

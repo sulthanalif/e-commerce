@@ -13,6 +13,7 @@ import { route } from 'ziggy-js';
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import InputError from '@/components/InputError.vue';
 import Badge from '@/components/ui/badge/Badge.vue';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import TagInput from '@/components/forms/TagInput.vue';
 import TiptapEditor from '@/components/ui/tiptap/TiptapEditor.vue';
 
@@ -167,6 +168,7 @@ const clearDraft = () => localStorage.removeItem(STORAGE_KEY);
 const defaultSku = () => ({
     name:          '',
     variant_values: {},
+    image_id:      null as string | null,
     warehouse_sku: '',
     price:         0,
     cost_price:    null,
@@ -753,6 +755,7 @@ const breadcrumbs = [
                                             <th class="text-left p-3">Stok *</th>
                                             <th class="text-left p-3">Berat (gr) *</th>
                                             <th class="text-left p-3">P × L × T (cm)</th>
+                                            <th v-if="hasVariants" class="text-left p-3">Gambar</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y">
@@ -789,6 +792,66 @@ const breadcrumbs = [
                                                     <span class="text-muted-foreground text-xs">×</span>
                                                     <Input type="number" v-model="sku.height" class="w-16 bg-white" placeholder="T" min="0" step="1" />
                                                 </div>
+                                            </td>
+                                            <!-- Gambar per SKU (hanya jika produk punya varian) -->
+                                            <td v-if="hasVariants" class="p-3">
+                                                <Popover>
+                                                    <PopoverTrigger as-child>
+                                                        <button
+                                                            type="button"
+                                                            class="flex items-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 bg-muted/30 hover:bg-muted/60 hover:border-primary/50 transition-all px-2 py-1.5 min-w-[96px] group"
+                                                        >
+                                                            <template v-if="sku.image_id && mediaList.find(m => m.id === sku.image_id)">
+                                                                <img
+                                                                    :src="mediaList.find(m => m.id === sku.image_id)?.src"
+                                                                    class="w-8 h-8 object-cover rounded flex-shrink-0 ring-1 ring-primary/30"
+                                                                    alt="preview"
+                                                                >
+                                                                <span class="text-[11px] text-muted-foreground leading-tight">
+                                                                    Gambar {{ mediaList.filter(x => x.isExisting && x.type === 'image').findIndex(x => x.id === sku.image_id) + 1 }}
+                                                                </span>
+                                                            </template>
+                                                            <template v-else>
+                                                                <div class="w-8 h-8 rounded bg-muted flex items-center justify-center flex-shrink-0">
+                                                                    <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                                                </div>
+                                                                <span class="text-[11px] text-muted-foreground">Pilih foto</span>
+                                                            </template>
+                                                        </button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent class="w-64 p-2" align="start">
+                                                        <p class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">Pilih Gambar untuk Varian</p>
+                                                        <div class="grid grid-cols-4 gap-1.5">
+                                                            <!-- Opsi hapus pilihan -->
+                                                            <button
+                                                                type="button"
+                                                                class="relative aspect-square rounded-md border-2 flex items-center justify-center bg-muted/40 hover:bg-muted transition-colors"
+                                                                :class="!sku.image_id ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
+                                                                @click="sku.image_id = null"
+                                                            >
+                                                                <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                                            </button>
+                                                            <!-- Thumbnail setiap gambar -->
+                                                            <button
+                                                                v-for="(m, mi) in mediaList.filter(x => x.isExisting && x.type === 'image')"
+                                                                :key="m.id"
+                                                                type="button"
+                                                                class="relative aspect-square rounded-md border-2 overflow-hidden hover:opacity-90 transition-all"
+                                                                :class="sku.image_id === m.id ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
+                                                                :title="`Gambar ${mi + 1}`"
+                                                                @click="sku.image_id = m.id ?? null"
+                                                            >
+                                                                <img :src="m.src" :alt="`Gambar ${mi + 1}`" class="w-full h-full object-cover">
+                                                                <div v-if="sku.image_id === m.id" class="absolute inset-0 bg-primary/10 flex items-center justify-center">
+                                                                    <svg class="w-4 h-4 text-primary drop-shadow" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                                                                </div>
+                                                            </button>
+                                                        </div>
+                                                        <p v-if="mediaList.filter(x => x.isExisting && x.type === 'image').length === 0" class="text-[11px] text-muted-foreground text-center py-3">
+                                                            Belum ada gambar di galeri produk.
+                                                        </p>
+                                                    </PopoverContent>
+                                                </Popover>
                                             </td>
                                         </tr>
                                     </tbody>

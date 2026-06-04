@@ -29,6 +29,13 @@ class LandingPageController extends Controller
         protected FooterService $footerService
     ) {}
 
+    private function eventLabelMap(): array
+    {
+        return Event::whereNotNull('discount_id')
+            ->pluck('name', 'discount_id')
+            ->toArray();
+    }
+
     private function resolvePartnerBrands(): ?array
     {
         $setting = PartnerBrandSection::with('brand')->first();
@@ -47,6 +54,8 @@ class LandingPageController extends Controller
             ->whereDate('end_date', '>=', today())
         );
 
+        $eventLabels = $this->eventLabelMap();
+
         $products = Product::whereIn('id', $setting->product_ids)
             ->where('is_active', true)
             ->with([
@@ -57,29 +66,37 @@ class LandingPageController extends Controller
                 ]),
             ])
             ->get()
-            ->map(function ($p) {
-                $minPrice   = (float) $p->skus->min('price');
-                $discItem   = null;
-                $discounted = null;
+            ->map(function ($p) use ($eventLabels) {
+                $minPrice      = (float) $p->skus->min('price');
+                $discItem      = null;
+                $discounted    = null;
+                $bestSkuId     = null;
+                $discountLabel = null;
                 foreach ($p->skus as $sku) {
                     $di = $sku->discountItems->first();
                     if (! $di) continue;
                     $raw = (float) $sku->price;
                     $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
-                    if ($discounted === null || $fp < $discounted) { $discounted = $fp; $discItem = $di; }
+                    if ($discounted === null || $fp < $discounted) {
+                        $discounted    = $fp;
+                        $discItem      = $di;
+                        $bestSkuId     = $sku->id;
+                        $discountLabel = $eventLabels[$di->discount_id] ?? null;
+                    }
                 }
                 return [
                     'id'               => $p->id,
-                    'sku_id'           => $p->skus->first()?->id,
+                    'sku_id'           => $bestSkuId ?? $p->skus->first()?->id,
                     'name'             => $p->name,
                     'image'            => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'        => $minPrice,
                     'discount_type'    => $discItem?->type,
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
                     'discounted_price' => $discounted,
-                    'skus'             => $p->skus->map(function ($sku) {
-                        $raw = (float) $sku->price;
-                        $di  = $sku->discountItems->first();
+                    'discount_label'   => $discountLabel,
+                    'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
+                        $raw  = (float) $sku->price;
+                        $di   = $sku->discountItems->first();
                         $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
                         return [
                             'id'             => $sku->id,
@@ -87,6 +104,7 @@ class LandingPageController extends Controller
                             'price'          => $disc ?? $raw,
                             'original_price' => $disc ? $raw : null,
                             'stock'          => (int) $sku->stock,
+                            'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
                             'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                 'name'  => $av->attribute?->name ?? '',
                                 'value' => $av->value,
@@ -159,12 +177,8 @@ class LandingPageController extends Controller
 
     public function index()
     {
-        $activeEvent = Event::active()->where('is_homepage', true)->first();
-        if ($activeEvent) {
-            return redirect()->route('event.show', $activeEvent->slug);
-        }
-
         $searchingCategory = SearchingCategory::first();
+        $eventLabels       = $this->eventLabelMap();
 
         return Inertia::render('frontend/Home', [
             'header'      => $this->headerService->dataHeader(),
@@ -192,21 +206,28 @@ class LandingPageController extends Controller
                                         ]),
                                     ])
                                     ->get()
-                                    ->map(function ($p) {
-                                        $minPrice   = (float) $p->skus->min('price');
-                                        $discItem   = null;
-                                        $discounted = null;
+                                    ->map(function ($p) use ($eventLabels) {
+                                        $minPrice      = (float) $p->skus->min('price');
+                                        $discItem      = null;
+                                        $discounted    = null;
+                                        $bestSkuId     = null;
+                                        $discountLabel = null;
                                         foreach ($p->skus as $sku) {
                                             $di = $sku->discountItems->first();
                                             if (! $di) continue;
                                             $raw = (float) $sku->price;
                                             $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
-                                            if ($discounted === null || $fp < $discounted) { $discounted = $fp; $discItem = $di; }
+                                            if ($discounted === null || $fp < $discounted) {
+                                                $discounted    = $fp;
+                                                $discItem      = $di;
+                                                $bestSkuId     = $sku->id;
+                                                $discountLabel = $eventLabels[$di->discount_id] ?? null;
+                                            }
                                         }
 
                                         return [
                                             'id'               => $p->id,
-                                            'sku_id'           => $p->skus->first()?->id,
+                                            'sku_id'           => $bestSkuId ?? $p->skus->first()?->id,
                                             'name'             => $p->name,
                                             'slug'             => $p->slug,
                                             'category'         => $p->category->name ?? 'Uncategorized',
@@ -216,7 +237,8 @@ class LandingPageController extends Controller
                                             'discount_type'    => $discItem?->type,
                                             'discount_value'   => $discItem ? (float) $discItem->value : null,
                                             'discounted_price' => $discounted,
-                                            'skus'             => $p->skus->map(function ($sku) {
+                                            'discount_label'   => $discountLabel,
+                                            'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                                                 $raw  = (float) $sku->price;
                                                 $di   = $sku->discountItems->first();
                                                 $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
@@ -226,6 +248,7 @@ class LandingPageController extends Controller
                                                     'price'          => $disc ?? $raw,
                                                     'original_price' => $disc ? $raw : null,
                                                     'stock'          => (int) $sku->stock,
+                                                    'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
                                                     'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                                         'name'  => $av->attribute?->name ?? '',
                                                         'value' => $av->value,
@@ -255,6 +278,22 @@ class LandingPageController extends Controller
 
             // 6. Partner Brand Marquee
             'partnerBrand'      => $this->resolvePartnerBrands(),
+
+            // 7. Active Event Banner (shown as section, no redirect)
+            'activeEvent' => function () {
+                $e = Event::active()->where('is_homepage', true)->first();
+                if (! $e) return null;
+                return [
+                    'name'         => $e->name,
+                    'slug'         => $e->slug,
+                    'type'         => $e->type,
+                    'headline'     => $e->headline,
+                    'subheadline'  => $e->subheadline,
+                    'theme_color'  => $e->theme_color,
+                    'banner_image' => $e->banner_image ? '/storage/' . $e->banner_image : null,
+                    'end_date'     => $e->end_date?->toDateString(),
+                ];
+            },
         ]);
     }
 }

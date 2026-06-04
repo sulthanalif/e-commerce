@@ -519,3 +519,91 @@
 /* Bootstrap d-lg-none compatibility */
 @media (min-width: 992px) { .d-lg-none { display: none !important; } }
 @media (max-width: 991px) { .d-lg-none { display: flex !important; } }
+
+/* ── Event Banner Section ─────────────────────────────────── */
+.jp-event-banner {
+    display        : block;
+    position       : relative;
+    border-radius  : var(--jp-radius-2xl);
+    overflow       : hidden;
+    min-height     : 120px;
+    text-decoration: none;
+    cursor         : pointer;
+    transition     : transform .2s, box-shadow .2s;
+}
+.jp-event-banner:hover {
+    transform  : translateY(-2px);
+    box-shadow : var(--jp-shadow-lg);
+}
+.jp-event-banner-overlay {
+    position  : absolute;
+    inset     : 0;
+    background: linear-gradient(90deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.25) 60%, rgba(0,0,0,.1) 100%);
+    z-index   : 1;
+}
+.jp-event-banner-content {
+    position       : relative;
+    z-index        : 2;
+    display        : flex;
+    align-items    : center;
+    justify-content: space-between;
+    gap            : var(--jp-space-6);
+    padding        : var(--jp-space-6) var(--jp-space-8);
+}
+.jp-event-banner-left {
+    display       : flex;
+    flex-direction: column;
+    gap           : var(--jp-space-2);
+}
+.jp-event-banner-badge {
+    display        : inline-flex;
+    align-items    : center;
+    gap            : .4rem;
+    background     : rgba(255,255,255,.15);
+    backdrop-filter: blur(4px);
+    border         : 1px solid rgba(255,255,255,.3);
+    border-radius  : var(--jp-radius-full);
+    padding        : .25rem .75rem;
+    font-size      : var(--jp-text-xs);
+    font-weight    : var(--jp-fw-bold);
+    color          : #fff;
+    text-transform : uppercase;
+    letter-spacing : .06em;
+    width          : fit-content;
+}
+.jp-event-banner-title {
+    font-size  : var(--jp-text-2xl);
+    font-weight: var(--jp-fw-extrabold);
+    color      : #fff;
+    margin     : 0;
+    line-height: 1.2;
+}
+.jp-event-banner-sub {
+    font-size: var(--jp-text-sm);
+    color    : rgba(255,255,255,.85);
+    margin   : 0;
+}
+.jp-event-banner-right {
+    display       : flex;
+    flex-direction: column;
+    align-items   : flex-end;
+    gap           : var(--jp-space-3);
+    flex-shrink   : 0;
+}
+.jp-event-banner-countdown {
+    font-size  : var(--jp-text-sm);
+    color      : rgba(255,255,255,.9);
+    font-weight: var(--jp-fw-semibold);
+    display    : flex;
+    align-items: center;
+    gap        : .35rem;
+}
+@media (max-width: 600px) {
+    .jp-event-banner-content {
+        flex-direction: column;
+        align-items   : flex-start;
+        padding       : var(--jp-space-5) var(--jp-space-5);
+    }
+    .jp-event-banner-right { align-items: flex-start; }
+    .jp-event-banner-title { font-size: var(--jp-text-xl); }
+}

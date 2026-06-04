@@ -12,15 +12,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import {
     Save, ArrowLeft, Sparkles, Calendar, Image, Settings2,
-    Search, Package, CheckSquare, Square, X,
+    Tag, X, ChevronDown,
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
-interface ProductOption {
+interface DiscountOption {
     id: string
-    name: string
-    image: string
-    min_price: number
+    title: string
+    start_date: string | null
+    end_date: string | null
+    is_active: boolean
+    items_count: number
 }
 
 interface EventData {
@@ -37,12 +39,12 @@ interface EventData {
     theme_color: string
     banner_image: string | null
     config: Record<string, any>
-    product_ids: string[]
+    discount_id: string | null
 }
 
 const props = defineProps<{
     event?: EventData | null
-    products: ProductOption[]
+    discounts: DiscountOption[]
 }>()
 
 const isEdit = computed(() => !!props.event?.id)
@@ -61,7 +63,7 @@ const form = useForm({
     subheadline:  props.event?.subheadline ?? '',
     theme_color:  props.event?.theme_color ?? '#ef4444',
     config:       {} as Record<string, any>,
-    product_ids:  props.event?.product_ids ?? [] as string[],
+    discount_id:  props.event?.discount_id ?? null as string | null,
     banner_image: null as File | null,
 })
 
@@ -132,27 +134,14 @@ const configFields = computed(() => {
     }
 })
 
-// Product selection
-const productSearch = ref('')
-const filteredProducts = computed(() => {
-    const q = productSearch.value.toLowerCase()
-    if (!q) return props.products
-    return props.products.filter(p => p.name.toLowerCase().includes(q))
-})
+const selectedDiscount = computed(() =>
+    props.discounts.find(d => d.id === form.discount_id) ?? null
+)
 
-const isSelected = (id: string) => form.product_ids.includes(id)
-
-const toggleProduct = (id: string) => {
-    const idx = form.product_ids.indexOf(id)
-    if (idx === -1) {
-        form.product_ids = [...form.product_ids, id]
-    } else {
-        form.product_ids = form.product_ids.filter((_, i) => i !== idx)
-    }
+const formatDate = (d: string | null) => {
+    if (!d) return '-'
+    return new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 }
-
-const formatPrice = (n: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
 
 // Submit
 const submit = () => {
@@ -285,41 +274,47 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <!-- Pilih Produk -->
+                    <!-- Pilih Diskon -->
                     <Card>
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
-                                <Package class="h-4 w-4" /> Produk Event
-                                <Badge variant="secondary" class="ml-auto">{{ form.product_ids.length }} dipilih</Badge>
+                                <Tag class="h-4 w-4" /> Diskon Event
                             </CardTitle>
                         </CardHeader>
                         <CardContent class="flex flex-col gap-3">
+                            <p class="text-xs text-muted-foreground">
+                                Pilih diskon yang sudah dibuat sebelumnya. Produk yang ditampilkan di halaman event diambil dari SKU dalam diskon yang dipilih.
+                            </p>
+
+                            <!-- Select diskon -->
                             <div class="relative">
-                                <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input v-model="productSearch" placeholder="Cari produk..." class="pl-9" />
-                            </div>
-                            <div class="max-h-72 overflow-y-auto rounded-lg border divide-y">
-                                <div
-                                    v-for="product in filteredProducts"
-                                    :key="product.id"
-                                    class="flex items-center gap-3 p-2.5 cursor-pointer hover:bg-muted/50 transition-colors select-none"
-                                    :class="{ 'bg-primary/5': isSelected(product.id) }"
-                                    @click="toggleProduct(product.id)"
+                                <select
+                                    v-model="form.discount_id"
+                                    class="w-full h-9 rounded-md border border-input bg-background px-3 pr-8 text-sm shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-ring"
                                 >
-                                    <component
-                                        :is="isSelected(product.id) ? CheckSquare : Square"
-                                        class="h-4 w-4 flex-shrink-0"
-                                        :class="isSelected(product.id) ? 'text-primary' : 'text-muted-foreground'"
-                                    />
-                                    <img :src="product.image" :alt="product.name" class="w-9 h-9 rounded object-cover border flex-shrink-0" />
-                                    <div class="min-w-0 flex-1">
-                                        <p class="text-sm font-medium truncate">{{ product.name }}</p>
-                                        <p class="text-xs text-muted-foreground">{{ formatPrice(product.min_price) }}</p>
-                                    </div>
+                                    <option :value="null">-- Tidak ada diskon --</option>
+                                    <option v-for="d in discounts" :key="d.id" :value="d.id">
+                                        {{ d.title }} ({{ d.items_count }} SKU)
+                                    </option>
+                                </select>
+                                <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            </div>
+                            <p v-if="form.errors.discount_id" class="text-xs text-destructive">{{ form.errors.discount_id }}</p>
+
+                            <!-- Info diskon terpilih -->
+                            <div v-if="selectedDiscount" class="rounded-lg border bg-muted/40 p-3 flex flex-col gap-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm font-medium">{{ selectedDiscount.title }}</span>
+                                    <Badge :variant="selectedDiscount.is_active ? 'default' : 'secondary'" class="text-xs">
+                                        {{ selectedDiscount.is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </Badge>
                                 </div>
-                                <div v-if="filteredProducts.length === 0" class="py-8 text-center text-sm text-muted-foreground">
-                                    Tidak ada produk ditemukan
-                                </div>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ formatDate(selectedDiscount.start_date) }} – {{ formatDate(selectedDiscount.end_date) }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    <span class="font-medium text-foreground">{{ selectedDiscount.items_count }}</span> SKU terdaftar
+                                </p>
                             </div>
                         </CardContent>
                     </Card>

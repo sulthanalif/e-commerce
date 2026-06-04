@@ -63,7 +63,7 @@ class ProductRepository implements ProductRepositoryInterface
     public function findById(string $id)
     {
         return $this->model
-            ->with(['category', 'skus.attributeValues.attribute', 'brand',
+            ->with(['category', 'skus.attributeValues.attribute', 'skus.image', 'brand',
                     'images' => fn ($q) => $q->orderBy('order')])
             ->findOrFail($id);
     }
@@ -133,6 +133,7 @@ class ProductRepository implements ProductRepositoryInterface
 
             $sku = $product->skus()->create([
                 'sku_code'      => $skuCode,
+                'image_id'      => $skuData['image_id'] ?? null ?: null,
                 'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                 'price'         => $skuData['price'],
                 'cost_price'    => $skuData['cost_price'] ?? null,
@@ -212,6 +213,7 @@ class ProductRepository implements ProductRepositoryInterface
             if (!empty($skuData['id'])) {
                 // Update existing SKU
                 $product->skus()->where('id', $skuData['id'])->update([
+                    'image_id'      => $skuData['image_id'] ?? null ?: null,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
                     'cost_price'    => $skuData['cost_price'] ?? null,
@@ -234,6 +236,7 @@ class ProductRepository implements ProductRepositoryInterface
 
                 $sku = $product->skus()->create([
                     'sku_code'      => $skuCode,
+                    'image_id'      => $skuData['image_id'] ?? null ?: null,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
                     'cost_price'    => $skuData['cost_price'] ?? null,

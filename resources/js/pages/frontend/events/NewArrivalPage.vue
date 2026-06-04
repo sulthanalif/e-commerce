@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 import { ShoppingCart, Heart, Home, ChevronRight, ArrowUpRight, Sparkles } from 'lucide-vue-next'
+import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 interface ProductSku {
     id: string; sku_code: string; price: number; original_price: number | null; stock: number
@@ -24,8 +24,8 @@ interface EventData {
 }
 
 const props = defineProps<{ event: EventData; products: Product[] }>()
-const { addItem: addToCart, saveProductSkus } = useCart()
 const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
+const modalProduct = ref<ModalProduct | null>(null)
 
 const tc = computed(() => props.event.theme_color || '#10b981')
 
@@ -187,7 +187,8 @@ const stats = computed(() => [
                             :style="`border-color:${tc}; color:${tc}`"
                             @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=tc; el.style.color='white' }"
                             @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=''; el.style.color=tc }"
-                            @click="() => { addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' }); if (p.skus?.length) saveProductSkus(p.id, p.skus) }">
+                            :disabled="!p.skus?.length"
+                            @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
                             <ShoppingCart class="h-3.5 w-3.5" /> Tambah Keranjang
                         </button>
                     </div>
@@ -196,4 +197,6 @@ const stats = computed(() => [
         </section>
 
     </LandingLayout>
+
+    <AddToCartModal :product="modalProduct" @close="modalProduct = null" />
 </template>

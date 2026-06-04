@@ -2,24 +2,20 @@
 
 namespace Database\Seeders;
 
+use App\Models\Discount;
 use App\Models\Event;
-use App\Models\Product;
 use Illuminate\Database\Seeder;
 
 class EventSeeder extends Seeder
 {
     public function run(): void
     {
-        // Ambil beberapa produk aktif untuk dipakai di tiap event
-        $allProductIds = Product::where('is_active', true)
-            ->orderBy('created_at', 'desc')
-            ->pluck('id')
-            ->toArray();
-
-        $take = fn(int $n) => array_slice($allProductIds, 0, min($n, count($allProductIds)));
+        // Cari diskon yang tersedia untuk dikaitkan ke event
+        $flashSaleDiscount  = Discount::where('title', 'like', '%Flash Sale%')->first();
+        $gajianDiscount     = Discount::where('title', 'like', '%Gajian%')->first();
 
         // ── 1. FLASH SALE ─────────────────────────────────────────────────────
-        $flashSale = Event::updateOrCreate(
+        Event::updateOrCreate(
             ['slug' => 'flash-sale'],
             [
                 'name'        => 'Flash Sale',
@@ -31,6 +27,7 @@ class EventSeeder extends Seeder
                 'theme_color' => '#ef4444',
                 'start_date'  => null,
                 'end_date'    => null,
+                'discount_id' => $flashSaleDiscount?->id,
                 'config'      => [
                     'countdown_end' => now()->addDays(1)->format('Y-m-d\TH:i'),
                     'sale_badge'    => 'FLASH SALE',
@@ -38,15 +35,8 @@ class EventSeeder extends Seeder
             ]
         );
 
-        if ($flashSale->products()->count() === 0 && count($allProductIds) > 0) {
-            $ids = $take(10);
-            $flashSale->products()->sync(
-                collect($ids)->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->toArray()
-            );
-        }
-
         // ── 2. HARBOLNAS 6.6 ──────────────────────────────────────────────────
-        $harbolnas = Event::updateOrCreate(
+        Event::updateOrCreate(
             ['slug' => 'harbolnas-66'],
             [
                 'name'        => 'Harbolnas 6.6',
@@ -58,6 +48,7 @@ class EventSeeder extends Seeder
                 'theme_color' => '#7c3aed',
                 'start_date'  => null,
                 'end_date'    => null,
+                'discount_id' => $gajianDiscount?->id,
                 'config'      => [
                     'badge_text'           => '6.6',
                     'celebration_subtitle' => 'Hari Belanja Online Nasional',
@@ -65,15 +56,8 @@ class EventSeeder extends Seeder
             ]
         );
 
-        if ($harbolnas->products()->count() === 0 && count($allProductIds) > 0) {
-            $ids = $take(12);
-            $harbolnas->products()->sync(
-                collect($ids)->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->toArray()
-            );
-        }
-
         // ── 3. ON SALE (General) ──────────────────────────────────────────────
-        $onSale = Event::updateOrCreate(
+        Event::updateOrCreate(
             ['slug' => 'on-sale'],
             [
                 'name'        => 'On Sale',
@@ -85,21 +69,15 @@ class EventSeeder extends Seeder
                 'theme_color' => '#2563eb',
                 'start_date'  => null,
                 'end_date'    => null,
+                'discount_id' => null,
                 'config'      => [
                     'promo_label' => 'Special Sale',
                 ],
             ]
         );
 
-        if ($onSale->products()->count() === 0 && count($allProductIds) > 0) {
-            $ids = $take(16);
-            $onSale->products()->sync(
-                collect($ids)->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->toArray()
-            );
-        }
-
         // ── 4. NEW ARRIVAL ────────────────────────────────────────────────────
-        $newArrival = Event::updateOrCreate(
+        Event::updateOrCreate(
             ['slug' => 'new-arrival'],
             [
                 'name'        => 'New Arrival',
@@ -111,25 +89,18 @@ class EventSeeder extends Seeder
                 'theme_color' => '#10b981',
                 'start_date'  => null,
                 'end_date'    => null,
+                'discount_id' => null,
                 'config'      => [
                     'days_range' => '30',
                 ],
             ]
         );
 
-        if ($newArrival->products()->count() === 0 && count($allProductIds) > 0) {
-            // New arrival pakai produk yang paling baru
-            $ids = $take(12);
-            $newArrival->products()->sync(
-                collect($ids)->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]])->toArray()
-            );
-        }
-
         $this->command->info('EventSeeder: 4 event pages berhasil dibuat (semua non-aktif).');
-        $this->command->line('  → Flash Sale      : /event/flash-sale');
-        $this->command->line('  → Harbolnas 6.6   : /event/harbolnas-66');
-        $this->command->line('  → On Sale         : /event/on-sale');
-        $this->command->line('  → New Arrival     : /event/new-arrival');
+        $this->command->line('  → Flash Sale    : /event/flash-sale'  . ($flashSaleDiscount ? " (diskon: {$flashSaleDiscount->title})" : ' (tanpa diskon)'));
+        $this->command->line('  → Harbolnas 6.6 : /event/harbolnas-66' . ($gajianDiscount   ? " (diskon: {$gajianDiscount->title})"    : ' (tanpa diskon)'));
+        $this->command->line('  → On Sale       : /event/on-sale (tanpa diskon)');
+        $this->command->line('  → New Arrival   : /event/new-arrival (tanpa diskon)');
         $this->command->line('  Aktifkan dari admin: Halaman Depan → Event & Promo');
     }
 }

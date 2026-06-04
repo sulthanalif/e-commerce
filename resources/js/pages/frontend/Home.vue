@@ -2,8 +2,8 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
+import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 // ─── Props from LandingPageController ────────────────────────
 const props = defineProps<{
@@ -34,6 +34,7 @@ const props = defineProps<{
         products: {
             id: string; sku_id?: string; name: string; image: string; min_price: number
             discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
+            discount_label?: string | null
             skus?: import('@/composables/useCart').ProductSkuData[]
         }[]
         banner_badge?: string | null
@@ -53,15 +54,26 @@ const props = defineProps<{
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null
+        discount_label?: string | null
         skus?: import('@/composables/useCart').ProductSkuData[]
     }[]
     tab_categories?: { id: string; name: string }[]
     brands?: {
         id: string; name: string; slug: string; logo?: string; description?: string; is_active: boolean
     }[]
+    activeEvent?: {
+        name: string
+        slug: string
+        type: string
+        headline: string | null
+        subheadline: string | null
+        theme_color: string
+        banner_image: string | null
+        end_date: string | null
+    } | null
 }>()
 
-const { addItem: addToCart, saveProductSkus } = useCart()
+const modalProduct = ref<ModalProduct | null>(null)
 const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
 
 // ─── Hero Carousel ────────────────────────────────────────────
@@ -227,11 +239,48 @@ const submitNewsletter = () => {
     setTimeout(() => { newsletterMsg.value = '' }, 5000)
 }
 
+// ─── Event Banner ─────────────────────────────────────────────
+const eventTypeLabel: Record<string, string> = {
+    flash_sale:  'Flash Sale',
+    harbolnas:   'Harbolnas',
+    on_sale:     'On Sale',
+    new_arrival: 'New Arrival',
+}
+const eventTypeIcon: Record<string, string> = {
+    flash_sale:  'fa-solid fa-bolt',
+    harbolnas:   'fa-solid fa-gift',
+    on_sale:     'fa-solid fa-tag',
+    new_arrival: 'fa-solid fa-sparkles',
+}
+
+const eventCountdown = ref('')
+let eventCountdownTimer: ReturnType<typeof setInterval> | null = null
+
+const updateEventCountdown = () => {
+    if (!props.activeEvent?.end_date) { eventCountdown.value = ''; return }
+    const diff = new Date(props.activeEvent.end_date + 'T23:59:59').getTime() - Date.now()
+    if (diff <= 0) { eventCountdown.value = 'Berakhir'; return }
+    const d = Math.floor(diff / 86400000)
+    const h = Math.floor((diff % 86400000) / 3600000)
+    const m = Math.floor((diff % 3600000) / 60000)
+    eventCountdown.value = d > 0 ? `${d}h ${h}j ${m}m` : `${h}j ${m}m`
+}
+
 // ─── Helpers ─────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
 
-onMounted(() => { activateSlide(0); startAutoplay() })
-onUnmounted(() => stopAutoplay())
+onMounted(() => {
+    activateSlide(0)
+    startAutoplay()
+    if (props.activeEvent?.end_date) {
+        updateEventCountdown()
+        eventCountdownTimer = setInterval(updateEventCountdown, 60000)
+    }
+})
+onUnmounted(() => {
+    stopAutoplay()
+    if (eventCountdownTimer) clearInterval(eventCountdownTimer)
+})
 </script>
 
 <template>
@@ -320,6 +369,45 @@ onUnmounted(() => stopAutoplay())
         </section>
 
         <!-- ══════════════════════════════════════
+             ACTIVE EVENT BANNER
+        ══════════════════════════════════════ -->
+        <section v-if="activeEvent" class="jp-section jp-section-sm" aria-label="Event aktif">
+            <div class="jp-container">
+                <a
+                    :href="`/event/${activeEvent.slug}`"
+                    class="jp-event-banner"
+                    :style="activeEvent.banner_image
+                        ? `background-image: url('${activeEvent.banner_image}'); background-size: cover; background-position: center;`
+                        : `background: linear-gradient(135deg, ${activeEvent.theme_color}dd 0%, ${activeEvent.theme_color}88 100%);`"
+                >
+                    <div class="jp-event-banner-overlay" v-if="activeEvent.banner_image"></div>
+                    <div class="jp-event-banner-content">
+                        <div class="jp-event-banner-left">
+                            <div class="jp-event-banner-badge">
+                                <i :class="eventTypeIcon[activeEvent.type] ?? 'fa-solid fa-bolt'" aria-hidden="true"></i>
+                                {{ eventTypeLabel[activeEvent.type] ?? activeEvent.type }}
+                            </div>
+                            <h2 class="jp-event-banner-title">
+                                {{ activeEvent.headline ?? activeEvent.name }}
+                            </h2>
+                            <p v-if="activeEvent.subheadline" class="jp-event-banner-sub">
+                                {{ activeEvent.subheadline }}
+                            </p>
+                        </div>
+                        <div class="jp-event-banner-right">
+                            <div v-if="eventCountdown" class="jp-event-banner-countdown">
+                                <i class="fa-regular fa-clock"></i> Berakhir dalam {{ eventCountdown }}
+                            </div>
+                            <span class="jp-btn jp-btn-lg jp-btn-accent">
+                                Lihat Event <i class="fa-solid fa-arrow-right"></i>
+                            </span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ══════════════════════════════════════
              PARTNER BRAND (dinamis dari DB)
         ══════════════════════════════════════ -->
         <section v-if="partnerBrand" class="jp-section jp-section-sm" aria-labelledby="jpBrandTitle">
@@ -384,11 +472,8 @@ onUnmounted(() => stopAutoplay())
                                 <Link :href="`/product/${p.id}`">
                                     <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </Link>
-                                <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
-                                    <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
-                                </div>
-                                <div v-else-if="p.discount_type === 'fixed' && p.discount_value" class="jp-product-card-badges">
-                                    <span class="jp-badge jp-badge-sale">DISKON</span>
+                                <div v-if="p.discount_label" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">{{ p.discount_label }}</span>
                                 </div>
                                 <button class="jp-product-card-wishlist"
                                         :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
@@ -420,7 +505,8 @@ onUnmounted(() => stopAutoplay())
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        @click="() => { addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: partnerBrand.brand_name }); if (p.skus?.length) saveProductSkus(p.id, p.skus) }">
+                                        :disabled="!p.skus?.length"
+                                        @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: partnerBrand.brand_name, image: p.image, skus: p.skus })">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>
@@ -542,11 +628,8 @@ onUnmounted(() => stopAutoplay())
                                 <Link :href="`/product/${p.id}`">
                                     <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </Link>
-                                <div v-if="p.discount_type === 'percentage' && p.discount_value" class="jp-product-card-badges">
-                                    <span class="jp-badge jp-badge-sale">{{ p.discount_value }}% OFF</span>
-                                </div>
-                                <div v-else-if="p.discount_type === 'fixed' && p.discount_value" class="jp-product-card-badges">
-                                    <span class="jp-badge jp-badge-sale">DISKON</span>
+                                <div v-if="p.discount_label" class="jp-product-card-badges">
+                                    <span class="jp-badge jp-badge-sale">{{ p.discount_label }}</span>
                                 </div>
                                 <button class="jp-product-card-wishlist"
                                         :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'"
@@ -578,7 +661,8 @@ onUnmounted(() => stopAutoplay())
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        @click="() => { addToCart({ id: p.id, sku_id: p.sku_id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: p.category }); if (p.skus?.length) saveProductSkus(p.id, p.skus) }">
+                                        :disabled="!p.skus?.length"
+                                        @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: p.category, image: p.image, skus: p.skus })">
                                     <i class="fa-solid fa-bag-shopping"></i> Beli
                                 </button>
                             </div>
@@ -747,4 +831,6 @@ onUnmounted(() => stopAutoplay())
         </section>
 
     </LandingLayout>
+
+    <AddToCartModal :product="modalProduct" @close="modalProduct = null" />
 </template>

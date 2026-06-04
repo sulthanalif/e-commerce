@@ -22,9 +22,9 @@ class PcPackageRepository implements PcPackageRepositoryInterface
     public function findById(string $id): PcPackage
     {
         return PcPackage::with([
-            'items.product.images',
-            'items.product.brand',
-            'items.product.skus',
+            'items.sku.product.images',
+            'items.sku.product.brand',
+            'items.sku.attributeValues',
         ])->findOrFail($id);
     }
 
@@ -72,16 +72,14 @@ class PcPackageRepository implements PcPackageRepositoryInterface
     {
         return PcPackage::where('is_active', true)
             ->with([
-                'items.product' => fn ($q) => $q->with([
-                    'images',
-                    'brand',
-                    'skus' => fn ($sq) => $sq->with([
-                        'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
-                            ->where('is_active', true)
-                            ->whereDate('start_date', '<=', today())
-                            ->whereDate('end_date', '>=', today())
-                        ),
-                    ]),
+                'items.sku' => fn ($q) => $q->with([
+                    'product.images',
+                    'product.brand',
+                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
+                        ->where('is_active', true)
+                        ->whereDate('start_date', '<=', today())
+                        ->whereDate('end_date', '>=', today())
+                    ),
                 ]),
             ])
             ->orderBy('type')
@@ -94,12 +92,12 @@ class PcPackageRepository implements PcPackageRepositoryInterface
         $package->items()->delete();
 
         foreach ($items as $item) {
-            if (empty($item['product_id'])) continue;
+            if (empty($item['product_sku_id'])) continue;
 
             PcPackageItem::create([
-                'package_id'     => $package->id,
-                'product_id'     => $item['product_id'],
-                'component_slot' => $item['component_slot'],
+                'package_id'      => $package->id,
+                'product_sku_id'  => $item['product_sku_id'],
+                'component_slot'  => $item['component_slot'],
             ]);
         }
     }

@@ -13,67 +13,62 @@ class EventPageController extends Controller
     {
         $event = Event::active()
             ->where('slug', $slug)
+            ->with('discount.items.productSku.product.images',
+                   'discount.items.productSku.attributeValues.attribute',
+                   'discount.items.productSku.image')
             ->firstOrFail();
 
-        $products = $event->products()
-            ->where('is_active', true)
-            ->with([
-                'images',
-                'skus' => fn ($q) => $q->with([
-                    'attributeValues.attribute',
-                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
-                        ->where('is_active', true)
-                        ->whereDate('start_date', '<=', today())
-                        ->whereDate('end_date', '>=', today())
-                    ),
-                ]),
-            ])
-            ->get()
-            ->map(function ($p) {
-                $minPrice   = (float) $p->skus->min('price');
-                $discItem   = null;
-                $discounted = null;
-                foreach ($p->skus as $sku) {
-                    $di = $sku->discountItems->first();
-                    if (! $di) continue;
-                    $raw = (float) $sku->price;
-                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
-                    if ($discounted === null || $fp < $discounted) { $discounted = $fp; $discItem = $di; }
-                }
+        $products = [];
 
-                return [
-                    'id'               => $p->id,
-                    'sku_id'           => $p->skus->first()?->id,
-                    'name'             => $p->name,
-                    'slug'             => $p->slug,
-                    'image'            => ($img = ImageHandler::firstImagePath($p->images))
-                        ? '/storage/' . $img
-                        : '/images/default.jpg',
-                    'min_price'        => $minPrice,
-                    'discount_type'    => $discItem?->type,
-                    'discount_value'   => $discItem ? (float) $discItem->value : null,
-                    'discounted_price' => $discounted,
-                    'skus'             => $p->skus->map(function ($sku) {
+        if ($event->discount) {
+            $products = $event->discount->items
+                ->groupBy(fn ($item) => $item->productSku?->product?->id)
+                ->filter(fn ($items, $productId) => $productId !== null)
+                ->map(function ($skuItems) {
+                    $product  = $skuItems->first()->productSku->product;
+                    $mappedSkus = $skuItems->map(function ($item) {
+                        $sku  = $item->productSku;
                         $raw  = (float) $sku->price;
-                        $di   = $sku->discountItems->first();
-                        $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
+                        $disc = $item->type === 'percentage'
+                            ? round($raw * (1 - $item->value / 100))
+                            : max(0, $raw - (float) $item->value);
 
                         return [
                             'id'             => $sku->id,
                             'sku_code'       => $sku->sku_code,
-                            'price'          => $disc ?? $raw,
-                            'original_price' => $disc ? $raw : null,
+                            'price'          => $disc,
+                            'original_price' => $raw,
                             'stock'          => (int) $sku->stock,
+                            'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
                             'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                 'name'  => $av->attribute?->name ?? '',
                                 'value' => $av->value,
                             ])->values()->toArray(),
                         ];
-                    })->values()->toArray(),
-                ];
-            })
-            ->values()
-            ->toArray();
+                    })->values();
+
+                    $minOriginal  = $mappedSkus->min('original_price');
+                    $firstSku     = $mappedSkus->first();
+                    $discItem     = $skuItems->first();
+
+                    return [
+                        'id'               => $product->id,
+                        'sku_id'           => $firstSku['id'],
+                        'name'             => $product->name,
+                        'slug'             => $product->slug,
+                        'image'            => ($img = ImageHandler::firstImagePath($product->images))
+                            ? '/storage/' . $img
+                            : '/images/default.jpg',
+                        'min_price'        => (float) $minOriginal,
+                        'discount_type'    => $discItem->type,
+                        'discount_value'   => (float) $discItem->value,
+                        'discounted_price' => $mappedSkus->min('price'),
+                        'skus'             => $mappedSkus->toArray(),
+                    ];
+                })
+                ->values()
+                ->toArray();
+        }
 
         $page = match ($event->type) {
             'flash_sale'  => 'frontend/events/FlashSalePage',

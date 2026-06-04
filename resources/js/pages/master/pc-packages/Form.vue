@@ -14,17 +14,19 @@ import {
 } from '@/components/ui/select'
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue'
 
-interface ProductOption {
+interface SkuOption {
     id: string
+    product_id: string
     name: string
     brand: string
     category: string
     price: number
+    variant: string
 }
 
 interface PackageItem {
     component_slot: string
-    product_id: string | null
+    product_sku_id: string | null
 }
 
 interface ExistingPackage {
@@ -40,7 +42,7 @@ interface ExistingPackage {
 }
 
 const props = defineProps<{
-    products: ProductOption[]
+    products: SkuOption[]
     package?: ExistingPackage
 }>()
 
@@ -62,7 +64,7 @@ const buildInitialItems = (): PackageItem[] => {
         const existing = props.package?.items?.find(i => i.component_slot === slot.key)
         return {
             component_slot: slot.key,
-            product_id: existing?.product_id ?? null,
+            product_sku_id: existing?.product_sku_id ?? null,
         }
     })
 }
@@ -91,42 +93,42 @@ const SLOT_CATEGORIES: Record<string, string[]> = {
     cooling: ['COOLING'],
 }
 
-const productOptionsForSlot = (slotKey: string) => {
+const skuOptionsForSlot = (slotKey: string) => {
     const cats = SLOT_CATEGORIES[slotKey] ?? []
     const list = cats.length
         ? props.products.filter(p => cats.some(c => p.category.toUpperCase() === c.toUpperCase()))
         : props.products
     return list.map(p => ({
         value: p.id,
-        label: `${p.name}${p.brand ? ' — ' + p.brand : ''} · ${fmt(p.price)}`,
+        label: `${p.name}${p.variant ? ' [' + p.variant + ']' : ''}${p.brand ? ' — ' + p.brand : ''} · ${fmt(p.price)}`,
     }))
 }
 
-const selectedProduct = (slot: string): ProductOption | undefined => {
+const selectedSku = (slot: string): SkuOption | undefined => {
     const item = form.items.find(i => i.component_slot === slot)
-    if (!item?.product_id) return undefined
-    return props.products.find(p => p.id === item.product_id)
+    if (!item?.product_sku_id) return undefined
+    return props.products.find(p => p.id === item.product_sku_id)
 }
 
-const setProduct = (slot: string, productId: string | null) => {
+const setSku = (slot: string, skuId: string | null) => {
     const item = form.items.find(i => i.component_slot === slot)
-    if (item) item.product_id = productId ?? null
+    if (item) item.product_sku_id = skuId ?? null
 }
 
 const totalPrice = computed(() =>
     form.items.reduce((sum, item) => {
-        const p = props.products.find(pr => pr.id === item.product_id)
+        const p = props.products.find(pr => pr.id === item.product_sku_id)
         return sum + (p?.price ?? 0)
     }, 0)
 )
 
 const filledSlots = computed(() =>
-    form.items.filter(i => i.product_id).length
+    form.items.filter(i => i.product_sku_id).length
 )
 
 const requiredTotal  = SLOTS.filter(s => s.required).length
 const requiredFilled = computed(() =>
-    SLOTS.filter(s => s.required && form.items.find(i => i.component_slot === s.key && i.product_id)).length
+    SLOTS.filter(s => s.required && form.items.find(i => i.component_slot === s.key && i.product_sku_id)).length
 )
 
 const submitAttempted = ref(false)
@@ -135,20 +137,20 @@ const slotHasError = (slotKey: string): boolean => {
     if (!submitAttempted.value) return false
     const slot = SLOTS.find(s => s.key === slotKey)
     if (!slot?.required) return false
-    return !form.items.find(i => i.component_slot === slotKey && i.product_id)
+    return !form.items.find(i => i.component_slot === slotKey && i.product_sku_id)
 }
 
 const onSubmit = () => {
     submitAttempted.value = true
 
     const missingRequired = SLOTS.filter(
-        s => s.required && !form.items.find(i => i.component_slot === s.key && i.product_id)
+        s => s.required && !form.items.find(i => i.component_slot === s.key && i.product_sku_id)
     )
     if (missingRequired.length > 0) return
 
     const payload = {
         ...form.data(),
-        items: form.items.filter(i => i.product_id !== null),
+        items: form.items.filter(i => i.product_sku_id !== null),
     }
 
     if (isEdit.value) {
@@ -286,14 +288,14 @@ const onSubmit = () => {
                 <!-- Right: Component Slots -->
                 <div class="lg:col-span-2 flex flex-col gap-3">
                     <div class="rounded-xl border bg-white shadow-sm p-5">
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Pilih Komponen</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Pilih Komponen (per SKU/Varian)</p>
 
                         <div class="flex flex-col gap-4">
                             <div v-for="slot in SLOTS" :key="slot.key"
                                  class="rounded-lg border p-3 transition-colors"
                                  :class="slotHasError(slot.key)
                                      ? 'border-destructive bg-destructive/5'
-                                     : selectedProduct(slot.key)
+                                     : selectedSku(slot.key)
                                          ? 'border-blue-300 bg-blue-50/40'
                                          : 'border-slate-200 bg-slate-50/30'">
 
@@ -304,17 +306,17 @@ const onSubmit = () => {
                                         {{ slot.label }}
                                         <span v-if="slot.required" class="text-destructive ml-0.5">*</span>
                                     </span>
-                                    <span v-if="!selectedProduct(slot.key) && !slot.required"
+                                    <span v-if="!selectedSku(slot.key) && !slot.required"
                                           class="ml-auto text-[10px] text-slate-400 italic">Opsional</span>
                                 </div>
 
                                 <ComboBox
-                                    :model-value="form.items.find(i => i.component_slot === slot.key)?.product_id ?? null"
-                                    :options="productOptionsForSlot(slot.key)"
+                                    :model-value="form.items.find(i => i.component_slot === slot.key)?.product_sku_id ?? null"
+                                    :options="skuOptionsForSlot(slot.key)"
                                     placeholder="— Tidak dipilih —"
-                                    search-placeholder="Cari produk..."
+                                    search-placeholder="Cari produk / varian..."
                                     empty-text="Produk tidak ditemukan."
-                                    @update:model-value="(val) => setProduct(slot.key, val ?? null)"
+                                    @update:model-value="(val) => setSku(slot.key, val ?? null)"
                                 />
 
                                 <p v-if="slotHasError(slot.key)"
@@ -322,14 +324,17 @@ const onSubmit = () => {
                                     <span>⚠</span> Komponen ini wajib dipilih.
                                 </p>
 
-                                <!-- Selected product preview -->
-                                <div v-if="selectedProduct(slot.key)"
+                                <!-- Selected SKU preview -->
+                                <div v-if="selectedSku(slot.key)"
                                      class="mt-2 flex items-center justify-between text-xs text-slate-600">
                                     <span class="font-medium text-blue-700">
-                                        ✓ {{ selectedProduct(slot.key)!.category }}
+                                        ✓ {{ selectedSku(slot.key)!.category }}
+                                        <span v-if="selectedSku(slot.key)!.variant" class="text-slate-500">
+                                            — {{ selectedSku(slot.key)!.variant }}
+                                        </span>
                                     </span>
                                     <span class="font-bold text-slate-800">
-                                        {{ fmt(selectedProduct(slot.key)!.price) }}
+                                        {{ fmt(selectedSku(slot.key)!.price) }}
                                     </span>
                                 </div>
                             </div>

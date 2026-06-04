@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
+use App\Models\Discount;
 use App\Models\Event;
-use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -35,8 +35,8 @@ class EventController extends Controller
     public function create()
     {
         return Inertia::render('landingpage/Events/Form', [
-            'event'    => null,
-            'products' => $this->productList(),
+            'event'     => null,
+            'discounts' => $this->discountList(),
         ]);
     }
 
@@ -51,35 +51,32 @@ class EventController extends Controller
             $event->update(['banner_image' => $path]);
         }
 
-        $pivot = collect($request->product_ids ?? [])->mapWithKeys(fn ($id, $i) => [$id => ['sort_order' => $i]]);
-        $event->products()->sync($pivot);
-
         return redirect()->route('landingpage.events.index')
             ->with('success', 'Event berhasil dibuat.');
     }
 
     public function edit(string $id)
     {
-        $event = Event::with('products')->findOrFail($id);
+        $event = Event::findOrFail($id);
 
         return Inertia::render('landingpage/Events/Form', [
             'event' => [
-                'id'          => $event->id,
-                'name'        => $event->name,
-                'slug'        => $event->slug,
-                'type'        => $event->type,
-                'start_date'  => $event->start_date?->toDateString(),
-                'end_date'    => $event->end_date?->toDateString(),
-                'is_active'   => $event->is_active,
-                'is_homepage' => $event->is_homepage,
-                'headline'    => $event->headline,
-                'subheadline' => $event->subheadline,
-                'theme_color' => $event->theme_color,
+                'id'           => $event->id,
+                'name'         => $event->name,
+                'slug'         => $event->slug,
+                'type'         => $event->type,
+                'start_date'   => $event->start_date?->toDateString(),
+                'end_date'     => $event->end_date?->toDateString(),
+                'is_active'    => $event->is_active,
+                'is_homepage'  => $event->is_homepage,
+                'headline'     => $event->headline,
+                'subheadline'  => $event->subheadline,
+                'theme_color'  => $event->theme_color,
                 'banner_image' => $event->banner_image ? '/storage/' . $event->banner_image : null,
-                'config'      => $event->config ?? [],
-                'product_ids' => $event->products->pluck('id')->toArray(),
+                'config'       => $event->config ?? [],
+                'discount_id'  => $event->discount_id,
             ],
-            'products' => $this->productList(),
+            'discounts' => $this->discountList(),
         ]);
     }
 
@@ -94,9 +91,6 @@ class EventController extends Controller
             $path = ImageHandler::upload($request->file('banner_image'), 'events', $event->getRawOriginal('banner_image'));
             $event->update(['banner_image' => $path]);
         }
-
-        $pivot = collect($request->product_ids ?? [])->mapWithKeys(fn ($pid, $i) => [$pid => ['sort_order' => $i]]);
-        $event->products()->sync($pivot);
 
         return redirect()->route('landingpage.events.index')
             ->with('success', 'Event berhasil diperbarui.');
@@ -134,38 +128,37 @@ class EventController extends Controller
     private function validateEventRequest(Request $request, ?string $ignoreId = null): array
     {
         $validated = $request->validate([
-            'name'        => 'required|string|max:255',
-            'slug'        => ['required', 'string', 'max:255', Rule::unique('events', 'slug')->ignore($ignoreId)],
-            'type'        => 'required|in:flash_sale,harbolnas,on_sale,new_arrival',
-            'start_date'  => 'nullable|date',
-            'end_date'    => 'nullable|date|after_or_equal:start_date',
-            'is_active'   => 'boolean',
-            'headline'    => 'nullable|string|max:255',
-            'subheadline' => 'nullable|string|max:255',
-            'theme_color' => 'nullable|string|max:20',
-            'config'      => 'nullable|array',
-            'product_ids' => 'nullable|array',
-            'product_ids.*' => 'exists:products,id',
-            'banner_image'  => 'nullable|file|mimes:jpg,jpeg,png,webp|max:3072',
+            'name'         => 'required|string|max:255',
+            'slug'         => ['required', 'string', 'max:255', Rule::unique('events', 'slug')->ignore($ignoreId)],
+            'type'         => 'required|in:flash_sale,harbolnas,on_sale,new_arrival',
+            'start_date'   => 'nullable|date',
+            'end_date'     => 'nullable|date|after_or_equal:start_date',
+            'is_active'    => 'boolean',
+            'headline'     => 'nullable|string|max:255',
+            'subheadline'  => 'nullable|string|max:255',
+            'theme_color'  => 'nullable|string|max:20',
+            'config'       => 'nullable|array',
+            'discount_id'  => 'nullable|exists:discounts,id',
+            'banner_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:3072',
         ]);
 
-        unset($validated['banner_image'], $validated['product_ids']);
+        unset($validated['banner_image']);
 
         return $validated;
     }
 
-    private function productList(): array
+    private function discountList(): array
     {
-        return Product::where('is_active', true)
-            ->with(['images', 'skus'])
+        return Discount::orderByDesc('start_date')
+            ->withCount('items')
             ->get()
-            ->map(fn ($p) => [
-                'id'        => $p->id,
-                'name'      => $p->name,
-                'image'     => ($img = \App\Helpers\ImageHandler::firstImagePath($p->images))
-                    ? '/storage/' . $img
-                    : '/images/default.jpg',
-                'min_price' => (float) $p->skus->min('price'),
+            ->map(fn ($d) => [
+                'id'          => $d->id,
+                'title'       => $d->title,
+                'start_date'  => $d->start_date?->toDateString(),
+                'end_date'    => $d->end_date?->toDateString(),
+                'is_active'   => $d->is_active,
+                'items_count' => $d->items_count,
             ])
             ->toArray();
     }

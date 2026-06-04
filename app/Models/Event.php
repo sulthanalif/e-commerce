@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Event extends Model
@@ -14,7 +15,7 @@ class Event extends Model
     protected $fillable = [
         'name', 'slug', 'type', 'start_date', 'end_date',
         'is_active', 'is_homepage', 'headline', 'subheadline',
-        'theme_color', 'banner_image', 'config',
+        'theme_color', 'banner_image', 'config', 'discount_id',
     ];
 
     protected $casts = [
@@ -24,6 +25,11 @@ class Event extends Model
         'is_homepage' => 'boolean',
         'config'      => 'array',
     ];
+
+    public function discount(): BelongsTo
+    {
+        return $this->belongsTo(Discount::class);
+    }
 
     public function products(): BelongsToMany
     {

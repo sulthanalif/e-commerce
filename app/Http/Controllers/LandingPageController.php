@@ -62,6 +62,7 @@ class LandingPageController extends Controller
                 'images',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
+                    'image',
                     'discountItems' => $activeDiscount,
                 ]),
             ])
@@ -108,6 +109,7 @@ class LandingPageController extends Controller
                             'original_price' => $disc ? $raw : null,
                             'stock'          => (int) $sku->stock,
                             'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
+                            'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
                             'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                 'name'  => $av->attribute?->name ?? '',
                                 'value' => $av->value,
@@ -201,6 +203,7 @@ class LandingPageController extends Controller
                                         'images', 'category',
                                         'skus' => fn ($q) => $q->with([
                                             'attributeValues.attribute',
+                                            'image',
                                             'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
                                                 ->where('is_active', true)
                                                 ->whereDate('start_date', '<=', today())
@@ -255,6 +258,7 @@ class LandingPageController extends Controller
                                                     'original_price' => $disc ? $raw : null,
                                                     'stock'          => (int) $sku->stock,
                                                     'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
+                                                    'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
                                                     'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                                         'name'  => $av->attribute?->name ?? '',
                                                         'value' => $av->value,

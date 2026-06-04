@@ -51,14 +51,16 @@ class EventPageController extends Controller
                     $firstSku     = $mappedSkus->first();
                     $discItem     = $skuItems->first();
 
+                    $fallbackImage = ($img = ImageHandler::firstImagePath($product->images))
+                        ? '/storage/' . $img
+                        : '/images/default.jpg';
+
                     return [
                         'id'               => $product->id,
                         'sku_id'           => $firstSku['id'],
                         'name'             => $product->name,
                         'slug'             => $product->slug,
-                        'image'            => ($img = ImageHandler::firstImagePath($product->images))
-                            ? '/storage/' . $img
-                            : '/images/default.jpg',
+                        'image'            => $firstSku['image'] ?? $fallbackImage,
                         'min_price'        => (float) $minOriginal,
                         'discount_type'    => $discItem->type,
                         'discount_value'   => (float) $discItem->value,

@@ -11,5 +11,5 @@ interface DiscountRepositoryInterface
     public function store(StoreDiscountDto $dto): int;
     public function update(string $id, StoreDiscountDto $dto): void;
     public function delete(string $id): void;
-    public function getActiveDiscountForProduct(string $productId): ?array;
+    public function getActiveDiscountForSku(string $skuId): ?array;
 }

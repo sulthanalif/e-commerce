@@ -22,21 +22,24 @@ import {
 import { toast } from 'vue-sonner'
 
 // ─── Types ────────────────────────────────────────────────────────
-interface ProductOption {
+interface SkuOption {
     id: string
-    name: string
+    product_name: string
+    variant: string
     image: string
-    min_price: number
+    price: number
 }
 
 interface DiscountItem {
-    product_id: string
+    product_sku_id: string
     product_name: string
+    variant: string
     product_image: string
-    min_price: number
+    price: number            // harga per SKU
     type: 'percentage' | 'fixed'
     value: number | string   // yang disimpan ke DB: % untuk percentage, Rp untuk fixed
-    nominal: number | null   // UI-only: nominal potongan dalam Rp (input utama)
+    nominal: number | null   // UI-only: harga akhir dalam Rp (input utama)
+    max_qty: number | null   // batas maksimum qty terjual dengan diskon ini
 }
 
 interface DiscountData {
@@ -51,18 +54,18 @@ interface DiscountData {
 
 const props = defineProps<{
     discount?: DiscountData
-    products: ProductOption[]
+    skus: SkuOption[]
 }>()
 
 const isEdit = computed(() => !!props.discount?.id)
 
 // Hitung nominal (Harga Akhir) dari value tersimpan — untuk mode edit
-const nominalFromValue = (item: { type: string; value: number | string; min_price: number }): number => {
+const nominalFromValue = (item: { type: string; value: number | string; price: number }): number => {
     const v = Number(item.value) || 0
     if (item.type === 'percentage') {
-        return Math.round(item.min_price * (1 - v / 100))
+        return Math.round(item.price * (1 - v / 100))
     }
-    return Math.max(0, item.min_price - v)
+    return Math.max(0, item.price - v)
 }
 
 // ─── Form ─────────────────────────────────────────────────────────
@@ -81,12 +84,12 @@ const form = useForm({
 // Sinkronkan value (diskon) dari nominal (harga akhir) yang diinput user
 const syncValueFromNominal = (idx: number) => {
     const item    = form.items[idx]
-    const nominal = Number(item.nominal) || 0 // nominal = harga akhir
-    const discountAmount = Math.max(0, item.min_price - nominal)
+    const nominal = Number(item.nominal) || 0
+    const discountAmount = Math.max(0, item.price - nominal)
 
     if (item.type === 'percentage') {
-        let pct = item.min_price > 0 ? (discountAmount / item.min_price) * 100 : 0
-        pct = Math.round(pct * 100) / 100   // 2 desimal
+        let pct = item.price > 0 ? (discountAmount / item.price) * 100 : 0
+        pct = Math.round(pct * 100) / 100
         if (pct > 100) pct = 100
         form.items[idx].value = pct
     } else {
@@ -100,9 +103,9 @@ const syncNominalFromValue = (idx: number) => {
     const v    = Number(item.value) || 0
 
     if (item.type === 'percentage') {
-        form.items[idx].nominal = Math.round(item.min_price * (1 - v / 100))
+        form.items[idx].nominal = Math.round(item.price * (1 - v / 100))
     } else {
-        form.items[idx].nominal = Math.max(0, item.min_price - v)
+        form.items[idx].nominal = Math.max(0, item.price - v)
     }
 }
 
@@ -112,62 +115,66 @@ const onTypeChange = (idx: number, type: 'percentage' | 'fixed') => {
     syncValueFromNominal(idx)
 }
 
-// ─── Product search / picker ──────────────────────────────────────
+// ─── SKU search / picker ──────────────────────────────────────────
 const productSearch = ref('')
 
-const filteredProducts = computed(() => {
+const filteredSkus = computed(() => {
     const q   = productSearch.value.toLowerCase().trim()
-    const ids = new Set(form.items.map(i => i.product_id))
-    return props.products.filter(p =>
-        !ids.has(p.id) && (!q || p.name.toLowerCase().includes(q))
+    const ids = new Set(form.items.map(i => i.product_sku_id))
+    return props.skus.filter(s =>
+        !ids.has(s.id) && (!q || s.product_name.toLowerCase().includes(q) || s.variant.toLowerCase().includes(q))
     )
 })
 
-const addProduct = (product: ProductOption) => {
+const addSku = (sku: SkuOption) => {
     form.items = [
         ...form.items,
         {
-            product_id:    product.id,
-            product_name:  product.name,
-            product_image: product.image,
-            min_price:     product.min_price,
-            type:          'fixed',
-            value:         0,
-            nominal:       product.min_price,
+            product_sku_id: sku.id,
+            product_name:   sku.product_name,
+            variant:        sku.variant,
+            product_image:  sku.image,
+            price:          sku.price,
+            type:           'fixed',
+            value:          0,
+            nominal:        sku.price,
+            max_qty:        null,
         },
     ]
     productSearch.value = ''
 }
 
 const selectAll = () => {
-    const toAdd = filteredProducts.value
+    const toAdd = filteredSkus.value
     if (toAdd.length === 0) return
     form.items = [
         ...form.items,
-        ...toAdd.map(p => ({
-            product_id:    p.id,
-            product_name:  p.name,
-            product_image: p.image,
-            min_price:     p.min_price,
-            type:          'fixed' as const,
-            value:         0,
-            nominal:       p.min_price,
+        ...toAdd.map(s => ({
+            product_sku_id: s.id,
+            product_name:   s.product_name,
+            variant:        s.variant,
+            product_image:  s.image,
+            price:          s.price,
+            type:           'fixed' as const,
+            value:          0,
+            nominal:        s.price,
+            max_qty:        null as number | null,
         })),
     ]
     productSearch.value = ''
 }
 
-const removeItem = (productId: number) => {
-    form.items = form.items.filter(i => i.product_id !== productId)
+const removeItem = (skuId: string) => {
+    form.items = form.items.filter(i => i.product_sku_id !== skuId)
 }
 
 // ─── Price preview ────────────────────────────────────────────────
 const discountedPrice = (item: DiscountItem): number => {
     const v = Number(item.value) || 0
     if (item.type === 'percentage') {
-        return Math.round(item.min_price * (1 - v / 100))
+        return Math.round(item.price * (1 - v / 100))
     }
-    return Math.max(0, item.min_price - v)
+    return Math.max(0, item.price - v)
 }
 
 const hasValue = (item: DiscountItem) => Number(item.value) > 0
@@ -331,66 +338,70 @@ const breadcrumbs = [
                             type="button"
                             variant="outline"
                             class="gap-2 shrink-0"
-                            :disabled="filteredProducts.length === 0"
+                            :disabled="filteredSkus.length === 0"
                             @click="selectAll"
                         >
                             <ListChecks class="w-4 h-4" />
                             Pilih Semua
-                            <Badge v-if="filteredProducts.length > 0" variant="secondary" class="ml-0.5">
-                                {{ filteredProducts.length }}
+                            <Badge v-if="filteredSkus.length > 0" variant="secondary" class="ml-0.5">
+                                {{ filteredSkus.length }}
                             </Badge>
                         </Button>
                     </div>
 
                     <!-- Dropdown hasil pencarian -->
-                    <div v-if="productSearch.trim() && filteredProducts.length > 0"
+                    <div v-if="productSearch.trim() && filteredSkus.length > 0"
                          class="border rounded-xl overflow-hidden shadow-md bg-background max-h-60 overflow-y-auto">
-                        <div v-for="p in filteredProducts" :key="p.id"
+                        <div v-for="s in filteredSkus" :key="s.id"
                              class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 cursor-pointer transition-colors border-b last:border-0"
-                             @click="addProduct(p)">
-                            <img :src="p.image" :alt="p.name"
+                             @click="addSku(s)">
+                            <img :src="s.image" :alt="s.product_name"
                                  class="w-9 h-9 rounded-md object-cover border bg-muted"
                                  @error="($event.target as HTMLImageElement).style.display='none'" />
                             <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium truncate">{{ p.name }}</p>
-                                <p class="text-xs text-muted-foreground">{{ fmt(p.min_price) }}</p>
+                                <p class="text-sm font-medium truncate">{{ s.product_name }}</p>
+                                <p class="text-xs text-muted-foreground">{{ s.variant }} · {{ fmt(s.price) }}</p>
                             </div>
                             <Plus class="w-4 h-4 text-primary shrink-0" />
                         </div>
                     </div>
-                    <div v-else-if="productSearch.trim() && filteredProducts.length === 0"
+                    <div v-else-if="productSearch.trim() && filteredSkus.length === 0"
                          class="text-center text-sm text-muted-foreground py-4 border rounded-xl">
-                        Produk tidak ditemukan atau sudah ditambahkan.
+                        Varian tidak ditemukan atau sudah ditambahkan.
                     </div>
 
-                    <!-- Daftar produk yang dipilih -->
+                    <!-- Daftar varian yang dipilih -->
                     <div v-if="form.items.length > 0" class="rounded-xl border overflow-hidden">
                         <Table>
                             <TableHeader>
                                 <TableRow class="bg-muted/30">
-                                    <TableHead>Produk</TableHead>
+                                    <TableHead>Produk / Varian</TableHead>
                                     <TableHead class="text-right w-32">Harga Asli</TableHead>
                                     <TableHead class="w-32 text-center">Tipe Diskon</TableHead>
                                     <TableHead class="w-44 text-center">Potongan</TableHead>
                                     <TableHead class="w-40">Harga Akhir (Rp)</TableHead>
                                     <TableHead class="text-right w-32">Estimasi Harga</TableHead>
+                                    <TableHead class="w-32 text-center">Maks. Qty</TableHead>
                                     <TableHead class="w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow v-for="(item, idx) in form.items" :key="item.product_id" class="hover:bg-muted/20">
-                                    <!-- Produk -->
+                                <TableRow v-for="(item, idx) in form.items" :key="item.product_sku_id" class="hover:bg-muted/20">
+                                    <!-- Produk / Varian -->
                                     <TableCell>
                                         <div class="flex items-center gap-3">
                                             <img :src="item.product_image" :alt="item.product_name"
                                                  class="w-10 h-10 rounded-lg object-cover border bg-muted shrink-0" />
-                                            <span class="text-sm font-medium line-clamp-2">{{ item.product_name }}</span>
+                                            <div class="min-w-0">
+                                                <p class="text-sm font-medium line-clamp-1">{{ item.product_name }}</p>
+                                                <p class="text-xs text-muted-foreground">{{ item.variant }}</p>
+                                            </div>
                                         </div>
                                     </TableCell>
 
-                                    <!-- Harga asli -->
+                                    <!-- Harga asli (per SKU) -->
                                     <TableCell class="text-right text-sm text-muted-foreground">
-                                        {{ fmt(item.min_price) }}
+                                        {{ fmt(item.price) }}
                                     </TableCell>
 
                                     <!-- Tipe -->
@@ -456,10 +467,21 @@ const breadcrumbs = [
                                     <!-- Harga setelah diskon (Preview) -->
                                     <TableCell class="text-right">
                                         <div v-if="hasValue(item)">
-                                            <div class="text-xs line-through text-muted-foreground">{{ fmt(item.min_price) }}</div>
+                                            <div class="text-xs line-through text-muted-foreground">{{ fmt(item.price) }}</div>
                                             <div class="text-sm font-bold text-primary">{{ fmt(discountedPrice(item)) }}</div>
                                         </div>
                                         <span v-else class="text-xs text-muted-foreground">—</span>
+                                    </TableCell>
+
+                                    <!-- Maks. Qty -->
+                                    <TableCell class="text-center">
+                                        <Input
+                                            type="number"
+                                            v-model.number="form.items[idx].max_qty"
+                                            class="h-8 text-center w-full"
+                                            placeholder="∞"
+                                            min="1"
+                                        />
                                     </TableCell>
 
                                     <!-- Hapus -->
@@ -467,7 +489,7 @@ const breadcrumbs = [
                                         <button
                                             type="button"
                                             class="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
-                                            @click="removeItem(item.product_id)"
+                                            @click="removeItem(item.product_sku_id)"
                                         >
                                             <Trash2 class="w-4 h-4" />
                                         </button>

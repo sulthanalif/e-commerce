@@ -12,13 +12,15 @@ class DiscountItem extends Model
 
     protected $fillable = [
         'discount_id',
-        'product_id',
+        'product_sku_id',
         'type',
         'value',
+        'max_qty',
     ];
 
     protected $casts = [
-        'value' => 'decimal:2',
+        'value'   => 'decimal:2',
+        'max_qty' => 'integer',
     ];
 
     public function discount(): BelongsTo
@@ -26,8 +28,8 @@ class DiscountItem extends Model
         return $this->belongsTo(Discount::class);
     }
 
-    public function product(): BelongsTo
+    public function productSku(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(ProductSku::class);
     }
 }

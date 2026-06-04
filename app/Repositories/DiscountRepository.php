@@ -20,7 +20,7 @@ class DiscountRepository implements DiscountRepositoryInterface
 
     public function findById(string $id)
     {
-        return Discount::with(['items.product.images', 'items.product.skus'])->findOrFail($id);
+        return Discount::with(['items.productSku.product.images', 'items.productSku.attributeValues.attribute'])->findOrFail($id);
     }
 
     public function store(StoreDiscountDto $dto): int
@@ -36,10 +36,11 @@ class DiscountRepository implements DiscountRepositoryInterface
 
             foreach ($dto->items as $item) {
                 DiscountItem::create([
-                    'discount_id' => $discount->id,
-                    'product_id'  => $item['product_id'],
-                    'type'        => $item['type'],
-                    'value'       => $item['value'],
+                    'discount_id'    => $discount->id,
+                    'product_sku_id' => $item['product_sku_id'],
+                    'type'           => $item['type'],
+                    'value'          => $item['value'],
+                    'max_qty'        => $item['max_qty'] ?? null,
                 ]);
             }
 
@@ -63,10 +64,11 @@ class DiscountRepository implements DiscountRepositoryInterface
             $discount->items()->delete();
             foreach ($dto->items as $item) {
                 DiscountItem::create([
-                    'discount_id' => $discount->id,
-                    'product_id'  => $item['product_id'],
-                    'type'        => $item['type'],
-                    'value'       => $item['value'],
+                    'discount_id'    => $discount->id,
+                    'product_sku_id' => $item['product_sku_id'],
+                    'type'           => $item['type'],
+                    'value'          => $item['value'],
+                    'max_qty'        => $item['max_qty'] ?? null,
                 ]);
             }
         });
@@ -77,7 +79,7 @@ class DiscountRepository implements DiscountRepositoryInterface
         Discount::findOrFail($id)->delete();
     }
 
-    public function getActiveDiscountForProduct(string $productId): ?array
+    public function getActiveDiscountForSku(string $skuId): ?array
     {
         $today = now()->toDateString();
 
@@ -86,7 +88,7 @@ class DiscountRepository implements DiscountRepositoryInterface
                   ->where('start_date', '<=', $today)
                   ->where('end_date', '>=', $today)
             )
-            ->where('product_id', $productId)
+            ->where('product_sku_id', $skuId)
             ->latest()
             ->first();
 

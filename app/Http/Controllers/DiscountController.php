@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ImageHandler;
 use App\Http\Requests\Discount\StoreDiscountRequest;
 use App\Http\Requests\Discount\UpdateDiscountRequest;
-use App\Models\Product;
+use App\Models\ProductSku;
 use App\Services\DiscountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -28,7 +28,7 @@ class DiscountController extends Controller
     public function create()
     {
         return Inertia::render('discounts/Form', [
-            'products' => $this->getProductOptions(),
+            'skus' => $this->getSkuOptions(),
         ]);
     }
 
@@ -57,15 +57,17 @@ class DiscountController extends Controller
                 'end_date'    => $discount->end_date->toDateString(),
                 'is_active'   => $discount->is_active,
                 'items'       => $discount->items->map(fn ($item) => [
-                    'product_id'   => $item->product_id,
-                    'product_name' => $item->product->name,
-                    'product_image'=> ($di = ImageHandler::firstImagePath($item->product->images)) ? '/storage/'.$di : '/images/default.jpg',
-                    'min_price'    => (float) $item->product->skus->min('price'),
-                    'type'         => $item->type,
-                    'value'        => (float) $item->value,
+                    'product_sku_id' => $item->product_sku_id,
+                    'product_name'   => $item->productSku->product->name,
+                    'variant'        => $item->productSku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
+                    'product_image'  => ($di = ImageHandler::firstImagePath($item->productSku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
+                    'price'          => (float) $item->productSku->price,
+                    'type'           => $item->type,
+                    'value'          => (float) $item->value,
+                    'max_qty'        => $item->max_qty,
                 ])->toArray(),
             ],
-            'products' => $this->getProductOptions(),
+            'skus' => $this->getSkuOptions(),
         ]);
     }
 
@@ -92,16 +94,17 @@ class DiscountController extends Controller
         }
     }
 
-    private function getProductOptions(): array
+    private function getSkuOptions(): array
     {
-        return Product::with(['images', 'skus'])
-            ->where('is_active', true)
+        return ProductSku::with(['product.images', 'attributeValues.attribute'])
+            ->whereHas('product', fn ($q) => $q->where('is_active', true))
             ->get()
-            ->map(fn ($p) => [
-                'id'    => $p->id,
-                'name'  => $p->name,
-                'image' => ($di2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$di2 : '/images/default.jpg',
-                'min_price' => (float) $p->skus->min('price'),
+            ->map(fn ($sku) => [
+                'id'           => $sku->id,
+                'product_name' => $sku->product->name,
+                'variant'      => $sku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
+                'image'        => ($di = ImageHandler::firstImagePath($sku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
+                'price'        => (float) $sku->price,
             ])
             ->toArray();
     }

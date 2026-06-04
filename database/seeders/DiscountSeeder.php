@@ -23,9 +23,9 @@ class DiscountSeeder extends Seeder
                 'end_date'    => '2026-05-31',
                 'is_active'   => true,
                 'items'       => [
-                    ['sku' => 'NV-RTX4070TIS-16G', 'type' => 'percentage', 'value' => 8],
-                    ['sku' => 'KIN-FURY-16GB-D4',  'type' => 'percentage', 'value' => 15],
-                    ['sku' => 'INTEL-I9-14900K',    'type' => 'fixed',      'value' => 500000],
+                    ['sku' => 'PRD-NVIDIA-GPU-0002-16GBGDDR6X',           'type' => 'percentage', 'value' => 8,      'max_qty' => 50],
+                    ['sku' => 'PRD-KINGSTON-RAM-0001-16GBDDR43200',        'type' => 'percentage', 'value' => 15,     'max_qty' => 100],
+                    ['sku' => 'PRD-INTEL-CPU-0001-24C32T60GHZLGA1700',    'type' => 'fixed',      'value' => 500000, 'max_qty' => null],
                 ],
             ],
             [
@@ -35,8 +35,8 @@ class DiscountSeeder extends Seeder
                 'end_date'    => '2026-06-15',
                 'is_active'   => true,
                 'items'       => [
-                    ['sku' => 'SAM-990P-2TB', 'type' => 'percentage', 'value' => 10],
-                    ['sku' => 'KIN-NV3-1TB',  'type' => 'fixed',      'value' => 50000],
+                    ['sku' => 'PRD-SAMSUNG-STORAGE-0001-2TBPCIE40',       'type' => 'percentage', 'value' => 10,    'max_qty' => 30],
+                    ['sku' => 'PRD-KINGSTON-STORAGE-0001-1TBPCIE40',      'type' => 'fixed',      'value' => 50000, 'max_qty' => null],
                 ],
             ],
         ];
@@ -56,10 +56,11 @@ class DiscountSeeder extends Seeder
                     continue;
                 }
                 DiscountItem::create([
-                    'discount_id' => $discount->id,
-                    'product_id'  => $sku->product_id,
-                    'type'        => $item['type'],
-                    'value'       => $item['value'],
+                    'discount_id'    => $discount->id,
+                    'product_sku_id' => $sku->id,
+                    'type'           => $item['type'],
+                    'value'          => $item['value'],
+                    'max_qty'        => $item['max_qty'] ?? null,
                 ]);
             }
         }

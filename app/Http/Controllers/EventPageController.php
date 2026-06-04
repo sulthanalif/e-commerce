@@ -18,23 +18,27 @@ class EventPageController extends Controller
         $products = $event->products()
             ->where('is_active', true)
             ->with([
-                'images', 'skus.attributeValues.attribute',
-                'discountItems' => fn ($q) => $q
-                    ->whereHas('discount', fn ($dq) => $dq
+                'images',
+                'skus' => fn ($q) => $q->with([
+                    'attributeValues.attribute',
+                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
                         ->where('is_active', true)
                         ->whereDate('start_date', '<=', today())
                         ->whereDate('end_date', '>=', today())
-                    )->with('discount'),
+                    ),
+                ]),
             ])
             ->get()
             ->map(function ($p) {
-                $minPrice = (float) $p->skus->min('price');
-                $discItem = $p->discountItems->first();
+                $minPrice   = (float) $p->skus->min('price');
+                $discItem   = null;
                 $discounted = null;
-                if ($discItem) {
-                    $discounted = $discItem->type === 'percentage'
-                        ? round($minPrice * (1 - $discItem->value / 100))
-                        : max(0, $minPrice - (float) $discItem->value);
+                foreach ($p->skus as $sku) {
+                    $di = $sku->discountItems->first();
+                    if (! $di) continue;
+                    $raw = (float) $sku->price;
+                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
+                    if ($discounted === null || $fp < $discounted) { $discounted = $fp; $discItem = $di; }
                 }
 
                 return [
@@ -49,14 +53,10 @@ class EventPageController extends Controller
                     'discount_type'    => $discItem?->type,
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
                     'discounted_price' => $discounted,
-                    'skus'             => $p->skus->map(function ($sku) use ($discItem) {
+                    'skus'             => $p->skus->map(function ($sku) {
                         $raw  = (float) $sku->price;
-                        $disc = null;
-                        if ($discItem) {
-                            $disc = $discItem->type === 'percentage'
-                                ? round($raw * (1 - $discItem->value / 100))
-                                : max(0, $raw - (float) $discItem->value);
-                        }
+                        $di   = $sku->discountItems->first();
+                        $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
 
                         return [
                             'id'             => $sku->id,

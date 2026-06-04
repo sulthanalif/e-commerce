@@ -13,6 +13,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id', 'product_sku_id', 'quantity',
         'price_at_purchase', 'product_name', 'sku_code', 'product_image',
+        'discount_item_id',
     ];
 
     protected $casts = ['price_at_purchase' => 'decimal:2'];
@@ -25,5 +26,10 @@ class OrderItem extends Model
     public function productSku(): BelongsTo
     {
         return $this->belongsTo(ProductSku::class);
+    }
+
+    public function discountItem(): BelongsTo
+    {
+        return $this->belongsTo(DiscountItem::class);
     }
 }

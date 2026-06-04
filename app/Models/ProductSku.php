@@ -42,4 +42,9 @@ class ProductSku extends Model
     {
         return $this->hasMany(ProductAttributeValue::class, 'product_sku_id');
     }
+
+    public function discountItems()
+    {
+        return $this->hasMany(DiscountItem::class);
+    }
 }

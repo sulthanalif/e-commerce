@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Discount extends Model
 {
@@ -28,13 +27,6 @@ class Discount extends Model
     public function items(): HasMany
     {
         return $this->hasMany(DiscountItem::class);
-    }
-
-    public function products(): BelongsToMany
-    {
-        return $this->belongsToMany(Product::class, 'discount_items')
-                    ->withPivot('type', 'value')
-                    ->withTimestamps();
     }
 
     public function isCurrentlyActive(): bool

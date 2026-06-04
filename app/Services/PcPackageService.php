@@ -49,13 +49,14 @@ class PcPackageService
             $components = $pkg->items->map(function ($item) {
                 $p        = $item->product;
                 $minPrice = (float) $p->skus->min('price');
-                $discItem = $p->discountItems->first();
                 $finalPrice = $minPrice;
-
-                if ($discItem) {
-                    $finalPrice = $discItem->type === 'percentage'
-                        ? round($minPrice * (1 - $discItem->value / 100))
-                        : max(0, $minPrice - (float) $discItem->value);
+                $discItem = null;
+                foreach ($p->skus as $sku) {
+                    $di = $sku->discountItems->first();
+                    if (! $di) continue;
+                    $raw = (float) $sku->price;
+                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
+                    if ($fp < $finalPrice) { $finalPrice = $fp; $discItem = $di; }
                 }
 
                 return [

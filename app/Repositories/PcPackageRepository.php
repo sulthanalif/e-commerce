@@ -75,12 +75,13 @@ class PcPackageRepository implements PcPackageRepositoryInterface
                 'items.product' => fn ($q) => $q->with([
                     'images',
                     'brand',
-                    'skus',
-                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
-                        ->where('is_active', true)
-                        ->whereDate('start_date', '<=', today())
-                        ->whereDate('end_date', '>=', today())
-                    ),
+                    'skus' => fn ($sq) => $sq->with([
+                        'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
+                            ->where('is_active', true)
+                            ->whereDate('start_date', '<=', today())
+                            ->whereDate('end_date', '>=', today())
+                        ),
+                    ]),
                 ]),
             ])
             ->orderBy('type')

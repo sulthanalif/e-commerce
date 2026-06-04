@@ -6,32 +6,63 @@ use App\Helpers\ImageHandler;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductReview;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ShopController extends Controller
 {
+    private function activeDiscountConstraint(): \Closure
+    {
+        return fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
+            ->where('is_active', true)
+            ->whereDate('start_date', '<=', today())
+            ->whereDate('end_date', '>=', today())
+        );
+    }
+
+    private function skuFinalPrice($sku): array
+    {
+        $raw = (float) $sku->price;
+        $di  = $sku->discountItems->first();
+        if (! $di) return ['price' => $raw, 'original' => null, 'discItem' => null];
+
+        $final = $di->type === 'percentage'
+            ? round($raw * (1 - $di->value / 100))
+            : max(0, $raw - (float) $di->value);
+
+        return ['price' => $final, 'original' => $raw, 'discItem' => $di];
+    }
+
+    /** Return [discItem|null, discounted|null] for product-level badge using best discounted SKU */
+    private function bestProductDiscount($skus): array
+    {
+        $best = null;
+        $bestDiscItem = null;
+        foreach ($skus as $sku) {
+            $info = $this->skuFinalPrice($sku);
+            if ($info['original'] !== null && ($best === null || $info['price'] < $best)) {
+                $best         = $info['price'];
+                $bestDiscItem = $info['discItem'];
+            }
+        }
+        return [$bestDiscItem, $best];
+    }
+
     public function index(Request $request)
     {
+        $activeDiscount = $this->activeDiscountConstraint();
+
         $products = Product::where('is_active', true)
-            ->with(['images', 'category', 'brand', 'skus.attributeValues.attribute',
-                'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
-                    ->where('is_active', true)
-                    ->whereDate('start_date', '<=', today())
-                    ->whereDate('end_date', '>=', today())
-                )->with('discount'),
+            ->with(['images', 'category', 'brand',
+                'skus' => fn ($q) => $q->with([
+                    'attributeValues.attribute',
+                    'discountItems' => $activeDiscount,
+                ]),
             ])
             ->get()
             ->map(function ($p) {
                 $minPrice = (float) $p->skus->min('price');
-                $discItem = $p->discountItems->first();
-                $discounted = null;
-                if ($discItem) {
-                    $discounted = $discItem->type === 'percentage'
-                        ? round($minPrice * (1 - $discItem->value / 100))
-                        : max(0, $minPrice - (float) $discItem->value);
-                }
+                [$discItem, $discounted] = $this->bestProductDiscount($p->skus);
                 $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
 
                 return [
@@ -47,19 +78,13 @@ class ShopController extends Controller
                     'discount_value'   => $discItem ? (float) $discItem->value : null,
                     'discounted_price' => $discounted,
                     'specs'            => $specs,
-                    'skus'             => $p->skus->map(function ($sku) use ($discItem) {
-                        $raw = (float) $sku->price;
-                        $disc = null;
-                        if ($discItem) {
-                            $disc = $discItem->type === 'percentage'
-                                ? round($raw * (1 - $discItem->value / 100))
-                                : max(0, $raw - (float) $discItem->value);
-                        }
+                    'skus'             => $p->skus->map(function ($sku) {
+                        $info = $this->skuFinalPrice($sku);
                         return [
                             'id'             => $sku->id,
                             'sku_code'       => $sku->sku_code,
-                            'price'          => $disc ?? $raw,
-                            'original_price' => $disc ? $raw : null,
+                            'price'          => $info['price'],
+                            'original_price' => $info['original'],
                             'stock'          => (int) $sku->stock,
                             'attributes'     => $sku->attributeValues->map(fn ($av) => [
                                 'name'  => $av->attribute?->name ?? '',
@@ -84,29 +109,23 @@ class ShopController extends Controller
 
     public function show(string $id)
     {
+        $activeDiscount = $this->activeDiscountConstraint();
+
         $p = Product::where('is_active', true)
             ->with([
                 'images',
                 'category',
                 'brand',
-                'skus.attributeValues.attribute',
                 'reviews',
-                'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
-                    ->where('is_active', true)
-                    ->whereDate('start_date', '<=', today())
-                    ->whereDate('end_date', '>=', today())
-                )->with('discount'),
+                'skus' => fn ($q) => $q->with([
+                    'attributeValues.attribute',
+                    'discountItems' => $activeDiscount,
+                ]),
             ])
             ->findOrFail($id);
 
         $minPrice = (float) $p->skus->min('price');
-        $discItem = $p->discountItems->first();
-        $discounted = null;
-        if ($discItem) {
-            $discounted = $discItem->type === 'percentage'
-                ? round($minPrice * (1 - $discItem->value / 100))
-                : max(0, $minPrice - (float) $discItem->value);
-        }
+        [$discItem, $discounted] = $this->bestProductDiscount($p->skus);
 
         // Badge logic
         $badge = null;
@@ -124,18 +143,14 @@ class ShopController extends Controller
         $media = $p->images->map(function ($img) use ($videoExts, $p) {
             $ext     = strtolower(pathinfo($img->image_path, PATHINFO_EXTENSION));
             $isVideo = in_array($ext, $videoExts);
-            $src     = '/storage/'.$img->image_path;
-            return ['src' => $src, 'alt' => $p->name, 'isVideo' => $isVideo];
+            return ['src' => '/storage/'.$img->image_path, 'alt' => $p->name, 'isVideo' => $isVideo];
         });
 
         if ($media->isEmpty()) {
             $media = collect([['src' => '/images/default.jpg', 'alt' => $p->name, 'isVideo' => false]]);
         }
 
-        $imageUrls = $media->pluck('src')->toArray();
-        $thumbs    = $media->toArray();
-
-        // Key specs from first SKU attribute values
+        $thumbs   = $media->toArray();
         $firstSku = $p->skus->first();
         $keySpecs = [];
         if ($firstSku) {
@@ -152,20 +167,10 @@ class ShopController extends Controller
             }
         }
 
-        // Specs from DB JSON or empty
-        $specs = $p->specifications ?? [];
-
-        // Performance data
-        $performanceData = $p->performance_data ?? null;
-
-        // Price logic
-        $price = $discounted ?? $minPrice;
-        $originalPrice = $discounted ? $minPrice : null;
-
         // Reviews
-        $reviews = $p->reviews;
+        $reviews     = $p->reviews;
         $reviewCount = $reviews->count();
-        $avgRating = $reviewCount > 0 ? round($reviews->avg('rating'), 1) : 0;
+        $avgRating   = $reviewCount > 0 ? round($reviews->avg('rating'), 1) : 0;
 
         $starCounts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
         foreach ($reviews as $r) {
@@ -174,7 +179,7 @@ class ShopController extends Controller
         $ratingBars = array_map(function ($star) use ($starCounts, $reviewCount) {
             $count = $starCounts[$star] ?? 0;
             return [
-                'star'  => $star . '★',
+                'star'  => $star.'★',
                 'width' => $reviewCount > 0 ? round(($count / $reviewCount) * 100) : 0,
                 'count' => $count,
             ];
@@ -182,7 +187,7 @@ class ShopController extends Controller
 
         $reviewList = $reviews->map(fn ($r) => [
             'id'       => $r->id,
-            'initials' => mb_strtoupper(mb_substr($r->name, 0, 1)) . (str_contains($r->name, ' ') ? mb_strtoupper(mb_substr(explode(' ', $r->name)[1], 0, 1)) : ''),
+            'initials' => mb_strtoupper(mb_substr($r->name, 0, 1)).(str_contains($r->name, ' ') ? mb_strtoupper(mb_substr(explode(' ', $r->name)[1], 0, 1)) : ''),
             'name'     => $r->name,
             'date'     => $r->created_at->translatedFormat('d F Y'),
             'rating'   => $r->rating,
@@ -190,41 +195,35 @@ class ShopController extends Controller
         ])->values()->toArray();
 
         $product = [
-            'id'            => $p->id,
-            'sku_id'        => $firstSku?->id,
-            'name'          => $p->name,
-            'brand'         => $p->brand?->name ?? '',
-            'category'      => $p->category?->name ?? '',
-            'categorySlug'  => $p->category?->slug ?? '',
-            'sku'           => $firstSku?->sku_code ?? '',
-            'price'         => $price,
-            'originalPrice' => $originalPrice,
-            'images'        => $media->toArray(),
-            'thumbs'        => $thumbs,
-            'badge'         => $badge,
-            'badgeType'     => $badgeType,
-            'description'   => $p->description,
+            'id'              => $p->id,
+            'sku_id'          => $firstSku?->id,
+            'name'            => $p->name,
+            'brand'           => $p->brand?->name ?? '',
+            'category'        => $p->category?->name ?? '',
+            'categorySlug'    => $p->category?->slug ?? '',
+            'sku'             => $firstSku?->sku_code ?? '',
+            'price'           => $discounted ?? $minPrice,
+            'originalPrice'   => $discounted ? $minPrice : null,
+            'images'          => $media->toArray(),
+            'thumbs'          => $thumbs,
+            'badge'           => $badge,
+            'badgeType'       => $badgeType,
+            'description'     => $p->description,
             'keySpecs'        => $keySpecs,
-            'specs'           => $specs,
-            'performanceData' => $performanceData,
+            'specs'           => $p->specifications ?? [],
+            'performanceData' => $p->performance_data ?? null,
             'reviewList'      => $reviewList,
-            'ratingBars'    => $ratingBars,
-            'rating'        => $avgRating,
-            'reviews'       => $reviewCount,
-            'sold'          => 0,
-            'skus'          => $p->skus->map(function ($sku) use ($discItem) {
-                $rawPrice = (float) $sku->price;
-                $discountedPrice = null;
-                if ($discItem) {
-                    $discountedPrice = $discItem->type === 'percentage'
-                        ? round($rawPrice * (1 - $discItem->value / 100))
-                        : max(0, $rawPrice - (float) $discItem->value);
-                }
+            'ratingBars'      => $ratingBars,
+            'rating'          => $avgRating,
+            'reviews'         => $reviewCount,
+            'sold'            => 0,
+            'skus'            => $p->skus->map(function ($sku) {
+                $info = $this->skuFinalPrice($sku);
                 return [
                     'id'             => $sku->id,
                     'sku_code'       => $sku->sku_code,
-                    'price'          => $discountedPrice ?? $rawPrice,
-                    'original_price' => $discountedPrice ? $rawPrice : null,
+                    'price'          => $info['price'],
+                    'original_price' => $info['original'],
                     'stock'          => (int) $sku->stock,
                     'attributes'     => $sku->attributeValues->map(fn ($av) => [
                         'name'  => $av->attribute?->name ?? '',
@@ -239,27 +238,18 @@ class ShopController extends Controller
             ->where('category_id', $p->category_id)
             ->where('id', '!=', $p->id)
             ->with([
-                'images',
-                'brand',
-                'skus.attributeValues',
-                'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
-                    ->where('is_active', true)
-                    ->whereDate('start_date', '<=', today())
-                    ->whereDate('end_date', '>=', today())
-                ),
+                'images', 'brand',
+                'skus' => fn ($q) => $q->with([
+                    'attributeValues',
+                    'discountItems' => $activeDiscount,
+                ]),
             ])
             ->limit(4)
             ->get()
             ->map(function ($rp) {
-                $rpMinPrice = (float) $rp->skus->min('price');
-                $rpDiscItem = $rp->discountItems->first();
-                $rpDiscounted = null;
-                if ($rpDiscItem) {
-                    $rpDiscounted = $rpDiscItem->type === 'percentage'
-                        ? round($rpMinPrice * (1 - $rpDiscItem->value / 100))
-                        : max(0, $rpMinPrice - (float) $rpDiscItem->value);
-                }
-                $rpBadge = null;
+                $rpMinPrice                   = (float) $rp->skus->min('price');
+                [$rpDiscItem, $rpDiscounted]  = $this->bestProductDiscount($rp->skus);
+                $rpBadge     = null;
                 $rpBadgeType = null;
                 if ($rpDiscItem && $rpDiscItem->type === 'percentage') {
                     $rpBadgeType = 'sale';

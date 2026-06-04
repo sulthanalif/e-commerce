@@ -90,12 +90,12 @@ class OrderRepository implements OrderRepositoryInterface
 
         foreach ($cartItems as $cartItem) {
             // lockForUpdate forces concurrent requests to wait
-            $sku = ProductSku::with(['product.images', 'product.discountItems' => function ($q) {
+            $sku = ProductSku::with(['product.images', 'discountItems' => function ($q) {
                 $q->whereHas('discount', fn ($dq) => $dq
                     ->where('is_active', true)
                     ->where('start_date', '<=', now())
                     ->where('end_date', '>=', now())
-                )->with('discount');
+                );
             }])->lockForUpdate()->findOrFail($cartItem['sku_id']);
 
             if ($sku->stock < $cartItem['qty']) {
@@ -103,26 +103,41 @@ class OrderRepository implements OrderRepositoryInterface
             }
 
             // Calculate price based on potential automatic discount
-            $basePrice = (float) $sku->price;
-            $discItem  = $sku->product->discountItems->first();
+            $basePrice  = (float) $sku->price;
+            $discItem   = $sku->discountItems->first();
             $finalPrice = $basePrice;
+            $appliedDiscountItemId = null;
 
             if ($discItem) {
-                $finalPrice = $discItem->type === 'percentage'
-                    ? round($basePrice * (1 - $discItem->value / 100))
-                    : max(0, $basePrice - (float) $discItem->value);
+                // Enforce max_qty limit if set
+                if ($discItem->max_qty !== null) {
+                    $soldQty = \App\Models\OrderItem::where('discount_item_id', $discItem->id)
+                        ->whereHas('order', fn ($q) => $q->whereNotIn('status', ['cancelled']))
+                        ->sum('quantity');
+                    if ($soldQty >= $discItem->max_qty) {
+                        $discItem = null;
+                    }
+                }
+
+                if ($discItem) {
+                    $finalPrice = $discItem->type === 'percentage'
+                        ? round($basePrice * (1 - $discItem->value / 100))
+                        : max(0, $basePrice - (float) $discItem->value);
+                    $appliedDiscountItemId = $discItem->id;
+                }
             }
 
             $subtotal += $finalPrice * $cartItem['qty'];
 
             $imagePath = $sku->product->images->first()?->image_path;
             $items[] = [
-                'sku_id'   => $sku->id,
-                'sku_code' => $sku->sku_code,
-                'qty'      => $cartItem['qty'],
-                'price'    => $finalPrice,
-                'name'     => $sku->product->name,
-                'image'    => $imagePath ? '/storage/' . $imagePath : null,
+                'sku_id'           => $sku->id,
+                'sku_code'         => $sku->sku_code,
+                'qty'              => $cartItem['qty'],
+                'price'            => $finalPrice,
+                'name'             => $sku->product->name,
+                'image'            => $imagePath ? '/storage/' . $imagePath : null,
+                'discount_item_id' => $appliedDiscountItemId,
             ];
         }
 
@@ -142,6 +157,7 @@ class OrderRepository implements OrderRepositoryInterface
                 'product_name'      => $item['name'],
                 'sku_code'          => $item['sku_code'] ?? null,
                 'product_image'     => $item['image'] ?? null,
+                'discount_item_id'  => $item['discount_item_id'] ?? null,
             ]);
 
             ProductSku::where('id', $item['sku_id'])->decrement('stock', $item['qty']);

@@ -63,7 +63,7 @@ class Product extends Model
 
     public function discountItems()
     {
-        return $this->hasMany(DiscountItem::class);
+        return $this->hasManyThrough(DiscountItem::class, ProductSku::class, 'product_id', 'product_sku_id');
     }
 
     public function reviews()

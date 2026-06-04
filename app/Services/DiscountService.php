@@ -40,9 +40,9 @@ class DiscountService
         $this->repository->delete($id);
     }
 
-    public function getActiveDiscountForProduct(string $productId): ?array
+    public function getActiveDiscountForSku(string $skuId): ?array
     {
-        return $this->repository->getActiveDiscountForProduct($productId);
+        return $this->repository->getActiveDiscountForSku($skuId);
     }
 
     public function computeDiscountedPrice(float $originalPrice, array $discount): array

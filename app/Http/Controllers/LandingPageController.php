@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ImageHandler;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Event;
 use App\Models\GamingPc;
 use App\Models\PartnerBrandSection;
 use App\Models\Product;
@@ -156,6 +157,11 @@ class LandingPageController extends Controller
 
     public function index()
     {
+        $activeEvent = Event::active()->where('is_homepage', true)->first();
+        if ($activeEvent) {
+            return redirect()->route('event.show', $activeEvent->slug);
+        }
+
         $searchingCategory = SearchingCategory::first();
 
         return Inertia::render('frontend/Home', [

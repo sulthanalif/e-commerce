@@ -408,7 +408,11 @@ class CheckoutController extends Controller
 
         try {
             $this->midtrans->configure();
-            $midtransId  = $order->midtrans_order_id ?? $order->order_number;
+            $midtransId = $order->midtrans_order_id;
+
+            if (! $midtransId) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada transaksi Midtrans aktif untuk pesanan ini.'], 422);
+            }
 
             // Retry hingga 3x dengan jeda 1 detik untuk handle race condition antara
             // onSuccess Snap dan Midtrans API yang belum terupdate
@@ -471,8 +475,10 @@ class CheckoutController extends Controller
         }
 
         // Expire/cancel transaksi Midtrans lama jika ada.
+        // Gunakan midtrans_order_id langsung (tanpa fallback ke order_number) agar
+        // tidak mencoba expire transaksi yang tidak ada atau sudah tidak relevan.
         $this->midtrans->configure();
-        $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
+        $currentMidtransId = $order->midtrans_order_id;
         if ($currentMidtransId) {
             try {
                 \Midtrans\Transaction::expire($currentMidtransId);

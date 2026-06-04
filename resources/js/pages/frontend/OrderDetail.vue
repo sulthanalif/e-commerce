@@ -310,6 +310,13 @@ const closeChangeMethodModal = () => {
     showChangeMethodModal.value = false
 }
 
+const goToModalStep2 = () => {
+    modalStep.value = 2
+    if (modalPaymentType.value === 'midtrans') {
+        openModalGroup.value = filteredModalMidtransGroups.value[0]?.key ?? null
+    }
+}
+
 const confirmChangeMethod = async () => {
     modalLoading.value = true
     modalError.value   = null
@@ -860,6 +867,13 @@ onUnmounted(() => {
                                     {{ uploading ? 'Mengupload...' : 'Kirim Bukti Pembayaran' }}
                                 </button>
                             </template>
+
+                            <!-- Ganti Metode -->
+                            <button @click="openChangeMethodModal"
+                                style="width:100%;margin-top:var(--jp-space-3);padding:10px 20px;background:transparent;color:#6b7280;border:1.5px solid #d1d5db;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:var(--jp-fw-medium);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                Ganti Metode Pembayaran
+                            </button>
                         </div>
                     </div>
 
@@ -988,18 +1002,19 @@ onUnmounted(() => {
                 @click.self="closeChangeMethodModal"
             >
                 <div style="position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);" @click="closeChangeMethodModal"></div>
-                <div style="position:relative;width:100%;max-width:480px;background:#fff;border-radius:var(--jp-radius-xl);box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
+                <div style="position:relative;width:100%;max-width:480px;background:#fff;border-radius:var(--jp-radius-xl);box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-direction:column;max-height:calc(100vh - 32px);overflow:hidden;">
 
-                    <!-- Modal Header -->
-                    <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);display:flex;align-items:center;justify-content:space-between;background:var(--jp-gray-50);">
-                        <h3 style="font-size:var(--jp-text-base);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);">
+                    <!-- Modal Header (sticky) -->
+                    <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);display:flex;align-items:center;justify-content:space-between;background:var(--jp-gray-50);flex-shrink:0;">
+                        <h3 style="font-size:var(--jp-text-base);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);margin:0;">
                             <i class="fa-solid fa-arrows-rotate" style="color:var(--jp-primary);margin-right:8px;"></i>
                             Ganti Metode Pembayaran
                         </h3>
                         <button @click="closeChangeMethodModal" style="border:none;background:none;color:var(--jp-gray-400);font-size:18px;cursor:pointer;padding:4px;line-height:1;">&times;</button>
                     </div>
 
-                    <div style="padding:var(--jp-space-5);">
+                    <!-- Scrollable body -->
+                    <div style="overflow-y:auto;flex:1;min-height:0;padding:var(--jp-space-5);">
                         <p v-if="modalError" style="font-size:var(--jp-text-sm);color:#dc2626;margin-bottom:var(--jp-space-4);padding:var(--jp-space-3) var(--jp-space-4);background:#fef2f2;border:1px solid #fecaca;border-radius:var(--jp-radius-lg);">
                             <i class="fa-solid fa-triangle-exclamation"></i> {{ modalError }}
                         </p>
@@ -1030,7 +1045,7 @@ onUnmounted(() => {
                             </div>
                             <div style="display:flex;gap:var(--jp-space-3);margin-top:var(--jp-space-5);">
                                 <button @click="closeChangeMethodModal" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;">Batal</button>
-                                <button @click="modalStep = 2" style="flex:2;padding:11px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;">
+                                <button @click="goToModalStep2" style="flex:2;padding:11px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;">
                                     Lanjut <i class="fa-solid fa-arrow-right" style="margin-left:4px;"></i>
                                 </button>
                             </div>
@@ -1039,7 +1054,7 @@ onUnmounted(() => {
                         <!-- Langkah 2a: Transfer Bank — pilih rekening -->
                         <template v-else-if="modalStep === 2 && modalPaymentType === 'bank_transfer'">
                             <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Pilih rekening tujuan transfer</p>
-                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-5);">
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
                                 <label
                                     v-for="bank in bankAccounts"
                                     :key="bank.account_number"
@@ -1055,19 +1070,12 @@ onUnmounted(() => {
                                     </div>
                                 </label>
                             </div>
-                            <div style="display:flex;gap:var(--jp-space-3);">
-                                <button @click="modalStep = 1" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;"><i class="fa-solid fa-arrow-left" style="margin-right:4px;"></i> Kembali</button>
-                                <button @click="confirmChangeMethod" :disabled="modalLoading || !modalSelectedBank" style="flex:2;padding:11px 16px;background:var(--jp-primary);color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;" :style="(modalLoading || !modalSelectedBank) ? 'opacity:.6;cursor:not-allowed;' : ''">
-                                    <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
-                                    {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
-                                </button>
-                            </div>
                         </template>
 
                         <!-- Langkah 2b: Midtrans — pilih metode spesifik (grouped accordion) -->
                         <template v-else-if="modalStep === 2 && modalPaymentType === 'midtrans'">
                             <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);margin-bottom:var(--jp-space-3);">Pilih metode Midtrans</p>
-                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-bottom:var(--jp-space-5);max-height:360px;overflow-y:auto;">
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
 
                                 <!-- Kartu Kredit — langsung tanpa dropdown -->
                                 <label v-if="modalShowCreditCard"
@@ -1122,16 +1130,36 @@ onUnmounted(() => {
                                 </div>
 
                             </div>
-                            <div style="display:flex;gap:var(--jp-space-3);">
-                                <button @click="modalStep = 1" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;"><i class="fa-solid fa-arrow-left" style="margin-right:4px;"></i> Kembali</button>
-                                <button @click="confirmChangeMethod" :disabled="modalLoading || !modalMidtransMethod" style="flex:2;padding:11px 16px;background:#16a34a;color:#fff;border:none;border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:700;cursor:pointer;" :style="(modalLoading || !modalMidtransMethod) ? 'opacity:.6;cursor:not-allowed;' : ''">
-                                    <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
-                                    {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
-                                </button>
-                            </div>
                         </template>
-
                     </div>
+
+                    <!-- Sticky footer: tombol navigasi step 2 -->
+                    <div v-if="modalStep === 2" style="padding:var(--jp-space-4) var(--jp-space-5);border-top:1px solid var(--jp-gray-100);background:#fff;flex-shrink:0;">
+                        <div style="display:flex;gap:var(--jp-space-3);">
+                            <button @click="modalStep = 1" style="flex:1;padding:11px 16px;background:transparent;color:var(--jp-gray-600);border:1.5px solid var(--jp-gray-300);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;">
+                                <i class="fa-solid fa-arrow-left" style="margin-right:4px;"></i> Kembali
+                            </button>
+                            <!-- Konfirmasi Transfer Bank -->
+                            <button v-if="modalPaymentType === 'bank_transfer'"
+                                @click="confirmChangeMethod"
+                                :disabled="modalLoading || !modalSelectedBank"
+                                :style="{flex:'2',padding:'11px 16px',background:'var(--jp-primary)',color:'#fff',border:'none',borderRadius:'var(--jp-radius-lg)',fontSize:'var(--jp-text-sm)',fontWeight:'700',cursor:(modalLoading || !modalSelectedBank)?'not-allowed':'pointer',opacity:(modalLoading || !modalSelectedBank)?'0.6':'1'}"
+                            >
+                                <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
+                                {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
+                            </button>
+                            <!-- Konfirmasi Midtrans -->
+                            <button v-else
+                                @click="confirmChangeMethod"
+                                :disabled="modalLoading || !modalMidtransMethod"
+                                :style="{flex:'2',padding:'11px 16px',background:'#16a34a',color:'#fff',border:'none',borderRadius:'var(--jp-radius-lg)',fontSize:'var(--jp-text-sm)',fontWeight:'700',cursor:(modalLoading || !modalMidtransMethod)?'not-allowed':'pointer',opacity:(modalLoading || !modalMidtransMethod)?'0.6':'1'}"
+                            >
+                                <i :class="modalLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-check'" style="margin-right:4px;"></i>
+                                {{ modalLoading ? 'Memproses...' : 'Konfirmasi' }}
+                            </button>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </Teleport>

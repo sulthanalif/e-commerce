@@ -7,6 +7,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
+use App\Http\Controllers\Landingpage\EventController;
 use App\Http\Controllers\Landingpage\HelpSupportController;
 use App\Http\Controllers\Landingpage\FooterController;
 use App\Http\Controllers\Landingpage\PartnerBrandSectionController;
@@ -76,6 +77,7 @@ Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('conta
 Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
+Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, 'show'])->name('event.show');
 
 Route::middleware(['auth'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
@@ -178,6 +180,8 @@ Route::middleware(['auth'])->group(function () {
             Route::resource('footer', FooterController::class)->only(['index', 'update']);
             Route::resource('partner-brand', PartnerBrandSectionController::class)->only(['index', 'update']);
             Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
+            Route::resource('events', EventController::class)->except(['show']);
+            Route::post('events/{id}/set-homepage', [EventController::class, 'setHomepage'])->name('events.set-homepage');
         });
 
     }); // end role:superadmin|sales

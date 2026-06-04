@@ -1,0 +1,421 @@
+<script setup lang="ts">
+import { computed, reactive, ref, toRaw, watch } from 'vue'
+import { Head, Link, useForm } from '@inertiajs/vue3'
+import AppLayout from '@/layouts/AppLayout.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import {
+    Save, ArrowLeft, Sparkles, Calendar, Image, Settings2,
+    Search, Package, CheckSquare, Square, X,
+} from 'lucide-vue-next'
+import { toast } from 'vue-sonner'
+
+interface ProductOption {
+    id: string
+    name: string
+    image: string
+    min_price: number
+}
+
+interface EventData {
+    id?: string
+    name: string
+    slug: string
+    type: string
+    start_date: string | null
+    end_date: string | null
+    is_active: boolean
+    is_homepage: boolean
+    headline: string | null
+    subheadline: string | null
+    theme_color: string
+    banner_image: string | null
+    config: Record<string, any>
+    product_ids: string[]
+}
+
+const props = defineProps<{
+    event?: EventData | null
+    products: ProductOption[]
+}>()
+
+const isEdit = computed(() => !!props.event?.id)
+
+// Config dikelola terpisah sebagai reactive agar v-model bisa langsung ke key dinamis
+const configData = reactive<Record<string, any>>({ ...(props.event?.config ?? {}) })
+
+const form = useForm({
+    name:         props.event?.name        ?? '',
+    slug:         props.event?.slug        ?? '',
+    type:         props.event?.type        ?? 'flash_sale',
+    start_date:   props.event?.start_date  ?? null as string | null,
+    end_date:     props.event?.end_date    ?? null as string | null,
+    is_active:    props.event?.is_active   ?? true,
+    headline:     props.event?.headline    ?? '',
+    subheadline:  props.event?.subheadline ?? '',
+    theme_color:  props.event?.theme_color ?? '#ef4444',
+    config:       {} as Record<string, any>,
+    product_ids:  props.event?.product_ids ?? [] as string[],
+    banner_image: null as File | null,
+})
+
+const bannerPreview = ref<string | null>(props.event?.banner_image ?? null)
+
+// Auto-generate slug from name saat create
+watch(() => form.name, (val) => {
+    if (!isEdit.value) {
+        form.slug = val
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, '')
+            .trim()
+            .replace(/\s+/g, '-')
+    }
+})
+
+// Reset configData saat type berubah agar tidak ada sisa config type lama
+// Gunakan Object.assign dengan empty — delete di reactive object bisa tidak konsisten
+watch(() => form.type, () => {
+    const keys = Object.keys(configData)
+    keys.forEach(k => { configData[k] = undefined as any })
+    keys.forEach(k => delete configData[k])
+})
+
+const handleBannerImage = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    form.banner_image = file
+    bannerPreview.value = URL.createObjectURL(file)
+}
+
+const removeBanner = () => {
+    form.banner_image = null
+    bannerPreview.value = null
+}
+
+// Type options
+const typeOptions = [
+    { value: 'flash_sale',  label: 'Flash Sale',  color: 'bg-red-100 text-red-700 border-red-200' },
+    { value: 'harbolnas',   label: 'Harbolnas',   color: 'bg-purple-100 text-purple-700 border-purple-200' },
+    { value: 'on_sale',     label: 'On Sale',     color: 'bg-blue-100 text-blue-700 border-blue-200' },
+    { value: 'new_arrival', label: 'New Arrival', color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+]
+
+// Config fields per type
+const configFields = computed(() => {
+    switch (form.type) {
+        case 'flash_sale':
+            return [
+                { key: 'countdown_end', label: 'Countdown Berakhir', type: 'datetime-local', placeholder: 'Tanggal & waktu countdown habis' },
+                { key: 'sale_badge',    label: 'Badge Teks',         type: 'text',           placeholder: 'Contoh: FLASH SALE' },
+            ]
+        case 'harbolnas':
+            return [
+                { key: 'badge_text',           label: 'Badge Tanggal',     type: 'text', placeholder: 'Contoh: 6.6 atau 12.12' },
+                { key: 'celebration_subtitle', label: 'Subtitle Perayaan', type: 'text', placeholder: 'Contoh: Hari Belanja Online' },
+            ]
+        case 'on_sale':
+            return [
+                { key: 'promo_label', label: 'Label Promo', type: 'text', placeholder: 'Contoh: Clearance Sale, Mid Year Sale' },
+            ]
+        case 'new_arrival':
+            return [
+                { key: 'days_range', label: 'Rentang Hari (produk baru)', type: 'number', placeholder: 'Contoh: 30 (30 hari terakhir)' },
+            ]
+        default:
+            return []
+    }
+})
+
+// Product selection
+const productSearch = ref('')
+const filteredProducts = computed(() => {
+    const q = productSearch.value.toLowerCase()
+    if (!q) return props.products
+    return props.products.filter(p => p.name.toLowerCase().includes(q))
+})
+
+const isSelected = (id: string) => form.product_ids.includes(id)
+
+const toggleProduct = (id: string) => {
+    const idx = form.product_ids.indexOf(id)
+    if (idx === -1) {
+        form.product_ids = [...form.product_ids, id]
+    } else {
+        form.product_ids = form.product_ids.filter((_, i) => i !== idx)
+    }
+}
+
+const formatPrice = (n: number) =>
+    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
+
+// Submit
+const submit = () => {
+    // Sync configData → form.config (toRaw agar tidak membawa proxy metadata)
+    form.config = { ...toRaw(configData) }
+
+    const url = isEdit.value
+        ? route('landingpage.events.update', props.event!.id)
+        : route('landingpage.events.store')
+
+    const options = {
+        forceFormData: true,
+        onSuccess: () => toast.success(isEdit.value ? 'Event berhasil diperbarui.' : 'Event berhasil dibuat.'),
+        onError:   () => toast.error('Terjadi kesalahan, periksa form kembali.'),
+    }
+
+    if (isEdit.value) {
+        form.transform(d => ({ ...d, _method: 'PUT' })).post(url, options)
+    } else {
+        form.post(url, options)
+    }
+}
+
+const breadcrumbs = [
+    { title: 'Halaman Depan', href: '#' },
+    { title: 'Event', href: route('landingpage.events.index') },
+    { title: isEdit.value ? 'Edit Event' : 'Buat Event', href: '#' },
+]
+</script>
+
+<template>
+    <Head :title="isEdit ? 'Edit Event' : 'Buat Event'" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex flex-1 flex-col gap-6 p-6 max-w-5xl">
+
+            <div class="flex items-center gap-4">
+                <Link :href="route('landingpage.events.index')">
+                    <Button variant="ghost" size="sm" class="gap-2">
+                        <ArrowLeft class="h-4 w-4" /> Kembali
+                    </Button>
+                </Link>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2">
+                        <Sparkles class="h-6 w-6" />
+                        {{ isEdit ? 'Edit Event' : 'Buat Event Baru' }}
+                    </h1>
+                </div>
+            </div>
+
+            <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- Kiri: Info Utama -->
+                <div class="lg:col-span-2 flex flex-col gap-6">
+
+                    <!-- Informasi Dasar -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Sparkles class="h-4 w-4" /> Informasi Event
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-4">
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="col-span-2 flex flex-col gap-1.5">
+                                    <Label>Nama Event <span class="text-destructive">*</span></Label>
+                                    <Input v-model="form.name" placeholder="Contoh: Flash Sale Juni 2025" />
+                                    <p v-if="form.errors.name" class="text-xs text-destructive">{{ form.errors.name }}</p>
+                                </div>
+
+                                <div class="col-span-2 flex flex-col gap-1.5">
+                                    <Label>Slug URL <span class="text-destructive">*</span></Label>
+                                    <div class="flex items-center">
+                                        <span class="h-9 px-3 text-sm border border-r-0 rounded-l-md bg-muted text-muted-foreground flex items-center whitespace-nowrap">/event/</span>
+                                        <Input v-model="form.slug" class="rounded-l-none" placeholder="flash-sale-juni-2025" />
+                                    </div>
+                                    <p v-if="form.errors.slug" class="text-xs text-destructive">{{ form.errors.slug }}</p>
+                                </div>
+
+                                <div class="flex flex-col gap-1.5">
+                                    <Label>Headline</Label>
+                                    <Input v-model="form.headline" placeholder="Judul besar event" />
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <Label>Subheadline</Label>
+                                    <Input v-model="form.subheadline" placeholder="Kalimat pendukung" />
+                                </div>
+                            </div>
+
+                            <!-- Type selection -->
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Type Event <span class="text-destructive">*</span></Label>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                    <button
+                                        v-for="opt in typeOptions"
+                                        :key="opt.value"
+                                        type="button"
+                                        class="relative rounded-lg border-2 p-3 text-center transition-all"
+                                        :class="form.type === opt.value
+                                            ? 'border-primary bg-primary/5 shadow-sm'
+                                            : 'border-border hover:border-muted-foreground/40'"
+                                        @click="form.type = opt.value"
+                                    >
+                                        <Badge variant="outline" :class="opt.color" class="text-xs pointer-events-none">{{ opt.label }}</Badge>
+                                    </button>
+                                </div>
+                            </div>
+
+                        </CardContent>
+                    </Card>
+
+                    <!-- Config spesifik per type -->
+                    <Card v-if="configFields.length">
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Settings2 class="h-4 w-4" />
+                                Konfigurasi {{ typeOptions.find(t => t.value === form.type)?.label }}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="grid grid-cols-2 gap-4">
+                            <div v-for="field in configFields" :key="field.key" class="flex flex-col gap-1.5">
+                                <Label>{{ field.label }}</Label>
+                                <!-- v-model langsung ke configData[key] — fully reactive -->
+                                <Input
+                                    v-model="configData[field.key]"
+                                    :type="field.type"
+                                    :placeholder="field.placeholder"
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Pilih Produk -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Package class="h-4 w-4" /> Produk Event
+                                <Badge variant="secondary" class="ml-auto">{{ form.product_ids.length }} dipilih</Badge>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-3">
+                            <div class="relative">
+                                <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input v-model="productSearch" placeholder="Cari produk..." class="pl-9" />
+                            </div>
+                            <div class="max-h-72 overflow-y-auto rounded-lg border divide-y">
+                                <div
+                                    v-for="product in filteredProducts"
+                                    :key="product.id"
+                                    class="flex items-center gap-3 p-2.5 cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                                    :class="{ 'bg-primary/5': isSelected(product.id) }"
+                                    @click="toggleProduct(product.id)"
+                                >
+                                    <component
+                                        :is="isSelected(product.id) ? CheckSquare : Square"
+                                        class="h-4 w-4 flex-shrink-0"
+                                        :class="isSelected(product.id) ? 'text-primary' : 'text-muted-foreground'"
+                                    />
+                                    <img :src="product.image" :alt="product.name" class="w-9 h-9 rounded object-cover border flex-shrink-0" />
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-sm font-medium truncate">{{ product.name }}</p>
+                                        <p class="text-xs text-muted-foreground">{{ formatPrice(product.min_price) }}</p>
+                                    </div>
+                                </div>
+                                <div v-if="filteredProducts.length === 0" class="py-8 text-center text-sm text-muted-foreground">
+                                    Tidak ada produk ditemukan
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                </div>
+
+                <!-- Kanan: Settings & Banner -->
+                <div class="flex flex-col gap-6">
+
+                    <!-- Publish -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Calendar class="h-4 w-4" /> Jadwal & Status
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-4">
+
+                            <div class="flex items-center justify-between">
+                                <Label>Aktifkan Event</Label>
+                                <Switch v-model:checked="form.is_active" />
+                            </div>
+
+                            <Separator />
+
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Tanggal Mulai</Label>
+                                <DatePicker v-model="form.start_date" placeholder="Pilih tanggal" />
+                                <p v-if="form.errors.start_date" class="text-xs text-destructive">{{ form.errors.start_date }}</p>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Tanggal Berakhir</Label>
+                                <DatePicker v-model="form.end_date" placeholder="Pilih tanggal" />
+                                <p v-if="form.errors.end_date" class="text-xs text-destructive">{{ form.errors.end_date }}</p>
+                            </div>
+
+                        </CardContent>
+                    </Card>
+
+                    <!-- Tema -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Image class="h-4 w-4" /> Tema & Banner
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-4">
+
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Warna Tema</Label>
+                                <div class="flex items-center gap-2">
+                                    <input
+                                        type="color"
+                                        v-model="form.theme_color"
+                                        class="h-9 w-14 rounded-md border cursor-pointer p-1"
+                                    />
+                                    <Input v-model="form.theme_color" class="flex-1 font-mono text-sm" placeholder="#ef4444" />
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Banner Image</Label>
+                                <div
+                                    v-if="bannerPreview"
+                                    class="relative rounded-lg overflow-hidden border aspect-video bg-muted"
+                                >
+                                    <img :src="bannerPreview" alt="Banner" class="w-full h-full object-cover" />
+                                    <button
+                                        type="button"
+                                        class="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80"
+                                        @click="removeBanner"
+                                    >
+                                        <X class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                                <label v-else class="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 cursor-pointer hover:bg-muted/50 transition-colors aspect-video">
+                                    <Image class="h-8 w-8 text-muted-foreground" />
+                                    <span class="text-sm text-muted-foreground">Klik untuk upload gambar</span>
+                                    <span class="text-xs text-muted-foreground">JPG, PNG, WebP — maks 3MB</span>
+                                    <input type="file" accept="image/*" class="hidden" @change="handleBannerImage" />
+                                </label>
+                            </div>
+
+                        </CardContent>
+                    </Card>
+
+                    <!-- Simpan -->
+                    <Button type="submit" class="w-full gap-2" :disabled="form.processing">
+                        <Save class="h-4 w-4" />
+                        {{ form.processing ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Buat Event' }}
+                    </Button>
+
+                </div>
+
+            </form>
+        </div>
+    </AppLayout>
+</template>

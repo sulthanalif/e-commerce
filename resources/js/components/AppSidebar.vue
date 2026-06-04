@@ -143,6 +143,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('landingpage.help-support.*'),
                 permission: 'landingpage-page',
             },
+            {
+                title: 'Event & Promo',
+                href: route('landingpage.events.index'),
+                isActive: route().current('landingpage.events.*'),
+                permission: 'landingpage-page',
+            },
         ],
     },
     {

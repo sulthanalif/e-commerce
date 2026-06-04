@@ -43,25 +43,30 @@ class MidtransWebhookController extends Controller
             return response()->json(['message' => 'Order not found'], 404);
         }
 
+        $localStatus = $this->midtrans->resolveLocalStatus($payload);
+
+        // Hanya proses webhook dari transaksi Midtrans yang AKTIF (midtrans_order_id sekarang).
+        // Jika midtrans_order_id null (pesanan sudah ganti ke bank transfer) atau ID tidak cocok
+        // (pesanan sudah ganti ke transaksi Midtrans baru), abaikan webhook ini sepenuhnya.
+        // Ini mencegah transaksi lama yang di-expire/cancel — atau bahkan yang sempat terbayar
+        // setelah user ganti metode — dari mengubah status order secara tidak sengaja.
+        $currentMidtransId    = $order->midtrans_order_id;
+        $isCurrentTransaction = $currentMidtransId !== null && $midtransOrderId === $currentMidtransId;
+        if (! $isCurrentTransaction) {
+            Log::info('Midtrans webhook: skip transaksi bukan yang aktif', [
+                'webhook_order_id'    => $midtransOrderId,
+                'current_midtrans_id' => $currentMidtransId,
+                'order_number'        => $order->order_number,
+                'local_status'        => $localStatus,
+            ]);
+            return response()->json(['message' => 'OK']);
+        }
+
+        // Update metadata transaksi hanya untuk transaksi aktif.
         $order->update([
             'midtrans_transaction_id' => $payload['transaction_id'] ?? null,
             'midtrans_payment_type'   => $payload['payment_type'] ?? null,
         ]);
-
-        $localStatus = $this->midtrans->resolveLocalStatus($payload);
-
-        // Jika notifikasi datang dari transaksi LAMA (bukan midtrans_order_id aktif),
-        // abaikan status cancelled/expire agar tidak membatalkan order yang sedang aktif.
-        $currentMidtransId = $order->midtrans_order_id ?? $order->order_number;
-        $isCurrentTransaction = ($midtransOrderId === $currentMidtransId);
-        if (! $isCurrentTransaction && $localStatus === 'cancelled') {
-            Log::info('Midtrans webhook: skip cancel dari transaksi lama', [
-                'webhook_order_id'    => $midtransOrderId,
-                'current_midtrans_id' => $currentMidtransId,
-                'order_number'        => $order->order_number,
-            ]);
-            return response()->json(['message' => 'OK']);
-        }
 
         $shouldSendPaidEmail = false;
 

@@ -81,11 +81,16 @@ watch(() => form.name, (val) => {
 })
 
 // Reset configData saat type berubah agar tidak ada sisa config type lama
-// Gunakan Object.assign dengan empty — delete di reactive object bisa tidak konsisten
+// Exclude global style keys from being deleted
+const globalStyleKeys = ['text_color', 'bg_color', 'btn_color', 'btn_text_color']
 watch(() => form.type, () => {
     const keys = Object.keys(configData)
-    keys.forEach(k => { configData[k] = undefined as any })
-    keys.forEach(k => delete configData[k])
+    keys.forEach(k => {
+        if (!globalStyleKeys.includes(k)) {
+            configData[k] = undefined as any
+            delete configData[k]
+        }
+    })
 })
 
 const handleBannerImage = (e: Event) => {
@@ -271,6 +276,48 @@ const breadcrumbs = [
                                     :placeholder="field.placeholder"
                                 />
                             </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Custom Style Global -->
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base flex items-center gap-2">
+                                <Settings2 class="h-4 w-4" /> Custom Style (Opsional)
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent class="grid grid-cols-2 gap-4">
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Warna Teks Header</Label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" v-model="configData.text_color" class="h-9 w-12 rounded-md border cursor-pointer p-1" />
+                                    <Input v-model="configData.text_color" placeholder="#ffffff" class="font-mono text-sm" />
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Warna Background Hero</Label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" v-model="configData.bg_color" class="h-9 w-12 rounded-md border cursor-pointer p-1" />
+                                    <Input v-model="configData.bg_color" placeholder="#000000" class="font-mono text-sm" />
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Warna Tombol</Label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" v-model="configData.btn_color" class="h-9 w-12 rounded-md border cursor-pointer p-1" />
+                                    <Input v-model="configData.btn_color" placeholder="#ef4444" class="font-mono text-sm" />
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <Label>Warna Teks Tombol</Label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" v-model="configData.btn_text_color" class="h-9 w-12 rounded-md border cursor-pointer p-1" />
+                                    <Input v-model="configData.btn_text_color" placeholder="#ffffff" class="font-mono text-sm" />
+                                </div>
+                            </div>
+                            <p class="col-span-2 text-[11px] text-muted-foreground italic">
+                                * Biarkan kosong untuk menggunakan warna default tema.
+                            </p>
                         </CardContent>
                     </Card>
 

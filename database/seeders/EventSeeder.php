@@ -10,9 +10,8 @@ class EventSeeder extends Seeder
 {
     public function run(): void
     {
-        // Cari diskon yang tersedia untuk dikaitkan ke event
-        $flashSaleDiscount  = Discount::where('title', 'like', '%Flash Sale%')->first();
-        $gajianDiscount     = Discount::where('title', 'like', '%Gajian%')->first();
+        $flashSaleDiscount = Discount::where('title', 'Flash Sale Storage')->first();
+        $gajianDiscount    = Discount::where('title', 'Gajian Sale Mei 2026')->first();
 
         // ── 1. FLASH SALE ─────────────────────────────────────────────────────
         Event::updateOrCreate(
@@ -25,12 +24,19 @@ class EventSeeder extends Seeder
                 'headline'    => 'FLASH SALE',
                 'subheadline' => 'Harga terendah hari ini! Stok terbatas, jangan sampai kehabisan.',
                 'theme_color' => '#ef4444',
+                'banner_image'=> null,
                 'start_date'  => null,
-                'end_date'    => null,
+                'end_date'    => now()->addDays(1)->toDateString(),
                 'discount_id' => $flashSaleDiscount?->id,
                 'config'      => [
+                    // Countdown & badge
                     'countdown_end' => now()->addDays(1)->format('Y-m-d\TH:i'),
                     'sale_badge'    => 'FLASH SALE',
+                    // Warna (opsional — override theme_color)
+                    'bg_color'       => '#0a0a0a',
+                    'text_color'     => '#ffffff',
+                    'btn_color'      => '#ef4444',
+                    'btn_text_color' => '#ffffff',
                 ],
             ]
         );
@@ -46,12 +52,19 @@ class EventSeeder extends Seeder
                 'headline'    => 'Hari Belanja Online Nasional',
                 'subheadline' => 'Penawaran spesial satu hari saja! Diskon besar untuk semua kategori.',
                 'theme_color' => '#7c3aed',
-                'start_date'  => null,
-                'end_date'    => null,
+                'banner_image'=> null,
+                'start_date'  => '2026-06-06',
+                'end_date'    => '2026-06-06',
                 'discount_id' => $gajianDiscount?->id,
                 'config'      => [
+                    // Harbolnas-specific
                     'badge_text'           => '6.6',
                     'celebration_subtitle' => 'Hari Belanja Online Nasional',
+                    // Warna
+                    'bg_color'       => '#7c3aed',
+                    'text_color'     => '#ffffff',
+                    'btn_color'      => '#ffffff',
+                    'btn_text_color' => '#7c3aed',
                 ],
             ]
         );
@@ -67,11 +80,18 @@ class EventSeeder extends Seeder
                 'headline'    => 'Promo Spesial',
                 'subheadline' => 'Harga terbaik untuk produk-produk pilihan kami.',
                 'theme_color' => '#2563eb',
+                'banner_image'=> null,
                 'start_date'  => null,
                 'end_date'    => null,
                 'discount_id' => null,
                 'config'      => [
-                    'promo_label' => 'Special Sale',
+                    // On Sale-specific
+                    'promo_label' => 'SPECIAL SALE',
+                    // Warna — btn putih agar kontras dengan bg biru
+                    'bg_color'       => '#2563eb',
+                    'text_color'     => '#ffffff',
+                    'btn_color'      => '#ffffff',
+                    'btn_text_color' => '#2563eb',
                 ],
             ]
         );
@@ -87,18 +107,25 @@ class EventSeeder extends Seeder
                 'headline'    => 'Produk Terbaru Kami',
                 'subheadline' => 'Koleksi fresh yang baru hadir. Jadilah yang pertama memilikinya!',
                 'theme_color' => '#10b981',
+                'banner_image'=> null,
                 'start_date'  => null,
                 'end_date'    => null,
                 'discount_id' => null,
                 'config'      => [
-                    'days_range' => '30',
+                    // New Arrival-specific
+                    'days_range' => 30,
+                    // Warna — btn putih agar kontras dengan bg hijau
+                    'bg_color'       => '#10b981',
+                    'text_color'     => '#ffffff',
+                    'btn_color'      => '#ffffff',
+                    'btn_text_color' => '#10b981',
                 ],
             ]
         );
 
-        $this->command->info('EventSeeder: 4 event pages berhasil dibuat (semua non-aktif).');
-        $this->command->line('  → Flash Sale    : /event/flash-sale'  . ($flashSaleDiscount ? " (diskon: {$flashSaleDiscount->title})" : ' (tanpa diskon)'));
-        $this->command->line('  → Harbolnas 6.6 : /event/harbolnas-66' . ($gajianDiscount   ? " (diskon: {$gajianDiscount->title})"    : ' (tanpa diskon)'));
+        $this->command->info('EventSeeder: 4 event pages berhasil dibuat/diperbarui (semua non-aktif).');
+        $this->command->line('  → Flash Sale    : /event/flash-sale'   . ($flashSaleDiscount ? " (diskon: {$flashSaleDiscount->title})" : ' (tanpa diskon)'));
+        $this->command->line('  → Harbolnas 6.6 : /event/harbolnas-66' . ($gajianDiscount    ? " (diskon: {$gajianDiscount->title})"    : ' (tanpa diskon)'));
         $this->command->line('  → On Sale       : /event/on-sale (tanpa diskon)');
         $this->command->line('  → New Arrival   : /event/new-arrival (tanpa diskon)');
         $this->command->line('  Aktifkan dari admin: Halaman Depan → Event & Promo');

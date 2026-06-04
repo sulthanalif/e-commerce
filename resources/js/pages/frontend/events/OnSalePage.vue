@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
-import { Home, ChevronRight, CalendarDays, Tag } from 'lucide-vue-next'
+import { CalendarDays, Tag } from 'lucide-vue-next'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 interface ProductSku {
@@ -28,6 +28,14 @@ const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
 const modalProduct = ref<ModalProduct | null>(null)
 
 const tc    = computed(() => props.event.theme_color || '#2563eb')
+const textColor = computed(() => props.event.config?.text_color || '#ffffff')
+const bgColor   = computed(() => props.event.config?.bg_color || tc.value)
+const btnColor  = computed(() => props.event.config?.btn_color || tc.value)
+const btnTextColor = computed(() => props.event.config?.btn_text_color || '#ffffff')
+// No-banner: bg = tc, so button defaults to white to stay visible
+const noBannerBtnColor = computed(() => props.event.config?.btn_color || '#ffffff')
+const noBannerBtnTextColor = computed(() => props.event.config?.btn_text_color || tc.value)
+
 const label = computed(() => props.event.config?.promo_label || 'SALE')
 
 const fmtPrice = (n: number) =>
@@ -54,165 +62,197 @@ const dateRange = computed(() => {
     <Head :title="`${event.name} — On Sale`" />
     <LandingLayout>
 
-        <!-- ── Hero ───────────────────────────────────────────────────────── -->
-        <section class="relative overflow-hidden" style="min-height: 340px">
+        <!-- ── Hero Banner ────────────────────────────────────────────────── -->
+        <section class="position-relative d-flex align-items-center overflow-hidden" style="min-height:640px" :style="`background-color:${bgColor}`">
 
-            <!-- CASE A: has banner image -->
+            <!-- CASE A: Has Banner Image -->
             <template v-if="event.banner_image">
                 <img :src="event.banner_image" :alt="event.name"
-                    class="absolute inset-0 w-full h-full object-cover" />
-                <!-- Strong overlay: left-to-right gradient -->
-                <div class="absolute inset-0"
-                    :style="`background: linear-gradient(to right, ${tc}f2 0%, ${tc}bb 45%, ${tc}55 75%, transparent 100%)`" />
-                <div class="relative container mx-auto px-4 py-16 md:py-20 text-white max-w-2xl">
-                    <div class="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full mb-4"
-                        style="background:rgba(255,255,255,0.2); backdrop-filter:blur(4px)">
-                        <Tag class="h-3 w-3" /> {{ label }}
+                    class="position-absolute w-100 h-100 user-select-none" style="inset:0; object-fit:cover" />
+
+                <!-- Modern Split Overlay -->
+                <div class="position-absolute" style="inset:0; background:linear-gradient(to right, rgba(0,0,0,0.85), rgba(0,0,0,0.4), transparent)"></div>
+
+                <div class="position-relative jp-container" style="z-index:10">
+                    <div class="hero-with-banner-content" style="max-width:48rem">
+
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-2 bg-white/10 border border-white/20 backdrop-blur-md shadow-xl" style="margin-bottom:1.5rem">
+                            <Tag class="text-white" style="width:0.875rem; height:0.875rem" />
+                            <span class="text-white text-uppercase fw-black" style="font-size:9px; letter-spacing:0.25em">{{ label }}</span>
+                        </div>
+
+                        <h1 class="fw-black text-white" style="font-size:clamp(2rem,6vw,4.5rem); line-height:0.85; letter-spacing:-0.05em; margin-bottom:1.25rem">
+                            {{ event.headline || event.name }}
+                        </h1>
+
+                        <p class="fw-medium text-white lh-base" style="font-size:clamp(0.875rem,1.5vw,1.125rem); opacity:0.8; margin-bottom:2rem; max-width:36rem">
+                            {{ event.subheadline || 'Harga terbaik untuk produk-produk pilihan kami.' }}
+                        </p>
+
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <a href="#products"
+                                class="jp-btn shadow-2xl"
+                                style="height:3rem; padding-left:2.5rem; padding-right:2.5rem; border-radius:0.75rem; font-size:0.8125rem; font-weight:900; letter-spacing:0.2em; border:none; text-decoration:none; display:inline-flex; align-items:center"
+                                :style="`background:${btnColor}; color:${btnTextColor}`">
+                                MULAI BELANJA
+                                <i class="fa-solid fa-arrow-right ms-2"></i>
+                            </a>
+                            <div v-if="dateRange" class="d-flex align-items-center gap-2 fw-bold text-white bg-black/30 rounded-3 border border-white/10 backdrop-blur-md" style="font-size:0.875rem; opacity:0.7; padding:0.625rem 1.25rem">
+                                <CalendarDays style="width:1rem; height:1rem" /> {{ dateRange }}
+                            </div>
+                        </div>
                     </div>
-                    <h1 class="text-4xl md:text-6xl font-black leading-tight mb-3">{{ event.headline || event.name }}</h1>
-                    <p class="text-base text-white/80 max-w-md mb-4">
-                        {{ event.subheadline || 'Harga terbaik untuk produk-produk pilihan kami.' }}
-                    </p>
-                    <p v-if="dateRange" class="text-sm text-white/60 flex items-center gap-1.5">
-                        <CalendarDays class="h-3.5 w-3.5" /> {{ dateRange }}
-                    </p>
                 </div>
             </template>
 
-            <!-- CASE B: no banner image — strong solid hero -->
+            <!-- CASE B: No Banner — Minimalist Direct Layout -->
             <template v-else>
-                <!-- Base gradient (always strong, not transparent) -->
-                <div class="absolute inset-0"
-                    :style="`background: linear-gradient(135deg, ${tc} 0%, ${tc}cc 60%, ${tc}99 100%)`" />
-
-                <!-- Decorative large "SALE" text watermark -->
-                <div class="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 overflow-hidden leading-none select-none"
-                    style="width: 55%">
-                    <span class="block font-black text-white"
-                        style="font-size: clamp(5rem, 15vw, 12rem); opacity: 0.1; letter-spacing: -0.04em; line-height:1">
-                        SALE
-                    </span>
+                <!-- Dynamic Abstract Background -->
+                <div class="position-absolute" style="inset:0">
+                    <div class="position-absolute" style="inset:0; opacity:0.04;
+                        background-image: repeating-linear-gradient(45deg, #000 0, #000 1px, transparent 0, transparent 50%); background-size: 32px 32px;"></div>
+                    <div class="position-absolute top-0 end-0 h-100" style="width:50%; background:linear-gradient(to left, rgba(255,255,255,0.1), transparent); filter:blur(120px)"></div>
                 </div>
 
-                <!-- Subtle glow -->
-                <div class="pointer-events-none absolute -bottom-20 -left-20 w-80 h-80 rounded-full blur-3xl opacity-30"
-                    style="background: rgba(255,255,255,0.5)" />
+                <div class="position-relative jp-container w-100" style="z-index:10">
+                    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between hero-no-banner-content" style="gap:5rem">
+                        <div style="max-width:48rem">
+                            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-2 border" style="margin-bottom:1.5rem; opacity:0.5" :style="`color:${textColor}; border-color:currentColor`">
+                                <Tag style="width:0.875rem; height:0.875rem" />
+                                <span class="fw-black text-uppercase" style="font-size:9px; letter-spacing:0.3em">{{ label }}</span>
+                            </div>
 
-                <div class="relative container mx-auto px-4 py-14 md:py-20 text-white">
-                    <div class="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full mb-5"
-                        style="background:rgba(255,255,255,0.2)">
-                        <Tag class="h-3 w-3" /> {{ label }}
-                    </div>
-                    <h1 class="text-5xl md:text-7xl font-black leading-[1] mb-4 max-w-xl"
-                        style="text-shadow: 0 4px 20px rgba(0,0,0,0.2)">
-                        {{ event.headline || event.name }}
-                    </h1>
-                    <p class="text-lg text-white/80 max-w-lg mb-6">
-                        {{ event.subheadline || 'Harga terbaik untuk produk-produk pilihan kami.' }}
-                    </p>
-                    <p v-if="dateRange" class="inline-flex items-center gap-1.5 text-sm text-white/70 bg-white/10 px-3 py-1.5 rounded-full">
-                        <CalendarDays class="h-3.5 w-3.5" /> {{ dateRange }}
-                    </p>
-                    <div class="mt-7">
-                        <a href="#products"
-                            class="inline-flex items-center gap-2 font-bold px-7 py-3.5 rounded-full text-white transition-all hover:scale-105 active:scale-95"
-                            style="background:rgba(255,255,255,0.2); border:2px solid rgba(255,255,255,0.4)">
-                            Lihat Produk Sale <ChevronRight class="h-4 w-4" />
-                        </a>
+                            <h1 class="fw-black" style="font-size:clamp(2rem,6vw,4.5rem); line-height:0.85; letter-spacing:-0.05em; margin-bottom:1.25rem"
+                                :style="`color:${textColor}`">
+                                {{ event.headline || event.name }}
+                            </h1>
+
+                            <p class="fw-medium lh-sm" style="font-size:clamp(0.875rem,1.5vw,1.125rem); margin-bottom:2rem; opacity:0.8; max-width:42rem" :style="`color:${textColor}`">
+                                {{ event.subheadline || 'Harga terbaik untuk produk-produk pilihan kami.' }}
+                            </p>
+
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <a href="#products"
+                                    class="jp-btn shadow-2xl"
+                                    style="height:3rem; padding-left:2.5rem; padding-right:2.5rem; border-radius:0.75rem; font-size:0.875rem; font-weight:900; letter-spacing:0.25em; border:none; text-decoration:none; display:inline-flex; align-items:center"
+                                    :style="`background:${noBannerBtnColor}; color:${noBannerBtnTextColor}`">
+                                    MULAI BELANJA
+                                    <i class="fa-solid fa-cart-shopping ms-2"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Right Side Visual -->
+                        <div class="d-none d-lg-flex flex-column align-items-end text-end gap-4">
+                            <div class="bg-white/5 border border-white/10 backdrop-blur-3xl shadow-2xl on-sale-card"
+                                :style="`color:${textColor}`">
+                                <span class="d-block fw-black text-uppercase" style="font-size:0.75rem; letter-spacing:0.4em; opacity:0.4; margin-bottom:1rem">OFFER ENDS IN</span>
+                                <span class="fw-black" style="font-size:3.75rem; font-weight:1000; letter-spacing:-0.05em">{{ dateRange ? 'LIMITED' : 'SPECIAL' }}</span>
+                            </div>
+                            <p v-if="dateRange" class="fw-black text-uppercase pe-4" style="font-size:1rem; letter-spacing:0.3em; opacity:0.4" :style="`color:${textColor}`">{{ dateRange }}</p>
+                        </div>
                     </div>
                 </div>
             </template>
         </section>
 
         <!-- ── Breadcrumb ──────────────────────────────────────────────────── -->
-        <nav class="bg-white border-b">
-            <div class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-gray-500">
-                <Link href="/" class="hover:text-gray-800 flex items-center gap-1 transition-colors">
-                    <Home class="h-3.5 w-3.5" /> Beranda
-                </Link>
-                <ChevronRight class="h-3 w-3 opacity-40" />
-                <span class="font-semibold" :style="`color:${tc}`">{{ event.name }}</span>
+        <nav class="jp-breadcrumb-wrap sticky top-0 z-40">
+            <div class="jp-container">
+                <ul class="jp-breadcrumb-list">
+                    <li class="jp-breadcrumb-item">
+                        <Link href="/">Beranda</Link>
+                    </li>
+                    <li class="jp-breadcrumb-item active">{{ event.name }}</li>
+                </ul>
             </div>
         </nav>
 
         <!-- ── Products ────────────────────────────────────────────────────── -->
-        <section id="products" class="bg-gray-50 py-10 md:py-14">
-            <div class="container mx-auto px-4">
+        <section id="products" class="jp-section-surface" style="padding-top:4rem; padding-bottom:6rem">
+            <div class="jp-container">
 
                 <!-- Section header -->
-                <div class="flex items-center justify-between mb-8">
-                    <div class="flex items-center gap-3">
-                        <span class="w-1.5 h-10 rounded-full flex-shrink-0" :style="`background:${tc}`"></span>
-                        <div>
-                            <h2 class="text-2xl font-black text-gray-900 leading-tight">Produk {{ label }}</h2>
-                            <p class="text-sm text-gray-500 mt-0.5">
-                                <Tag class="inline h-3.5 w-3.5 -mt-0.5 mr-0.5" /> {{ products.length }} produk tersedia
-                            </p>
+                <div class="jp-section-header">
+                    <div class="jp-section-header-left">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="rounded-pill flex-shrink-0 mt-1 shadow-sm" style="width:8px; height:3rem" :style="`background:${tc}`"></div>
+                            <div>
+                                <h2 class="fw-black text-dark text-uppercase" style="font-size:clamp(1.25rem,3.5vw,3rem); letter-spacing:-0.02em; line-height:1">Koleksi {{ label }}</h2>
+                                <p class="mt-3 mb-0 fw-medium d-flex align-items-center gap-2" style="font-size:0.875rem">
+                                    <Tag style="width:1rem; height:1rem" /> Temukan <span class="fw-bold" :style="`color:${tc}`">{{ products.length }} produk</span> dengan penawaran eksklusif
+                                </p>
+                            </div>
                         </div>
                     </div>
-                    <p v-if="dateRange" class="hidden md:flex items-center gap-1.5 text-sm text-gray-500 bg-white rounded-full px-4 py-1.5 border border-gray-200 shadow-sm">
-                        <CalendarDays class="h-3.5 w-3.5" /> {{ dateRange }}
-                    </p>
+                    <div v-if="dateRange" class="jp-section-header-right d-none d-lg-block">
+                        <div class="d-flex align-items-center gap-2 fw-bold text-secondary bg-white rounded-pill px-4 py-2 border border-light shadow-sm" style="font-size:0.875rem">
+                            <CalendarDays style="width:1rem; height:1rem" :style="`color:${tc}`" /> {{ dateRange }}
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Empty -->
-                <div v-if="!products.length" class="bg-white rounded-2xl py-20 text-center shadow-sm">
-                    <Tag class="h-12 w-12 mx-auto mb-4 text-gray-200" />
-                    <p class="text-lg font-bold text-gray-700">Belum ada produk di event ini</p>
-                    <p class="text-sm text-gray-400 mt-1">Pantau terus, produk baru segera hadir!</p>
+                <div v-if="!products.length" class="bg-white text-center shadow-xl border border-light mx-auto" style="border-radius:3rem; padding:8rem 2rem; max-width:42rem">
+                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center mx-auto mb-4 text-secondary" style="width:5rem; height:5rem">
+                        <i class="fa-solid fa-tag" style="font-size:2rem"></i>
+                    </div>
+                    <h3 class="fw-black text-dark text-uppercase" style="font-size:1.25rem; letter-spacing:-0.02em">Belum ada penawaran</h3>
+                    <p class="text-secondary mt-2 mb-0 fw-medium">Kami sedang menyiapkan sesuatu yang spesial untuk Anda.</p>
                 </div>
 
                 <!-- Grid -->
-                <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
-                    <article v-for="p in products" :key="p.id"
-                        class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md hover:-translate-y-1 transition-all duration-200">
+                <div v-else class="jp-product-grid-5">
+                    <article v-for="p in products" :key="p.id" class="jp-product-card" style="border-radius:2rem">
 
                         <!-- Image area -->
-                        <div class="relative">
+                        <div class="jp-product-card-img" style="border:none; background:#f9fafb; padding:1.5rem">
                             <Link :href="route('product.detail', p.id)">
-                                <div class="aspect-square bg-gray-50 overflow-hidden">
-                                    <img :src="p.image || '/images/default.jpg'" :alt="p.name"
-                                        class="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
-                                        @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
-                                </div>
+                                <img :src="p.image || '/images/default.jpg'" :alt="p.name"
+                                    class="mix-blend-multiply"
+                                    @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
                             </Link>
-                            <!-- Discount badge -->
-                            <div v-if="discInfo(p)"
-                                class="absolute top-2.5 left-0 text-white text-[11px] font-black pl-3 pr-2.5 py-1 shadow-md"
-                                :style="`background:${tc}; border-radius:0 6px 6px 0`">
-                                {{ discInfo(p)!.text }}
+
+                            <!-- Elegant Discount badge -->
+                            <div class="jp-product-card-badges">
+                                <span v-if="discInfo(p)" class="jp-badge jp-badge-sale rounded-end-pill ps-3 pe-2 shadow-lg" :style="`background:${tc}`">{{ discInfo(p)!.text }}</span>
                             </div>
+
                             <!-- Wishlist -->
                             <button
-                                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white shadow-md border border-gray-100 flex items-center justify-center text-sm transition-all hover:scale-110"
-                                :class="isInWishlist(p.id) ? 'text-red-500' : 'text-gray-400'"
-                                :aria-label="isInWishlist(p.id) ? 'Hapus wishlist' : 'Tambah wishlist'"
+                                class="jp-product-card-wishlist shadow-lg"
+                                style="top:1.25rem; right:1.25rem; width:2.5rem; height:2.5rem"
+                                :class="{ active: isInWishlist(p.id) }"
                                 @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
                                 <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
                             </button>
                         </div>
 
                         <!-- Body -->
-                        <div class="p-3 flex-1 flex flex-col gap-2">
+                        <div class="jp-product-card-body text-center align-items-center p-4">
                             <Link :href="route('product.detail', p.id)">
-                                <h3 class="text-[13px] font-semibold text-gray-800 line-clamp-2 leading-snug hover:opacity-70 transition-opacity">{{ p.name }}</h3>
+                                <h3 class="jp-product-card-name fw-bold" style="font-size:1rem">{{ p.name }}</h3>
                             </Link>
-                            <div class="mt-auto pt-2 border-t border-gray-100">
-                                <p v-if="p.discounted_price" class="text-[11px] text-gray-400 line-through leading-none mb-1">{{ fmtPrice(p.min_price) }}</p>
-                                <p class="text-base font-black leading-tight" :style="p.discounted_price ? `color:${tc}` : 'color:#111827'">
-                                    {{ fmtPrice(p.discounted_price ?? p.min_price) }}
-                                </p>
+
+                            <div class="jp-product-card-price" style="border:none; padding:0; margin-top:auto">
+                                <div class="d-flex flex-column align-items-center gap-1">
+                                    <span v-if="p.discounted_price" class="jp-price-original" style="font-size:0.75rem">{{ fmtPrice(p.min_price) }}</span>
+                                    <span class="jp-price fw-black" style="font-size:1.5rem; letter-spacing:-0.05em" :class="{ 'jp-price-sale': p.discounted_price }" :style="p.discounted_price ? `color:${tc}` : ''">
+                                        {{ fmtPrice(p.discounted_price ?? p.min_price) }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
                         <!-- Footer -->
-                        <div class="px-3 pb-3">
+                        <div class="jp-product-card-footer p-4 pt-0" style="background:#fff; border:none">
                             <button
-                                class="w-full py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                                :style="`background:${tc}`"
+                                class="jp-btn-cart w-100 justify-content-center shadow-lg rounded-3"
+                                style="padding-top:1rem; padding-bottom:1rem"
+                                :style="`background:${btnColor}; color:${btnTextColor}`"
                                 :disabled="!p.skus?.length"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-bag-shopping"></i> Tambah Keranjang
+                                <i class="fa-solid fa-cart-shopping me-1"></i> Tambah Keranjang
                             </button>
                         </div>
                     </article>
@@ -225,3 +265,41 @@ const dateRange = computed(() => {
 
     <AddToCartModal :product="modalProduct" @close="modalProduct = null" />
 </template>
+
+<style scoped>
+.hero-with-banner-content {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
+}
+@media (min-width: 768px) {
+    .hero-with-banner-content {
+        padding-top: 5rem;
+        padding-bottom: 5rem;
+    }
+}
+.hero-no-banner-content {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
+}
+@media (min-width: 768px) {
+    .hero-no-banner-content {
+        padding-top: 5rem;
+        padding-bottom: 5rem;
+    }
+}
+.on-sale-card {
+    padding: 3rem;
+    border-radius: 4rem;
+    transform: rotate(6deg);
+    transition: all 0.3s ease;
+}
+.on-sale-card:hover {
+    transform: rotate(0deg) scale(1.1);
+}
+.jp-product-card {
+    transition: all 0.5s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+.jp-product-card:hover {
+    transform: translateY(-12px);
+}
+</style>

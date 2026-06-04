@@ -14,11 +14,12 @@ return new class extends Migration
         // Clear existing data — structure change is incompatible with old rows
         \DB::table('discount_items')->delete();
 
-        // Drop FK on discount_id (it uses the composite unique index as backing index)
-        // then drop both indexes and the column, then rebuild everything
+        // Must drop both FKs before dropping indexes/column.
+        // MySQL blocks dropping a column that still has an active FK constraint.
         \DB::statement('
             ALTER TABLE discount_items
                 DROP FOREIGN KEY `discount_items_discount_id_foreign`,
+                DROP FOREIGN KEY `discount_items_product_id_foreign`,
                 DROP INDEX `discount_items_discount_id_product_id_unique`,
                 DROP INDEX `discount_items_product_id_foreign`,
                 DROP COLUMN `product_id`

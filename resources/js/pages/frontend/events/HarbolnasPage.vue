@@ -3,7 +3,6 @@ import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
-import { Home, ChevronRight } from 'lucide-vue-next'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
 
 interface ProductSku {
@@ -28,6 +27,11 @@ const { toggleItem: toggleWishlist, isInWishlist } = useWishlist()
 const modalProduct = ref<ModalProduct | null>(null)
 
 const tc    = computed(() => props.event.theme_color || '#7c3aed')
+const textColor = computed(() => props.event.config?.text_color || '#ffffff')
+const bgColor   = computed(() => props.event.config?.bg_color || tc.value)
+const btnColor  = computed(() => props.event.config?.btn_color || '#ffffff')
+const btnTextColor = computed(() => props.event.config?.btn_text_color || tc.value)
+
 const badge = computed(() => props.event.config?.badge_text || '6.6')
 const sub   = computed(() => props.event.config?.celebration_subtitle || 'Hari Belanja Online Nasional')
 
@@ -37,11 +41,11 @@ const fmtPrice = (n: number) =>
 const discPct = (p: Product) =>
     p.discount_type === 'percentage' && p.discount_value ? p.discount_value : null
 
-// Confetti items (deterministic positions)
-const dots = Array.from({ length: 18 }, (_, i) => ({
+// Decorative dots
+const dots = Array.from({ length: 18 }).map((_, i) => ({
     id: i,
-    w:  [6,8,10,5,7,9][i % 6],
-    h:  [6,8,5,9,7,6][i % 6],
+    w: [8, 12, 16, 24][i % 4],
+    h: [8, 12, 16, 24][i % 4],
     top:  `${((i * 137) % 80) + 5}%`,
     left: `${((i * 97) % 88) + 3}%`,
     bg: ['#f59e0b','#ec4899','#ef4444','#06b6d4','#10b981','#fbbf24','#a78bfa','#fb7185'][i % 8],
@@ -56,23 +60,24 @@ const dots = Array.from({ length: 18 }, (_, i) => ({
     <Head :title="`${event.name} — Harbolnas ${badge}`" />
     <LandingLayout>
 
-        <!-- ── Hero ───────────────────────────────────────────────────────── -->
+        <!-- ── Hero Banner ────────────────────────────────────────────────── -->
         <section
-            class="relative overflow-hidden"
+            class="position-relative overflow-hidden"
             :style="`
-                background: linear-gradient(150deg, ${tc} 0%, ${tc}cc 35%, #1a0a3d 70%, #0d0520 100%);
-                min-height: 520px;
+                background: linear-gradient(165deg, ${bgColor} 0%, #1a0a3d 50%, #0d0520 100%);
+                min-height: 640px;
             `"
         >
-            <!-- Decorative glow -->
-            <div class="pointer-events-none absolute inset-0">
-                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] rounded-full blur-[160px] opacity-20"
-                    style="background: rgba(255,255,255,0.8)" />
+            <!-- Decorative Light Aura -->
+            <div class="pe-none position-absolute" style="inset:0">
+                <div class="position-absolute top-50 start-50 translate-middle rounded-circle blur-[180px]"
+                    style="width:1000px; height:600px; opacity:0.3"
+                    :style="`background: radial-gradient(circle, ${tc} 0%, transparent 70%)`" />
             </div>
 
-            <!-- Confetti dots -->
+            <!-- Enhanced Confetti dots -->
             <div v-for="d in dots" :key="d.id"
-                class="absolute pointer-events-none rounded-sm"
+                class="position-absolute pe-none rounded-circle shadow-lg"
                 :style="{
                     width: d.w+'px', height: d.h+'px',
                     top: d.top, left: d.left,
@@ -81,136 +86,152 @@ const dots = Array.from({ length: 18 }, (_, i) => ({
                     animation: `dotFloat ${d.dur} ${d.delay} ease-in-out infinite alternate`,
                 }" />
 
-            <!-- Banner image -->
-            <div v-if="event.banner_image"
-                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-10"
-                :style="`background-image:url('${event.banner_image}')`" />
+            <!-- Content Area -->
+            <div class="position-relative jp-container d-flex flex-column align-items-center justify-content-center text-center hero-content" style="z-index:10; min-height:720px; height:100%">
 
-            <!-- Content -->
-            <div class="relative container mx-auto px-4 py-12 md:py-16 flex flex-col items-center text-center text-white">
-                <!-- Sub-label -->
-                <div class="inline-flex items-center gap-2 mb-3 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase"
-                    style="background:rgba(255,255,255,0.15); backdrop-filter:blur(6px)">
-                    ✨ {{ sub }} ✨
+                <!-- Festive Header -->
+                <div class="d-flex align-items-center gap-4" style="margin-bottom:1.5rem">
+                    <div style="height:2px; width:3rem; background:linear-gradient(to right, transparent, rgba(255,255,255,0.4))"></div>
+                    <div class="jp-hero-label" style="margin-bottom:0; background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.2); backdrop-filter:blur(16px); padding:0.5rem 1.5rem; font-size:0.7rem; font-weight:900; letter-spacing:0.3em">
+                        ✨ {{ sub }} ✨
+                    </div>
+                    <div style="height:2px; width:3rem; background:linear-gradient(to left, transparent, rgba(255,255,255,0.4))"></div>
                 </div>
 
-                <!-- Giant date number -->
-                <div class="relative mb-2 select-none leading-none">
-                    <span
-                        class="font-black"
-                        style="font-size: clamp(6rem, 20vw, 14rem); line-height: 1; letter-spacing: -0.03em;
-                               text-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 80px rgba(255,255,255,0.1);">
+                <!-- Center Piece: Giant Date Badge -->
+                <div class="position-relative" style="margin-bottom:2rem">
+                    <!-- Dynamic Glowing Ring -->
+                    <div class="position-absolute rounded-circle blur-[100px] animate-pulse" style="inset:-2rem; opacity:0.25" :style="`background:${tc}`"></div>
+
+                    <h1 class="position-relative fw-black lh-1 user-select-none"
+                        style="font-size: clamp(5rem,15vw,10rem); letter-spacing:-0.05em;
+                               background: linear-gradient(to bottom, #fff 40%, rgba(255,255,255,0.4) 100%);
+                               -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+                               filter: drop-shadow(0 20px 40px rgba(0,0,0,0.5));">
                         {{ badge }}
-                    </span>
-                    <span class="absolute -top-2 -right-4 text-3xl" style="animation: spin 4s linear infinite">✨</span>
-                    <span class="absolute -bottom-2 -left-4 text-2xl" style="animation: bounce 1.4s ease-in-out infinite">🎉</span>
+                    </h1>
+
+                    <!-- Floating Icons -->
+                    <div class="position-absolute animate-bounce" style="top:-1.5rem; right:-2rem; font-size:3rem">🎁</div>
+                    <div class="position-absolute" style="bottom:-1.5rem; left:-2rem; font-size:2.5rem; animation: spin 10s linear infinite">✨</div>
                 </div>
 
-                <!-- Headline -->
-                <h1 class="text-3xl md:text-5xl font-black mb-3 leading-tight max-w-2xl">
+                <!-- Event Title -->
+                <h2 class="fw-black text-white" style="font-size:clamp(1.5rem,5vw,3rem); letter-spacing:-0.02em; line-height:1.1; max-width:64rem; margin-bottom:1rem"
+                    :style="`text-shadow: 0 15px 50px rgba(0,0,0,0.4); color:${textColor}`">
                     {{ event.headline || event.name }}
-                </h1>
+                </h2>
 
-                <p class="text-base text-white/70 max-w-md mb-8 leading-relaxed">
+                <p class="fw-medium lh-base" style="font-size:clamp(0.875rem,1.5vw,1.125rem); max-width:42rem; margin-bottom:2rem; opacity:0.9" :style="`color:${textColor}`">
                     {{ event.subheadline || 'Promo spesial hari ini saja! Nikmati penawaran terbaik kami.' }}
                 </p>
 
+                <!-- CTA Button -->
                 <a href="#products"
-                    class="inline-flex items-center gap-2 font-bold px-8 py-3.5 rounded-full transition-all hover:scale-105 active:scale-95"
-                    style="background:rgba(255,255,255,0.18); border:2px solid rgba(255,255,255,0.35); backdrop-filter:blur(6px)">
-                    🛍️ Lihat Semua Produk <ChevronRight class="h-4 w-4" />
+                    class="jp-btn shadow-2xl"
+                    style="height:3rem; padding-left:2.5rem; padding-right:2.5rem; border-radius:9999px; font-size:0.875rem; font-weight:900; letter-spacing:0.2em; border:none; text-decoration:none; display:inline-flex; align-items:center"
+                    :style="`background:${btnColor}; color:${btnTextColor}`">
+                    DAPATKAN DISKON SEKARANG
+                    <i class="fa-solid fa-fire-flame-curved ms-3 text-warning"></i>
                 </a>
+
             </div>
+
+            <!-- Elegant Curve at bottom -->
+            <div class="position-absolute bottom-0 start-0 end-0" style="height:6rem; background:linear-gradient(to top, #f8f9fa, transparent)"></div>
         </section>
 
         <!-- ── Breadcrumb ──────────────────────────────────────────────────── -->
-        <nav class="bg-white border-b">
-            <div class="container mx-auto px-4 py-3 flex items-center gap-1.5 text-sm text-gray-500">
-                <Link href="/" class="hover:text-gray-800 flex items-center gap-1 transition-colors">
-                    <Home class="h-3.5 w-3.5" /> Beranda
-                </Link>
-                <ChevronRight class="h-3 w-3 opacity-40" />
-                <span class="font-semibold" :style="`color:${tc}`">{{ event.name }}</span>
+        <nav class="jp-breadcrumb-wrap sticky top-0 z-40">
+            <div class="jp-container">
+                <ul class="jp-breadcrumb-list">
+                    <li class="jp-breadcrumb-item">
+                        <Link href="/">Beranda</Link>
+                    </li>
+                    <li class="jp-breadcrumb-item active">{{ event.name }}</li>
+                </ul>
             </div>
         </nav>
 
         <!-- ── Products ────────────────────────────────────────────────────── -->
-        <section id="products" class="bg-gray-50 py-10 md:py-14">
-            <div class="container mx-auto px-4">
+        <section id="products" class="jp-section-surface" style="padding-top:4rem; padding-bottom:6rem">
+            <div class="jp-container">
 
                 <!-- Section header -->
-                <div class="flex items-center justify-between mb-8">
-                    <div class="flex items-center gap-3">
-                        <span class="w-1.5 h-10 rounded-full flex-shrink-0" :style="`background:${tc}`"></span>
-                        <div>
-                            <h2 class="text-2xl font-black text-gray-900 leading-tight">Produk Pilihan {{ badge }}</h2>
-                            <p class="text-sm text-gray-500 mt-0.5">🎉 {{ products.length }} penawaran spesial hari ini</p>
+                <div class="jp-section-header">
+                    <div class="jp-section-header-left">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="rounded-pill flex-shrink-0 mt-1 shadow-sm" style="width:6px; height:2.5rem" :style="`background:${tc}; box-shadow: 0 4px 12px ${tc}40`"></div>
+                            <div>
+                                <h2 class="fw-black text-dark text-uppercase" style="font-size:clamp(1.25rem,3vw,2.25rem); letter-spacing:-0.02em; line-height:1">Koleksi Spesial {{ badge }}</h2>
+                                <p class="mt-2 mb-0 fw-medium" style="font-size:0.875rem">🎉 Jangan lewatkan <span class="fw-bold" :style="`color:${tc}`">{{ products.length }} produk</span> pilihan dengan harga terbaik</p>
+                            </div>
                         </div>
                     </div>
-                    <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full text-white shadow" :style="`background:${tc}`">
-                        🛍️ {{ badge }} Sale
-                    </span>
+                    <div class="jp-section-header-right">
+                        <span class="jp-badge animate-pulse px-4 py-2 rounded-pill shadow-lg" style="font-size:0.75rem" :style="`background:${tc} !important; text-shadow: 0 0 10px rgba(255,255,255,0.4)`">
+                             🛍️ {{ badge }} Mega Sale
+                        </span>
+                    </div>
                 </div>
 
                 <!-- Empty -->
-                <div v-if="!products.length" class="bg-white rounded-2xl py-20 text-center shadow-sm">
-                    <p class="text-5xl mb-4">🎉</p>
-                    <p class="text-lg font-bold text-gray-700">Belum ada produk di event ini</p>
-                    <p class="text-sm text-gray-400 mt-1">Pantau terus, produk baru segera hadir!</p>
+                <div v-if="!products.length" class="bg-white rounded-4 text-center shadow-xl border border-light mx-auto" style="padding:6rem 2rem; max-width:36rem">
+                    <div class="mb-4" style="font-size:4rem">🎉</div>
+                    <h3 class="fw-black text-dark text-uppercase" style="font-size:1.25rem; letter-spacing:-0.02em">Segera Hadir</h3>
+                    <p class="text-secondary mt-2 mb-0 fw-medium">Pantau terus untuk kejutan menarik lainnya!</p>
                 </div>
 
                 <!-- Grid -->
-                <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
-                    <article v-for="p in products" :key="p.id"
-                        class="group bg-white rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1"
-                        :style="p.discounted_price ? `box-shadow: 0 2px 8px 0 ${tc}22, 0 0 0 2px ${tc}33` : 'box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #f3f4f6'">
+                <div v-else class="jp-product-grid-5">
+                    <article v-for="p in products" :key="p.id" class="jp-product-card"
+                        :style="p.discounted_price ? `box-shadow: 0 10px 30px -10px ${tc}33, 0 0 0 1px ${tc}20` : ''">
 
                         <!-- Image area -->
-                        <div class="relative">
+                        <div class="jp-product-card-img">
                             <Link :href="route('product.detail', p.id)">
-                                <div class="aspect-square bg-gray-50 overflow-hidden">
-                                    <img :src="p.image || '/images/default.jpg'" :alt="p.name"
-                                        class="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300"
-                                        @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
-                                </div>
+                                <img :src="p.image || '/images/default.jpg'" :alt="p.name"
+                                    @error="($event.target as HTMLImageElement).src = '/images/default.jpg'" loading="lazy" />
                             </Link>
-                            <!-- Discount badge (ribbon) -->
-                            <div v-if="discPct(p)"
-                                class="absolute top-3 -left-px text-white text-[11px] font-black pl-3 pr-2.5 py-0.5 shadow"
-                                :style="`background:${tc}; border-radius:0 6px 6px 0`">
-                                -{{ discPct(p) }}%
+
+                            <!-- Discount badge -->
+                            <div class="jp-product-card-badges">
+                                <span v-if="discPct(p)" class="jp-badge jp-badge-sale rounded-end-pill ps-3 pe-2" :style="`background:${tc}`">HEMAT {{ discPct(p) }}%</span>
                             </div>
+
                             <!-- Wishlist -->
                             <button
-                                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white shadow-md border border-gray-100 flex items-center justify-center text-sm transition-all hover:scale-110"
-                                :class="isInWishlist(p.id) ? 'text-red-500' : 'text-gray-400'"
-                                :aria-label="isInWishlist(p.id) ? 'Hapus wishlist' : 'Tambah wishlist'"
+                                class="jp-product-card-wishlist shadow-lg"
+                                :class="{ active: isInWishlist(p.id) }"
                                 @click.prevent="toggleWishlist({ id: p.id, name: p.name, price: p.discounted_price ?? p.min_price, image: p.image, brand: '' })">
                                 <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
                             </button>
                         </div>
 
                         <!-- Body -->
-                        <div class="p-3 flex-1 flex flex-col gap-2">
+                        <div class="jp-product-card-body">
                             <Link :href="route('product.detail', p.id)">
-                                <h3 class="text-[13px] font-semibold text-gray-800 line-clamp-2 leading-snug hover:opacity-70 transition-opacity">{{ p.name }}</h3>
+                                <h3 class="jp-product-card-name">{{ p.name }}</h3>
                             </Link>
-                            <div class="mt-auto pt-2 border-t border-gray-100">
-                                <p v-if="p.discounted_price" class="text-[11px] text-gray-400 line-through leading-none mb-1">{{ fmtPrice(p.min_price) }}</p>
-                                <p class="text-base font-black leading-tight" :style="p.discounted_price ? `color:${tc}` : 'color:#111827'">
-                                    {{ fmtPrice(p.discounted_price ?? p.min_price) }}
-                                </p>
+
+                            <div class="jp-product-card-price">
+                                <div class="d-flex flex-column">
+                                    <span v-if="p.discounted_price" class="jp-price-original">{{ fmtPrice(p.min_price) }}</span>
+                                    <span class="jp-price" :class="{ 'jp-price-sale': p.discounted_price }" :style="p.discounted_price ? `color:${tc}` : ''">
+                                        {{ fmtPrice(p.discounted_price ?? p.min_price) }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
                         <!-- Footer -->
-                        <div class="px-3 pb-3">
+                        <div class="jp-product-card-footer">
                             <button
-                                class="w-full py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                                :style="`background:${tc}`"
+                                class="jp-btn-cart w-100 justify-content-center py-3 shadow-sm"
+                                :style="`background:${btnColor}; color:${btnTextColor}`"
                                 :disabled="!p.skus?.length"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-bag-shopping"></i> Tambah Keranjang
+                                <i class="fa-solid fa-bag-shopping me-1"></i> Keranjang
                             </button>
                         </div>
                     </article>
@@ -226,12 +247,24 @@ const dots = Array.from({ length: 18 }, (_, i) => ({
 
 <style scoped>
 @keyframes dotFloat {
-    from { transform: translateY(0) rotate(var(--r, 0deg)) }
-    to   { transform: translateY(-12px) rotate(calc(var(--r, 0deg) + 15deg)) }
+    from { transform: translateY(0) rotate(0); }
+    to   { transform: translateY(-20px) rotate(10deg); }
 }
-@keyframes spin  { to { transform: rotate(360deg) } }
-@keyframes bounce {
-    0%,100% { transform: translateY(0) }
-    50%     { transform: translateY(-8px) }
+.hero-content {
+    padding-top: 3.5rem;
+    padding-bottom: 3.5rem;
+}
+@media (min-width: 768px) {
+    .hero-content {
+        padding-top: 4rem;
+        padding-bottom: 4rem;
+    }
+}
+.jp-product-card {
+    transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+    border-radius: 2rem;
+}
+.jp-product-card:hover {
+    transform: translateY(-8px);
 }
 </style>

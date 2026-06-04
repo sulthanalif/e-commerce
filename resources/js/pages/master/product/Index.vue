@@ -19,6 +19,7 @@ import axios from 'axios';
 interface Product {
     id: string;
     product_code: string | null;
+    online_code: string | null;
     name: string;
     slug: string;
     category: string;
@@ -192,6 +193,13 @@ const columns: ColumnDef<Product>[] = [
         },
     },
     {
+        accessorKey: 'online_code',
+        header: 'Online Code',
+        cell: ({ row }) => row.original.online_code
+            ? h('span', { class: 'font-mono text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5' }, row.original.online_code)
+            : h('span', { class: 'text-muted-foreground text-xs' }, '—'),
+    },
+    {
         accessorKey: 'price',
         header: 'Harga',
         cell: ({ row }) => {
@@ -301,7 +309,13 @@ const openBulkSku = async () => {
         const res = await axios.get(route('master.products.bulk-skus'), {
             params: { ids: Array.from(selectedIds.value) },
         })
-        bulkSkuRows.value = res.data.skus
+        bulkSkuRows.value = res.data.skus.map((s: any) => ({
+            ...s,
+            weight: Math.round(s.weight ?? 0),
+            length: s.length != null ? Math.round(s.length) : null,
+            width:  s.width  != null ? Math.round(s.width)  : null,
+            height: s.height != null ? Math.round(s.height) : null,
+        }))
     } catch {
         bulkSkuError.value = 'Gagal memuat data SKU.'
     } finally {
@@ -721,7 +735,6 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             <tr class="bg-muted/50 sticky top-0">
                                 <th class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b">Produk / SKU</th>
                                 <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-48">Harga (Rp)</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-44">Modal (Rp)</th>
                                 <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Stok</th>
                                 <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Berat (g)</th>
                                 <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">P (cm)</th>
@@ -740,22 +753,19 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                     <InputCurrency v-model="sku.price" class="h-9 text-sm w-full" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <InputCurrency v-model="sku.cost_price" class="h-9 text-sm w-full" placeholder="-" />
-                                </td>
-                                <td class="px-3 py-2">
                                     <Input v-model.number="sku.stock" type="number" min="0" class="h-9 text-right text-sm w-full" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.weight" type="number" min="1" class="h-9 text-right text-sm w-full" />
+                                    <Input v-model.number="sku.weight" type="number" min="1" step="1" class="h-9 text-right text-sm w-full" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.length" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.length" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.width" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.width" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.height" type="number" min="0" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.height" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                             </tr>
                         </tbody>

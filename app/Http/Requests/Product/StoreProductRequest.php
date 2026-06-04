@@ -21,7 +21,7 @@ class StoreProductRequest extends FormRequest
         return [
             // Informasi Umum
             'name'              => ['required', 'string', 'max:255'],
-            'product_code'      => ['required', 'string', 'max:30', Rule::unique('products', 'product_code')->ignore($productId)],
+            'product_code'      => ['nullable', 'string', 'max:30', Rule::unique('products', 'product_code')->ignore($productId)],
             'brand_id'          => ['nullable', 'exists:brands,id'],
             'category_id'       => ['required', 'exists:categories,id'],
             'description'       => ['required', 'string'],
@@ -99,7 +99,6 @@ class StoreProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'product_code.required'        => 'Kode offline produk wajib diisi.',
             'product_code.unique'          => 'Kode produk sudah digunakan.',
             'skus.*.warehouse_sku.unique'  => 'SKU gudang sudah digunakan oleh produk lain.',
             'skus.*.price.min'             => 'Harga tidak boleh kurang dari 0.',

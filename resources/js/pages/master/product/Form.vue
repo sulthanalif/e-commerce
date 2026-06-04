@@ -88,9 +88,10 @@ const form = useForm({
             warehouse_sku:  sku.warehouse_sku ?? '',
             name,
             variant_values,
-            length: sku.length ?? null,
-            width:  sku.width  ?? null,
-            height: sku.height ?? null,
+            weight: Math.round(sku.weight ?? 500),
+            length: Math.round(sku.length ?? 1),
+            width:  Math.round(sku.width  ?? 1),
+            height: Math.round(sku.height ?? 1),
         };
     }) ?? [],
 });
@@ -171,9 +172,9 @@ const defaultSku = () => ({
     cost_price:    null,
     stock:         0,
     weight:        500,
-    length:        null,
-    width:         null,
-    height:        null,
+    length:        1,
+    width:         1,
+    height:        1,
 });
 
 const hasVariants = computed(() =>
@@ -217,10 +218,10 @@ const generateSkus = () => {
             price:          existing?.price ?? 0,
             cost_price:     existing?.cost_price ?? null,
             stock:          existing?.stock ?? 0,
-            weight:         existing?.weight ?? 500,
-            length:         existing?.length ?? null,
-            width:          existing?.width  ?? null,
-            height:         existing?.height ?? null,
+            weight:         Math.round(existing?.weight ?? 500),
+            length:         Math.round(existing?.length ?? 1),
+            width:          Math.round(existing?.width  ?? 1),
+            height:         Math.round(existing?.height ?? 1),
         };
     });
 };
@@ -479,7 +480,7 @@ const breadcrumbs = [
 
                             <!-- Kode Toko -->
                             <div class="space-y-2">
-                                <Label>Kode Toko <span class="text-red-500 font-bold">*</span></Label>
+                                <Label>Kode Toko</Label>
                                 <div v-if="isEdit" class="flex items-center h-9">
                                     <span class="font-mono text-sm font-bold tracking-widest text-primary bg-primary/5 border border-primary/20 rounded px-3 py-1.5">
                                         {{ form.product_code || '—' }}
@@ -487,7 +488,7 @@ const breadcrumbs = [
                                 </div>
                                 <div v-else class="space-y-1">
                                     <Input v-model="form.product_code" placeholder="Contoh: GPU-001, ASUS-MB-01" class="font-mono uppercase" maxlength="30" />
-                                    <p class="text-[10px] text-muted-foreground">Kode unik toko fisik. Wajib diisi & harus unik.</p>
+                                    <p class="text-[10px] text-muted-foreground">Kode unik toko fisik. Opsional, tapi harus unik jika diisi.</p>
                                 </div>
                                 <InputError :message="form.errors.product_code" />
                             </div>
@@ -749,7 +750,6 @@ const breadcrumbs = [
                                             <th class="text-left p-3">SKU Sistem</th>
                                             <th class="text-left p-3">SKU Gudang</th>
                                             <th class="text-left p-3">Harga Jual (Rp) *</th>
-                                            <th class="text-left p-3">Harga Modal (Rp)</th>
                                             <th class="text-left p-3">Stok *</th>
                                             <th class="text-left p-3">Berat (gr) *</th>
                                             <th class="text-left p-3">P × L × T (cm)</th>
@@ -774,24 +774,20 @@ const breadcrumbs = [
                                                 <InputError :message="getError(`skus.${idx}.price`)" />
                                             </td>
                                             <td class="p-3">
-                                                <InputCurrency v-model="sku.cost_price" class="w-36 bg-white" placeholder="—" />
-                                                <InputError :message="getError(`skus.${idx}.cost_price`)" />
-                                            </td>
-                                            <td class="p-3">
                                                 <Input type="number" v-model="sku.stock" class="w-20 bg-white" />
                                                 <InputError :message="getError(`skus.${idx}.stock`)" />
                                             </td>
                                             <td class="p-3">
-                                                <Input type="number" v-model="sku.weight" class="w-20 bg-white" />
+                                                <Input type="number" v-model="sku.weight" class="w-20 bg-white" step="1" min="0" />
                                                 <InputError :message="getError(`skus.${idx}.weight`)" />
                                             </td>
                                             <td class="p-3">
                                                 <div class="flex items-center gap-1">
-                                                    <Input type="number" v-model="sku.length" class="w-16 bg-white" placeholder="P" min="0" step="0.01" />
+                                                    <Input type="number" v-model="sku.length" class="w-16 bg-white" placeholder="P" min="0" step="1" />
                                                     <span class="text-muted-foreground text-xs">×</span>
-                                                    <Input type="number" v-model="sku.width"  class="w-16 bg-white" placeholder="L" min="0" step="0.01" />
+                                                    <Input type="number" v-model="sku.width"  class="w-16 bg-white" placeholder="L" min="0" step="1" />
                                                     <span class="text-muted-foreground text-xs">×</span>
-                                                    <Input type="number" v-model="sku.height" class="w-16 bg-white" placeholder="T" min="0" step="0.01" />
+                                                    <Input type="number" v-model="sku.height" class="w-16 bg-white" placeholder="T" min="0" step="1" />
                                                 </div>
                                             </td>
                                         </tr>

@@ -30,6 +30,8 @@ class ProductRepository implements ProductRepositoryInterface
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('product_code', 'like', "%{$search}%")
+                    ->orWhere('online_code', 'like', "%{$search}%")
                     ->orWhereHas('brand', function ($brand) use ($search) {
                         $brand->where('name', 'like', "%{$search}%");
                     })
@@ -44,6 +46,7 @@ class ProductRepository implements ProductRepositoryInterface
             ->through(fn ($product) => [
                 'id'           => $product->id,
                 'product_code' => $product->product_code,
+                'online_code'  => $product->online_code,
                 'name'         => $product->name,
                 'slug'         => $product->slug,
                 'category'     => $product->category->name ?? 'Uncategorized',

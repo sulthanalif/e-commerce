@@ -25,6 +25,8 @@ class DatabaseSeeder extends Seeder
             EventSeeder::class,
             BlogSeeder::class,
             VoucherSeeder::class,
+            JobCategorySeeder::class,
+            JobPostingSeeder::class,
         ]);
 
         $superadmin = \App\Models\User::where('email', 'superadmin@gmail.com')->first();

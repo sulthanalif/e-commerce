@@ -34,6 +34,11 @@ use App\Http\Controllers\Blog\BlogPostController;
 use App\Http\Controllers\Blog\BlogCategoryController;
 use App\Http\Controllers\Blog\BlogTagController;
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\Careers\JobCategoryController;
+use App\Http\Controllers\Careers\JobPostingController;
+use App\Http\Controllers\Careers\JobApplicationController;
+use App\Http\Controllers\Frontend\CareerController;
+use App\Http\Controllers\Settings\CareerSettingController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -78,6 +83,10 @@ Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('p
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, 'show'])->name('event.show');
+
+// Karir (publik) — route exact & POST sebelum wildcard
+Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
+Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply');
 
 Route::middleware(['auth'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
@@ -161,6 +170,16 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
             Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
             Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+
+            Route::get('/career', [CareerSettingController::class, 'index'])->name('career.index');
+            Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
+        });
+
+        Route::prefix('careers')->name('careers.')->middleware('throttle:60,1')->group(function () {
+            Route::resource('job-categories', JobCategoryController::class)->except(['show', 'create', 'edit']);
+            Route::resource('job-postings', JobPostingController::class)->except(['show']);
+            Route::post('job-applications/bulk-status', [JobApplicationController::class, 'bulkStatus'])->name('job-applications.bulk-status');
+            Route::resource('job-applications', JobApplicationController::class)->only(['index', 'show', 'update', 'destroy']);
         });
 
         Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
@@ -186,5 +205,8 @@ Route::middleware(['auth'])->group(function () {
 
     }); // end role:superadmin|sales
 });
+
+// Karir publik — wildcard didefinisikan SETELAH route admin spesifik agar tidak menimpa /careers/job-*
+Route::get('/careers/{slug}', [CareerController::class, 'show'])->name('careers.show');
 
 require __DIR__.'/settings.php';

@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -179,6 +179,33 @@ const rawMainNavItems: NavItemWithPermission[] = [
         ],
     },
     {
+        title: 'Karir',
+        href: '#',
+        icon: Briefcase,
+        isActive: route().current('careers.*'),
+        permission: ['job-category-page', 'job-posting-page', 'job-application-page'],
+        items: [
+            {
+                title: 'Kategori Lowongan',
+                href: route('careers.job-categories.index'),
+                isActive: route().current('careers.job-categories.*'),
+                permission: 'job-category-page',
+            },
+            {
+                title: 'Lowongan Kerja',
+                href: route('careers.job-postings.index'),
+                isActive: route().current('careers.job-postings.*'),
+                permission: 'job-posting-page',
+            },
+            {
+                title: 'Lamaran Masuk',
+                href: route('careers.job-applications.index'),
+                isActive: route().current('careers.job-applications.*'),
+                permission: 'job-application-page',
+            },
+        ],
+    },
+    {
         title: 'Transaksi',
         href: '#',
         icon: ClipboardList,
@@ -250,6 +277,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('admin-settings.payment.index'),
                 isActive: route().current('admin-settings.payment.*'),
                 permission: 'order-page',
+            },
+            {
+                title: 'Setelan Karir',
+                href: route('admin-settings.career.index'),
+                isActive: route().current('admin-settings.career.*'),
+                permission: 'career-setting-page',
             },
         ],
     },

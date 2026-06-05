@@ -41,6 +41,11 @@ class RepositoryServiceProvider extends ServiceProvider
             'BlogCategory',
             'BlogTag',
             'BlogPost',
+
+            //careers
+            'JobCategory',
+            'JobPosting',
+            'JobApplication',
         ];
 
         foreach ($models as $model) {

@@ -109,9 +109,9 @@ class LandingpageSeeder extends Seeder
                     ],
                 ],
                 [
-                    'title'    => 'On Sale',
-                    'link'     => '/shop?filter=sale',
-                    'is_sale'  => true,
+                    'title'    => 'Karir',
+                    'link'     => '/careers',
+                    'is_sale'  => false,
                     'sections' => [],
                 ],
                 [

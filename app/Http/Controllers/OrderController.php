@@ -79,22 +79,133 @@ class OrderController extends Controller
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
 
-        $this->service->updateStatus($order, $request->status, $request->note, auth()->id());
+        $success = $this->processStatusUpdate($order, $request->status, $request->note);
 
-        // Auto-create Shipper shipment in background when order moves to processing
-        if ($request->status === 'processing' && ! $order->shipper_order_id) {
-            CreateShipperShipment::dispatch($order->id);
+        if (! $success) {
+            return back(); // Error message is already flashed in processStatusUpdate
         }
+
+        return back()->with('success', 'Status pesanan berhasil diperbarui.');
+    }
+
+    public function bulkUpdateStatus(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'ids'    => ['required', 'array', 'min:1'],
+            'ids.*'  => ['required', 'string', 'exists:orders,id'],
+            'status' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(Order::STATUSES))],
+            'note'   => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $orders = Order::whereIn('id', $request->ids)->get();
+        $successCount = 0;
+        $failCount = 0;
+
+        foreach ($orders as $order) {
+            if ($this->processStatusUpdate($order, $request->status, $request->note)) {
+                $successCount++;
+            } else {
+                $failCount++;
+            }
+        }
+
+        if ($failCount > 0 && $successCount > 0) {
+            return back()->with('success', "{$successCount} pesanan diperbarui, {$failCount} gagal (cek log Shipper).");
+        } elseif ($failCount > 0) {
+            return back(); // Error message already flashed
+        }
+
+        return back()->with('success', "{$successCount} pesanan berhasil diperbarui.");
+    }
+
+    public function bulkPickup(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'ids'        => ['required', 'array', 'min:1'],
+            'ids.*'      => ['required', 'string', 'exists:orders,id'],
+            'start_time' => ['nullable', 'string'],
+            'end_time'   => ['nullable', 'string'],
+        ]);
+
+        $orders = Order::whereIn('id', $request->ids)->get();
+        $successCount = 0;
+        $failCount = 0;
+        $errors = [];
+
+        foreach ($orders as $order) {
+            if (! $order->shipper_order_id) {
+                $failCount++;
+                $errors[] = "Order #{$order->order_number} belum memiliki ID Shipper.";
+                continue;
+            }
+
+            $result = $this->shipper->requestPickup(
+                $order->shipper_order_id,
+                $request->start_time,
+                $request->end_time,
+            );
+
+            if ($result['success']) {
+                $successCount++;
+            } else {
+                $failCount++;
+                $errors[] = "Order #{$order->order_number}: " . ($result['message'] ?? 'Gagal request pickup');
+            }
+        }
+
+        if ($failCount > 0) {
+            $msg = "{$successCount} pickup berhasil, {$failCount} gagal.";
+            if (count($errors) > 0) {
+                $msg .= " Detail: " . implode(', ', array_slice($errors, 0, 3)) . (count($errors) > 3 ? '...' : '');
+            }
+            return back()->with($successCount > 0 ? 'success' : 'error', $msg);
+        }
+
+        return back()->with('success', "Berhasil me-request pickup untuk {$successCount} pesanan.");
+    }
+
+    private function processStatusUpdate(Order $order, string $status, ?string $note = null): bool
+    {
+        $oldStatus = $order->status;
+        if ($oldStatus === $status) return true;
+
+        // If transitioning to processing, try to create Shipper shipment FIRST
+        if ($status === 'processing' && ! $order->shipper_order_id) {
+            $order->load('items', 'address');
+            $result = $this->shipper->createOrderForOrder($order);
+
+            if (! $result['success']) {
+                // If Shipper fails, do NOT update the order status
+                Log::warning('Aborting status update to processing: Shipper creation failed', [
+                    'order' => $order->order_number,
+                    'reason' => $result['message']
+                ]);
+                
+                // Set a temporary flash error so the caller can report it
+                session()->flash('error', "Gagal memproses pesanan ke Shipper: {$result['message']}");
+                return false;
+            }
+
+            // If Shipper success, update order with Shipper info
+            $order->update([
+                'shipper_order_id' => $result['order_id'],
+                'shipper_awb'      => $result['awb'] ?? null,
+                'tracking_number'  => $result['awb'] ?? $order->tracking_number,
+            ]);
+        }
+
+        // Proceed with standard status update
+        $this->service->updateStatus($order, $status, $note, auth()->id());
 
         // Dispatch Shipper sync job to auto-update status (processing & shipping)
         $order->refresh();
-        if (in_array($request->status, ['processing', 'shipping']) && $order->shipper_order_id) {
+        if (in_array($status, ['processing', 'shipping']) && $order->shipper_order_id) {
             SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
         }
 
         $email = $order->user?->email ?? $order->guest_email;
         if ($email) {
-            match ($request->status) {
+            match ($status) {
                 'paid'       => Mail::to($email)->queue(new PaymentConfirmedMail($order)),
                 'processing' => Mail::to($email)->queue(new OrderProcessingMail($order)),
                 'shipping'   => Mail::to($email)->queue(new OrderShippedMail($order)),
@@ -104,7 +215,7 @@ class OrderController extends Controller
             };
         }
 
-        return back()->with('success', 'Status pesanan berhasil diperbarui.');
+        return true;
     }
 
     public function updateShipping(Request $request, string $id): RedirectResponse

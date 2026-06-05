@@ -155,6 +155,8 @@ Route::middleware(['auth'])->group(function () {
                 Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
                 Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
                 Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
+                Route::post('/bulk-status', [OrderController::class, 'bulkUpdateStatus'])->name('bulk-status');
+                Route::post('/bulk-pickup', [OrderController::class, 'bulkPickup'])->name('bulk-pickup');
             });
         });
 

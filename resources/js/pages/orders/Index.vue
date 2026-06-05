@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { h, ref } from 'vue'
-import { Head, Link, router } from '@inertiajs/vue3'
+import { h, ref, computed } from 'vue'
+import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue'
 import { type ColumnDef } from '@tanstack/vue-table'
@@ -13,8 +13,13 @@ import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { ClipboardList, Eye, Plus, Search, X } from 'lucide-vue-next'
+import {
+    Dialog, DialogContent, DialogHeader, DialogTitle,
+    DialogDescription, DialogFooter,
+} from '@/components/ui/dialog'
+import { ClipboardList, Eye, Plus, Search, X, CheckSquare, AlertTriangle, CheckCircle2, Package, Ban, Truck, RefreshCw } from 'lucide-vue-next'
 import { formatDateTime } from '@/lib/utils'
+import axios from 'axios'
 
 interface Order {
     id: string
@@ -58,6 +63,7 @@ const STATUS_OPTIONS = [
 
 const STATUS_COLORS: Record<string, string> = {
     pending:    'bg-yellow-100 text-yellow-700 border-yellow-200',
+    reviewing:  'bg-blue-50 text-blue-600 border-blue-100',
     paid:       'bg-blue-100 text-blue-700 border-blue-200',
     processing: 'bg-purple-100 text-purple-700 border-purple-200',
     shipping:   'bg-cyan-100 text-cyan-700 border-cyan-200',
@@ -88,7 +94,127 @@ const clearStatus = () => {
     applyStatusFilter('__all__')
 }
 
-const columns: ColumnDef<Order>[] = [
+// ── Row Selection ─────────────────────────────────────────────────────────────
+
+const selectedIds = ref<Set<string>>(new Set());
+const currentPageIds = computed(() => props.orders.data.map(o => o.id));
+
+const isAllSelected = computed(
+    () => currentPageIds.value.length > 0 &&
+          currentPageIds.value.every(id => selectedIds.value.has(id))
+);
+
+const toggleAll = () => {
+    if (isAllSelected.value) {
+        selectedIds.value = new Set();
+    } else {
+        selectedIds.value = new Set(currentPageIds.value);
+    }
+};
+
+const toggleRow = (id: string) => {
+    const s = new Set(selectedIds.value);
+    s.has(id) ? s.delete(id) : s.add(id);
+    selectedIds.value = s;
+};
+
+const clearSelection = () => { selectedIds.value = new Set(); };
+
+// ── Bulk Action Logic ─────────────────────────────────────────────────────────
+
+const selectedOrders = computed(() => 
+    props.orders.data.filter(o => selectedIds.value.has(o.id))
+);
+
+const isMixedStatus = computed(() => {
+    if (selectedIds.value.size <= 1) return false;
+    const statuses = new Set(selectedOrders.value.map(o => o.status));
+    return statuses.size > 1;
+});
+
+const bulkStatus = computed(() => {
+    if (selectedOrders.value.length === 0) return null;
+    return selectedOrders.value[0].status;
+});
+
+const bulkForm = useForm({
+    ids: [] as string[],
+    status: '',
+    note: '',
+});
+
+const applyBulkUpdate = (newStatus: string) => {
+    if (isMixedStatus.value) return;
+    bulkForm.ids = Array.from(selectedIds.value);
+    bulkForm.status = newStatus;
+    bulkForm.post(route('transactions.orders.bulk-status'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            clearSelection();
+            bulkForm.reset();
+        },
+    });
+};
+
+// ── Bulk Pickup ─────────────────────────────────────────────────────────────
+
+const isPickupDialogOpen = ref(false)
+const pickupLoading      = ref(false)
+const timeslots          = ref<{ start_time: string; end_time: string }[]>([])
+
+const pickupForm = useForm({
+    ids: [] as string[],
+    start_time: '',
+    end_time: '',
+})
+
+const openBulkPickup = async () => {
+    isPickupDialogOpen.value = true
+    pickupLoading.value      = true
+    try {
+        // Ambil timeslot dari order pertama (asumsi semua order satu gudang/origin)
+        const firstOrderId = Array.from(selectedIds.value)[0]
+        const res = await axios.get(route('transactions.orders.pickup-timeslots', firstOrderId))
+        timeslots.value = res.data.slots ?? []
+    } catch (e) {
+        console.error('Gagal mengambil timeslot', e)
+    } finally {
+        pickupLoading.value = false
+    }
+}
+
+const submitBulkPickup = () => {
+    pickupForm.ids = Array.from(selectedIds.value)
+    pickupForm.post(route('transactions.orders.bulk-pickup'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isPickupDialogOpen.value = false
+            clearSelection()
+            pickupForm.reset()
+        },
+    })
+}
+
+// ── Columns ──────────────────────────────────
+
+const columns = computed<ColumnDef<Order>[]>(() => [
+    {
+        id: 'select',
+        enableHiding: false,
+        header: () => h('input', {
+            type: 'checkbox',
+            checked: isAllSelected.value,
+            onChange: toggleAll,
+            class: 'cursor-pointer w-4 h-4 accent-primary',
+        }),
+        cell: ({ row }) => h('input', {
+            type: 'checkbox',
+            checked: selectedIds.value.has(row.original.id),
+            onChange: () => toggleRow(row.original.id),
+            onClick: (e: Event) => e.stopPropagation(),
+            class: 'cursor-pointer w-4 h-4 accent-primary',
+        }),
+    },
     {
         accessorKey: 'order_number',
         header: 'No. Pesanan',
@@ -151,13 +277,26 @@ const columns: ColumnDef<Order>[] = [
         header: 'Tanggal',
         cell: ({ row }) => h('span', { class: 'text-xs text-muted-foreground' }, formatDateTime(row.original.created_at)),
     },
-]
+]);
 
 const actionList: ActionItem<Order>[] = [
     {
         label: 'Lihat Detail',
         icon: Eye,
         onClick: (o) => router.visit(route('transactions.orders.show', o.id)),
+    },
+    {
+        label: 'Sync Status Shipper',
+        icon: RefreshCw,
+        onClick: (o) => {
+            if (!o.id) return;
+            router.post(route('transactions.orders.sync-shipper', o.id), {}, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    // Berhasil sync
+                }
+            });
+        },
     },
 ]
 
@@ -179,6 +318,85 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                 <Link :href="route('transactions.orders.create')">
                     <Button class="gap-2"><Plus class="h-4 w-4" /> Buat Pesanan</Button>
                 </Link>
+            </div>
+
+            <!-- Bulk Action Bar -->
+            <div
+                v-if="selectedIds.size > 0"
+                class="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
+            >
+                <div class="flex items-center gap-3">
+                    <CheckSquare class="h-5 w-5 text-primary shrink-0" />
+                    <span class="text-sm font-semibold text-primary">
+                        {{ selectedIds.size }} pesanan dipilih
+                    </span>
+                </div>
+
+                <div class="flex-1 flex flex-wrap items-center gap-2">
+                    <template v-if="isMixedStatus">
+                        <div class="flex items-center gap-2 text-destructive bg-destructive/10 px-3 py-1.5 rounded-lg border border-destructive/20 ml-auto">
+                            <AlertTriangle class="h-4 w-4" />
+                            <span class="text-xs font-bold uppercase tracking-wide">Status Campuran: Pilih pesanan dengan status yang sama untuk bulk action</span>
+                        </div>
+                    </template>
+                    <template v-else>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <!-- Tombol Dinamis berdasarkan status -->
+                            <template v-if="bulkStatus === 'reviewing'">
+                                <Button
+                                    size="sm" variant="default"
+                                    class="h-8 bg-blue-600 hover:bg-blue-700 gap-1.5"
+                                    :disabled="bulkForm.processing"
+                                    @click="applyBulkUpdate('paid')"
+                                >
+                                    <CheckCircle2 class="h-3.5 w-3.5" /> Konfirmasi Pembayaran
+                                </Button>
+                            </template>
+
+                            <template v-if="bulkStatus === 'paid'">
+                                <Button
+                                    size="sm" variant="default"
+                                    class="h-8 bg-purple-600 hover:bg-purple-700 gap-1.5"
+                                    :disabled="bulkForm.processing"
+                                    @click="applyBulkUpdate('processing')"
+                                >
+                                    <Package class="h-3.5 w-3.5" /> Proses Pesanan
+                                </Button>
+                            </template>
+
+                            <template v-if="bulkStatus === 'processing'">
+                                <Button
+                                    size="sm" variant="default"
+                                    class="h-8 bg-orange-500 hover:bg-orange-600 gap-1.5"
+                                    @click="openBulkPickup"
+                                >
+                                    <Truck class="h-3.5 w-3.5" /> Request Jemput Paket
+                                </Button>
+                            </template>
+
+                            <template v-if="['pending', 'reviewing', 'paid'].includes(bulkStatus!)">
+                                <Button
+                                    size="sm" variant="outline"
+                                    class="h-8 border-red-200 text-red-600 hover:bg-red-50 gap-1.5"
+                                    :disabled="bulkForm.processing"
+                                    @click="applyBulkUpdate('cancelled')"
+                                >
+                                    <Ban class="h-3.5 w-3.5" /> Batalkan Pesanan
+                                </Button>
+                            </template>
+                            
+                            <span v-else-if="bulkStatus !== 'processing'" class="text-xs text-muted-foreground italic">Tidak ada bulk action untuk status ini</span>
+                        </div>
+                    </template>
+                </div>
+
+                <Button
+                    variant="ghost" size="sm"
+                    class="h-8 w-8 p-0 ml-auto sm:ml-0"
+                    @click="clearSelection"
+                >
+                    <X class="h-4 w-4" />
+                </Button>
             </div>
 
             <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
@@ -225,5 +443,68 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
             </div>
 
         </div>
+
+        <!-- Dialog Request Pickup Massal -->
+        <Dialog v-model:open="isPickupDialogOpen">
+            <DialogContent class="sm:max-w-[500px]">
+                <DialogHeader>
+                    <DialogTitle class="flex items-center gap-2">
+                        <Truck class="h-5 w-5 text-orange-500" />
+                        Request Jemput ({{ selectedIds.size }} Pesanan)
+                    </DialogTitle>
+                    <DialogDescription>
+                        Pilih jadwal penjemputan paket oleh kurir Shipper.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="py-4 space-y-4">
+                    <div v-if="pickupLoading" class="flex flex-col items-center justify-center py-8 gap-2 text-muted-foreground">
+                        <RefreshCw class="h-6 w-6 animate-spin" />
+                        <p class="text-sm">Mengambil jadwal kurir...</p>
+                    </div>
+
+                    <div v-else class="space-y-4">
+                        <div v-if="timeslots.length > 0" class="space-y-2">
+                            <label class="text-sm font-medium">Pilih Jadwal (Timeslot)</label>
+                            <div class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-2">
+                                <button
+                                    v-for="(slot, i) in timeslots" :key="i"
+                                    type="button"
+                                    class="flex items-center justify-between px-4 py-3 rounded-lg border text-sm transition-all hover:bg-muted"
+                                    :class="pickupForm.start_time === slot.start_time ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border'"
+                                    @click="() => { pickupForm.start_time = slot.start_time; pickupForm.end_time = slot.end_time; }"
+                                >
+                                    <span class="font-medium text-foreground">
+                                        {{ new Date(slot.start_time).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' }) }}
+                                    </span>
+                                    <span class="text-muted-foreground">
+                                        {{ new Date(slot.start_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }} - 
+                                        {{ new Date(slot.end_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-else class="rounded-lg bg-blue-50 border border-blue-200 p-4">
+                            <p class="text-sm text-blue-700 leading-relaxed">
+                                <strong>Catatan:</strong> Tidak ada jadwal khusus tersedia. Kurir akan dijadwalkan menjemput paket dalam <strong>2 jam ke depan</strong> sejak permintaan dikirim.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <DialogFooter>
+                    <Button variant="ghost" @click="isPickupDialogOpen = false" :disabled="pickupForm.processing">Batal</Button>
+                    <Button 
+                        class="bg-orange-500 hover:bg-orange-600 gap-2" 
+                        :disabled="pickupForm.processing || pickupLoading"
+                        @click="submitBulkPickup"
+                    >
+                        <RefreshCw v-if="pickupForm.processing" class="h-4 w-4 animate-spin" />
+                        Konfirmasi Request Pickup
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </AppLayout>
 </template>

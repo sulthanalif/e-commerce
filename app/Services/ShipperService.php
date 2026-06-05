@@ -26,13 +26,18 @@ class ShipperService
     {
         $digits = preg_replace('/[^0-9]/', '', $phone ?? '');
 
-        // Ubah awalan 62 → 0 agar jadi format 08XXXXXXXXX
-        if (str_starts_with($digits, '62')) {
-            $digits = '0' . substr($digits, 2);
+        // Shipper API v3 biasanya mengharapkan format internasional tanpa tanda + (628...)
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
         }
 
-        // Shipper butuh min 8 digit, max 15, dan harus diawali 08
-        if (strlen($digits) < 8 || ! str_starts_with($digits, '08')) {
+        // Jika tidak diawali 62, tambahkan (asumsi nomor Indonesia)
+        if (! str_starts_with($digits, '62')) {
+            $digits = '62' . $digits;
+        }
+
+        // Shipper butuh min 10 digit (62 + 8 + 7 digit nomor), max 15
+        if (strlen($digits) < 10) {
             return '';
         }
 
@@ -320,6 +325,29 @@ class ShipperService
 
         $result = $this->createOrder($payload);
 
+        // Self-healing: On ANY failure, check if the order actually exists on Shipper.
+        // This handles "ExternalID has existed" (409) AND "Internal Server Error" (500) 
+        // if the 500 happened AFTER Shipper successfully saved the order.
+        if (! $result['success']) {
+            $errorMessage = (string) ($result['message'] ?? '');
+            Log::info('Shipper creation failed, attempting self-healing search', [
+                'order_number' => $order->order_number,
+                'error'        => $errorMessage
+            ]);
+
+            $existing = $this->findByExternalId($order->order_number);
+            
+            if ($existing) {
+                Log::info('Shipper self-healing success: Existing order found', ['shipper_order_id' => $existing['order_id']]);
+                return [
+                    'success'  => true,
+                    'order_id' => $existing['order_id'],
+                    'awb'      => $existing['awb_number'] ?? null,
+                    'is_retry' => true
+                ];
+            }
+        }
+
         if ($result['success']) {
             $orderId = $result['data']['data']['order_id'] ?? null;
             if ($orderId) {
@@ -331,6 +359,50 @@ class ShipperService
         }
 
         return $result;
+    }
+
+    public function findByExternalId(string $externalId): ?array
+    {
+        try {
+            Log::info('Searching Shipper order by external_id via dedicated endpoint', ['external_id' => $externalId]);
+            
+            // Per Shipper documentation, the correct endpoint is /v3/order/external-id/{external_id}
+            $response = $this->http()->get("{$this->baseUrl()}/order/external-id/{$externalId}");
+
+            if ($response->successful()) {
+                $order = $response->json('data');
+                if ($order && ($order['external_id'] ?? '') === $externalId) {
+                    Log::info('Shipper order found via external-id endpoint', ['shipper_order_id' => $order['order_id']]);
+                    return $order;
+                }
+            }
+
+            Log::warning('Shipper search by external-id endpoint failed or not found', [
+                'status' => $response->status(),
+                'body'   => $response->body()
+            ]);
+
+            // Fallback: search last 50 orders and manually filter
+            Log::info('Falling back to manual search in latest 50 orders');
+            $response = $this->http()->get("{$this->baseUrl()}/order", [
+                'limit' => 50,
+            ]);
+
+            if ($response->successful()) {
+                $orders = $response->json('data.orders', []);
+                foreach ($orders as $order) {
+                    if (($order['external_id'] ?? '') === $externalId) {
+                        Log::info('Order found in manual search fallback', ['shipper_order_id' => $order['order_id']]);
+                        return $order;
+                    }
+                }
+            }
+
+            return null;
+        } catch (\Exception $e) {
+            Log::error('Shipper findByExternalId exception', ['error' => $e->getMessage()]);
+            return null;
+        }
     }
 
     public function getOrderDetail(string $shipperOrderId): array

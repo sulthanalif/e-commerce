@@ -305,6 +305,16 @@ class OrderService
         return $this->repository->updateStatus($order, $status, $note, $adminId);
     }
 
+    public function bulkUpdateStatus(array $ids, string $status, ?string $note = null, ?string $adminId = null): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ids, $status, $note, $adminId) {
+            $orders = Order::whereIn('id', $ids)->get();
+            foreach ($orders as $order) {
+                $this->updateStatus($order, $status, $note, $adminId);
+            }
+        });
+    }
+
     public function uploadPaymentProof(Order $order, $file): Order
     {
         $path = $file->store('payment-proofs', 'public');

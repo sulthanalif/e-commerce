@@ -68,6 +68,11 @@ class RolePermissionSeeder extends Seeder
             'blog-tag-edit',
             'blog-tag-delete',
 
+            //carrier
+            'job-category-page',
+            'job-posting-page',
+            'job-application-page',
+
         ];
 
         $aPermissions = [

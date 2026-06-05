@@ -779,7 +779,10 @@ class CheckoutController extends Controller
                 'id'               => $item->id,
                 'product_name'     => $item->product_name,
                 'sku_code'         => $item->sku_code,
-                'product_image'    => $item->product_image,
+                'product_image'    => $item->product_image
+                    ?? ($item->productSku?->image?->image_path
+                        ? '/storage/' . $item->productSku->image->image_path
+                        : null),
                 'quantity'         => $item->quantity,
                 'price_at_purchase'=> (float) $item->price_at_purchase,
                 'subtotal'         => (float) $item->price_at_purchase * $item->quantity,

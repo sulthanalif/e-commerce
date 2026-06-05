@@ -43,15 +43,19 @@ class OrderRepository implements OrderRepositoryInterface
         return Order::with([
             'user', 'sales', 'address', 'voucher',
             'items.productSku.attributeValues.attribute',
+            'items.productSku.image',
             'statusHistories.creator',
         ])->find($id);
     }
 
     public function findByOrderNumber(string $orderNumber): ?Order
     {
-        return Order::with(['items.productSku.attributeValues.attribute', 'address', 'statusHistories'])
-            ->where('order_number', $orderNumber)
-            ->first();
+        return Order::with([
+            'items.productSku.attributeValues.attribute',
+            'items.productSku.image',
+            'address',
+            'statusHistories',
+        ])->where('order_number', $orderNumber)->first();
     }
 
     public function create(array $data, array $items): Order
@@ -90,7 +94,7 @@ class OrderRepository implements OrderRepositoryInterface
 
         foreach ($cartItems as $cartItem) {
             // lockForUpdate forces concurrent requests to wait
-            $sku = ProductSku::with(['product.images', 'discountItems' => function ($q) {
+            $sku = ProductSku::with(['image', 'product.images', 'discountItems' => function ($q) {
                 $q->whereHas('discount', fn ($dq) => $dq
                     ->where('is_active', true)
                     ->where('start_date', '<=', now())
@@ -129,7 +133,8 @@ class OrderRepository implements OrderRepositoryInterface
 
             $subtotal += $finalPrice * $cartItem['qty'];
 
-            $imagePath = $sku->product->images->first()?->image_path;
+            $imagePath = $sku->image?->image_path
+                ?? \App\Helpers\ImageHandler::firstImagePath($sku->product->images);
             $items[] = [
                 'sku_id'           => $sku->id,
                 'sku_code'         => $sku->sku_code,

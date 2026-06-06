@@ -7,11 +7,20 @@ use App\Models\Appearance;
 use App\Models\StoreSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class StoreProfileController extends Controller
+class StoreProfileController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:setting-store'),
+        ];
+    }
+
     public function index(): Response
     {
         $raw = StoreSetting::allAsArray();

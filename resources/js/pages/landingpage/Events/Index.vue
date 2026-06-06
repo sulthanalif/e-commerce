@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import { ref, computed } from 'vue'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -22,6 +22,12 @@ interface EventItem {
 }
 
 const props = defineProps<{ events: EventItem[] }>()
+
+const page = usePage()
+const authPerms = page.props.auth.permissions as string[]
+const canCreate = computed(() => authPerms.includes('landingpage-event-create'))
+const canEdit   = computed(() => authPerms.includes('landingpage-event-edit'))
+const canDelete  = computed(() => authPerms.includes('landingpage-event-delete'))
 
 const breadcrumbs = [
     { title: 'Halaman Depan', href: '#' },
@@ -100,7 +106,7 @@ const toggleHomepage = (e: EventItem) => {
                         Kelola halaman event. Aktifkan satu sebagai homepage agar "/" redirect ke halaman event.
                     </p>
                 </div>
-                <Link :href="route('landingpage.events.create')">
+                <Link v-if="canCreate" :href="route('landingpage.events.create')">
                     <Button class="gap-2">
                         <Plus class="h-4 w-4" /> Buat Event
                     </Button>
@@ -184,12 +190,13 @@ const toggleHomepage = (e: EventItem) => {
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center justify-end gap-1">
-                                    <Link :href="route('landingpage.events.edit', event.id)">
+                                    <Link v-if="canEdit" :href="route('landingpage.events.edit', event.id)">
                                         <Button size="sm" variant="ghost" class="h-8 w-8 p-0">
                                             <Pencil class="h-3.5 w-3.5" />
                                         </Button>
                                     </Link>
                                     <Button
+                                        v-if="canDelete"
                                         size="sm" variant="ghost"
                                         class="h-8 w-8 p-0 text-destructive hover:text-destructive"
                                         @click="openDelete(event)"

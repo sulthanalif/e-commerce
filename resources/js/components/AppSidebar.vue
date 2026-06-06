@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -227,6 +227,63 @@ const rawMainNavItems: NavItemWithPermission[] = [
         ],
     },
     {
+        title: 'Laporan',
+        href: '#',
+        icon: BarChart2,
+        isActive: route().current('reports.*'),
+        permission: ['laporan-orders','laporan-products','laporan-vouchers','laporan-points','laporan-sales','laporan-stock','laporan-applications','laporan-reviews'],
+        items: [
+            {
+                title: 'Pesanan',
+                href: route('reports.orders'),
+                isActive: route().current('reports.orders'),
+                permission: 'laporan-orders',
+            },
+            {
+                title: 'Produk Terlaris',
+                href: route('reports.products'),
+                isActive: route().current('reports.products'),
+                permission: 'laporan-products',
+            },
+            {
+                title: 'Voucher',
+                href: route('reports.vouchers'),
+                isActive: route().current('reports.vouchers'),
+                permission: 'laporan-vouchers',
+            },
+            {
+                title: 'Poin Pelanggan',
+                href: route('reports.points'),
+                isActive: route().current('reports.points'),
+                permission: 'laporan-points',
+            },
+            {
+                title: 'Performa Sales',
+                href: route('reports.sales'),
+                isActive: route().current('reports.sales'),
+                permission: 'laporan-sales',
+            },
+            {
+                title: 'Stok Produk',
+                href: route('reports.stock'),
+                isActive: route().current('reports.stock'),
+                permission: 'laporan-stock',
+            },
+            {
+                title: 'Lamaran Kerja',
+                href: route('reports.applications'),
+                isActive: route().current('reports.applications'),
+                permission: 'laporan-applications',
+            },
+            {
+                title: 'Ulasan Produk',
+                href: route('reports.reviews'),
+                isActive: route().current('reports.reviews'),
+                permission: 'laporan-reviews',
+            },
+        ],
+    },
+    {
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
@@ -258,25 +315,25 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: Settings,
         isActive: route().current('admin-settings.*'),
-        permission: ['order-page'], // Using order-page permission for now as there's no specific setting permission
+        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page'],
         items: [
             {
                 title: 'Profil Toko',
                 href: route('admin-settings.profile.index'),
                 isActive: route().current('admin-settings.profile.*'),
-                permission: 'order-page',
+                permission: 'setting-store',
             },
             {
                 title: 'Pengiriman',
                 href: route('admin-settings.shipping.index'),
                 isActive: route().current('admin-settings.shipping.*'),
-                permission: 'order-page',
+                permission: 'setting-shipping',
             },
             {
                 title: 'Pembayaran',
                 href: route('admin-settings.payment.index'),
                 isActive: route().current('admin-settings.payment.*'),
-                permission: 'order-page',
+                permission: 'setting-payment',
             },
             {
                 title: 'Setelan Karir',

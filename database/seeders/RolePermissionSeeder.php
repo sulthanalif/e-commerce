@@ -14,10 +14,10 @@ class RolePermissionSeeder extends Seeder
      */
     public function run(): void
     {
-        $sa = Role::create(['name' => 'superadmin']);
-        $a = Role::create(['name' => 'admin']);
-        $s = Role::create(['name' => 'sales']);
-        $u = Role::create(['name' => 'user']);
+        $sa = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+        $a  = Role::firstOrCreate(['name' => 'admin',      'guard_name' => 'web']);
+        $s  = Role::firstOrCreate(['name' => 'sales',      'guard_name' => 'web']);
+        $u  = Role::firstOrCreate(['name' => 'user',       'guard_name' => 'web']);
 
 
         $saPermissions = [
@@ -36,6 +36,10 @@ class RolePermissionSeeder extends Seeder
             'permission-delete',
 
             'appearance-edit',
+            'setting-store',
+            'setting-shipping',
+            'setting-payment',
+            'career-setting-page',
 
             'category-page',
             'category-create',
@@ -52,9 +56,24 @@ class RolePermissionSeeder extends Seeder
 
             'order-page',
             'voucher-page',
+            'voucher-create',
+            'voucher-edit',
+            'voucher-delete',
+            'laporan-page',
+            'laporan-orders',
+            'laporan-products',
+            'laporan-vouchers',
+            'laporan-points',
+            'laporan-sales',
+            'laporan-stock',
+            'laporan-applications',
+            'laporan-reviews',
 
             //landingpage
             'landingpage-page',
+            'landingpage-event-create',
+            'landingpage-event-edit',
+            'landingpage-event-delete',
 
             //blog
             'blog-page',
@@ -89,6 +108,11 @@ class RolePermissionSeeder extends Seeder
             'user-create',
             'user-edit',
 
+            'landingpage-page',
+            'landingpage-event-create',
+            'landingpage-event-edit',
+            'landingpage-event-delete',
+
             'blog-page',
             'blog-post-create',
             'blog-post-edit',
@@ -96,6 +120,17 @@ class RolePermissionSeeder extends Seeder
             'blog-category-edit',
             'blog-tag-create',
             'blog-tag-edit',
+
+            'laporan-orders',
+            'laporan-products',
+            'laporan-vouchers',
+            'laporan-points',
+            'laporan-sales',
+            'laporan-stock',
+            'laporan-applications',
+            'laporan-reviews',
+
+            'career-setting-page',
         ];
 
         $sPermissions = [
@@ -107,13 +142,14 @@ class RolePermissionSeeder extends Seeder
             'dashboard',
         ];
 
-        foreach ($saPermissions as $permission) {
-            Permission::create(['name' => $permission, 'guard_name' => 'web']);
+        $allPermissions = array_unique(array_merge($saPermissions, $aPermissions, $sPermissions, $uPermissions));
+        foreach ($allPermissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
         }
 
-       $sa->givePermissionTo($saPermissions);
-       $a->givePermissionTo($aPermissions);
-       $s->givePermissionTo($sPermissions);
-       $u->givePermissionTo($uPermissions);
+        $sa->syncPermissions($saPermissions);
+        $a->syncPermissions($aPermissions);
+        $s->syncPermissions($sPermissions);
+        $u->syncPermissions($uPermissions);
     }
 }

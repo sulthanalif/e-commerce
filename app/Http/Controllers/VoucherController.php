@@ -9,12 +9,24 @@ use App\Models\Voucher;
 use App\Services\VoucherService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class VoucherController extends Controller
+class VoucherController extends Controller implements HasMiddleware
 {
     public function __construct(private VoucherService $service) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:voucher-page',   only: ['index']),
+            new Middleware('can:voucher-create', only: ['create', 'store', 'bulkStore']),
+            new Middleware('can:voucher-edit',   only: ['edit', 'update']),
+            new Middleware('can:voucher-delete', only: ['destroy']),
+        ];
+    }
 
     public function index(Request $request): Response
     {

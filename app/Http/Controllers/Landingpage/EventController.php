@@ -7,11 +7,22 @@ use App\Http\Controllers\Controller;
 use App\Models\Discount;
 use App\Models\Event;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
-class EventController extends Controller
+class EventController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-event-create', only: ['create', 'store']),
+            new Middleware('can:landingpage-event-edit',   only: ['edit', 'update', 'setHomepage']),
+            new Middleware('can:landingpage-event-delete', only: ['destroy']),
+        ];
+    }
+
     public function index()
     {
         $events = Event::orderByDesc('created_at')->get()->map(fn ($e) => [

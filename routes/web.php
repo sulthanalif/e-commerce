@@ -17,6 +17,8 @@ use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ManualOrderController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderTrackingController;
@@ -108,7 +110,7 @@ Route::middleware(['auth'])->group(function () {
     // ── Admin panel routes (hanya superadmin & sales) ──────────────────────────
     Route::middleware(['role:superadmin|sales'])->group(function () {
 
-        Route::get('dashboard', fn() => Inertia::render('Dashboard'))->name('dashboard');
+        Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::middleware(['throttle:30,1'])->group(function () {
             Route::resource('users', UserController::class);
@@ -136,10 +138,12 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
 
         Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
-            Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
-            Route::resource('vouchers', VoucherController::class);
+            Route::middleware('can:voucher-page')->group(function () {
+                Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
+                Route::resource('vouchers', VoucherController::class);
+            });
 
-            Route::prefix('orders')->name('orders.')->group(function () {
+            Route::middleware('can:order-page')->prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('index');
                 Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
                 Route::post('/', [ManualOrderController::class, 'store'])->name('store');
@@ -160,21 +164,64 @@ Route::middleware(['auth'])->group(function () {
             });
         });
 
+        Route::prefix('reports')->name('reports.')->middleware('throttle:60,1')->group(function () {
+            Route::middleware('can:laporan-orders')->group(function () {
+                Route::get('/orders',        [ReportController::class, 'orders'])->name('orders');
+                Route::get('/orders/export', [ReportController::class, 'exportOrders'])->name('orders.export');
+            });
+            Route::middleware('can:laporan-products')->group(function () {
+                Route::get('/products',        [ReportController::class, 'products'])->name('products');
+                Route::get('/products/export', [ReportController::class, 'exportProducts'])->name('products.export');
+            });
+            Route::middleware('can:laporan-vouchers')->group(function () {
+                Route::get('/vouchers',        [ReportController::class, 'vouchers'])->name('vouchers');
+                Route::get('/vouchers/export', [ReportController::class, 'exportVouchers'])->name('vouchers.export');
+            });
+            Route::middleware('can:laporan-points')->group(function () {
+                Route::get('/points',        [ReportController::class, 'points'])->name('points');
+                Route::get('/points/export', [ReportController::class, 'exportPoints'])->name('points.export');
+            });
+            Route::middleware('can:laporan-sales')->group(function () {
+                Route::get('/sales',        [ReportController::class, 'sales'])->name('sales');
+                Route::get('/sales/export', [ReportController::class, 'exportSales'])->name('sales.export');
+            });
+            Route::middleware('can:laporan-stock')->group(function () {
+                Route::get('/stock',        [ReportController::class, 'stock'])->name('stock');
+                Route::get('/stock/export', [ReportController::class, 'exportStock'])->name('stock.export');
+            });
+            Route::middleware('can:laporan-applications')->group(function () {
+                Route::get('/applications',        [ReportController::class, 'applications'])->name('applications');
+                Route::get('/applications/export', [ReportController::class, 'exportApplications'])->name('applications.export');
+            });
+            Route::middleware('can:laporan-reviews')->group(function () {
+                Route::get('/reviews',        [ReportController::class, 'reviews'])->name('reviews');
+                Route::get('/reviews/export', [ReportController::class, 'exportReviews'])->name('reviews.export');
+            });
+        });
+
         Route::prefix('settings')->name('admin-settings.')->middleware('throttle:60,1')->group(function () {
-            Route::get('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'index'])->name('profile.index');
-            Route::put('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'update'])->name('profile.update');
+            Route::middleware('can:setting-store')->group(function () {
+                Route::get('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'index'])->name('profile.index');
+                Route::put('/profile', [\App\Http\Controllers\Settings\StoreProfileController::class, 'update'])->name('profile.update');
+            });
 
-            Route::get('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'index'])->name('shipping.index');
-            Route::put('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'update'])->name('shipping.update');
-            Route::get('/shipping/search-area', [\App\Http\Controllers\Settings\ShippingController::class, 'searchArea'])->name('shipping.search-area');
-            Route::get('/shipping/test-connection', [\App\Http\Controllers\Settings\ShippingController::class, 'testConnection'])->name('shipping.test-connection');
+            Route::middleware('can:setting-shipping')->group(function () {
+                Route::get('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'index'])->name('shipping.index');
+                Route::put('/shipping', [\App\Http\Controllers\Settings\ShippingController::class, 'update'])->name('shipping.update');
+                Route::get('/shipping/search-area', [\App\Http\Controllers\Settings\ShippingController::class, 'searchArea'])->name('shipping.search-area');
+                Route::get('/shipping/test-connection', [\App\Http\Controllers\Settings\ShippingController::class, 'testConnection'])->name('shipping.test-connection');
+            });
 
-            Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
-            Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
-            Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+            Route::middleware('can:setting-payment')->group(function () {
+                Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
+                Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
+                Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+            });
 
-            Route::get('/career', [CareerSettingController::class, 'index'])->name('career.index');
-            Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
+            Route::middleware('can:career-setting-page')->group(function () {
+                Route::get('/career', [CareerSettingController::class, 'index'])->name('career.index');
+                Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
+            });
         });
 
         Route::prefix('careers')->name('careers.')->middleware('throttle:60,1')->group(function () {

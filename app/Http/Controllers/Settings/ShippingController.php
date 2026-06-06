@@ -8,11 +8,20 @@ use App\Services\ShipperService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ShippingController extends Controller
+class ShippingController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:setting-shipping'),
+        ];
+    }
+
     public function __construct(private ShipperService $shipper) {}
 
     public function index(): Response

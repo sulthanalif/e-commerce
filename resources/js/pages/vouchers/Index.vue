@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { h, ref } from 'vue'
-import { Head, Link, router } from '@inertiajs/vue3'
+import { h, ref, computed } from 'vue'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue'
 import { type ColumnDef } from '@tanstack/vue-table'
@@ -30,6 +30,12 @@ interface Voucher {
 }
 
 const props = defineProps<{ vouchers: PaginatedResponse<Voucher> }>()
+
+const page = usePage()
+const authPermissions = page.props.auth.permissions as string[]
+const canCreate = computed(() => authPermissions.includes('voucher-create'))
+const canEdit   = computed(() => authPermissions.includes('voucher-edit'))
+const canDelete  = computed(() => authPermissions.includes('voucher-delete'))
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
     routeName: 'transactions.vouchers.index',
@@ -148,17 +154,17 @@ const columns: ColumnDef<Voucher>[] = [
 ]
 
 const actionList: ActionItem<Voucher>[] = [
-    {
+    ...(canEdit.value ? [{
         label: 'Edit Voucher',
         icon: Pencil,
-        onClick: (v) => router.visit(route('transactions.vouchers.edit', v.id)),
-    },
-    {
+        onClick: (v: Voucher) => router.visit(route('transactions.vouchers.edit', v.id)),
+    }] : []),
+    ...(canDelete.value ? [{
         label: 'Hapus Voucher',
         icon: Trash2,
         class: 'text-destructive focus:text-destructive',
-        onClick: (v) => openDelete(v),
-    },
+        onClick: (v: Voucher) => openDelete(v),
+    }] : []),
 ]
 
 const breadcrumbs = [{ title: 'Voucher', href: route('transactions.vouchers.index') }]
@@ -176,7 +182,7 @@ const breadcrumbs = [{ title: 'Voucher', href: route('transactions.vouchers.inde
                     </h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola kode voucher diskon untuk pelanggan</p>
                 </div>
-                <Link :href="route('transactions.vouchers.create')">
+                <Link v-if="canCreate" :href="route('transactions.vouchers.create')">
                     <Button class="gap-2"><Plus class="h-4 w-4" /> Buat Voucher</Button>
                 </Link>
             </div>

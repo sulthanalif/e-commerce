@@ -61,8 +61,7 @@ const handleLogoChange = (event: Event) => {
 }
 
 const submit = () => {
-    // Use post with _method=PUT to support file uploads in Laravel
-    form.post(route('admin-settings.profile.update'), {
+    form.put(route('admin-settings.profile.update'), {
         forceFormData: true,
         onSuccess: () => {
             form.app_icon = null

@@ -23,8 +23,8 @@ class RoleController extends Controller
         return [
             // Syntax: new Middleware('nama-middleware', only: ['method1', 'method2'])
             new Middleware('can:role-page', only: ['index']),
-            new Middleware('can:role-create', only: ['store']),
-            new Middleware('can:role-edit', only: ['update']),
+            new Middleware('can:role-create', only: ['create', 'store']),
+            new Middleware('can:role-edit', only: ['edit', 'update']),
             new Middleware('can:role-delete', only: ['destroy']),
         ];
     }
@@ -40,6 +40,21 @@ class RoleController extends Controller
                     $query->where('name', 'like', "%{$search}%");
                 })
                 ->paginate($perPage),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('master/RoleEdit', [
+            'role' => null,
+            'permissions' => Permission::all(),
+        ]);
+    }
+
+    public function edit(Role $role)
+    {
+        return Inertia::render('master/RoleEdit', [
+            'role' => $role->load('permissions'),
             'permissions' => Permission::all(),
         ]);
     }

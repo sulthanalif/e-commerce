@@ -72,6 +72,14 @@ class RolePermissionSeeder extends Seeder
             'job-category-page',
             'job-posting-page',
             'job-application-page',
+            'job-posting-create',
+            'job-posting-edit',
+            'job-posting-delete',
+            'job-category-create',
+            'job-category-edit',
+            'job-category-delete',
+            'job-application-edit',
+            'job-application-delete',
 
         ];
 

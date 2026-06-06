@@ -6,6 +6,7 @@ import {
     ArrowLeft, ClipboardList, Package, Truck, CheckCircle, XCircle,
     AlertCircle, ExternalLink, Clock, CreditCard, User, MapPin,
     Tag, RefreshCw, Pencil, FileImage, MessageSquare, Briefcase, FileDown, Printer,
+    Ban, CircleDollarSign, PackageCheck,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +39,13 @@ interface Order {
     status_label: string
     payment_method: string
     payment_proof: string | null
+    midtrans_order_id: string | null
+    midtrans_transaction_id: string | null
+    midtrans_payment_type: string | null
+    midtrans_snap_token: string | null
+    midtrans_snap_url: string | null
+    midtrans_payment_details: Record<string, any> | null
+    selected_midtrans_method: string | null
     guest_email: string | null
     courier: string | null
     courier_service: string | null
@@ -189,6 +197,9 @@ const updateStatus = () => {
     }, { onFinish: () => { statusUpdating.value = false; showStatusModal.value = false } })
 }
 
+// ── Snap link copy ────────────────────────────────────────────────────────────
+const snapCopied = ref(false)
+
 // ── Shipping form ─────────────────────────────────────────────────────────────
 const showShippingForm = ref(false)
 const shippingForm = useForm({
@@ -270,6 +281,98 @@ const paymentMethodLabel: Record<string, string> = {
     qris:          'QRIS',
     cod:           'COD (Bayar di Tempat)',
 }
+
+// ── Midtrans payment method label ──────────────────────────────────────────────
+
+const MIDTRANS_BANK_LABELS: Record<string, string> = {
+    bca: 'BCA', bni: 'BNI', bri: 'BRI', cimb: 'CIMB Niaga',
+    permata: 'Permata', mandiri: 'Mandiri', danamon: 'Danamon',
+    maybank: 'Maybank', mega: 'Mega',
+}
+
+const midtransPaymentLabel = computed(() => {
+    const o = props.order
+    if (!o.payment_method?.toLowerCase().startsWith('midtrans')) return null
+
+    const details = o.midtrans_payment_details as Record<string, any> | null
+    const type    = details?.type ?? o.midtrans_payment_type ?? ''
+    const method  = o.selected_midtrans_method ?? ''
+
+    // Bank Transfer / Virtual Account
+    if (type === 'bank_transfer' || method.endsWith('_va')) {
+        const bank      = details?.bank ?? ''
+        const bankLabel = MIDTRANS_BANK_LABELS[bank.toLowerCase()] ?? bank.toUpperCase()
+        return bankLabel ? `Virtual Account ${bankLabel}` : 'Virtual Account'
+    }
+
+    // Mandiri Echannel (Bill Payment)
+    if (type === 'echannel' || method === 'mandiri_echannel') {
+        const billKey   = details?.bill_key ?? ''
+        const billerKey = details?.biller_key ?? ''
+        if (billKey) return `VA Mandiri — Kode: ${billKey} / ${billerKey}`
+        return 'VA Mandiri (Echannel)'
+    }
+
+    // QRIS
+    if (type === 'qris' || method === 'qris') {
+        const acquirer = details?.acquirer ?? ''
+        const label    = acquirer ? acquirer.charAt(0).toUpperCase() + acquirer.slice(1).toLowerCase() : ''
+        return label ? `QRIS (${label})` : 'QRIS'
+    }
+
+    // E-wallet
+    if (type === 'gopay' || method === 'gopay') return 'GoPay'
+    if (type === 'shopeepay' || method === 'shopeepay') return 'ShopeePay'
+
+    // Convenience store
+    if (type === 'cstore') {
+        const store = details?.store ?? method
+        return store ? `Bayar di ${store}` : 'Convenience Store'
+    }
+    if (method === 'indomaret') return 'Bayar di Indomaret'
+    if (method === 'alfamart')  return 'Bayar di Alfamart'
+
+    // Credit Card
+    if (type === 'credit_card' || method === 'credit_card') return 'Kartu Kredit / Debit'
+
+    // Paylater
+    if (type === 'akulaku' || method === 'akulaku') return 'Akulaku Paylater'
+    if (type === 'kredivo'  || method === 'kredivo')  return 'Kredivo Paylater'
+
+    // Snap generic (selected_midtrans_method kosong — belum dipilih)
+    if (!type && !method && o.midtrans_snap_token) return 'Snap (belum dipilih)'
+
+    return type ? type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Midtrans'
+})
+
+// ── 3 Status Computed ─────────────────────────────────────────────────────────
+
+const paymentStatus = computed(() => {
+    if (props.order.status === 'cancelled')
+        return { label: 'Dibatalkan',  icon: Ban,              class: 'bg-gray-100 text-gray-500 border-gray-200' }
+    if (['pending', 'reviewing'].includes(props.order.status))
+        return { label: 'Belum Lunas', icon: Clock,            class: 'bg-red-50 text-red-600 border-red-200' }
+    return     { label: 'Lunas',       icon: CircleDollarSign, class: 'bg-green-100 text-green-700 border-green-200' }
+})
+
+const shippingStatus = computed(() => {
+    if (!props.order.courier) return null
+    if (!props.order.shipper_order_id)
+        return { label: 'Pending',          icon: Package, class: 'bg-yellow-50 text-yellow-700 border-yellow-200' }
+
+    const events     = props.order.tracking_events ?? []
+    const latestCode = (events[0]?.status_code ?? 0) as number
+
+    if (events.length === 0)
+        return { label: 'Menunggu Jemput',  icon: Clock,        class: 'bg-orange-50 text-orange-600 border-orange-200' }
+
+    if (latestCode >= 4000)
+        return { label: 'Sudah Terkirim',   icon: PackageCheck, class: 'bg-green-100 text-green-700 border-green-200' }
+    if (latestCode >= 2000)
+        return { label: 'Dalam Pengiriman', icon: Truck,        class: 'bg-blue-100 text-blue-700 border-blue-200' }
+
+    return { label: 'Sedang Dijemput',      icon: Truck,        class: 'bg-orange-100 text-orange-700 border-orange-200' }
+})
 </script>
 
 <template>
@@ -339,6 +442,53 @@ const paymentMethodLabel: Record<string, string> = {
             </div>
             <div v-if="flash?.error" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-center gap-2">
                 <XCircle class="w-4 h-4 flex-shrink-0" /> {{ flash.error }}
+            </div>
+
+            <!-- ── 3-Status Overview ──────────────────────────────────── -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- 1. Status Order -->
+                <div :class="['rounded-xl border p-4 flex items-center gap-3', STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-600 border-gray-200']">
+                    <div class="w-9 h-9 rounded-full bg-white/60 flex items-center justify-center flex-shrink-0">
+                        <component :is="statusHistoryIcon[order.status] ?? AlertCircle" class="w-4 h-4" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold opacity-60 uppercase tracking-wide mb-0.5">Status Order</p>
+                        <p class="text-sm font-bold truncate">{{ order.status_label }}</p>
+                    </div>
+                </div>
+
+                <!-- 2. Status Pembayaran -->
+                <div :class="['rounded-xl border p-4 flex items-center gap-3', paymentStatus.class]">
+                    <div class="w-9 h-9 rounded-full bg-white/60 flex items-center justify-center flex-shrink-0">
+                        <component :is="paymentStatus.icon" class="w-4 h-4" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold opacity-60 uppercase tracking-wide mb-0.5">Pembayaran</p>
+                        <p class="text-sm font-bold truncate">{{ paymentStatus.label }}</p>
+                        <p v-if="order.paid_at" class="text-xs opacity-70 mt-0.5">{{ order.paid_at }}</p>
+                    </div>
+                </div>
+
+                <!-- 3. Status Pengiriman -->
+                <div v-if="shippingStatus" :class="['rounded-xl border p-4 flex items-center gap-3', shippingStatus.class]">
+                    <div class="w-9 h-9 rounded-full bg-white/60 flex items-center justify-center flex-shrink-0">
+                        <component :is="shippingStatus.icon" class="w-4 h-4" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold opacity-60 uppercase tracking-wide mb-0.5">Pengiriman</p>
+                        <p class="text-sm font-bold truncate">{{ shippingStatus.label }}</p>
+                        <p v-if="order.shipper_awb" class="text-xs opacity-70 font-mono mt-0.5">AWB: {{ order.shipper_awb }}</p>
+                    </div>
+                </div>
+                <div v-else class="bg-gray-50 rounded-xl border border-gray-200 p-4 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                        <Package class="w-4 h-4 text-gray-400" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Pengiriman</p>
+                        <p class="text-sm font-bold text-gray-400">Tidak ada kurir</p>
+                    </div>
+                </div>
             </div>
 
             <!-- Progress Steps (only for non-cancelled) -->
@@ -581,28 +731,125 @@ const paymentMethodLabel: Record<string, string> = {
                         </div>
                     </div>
 
-                    <!-- Payment Proof -->
+                    <!-- Link Pembayaran Midtrans (manual order, pending) -->
+                    <div v-if="order.midtrans_snap_url && order.status === 'pending'"
+                         class="bg-blue-50 border border-blue-200 rounded-xl overflow-hidden">
+                        <div class="px-4 py-3 border-b border-blue-200 flex items-center gap-2">
+                            <CreditCard class="w-4 h-4 text-blue-600" />
+                            <h2 class="font-semibold text-blue-800 text-sm">Link Pembayaran</h2>
+                            <span class="ml-auto text-[10px] bg-blue-100 text-blue-600 border border-blue-200 rounded px-1.5 py-0.5 font-medium">Menunggu Bayar</span>
+                        </div>
+                        <div class="p-4 space-y-3">
+                            <p class="text-xs text-blue-700">Kirim link berikut ke pelanggan untuk menyelesaikan pembayaran via Midtrans:</p>
+                            <div class="flex items-center gap-2 bg-white border border-blue-200 rounded-lg px-3 py-2">
+                                <span class="text-xs font-mono text-gray-700 flex-1 truncate">{{ order.midtrans_snap_url }}</span>
+                                <button type="button"
+                                    class="flex-shrink-0 text-blue-600 hover:text-blue-800 transition-colors"
+                                    @click="() => { navigator.clipboard.writeText(order.midtrans_snap_url!); snapCopied = true; setTimeout(() => snapCopied = false, 2000) }"
+                                    :title="snapCopied ? 'Tersalin!' : 'Salin link'"
+                                >
+                                    <component :is="snapCopied ? CheckCircle : ClipboardList" class="w-4 h-4" />
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-blue-500">Link berlaku selama token Midtrans aktif. Setelah pelanggan bayar, status pesanan otomatis diperbarui.</p>
+                        </div>
+                    </div>
+
+                    <!-- Payment Proof / Midtrans Info -->
                     <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
                         <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
-                            <FileImage class="w-4 h-4 text-gray-500" />
-                            <h2 class="font-semibold text-gray-800 text-sm">Bukti Pembayaran</h2>
+                            <component :is="order.payment_method?.toLowerCase().startsWith('midtrans') ? CreditCard : FileImage" class="w-4 h-4 text-gray-500" />
+                            <h2 class="font-semibold text-gray-800 text-sm">
+                                {{ order.payment_method?.toLowerCase().startsWith('midtrans') ? 'Informasi Transaksi Midtrans' : 'Bukti Pembayaran' }}
+                            </h2>
                         </div>
                         <div class="p-4">
-                            <div v-if="order.payment_proof">
-                                <a :href="order.payment_proof" target="_blank"
-                                   class="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline mb-3">
-                                    <ExternalLink class="w-4 h-4" /> Lihat Bukti Pembayaran
-                                </a>
-                                <div class="mt-2">
-                                    <img :src="order.payment_proof" alt="Bukti Pembayaran"
-                                         class="max-h-64 rounded-lg border border-gray-200 object-contain" />
+                            <!-- Midtrans: tampilkan detail transaksi -->
+                            <template v-if="order.payment_method?.toLowerCase().startsWith('midtrans')">
+                                <div class="space-y-3 text-sm">
+                                    <!-- Metode pembayaran lengkap -->
+                                    <div v-if="midtransPaymentLabel" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Metode</span>
+                                        <span class="font-medium text-gray-800 text-right">{{ midtransPaymentLabel }}</span>
+                                    </div>
+                                    <!-- VA Number -->
+                                    <div v-if="order.midtrans_payment_details?.va_number" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Nomor VA</span>
+                                        <span class="font-mono text-xs font-semibold text-gray-800 text-right tracking-wider">{{ order.midtrans_payment_details.va_number }}</span>
+                                    </div>
+                                    <!-- Bill key Mandiri Echannel -->
+                                    <template v-if="order.midtrans_payment_details?.bill_key">
+                                        <div class="flex justify-between gap-2">
+                                            <span class="text-gray-400 flex-shrink-0">Kode Bayar</span>
+                                            <span class="font-mono text-xs font-semibold text-gray-800 text-right tracking-wider">{{ order.midtrans_payment_details.bill_key }}</span>
+                                        </div>
+                                        <div v-if="order.midtrans_payment_details?.biller_key" class="flex justify-between gap-2">
+                                            <span class="text-gray-400 flex-shrink-0">Kode Perusahaan</span>
+                                            <span class="font-mono text-xs font-semibold text-gray-800 text-right tracking-wider">{{ order.midtrans_payment_details.biller_key }}</span>
+                                        </div>
+                                    </template>
+                                    <!-- Kode bayar minimarket (Indomaret / Alfamart) -->
+                                    <div v-if="order.midtrans_payment_details?.payment_code" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Kode Pembayaran</span>
+                                        <span class="font-mono text-xs font-semibold text-gray-800 text-right tracking-wider">{{ order.midtrans_payment_details.payment_code }}</span>
+                                    </div>
+                                    <!-- QR Code (QRIS / GoPay / ShopeePay) -->
+                                    <template v-if="order.midtrans_payment_details?.qr_direct_url || order.midtrans_payment_details?.deeplink_url">
+                                        <div class="pt-1">
+                                            <img v-if="order.midtrans_payment_details.qr_direct_url"
+                                                 :src="order.midtrans_payment_details.qr_direct_url"
+                                                 alt="QR Code Pembayaran"
+                                                 class="w-40 h-40 mx-auto rounded-lg border border-gray-200 object-contain" />
+                                            <a v-if="order.midtrans_payment_details.deeplink_url"
+                                               :href="order.midtrans_payment_details.deeplink_url"
+                                               target="_blank"
+                                               class="mt-2 flex items-center justify-center gap-1.5 text-xs text-blue-600 hover:underline">
+                                                <ExternalLink class="w-3.5 h-3.5" /> Buka di Aplikasi
+                                            </a>
+                                        </div>
+                                    </template>
+                                    <!-- Midtrans Order ID -->
+                                    <div v-if="order.midtrans_order_id" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Midtrans Order ID</span>
+                                        <span class="font-mono text-xs text-gray-700 text-right break-all">{{ order.midtrans_order_id }}</span>
+                                    </div>
+                                    <!-- Transaction ID -->
+                                    <div v-if="order.midtrans_transaction_id" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Transaction ID</span>
+                                        <span class="font-mono text-xs text-gray-700 text-right break-all">{{ order.midtrans_transaction_id }}</span>
+                                    </div>
+                                    <!-- Waktu konfirmasi -->
+                                    <div v-if="order.paid_at" class="flex justify-between gap-2">
+                                        <span class="text-gray-400 flex-shrink-0">Dikonfirmasi</span>
+                                        <span class="font-medium text-gray-800 text-right">{{ order.paid_at }}</span>
+                                    </div>
+                                    <!-- Belum terkonfirmasi -->
+                                    <div v-if="!order.midtrans_transaction_id && !order.paid_at"
+                                        class="flex items-center gap-2 text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs">
+                                        <Clock class="w-3.5 h-3.5 flex-shrink-0" />
+                                        Menunggu konfirmasi pembayaran dari Midtrans
+                                    </div>
                                 </div>
-                            </div>
-                            <div v-else class="flex items-center gap-3 text-sm text-gray-400 py-2">
-                                <FileImage class="w-5 h-5 opacity-40" />
-                                <span v-if="['pending','paid'].includes(order.status)">Menunggu upload dari pelanggan</span>
-                                <span v-else>Tidak ada bukti pembayaran</span>
-                            </div>
+                            </template>
+
+                            <!-- Manual transfer: tampilkan bukti upload -->
+                            <template v-else>
+                                <div v-if="order.payment_proof">
+                                    <a :href="order.payment_proof" target="_blank"
+                                       class="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline mb-3">
+                                        <ExternalLink class="w-4 h-4" /> Lihat Bukti Pembayaran
+                                    </a>
+                                    <div class="mt-2">
+                                        <img :src="order.payment_proof" alt="Bukti Pembayaran"
+                                             class="max-h-64 rounded-lg border border-gray-200 object-contain" />
+                                    </div>
+                                </div>
+                                <div v-else class="flex items-center gap-3 text-sm text-gray-400 py-2">
+                                    <FileImage class="w-5 h-5 opacity-40" />
+                                    <span v-if="['pending', 'reviewing'].includes(order.status)">Menunggu upload dari pelanggan</span>
+                                    <span v-else>Tidak ada bukti pembayaran</span>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -660,9 +907,9 @@ const paymentMethodLabel: Record<string, string> = {
                             </div>
                             <div>
                                 <p class="text-xs text-gray-400 mb-0.5">Status</p>
-                                <span :class="['inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border', STATUS_COLORS[order.status] ?? 'bg-gray-100 border-gray-200 text-gray-600']">
-                                    <span :class="['w-1.5 h-1.5 rounded-full', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
-                                    {{ order.status_label }}
+                                <span :class="['inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border', paymentStatus.class]">
+                                    <component :is="paymentStatus.icon" class="w-3 h-3" />
+                                    {{ paymentStatus.label }}
                                 </span>
                             </div>
                             <div v-if="order.paid_at">

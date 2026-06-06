@@ -148,6 +148,7 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
                 Route::post('/', [ManualOrderController::class, 'store'])->name('store');
                 Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
+                Route::get('/search-customers', [ManualOrderController::class, 'searchCustomers'])->name('search-customers');
                 Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
                 Route::get('/{id}', [OrderController::class, 'show'])->name('show');
                 Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');

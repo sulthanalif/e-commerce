@@ -10,6 +10,7 @@ use App\Mail\OrderProcessingMail;
 use App\Mail\OrderShippedMail;
 use App\Mail\PaymentConfirmedMail;
 use App\Models\Order;
+use App\Services\MidtransService;
 use App\Services\OrderService;
 use App\Services\ShipperService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -25,15 +26,16 @@ use Inertia\Response;
 class OrderController extends Controller
 {
     public function __construct(
-        private OrderService   $service,
-        private ShipperService $shipper,
+        private OrderService    $service,
+        private ShipperService  $shipper,
+        private MidtransService $midtrans,
     ) {}
 
     // ── Admin ─────────────────────────────────────────────────────────
 
     public function index(Request $request): Response
     {
-        $filters = $request->only(['status', 'search']);
+        $filters = $request->only(['status', 'search', 'payment_status', 'shipping_status']);
         $perPage = $request->integer('per_page', 20);
         $orders  = $this->service->adminPaginate($filters, $perPage);
 
@@ -45,14 +47,17 @@ class OrderController extends Controller
                 'status_label'   => $o->status_label,
                 'grand_total'    => (float) $o->grand_total,
                 'payment_method' => $o->payment_method,
-                'courier'        => $o->courier,
-                'courier_service'=> $o->courier_service,
-                'receiver_name'  => $o->receiver_name,
-                'receiver_phone' => $o->receiver_phone,
-                'user'           => $o->user ? ['name' => $o->user->name, 'email' => $o->user->email] : null,
-                'sales'          => $o->sales ? ['name' => $o->sales->name] : null,
-                'created_at'     => $o->created_at->translatedFormat('d M Y, H:i'),
-                'paid_at'        => $o->paid_at?->translatedFormat('d M Y'),
+                'courier'          => $o->courier,
+                'courier_service'  => $o->courier_service,
+                'receiver_name'    => $o->receiver_name,
+                'receiver_phone'   => $o->receiver_phone,
+                'shipper_order_id'  => $o->shipper_order_id,
+                'shipper_awb'       => $o->shipper_awb,
+                'shipping_status'   => $this->computeShippingStatus($o),
+                'user'             => $o->user ? ['name' => $o->user->name, 'email' => $o->user->email] : null,
+                'sales'            => $o->sales ? ['name' => $o->sales->name] : null,
+                'created_at'       => $o->created_at->translatedFormat('d M Y, H:i'),
+                'paid_at'          => $o->paid_at?->translatedFormat('d M Y'),
             ]),
             'filters' => $filters,
         ]);
@@ -397,8 +402,19 @@ class OrderController extends Controller
             'order_number'     => $order->order_number,
             'status'           => $order->status,
             'status_label'     => $order->status_label,
-            'payment_method'   => $order->payment_method,
-            'payment_proof'    => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
+            'payment_method'            => $order->payment_method,
+            'payment_proof'             => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
+            'midtrans_snap_token'       => $order->midtrans_snap_token,
+            'midtrans_snap_url'         => $order->midtrans_snap_token
+                ? ($this->midtrans->isProduction()
+                    ? 'https://app.midtrans.com/snap/v2/vtweb/' . $order->midtrans_snap_token
+                    : 'https://app.sandbox.midtrans.com/snap/v2/vtweb/' . $order->midtrans_snap_token)
+                : null,
+            'midtrans_order_id'         => $order->midtrans_order_id,
+            'midtrans_transaction_id'   => $order->midtrans_transaction_id,
+            'midtrans_payment_type'     => $order->midtrans_payment_type,
+            'midtrans_payment_details'  => $order->midtrans_payment_details,
+            'selected_midtrans_method'  => $order->selected_midtrans_method,
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,
@@ -467,5 +483,25 @@ class OrderController extends Controller
                 'created_at'   => $h->created_at->translatedFormat('d F Y, H:i'),
             ])->toArray(),
         ];
+    }
+
+    // pending | sedang_dijemput | sudah_dijemput | terkirim
+    private function computeShippingStatus(Order $order): string
+    {
+        if (! $order->courier || ! $order->shipper_order_id) {
+            return 'pending';
+        }
+
+        $events = $order->shipper_tracking_events ?? [];
+        if (empty($events)) {
+            return 'sedang_dijemput';   // pickup sudah dibuat, belum ada event
+        }
+
+        $latestCode = (int) ($events[0]['status_code'] ?? 0);
+
+        if ($latestCode >= 4000) return 'terkirim';
+        if ($latestCode >= 2000) return 'sudah_dijemput';
+
+        return 'sedang_dijemput';       // 1000–1999: pengajuan pickup
     }
 }

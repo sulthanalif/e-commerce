@@ -27,6 +27,37 @@ class OrderRepository implements OrderRepositoryInterface
             });
         }
 
+        if (! empty($filters['payment_status'])) {
+            match ($filters['payment_status']) {
+                'unpaid'    => $query->whereIn('status', ['pending', 'reviewing']),
+                'paid'      => $query->whereIn('status', ['paid', 'processing', 'shipping', 'completed']),
+                'cancelled' => $query->where('status', 'cancelled'),
+                default     => null,
+            };
+        }
+
+        if (! empty($filters['shipping_status'])) {
+            match ($filters['shipping_status']) {
+                'pending' => $query->where(function ($q) {
+                    $q->whereNull('courier')->orWhereNull('shipper_order_id');
+                }),
+                'sedang_dijemput' => $query->whereNotNull('courier')
+                    ->whereNotNull('shipper_order_id')
+                    ->where(function ($q) {
+                        $q->whereNull('shipper_tracking_events')
+                          ->orWhereRaw("JSON_LENGTH(shipper_tracking_events) = 0")
+                          ->orWhereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) BETWEEN 1 AND 1999");
+                    }),
+                'sudah_dijemput' => $query->whereNotNull('shipper_order_id')
+                    ->whereRaw("JSON_LENGTH(IFNULL(shipper_tracking_events, '[]')) > 0")
+                    ->whereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) BETWEEN 2000 AND 3999"),
+                'terkirim' => $query->whereNotNull('shipper_order_id')
+                    ->whereRaw("JSON_LENGTH(IFNULL(shipper_tracking_events, '[]')) > 0")
+                    ->whereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) >= 4000"),
+                default => null,
+            };
+        }
+
         return $query->paginate($perPage)->withQueryString();
     }
 
@@ -149,7 +180,7 @@ class OrderRepository implements OrderRepositoryInterface
         return ['items' => $items, 'subtotal' => $subtotal];
     }
 
-    public function createLocked(array $data, array $items): Order
+    public function createLocked(array $data, array $items, ?string $creatorId = null): Order
     {
         $order = Order::create($data);
 
@@ -168,10 +199,15 @@ class OrderRepository implements OrderRepositoryInterface
             ProductSku::where('id', $item['sku_id'])->decrement('stock', $item['qty']);
         }
 
+        $note = $creatorId
+            ? 'Pesanan dibuat secara manual oleh admin/sales.'
+            : 'Pesanan berhasil dibuat.';
+
         OrderStatusHistory::create([
-            'order_id' => $order->id,
-            'status'   => 'pending',
-            'note'     => 'Pesanan berhasil dibuat.',
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => $note,
+            'created_by' => $creatorId,
         ]);
 
         return $order->fresh(['items']);

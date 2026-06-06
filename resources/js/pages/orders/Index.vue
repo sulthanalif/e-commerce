@@ -34,13 +34,16 @@ interface Order {
     payment_method: string
     courier: string | null
     courier_service: string | null
+    shipper_order_id: string | null
+    shipper_awb: string | null
+    shipping_status: string
     created_at: string
     paid_at: string | null
 }
 
 const props = defineProps<{
     orders: PaginatedResponse<Order>
-    filters: { search?: string; status?: string }
+    filters: { search?: string; status?: string; payment_status?: string; shipping_status?: string }
 }>()
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
@@ -49,6 +52,32 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 })
 
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
+
+// ── 3 Status Helpers ──────────────────────────────────────────────────────────
+
+const PAYMENT_STATUS: Record<string, { label: string; class: string }> = {
+    unpaid:    { label: 'Belum Bayar', class: 'bg-red-50 text-red-600 border-red-200' },
+    paid:      { label: 'Lunas',       class: 'bg-green-100 text-green-700 border-green-200' },
+    cancelled: { label: 'Dibatalkan',  class: 'bg-gray-100 text-gray-500 border-gray-200' },
+}
+
+const SHIPPING_STATUS: Record<string, { label: string; class: string }> = {
+    pending:         { label: 'Pending',          class: 'bg-yellow-50 text-yellow-600 border-yellow-200' },
+    sedang_dijemput: { label: 'Sedang Dijemput',  class: 'bg-orange-100 text-orange-700 border-orange-200' },
+    sudah_dijemput:  { label: 'Dalam Pengiriman', class: 'bg-blue-100 text-blue-700 border-blue-200' },
+    terkirim:        { label: 'Sudah Terkirim',   class: 'bg-green-100 text-green-700 border-green-200' },
+}
+
+const getPaymentStatus = (o: Order) => {
+    if (o.status === 'cancelled') return PAYMENT_STATUS.cancelled
+    if (['pending', 'reviewing'].includes(o.status)) return PAYMENT_STATUS.unpaid
+    return PAYMENT_STATUS.paid
+}
+
+const getShippingStatus = (o: Order) => {
+    if (!o.courier) return null
+    return SHIPPING_STATUS[o.shipping_status] ?? SHIPPING_STATUS.pending
+}
 
 const STATUS_OPTIONS = [
     { value: '__all__', label: 'Semua Status' },
@@ -71,27 +100,46 @@ const STATUS_COLORS: Record<string, string> = {
     cancelled:  'bg-red-100 text-red-600 border-red-200',
 }
 
-const localSearch  = ref(props.filters.search ?? '')
-const statusFilter = ref(props.filters.status || '__all__')
+const localSearch      = ref(props.filters.search ?? '')
+const statusFilter     = ref(props.filters.status || '__all__')
+const paymentFilter    = ref(props.filters.payment_status || '__all__')
+const shippingFilter   = ref(props.filters.shipping_status || '__all__')
 
-const applyStatusFilter = (val: string) => {
-    const status = val === '__all__' ? '' : val
+const applyFilters = (overrides: Record<string, string> = {}) => {
     const current = Object.fromEntries(new URLSearchParams(window.location.search))
-    router.get(route('transactions.orders.index'), {
+    const merged  = {
         ...current,
-        status: status || undefined,
+        status:          statusFilter.value   === '__all__' ? undefined : statusFilter.value,
+        payment_status:  paymentFilter.value  === '__all__' ? undefined : paymentFilter.value,
+        shipping_status: shippingFilter.value === '__all__' ? undefined : shippingFilter.value,
         page: 1,
-    }, { preserveState: true, preserveScroll: true, only: ['orders'] })
+        ...overrides,
+    }
+    router.get(route('transactions.orders.index'), merged, {
+        preserveState: true, preserveScroll: true, only: ['orders'],
+    })
 }
 
 const onStatusSelect = (val: string) => {
     statusFilter.value = val
-    applyStatusFilter(val)
+    applyFilters({ status: val === '__all__' ? '' : val })
+}
+
+const onPaymentSelect = (val: string) => {
+    paymentFilter.value = val
+    applyFilters({ payment_status: val === '__all__' ? '' : val })
+}
+
+const onShippingSelect = (val: string) => {
+    shippingFilter.value = val
+    applyFilters({ shipping_status: val === '__all__' ? '' : val })
 }
 
 const clearStatus = () => {
-    statusFilter.value = '__all__'
-    applyStatusFilter('__all__')
+    statusFilter.value   = '__all__'
+    paymentFilter.value  = '__all__'
+    shippingFilter.value = '__all__'
+    applyFilters({ status: '', payment_status: '', shipping_status: '' })
 }
 
 // ── Row Selection ─────────────────────────────────────────────────────────────
@@ -265,11 +313,31 @@ const columns = computed<ColumnDef<Order>[]>(() => [
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => {
-            const o = row.original
-            return h(Badge, {
-                variant: 'outline',
-                class: STATUS_COLORS[o.status] ?? 'bg-slate-100 text-slate-500 border-slate-200',
-            }, () => o.status_label)
+            const o    = row.original
+            const pay  = getPaymentStatus(o)
+            const ship = getShippingStatus(o)
+            return h('div', { class: 'flex flex-col gap-1 min-w-[140px]' }, [
+                h(Badge, { variant: 'outline', class: STATUS_COLORS[o.status] ?? 'bg-slate-100 text-slate-500 border-slate-200' },
+                    () => h('span', { class: 'flex items-center gap-1' }, [
+                        h('span', { class: 'text-[10px] opacity-60 font-normal' }, 'Order: '),
+                        o.status_label,
+                    ])
+                ),
+                h(Badge, { variant: 'outline', class: pay.class },
+                    () => h('span', { class: 'flex items-center gap-1' }, [
+                        h('span', { class: 'text-[10px] opacity-60 font-normal' }, 'Bayar: '),
+                        pay.label,
+                    ])
+                ),
+                ship
+                    ? h(Badge, { variant: 'outline', class: ship.class },
+                        () => h('span', { class: 'flex items-center gap-1' }, [
+                            h('span', { class: 'text-[10px] opacity-60 font-normal' }, 'Kirim: '),
+                            ship.label,
+                        ])
+                    )
+                    : null,
+            ])
         },
     },
     {
@@ -431,8 +499,31 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+                        <Select :model-value="paymentFilter" @update:model-value="onPaymentSelect">
+                            <SelectTrigger class="h-9 w-40">
+                                <SelectValue placeholder="Semua Bayar" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__all__">Semua Pembayaran</SelectItem>
+                                <SelectItem value="unpaid">Belum Bayar</SelectItem>
+                                <SelectItem value="paid">Lunas</SelectItem>
+                                <SelectItem value="cancelled">Dibatalkan</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select :model-value="shippingFilter" @update:model-value="onShippingSelect">
+                            <SelectTrigger class="h-9 w-44">
+                                <SelectValue placeholder="Semua Pengiriman" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__all__">Semua Pengiriman</SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="sedang_dijemput">Sedang Dijemput</SelectItem>
+                                <SelectItem value="sudah_dijemput">Dalam Pengiriman</SelectItem>
+                                <SelectItem value="terkirim">Sudah Terkirim</SelectItem>
+                            </SelectContent>
+                        </Select>
                         <Button
-                            v-if="statusFilter !== '__all__'"
+                            v-if="statusFilter !== '__all__' || paymentFilter !== '__all__' || shippingFilter !== '__all__'"
                             variant="ghost" size="sm" class="h-9 px-2"
                             @click="clearStatus"
                         >

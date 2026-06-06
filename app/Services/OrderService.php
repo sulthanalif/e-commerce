@@ -216,7 +216,7 @@ class OrderService
 
     public function createManualOrder(array $payload, string $creatorId, bool $adminBypass = false): Order
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload, $adminBypass) {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($payload, $creatorId, $adminBypass) {
             // Use pessimistic locking for manual orders too
             $validated    = $this->repository->lockAndValidateItems($payload['items']);
             $subtotal     = $validated['subtotal'];
@@ -258,9 +258,9 @@ class OrderService
 
             $orderData = [
                 'order_number'                => $this->generateOrderNumber(),
-                'user_id'                     => null,
+                'user_id'                     => $payload['user_id'] ?? null,
                 'sales_id'                    => $payload['sales_id'] ?? null,
-                'guest_email'                 => $payload['customer_email'] ?? null,
+                'guest_email'                 => empty($payload['user_id']) ? ($payload['customer_email'] ?? null) : null,
                 'address_id'                  => null,
                 'voucher_id'                  => $voucherId,
                 'voucher_code'                => $voucherCode,
@@ -286,7 +286,7 @@ class OrderService
             ];
 
             // Use createLocked to ensure stock reduction is within the transaction
-            $order = $this->repository->createLocked($orderData, $validated['items']);
+            $order = $this->repository->createLocked($orderData, $validated['items'], $creatorId);
 
             if ($voucherId) {
                 VoucherUsage::create([

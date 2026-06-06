@@ -15,7 +15,7 @@ interface OrderRepositoryInterface
 
     public function lockAndValidateItems(array $cartItems): array;
 
-    public function createLocked(array $data, array $items): Order;
+    public function createLocked(array $data, array $items, ?string $creatorId = null): Order;
 
     public function updateStatus(Order $order, string $status, ?string $note, ?string $adminId): Order;
     public function uploadPaymentProof(Order $order, string $path): Order;

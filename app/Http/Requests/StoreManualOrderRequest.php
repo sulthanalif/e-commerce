@@ -11,10 +11,11 @@ class StoreManualOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'user_id'             => ['nullable', 'string', 'exists:users,id'],
             'sales_id'            => ['nullable', 'string', 'exists:users,id'],
             'customer_name'       => ['required', 'string', 'max:100'],
             'customer_phone'      => ['required', 'string', 'max:20'],
-            'customer_email'      => ['nullable', 'email', 'max:100'],
+            'customer_email'      => ['required', 'email', 'max:100'],
             'province'            => ['required', 'string', 'max:100'],
             'city'                => ['required', 'string', 'max:100'],
             'district'            => ['required', 'string', 'max:100'],
@@ -33,7 +34,7 @@ class StoreManualOrderRequest extends FormRequest
             'payment_method'      => ['required', 'string', 'max:50'],
             'voucher_code'        => ['nullable', 'string', 'max:50'],
             'notes'               => ['nullable', 'string', 'max:500'],
-            'payment_proof'       => ['required', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:5120'],
+            'payment_proof'       => ['nullable', 'file', 'mimes:jpeg,png,jpg,pdf', 'max:5120'],
         ];
     }
 }

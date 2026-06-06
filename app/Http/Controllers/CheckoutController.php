@@ -44,6 +44,7 @@ class CheckoutController extends Controller
             'addresses'              => $addresses,
             'bankAccounts'           => $this->bankAccounts(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
+            'serviceFee'             => (float) \App\Models\StoreSetting::get('service_fee', 0),
         ]);
     }
 
@@ -756,6 +757,7 @@ class CheckoutController extends Controller
             'shipping_cost'             => (float) $order->shipping_cost,
             'voucher_discount'          => (float) $order->voucher_discount,
             'shipping_voucher_discount' => (float) $order->shipping_voucher_discount,
+            'service_fee'               => (float) $order->service_fee,
             'grand_total'               => (float) $order->grand_total,
             'voucher_code'              => $order->voucher_code,
             'shipping_voucher_code'     => $order->shipping_voucher_code,

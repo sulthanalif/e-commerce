@@ -21,7 +21,6 @@ it('can store a product without variants', function () {
             'variant_values' => [],
             'warehouse_sku'  => null,
             'price'          => 150000,
-            'cost_price'     => null,
             'stock'          => 10,
             'weight'         => 500,
             'length'         => null,

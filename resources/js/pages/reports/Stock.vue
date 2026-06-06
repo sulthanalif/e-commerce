@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Download, Search, X, FileSpreadsheet } from 'lucide-vue-next';
 
 const props = defineProps<{
-    rows: any[];
+    rows: { data: any[]; links: any[]; current_page: number; last_page: number; per_page: number; from: number; to: number; total: number };
     summary: { total_sku: number; total_stock_value: number; low_stock_count: number; out_of_stock: number };
     filters: Record<string, any>;
     categories: { id: string; name: string }[];
@@ -126,16 +126,15 @@ const statusLabel: Record<string, string> = {
                                 <TableHead>Brand</TableHead>
                                 <TableHead class="text-right">Stok</TableHead>
                                 <TableHead class="text-right">Harga Jual</TableHead>
-                                <TableHead class="text-right">Harga Modal</TableHead>
                                 <TableHead class="text-right">Nilai Stok</TableHead>
                                 <TableHead>Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-if="!rows.length">
-                                <TableCell colspan="9" class="text-center py-8 text-muted-foreground">Tidak ada data</TableCell>
+                            <TableRow v-if="!rows.data.length">
+                                <TableCell colspan="8" class="text-center py-8 text-muted-foreground">Tidak ada data</TableCell>
                             </TableRow>
-                            <TableRow v-for="r in rows" :key="r.sku_id"
+                            <TableRow v-for="r in rows.data" :key="r.sku_id"
                                 :class="{ 'bg-red-50/40': r.stock_status === 'habis', 'bg-yellow-50/40': r.stock_status === 'rendah' }">
                                 <TableCell class="font-medium">{{ r.product_name }}</TableCell>
                                 <TableCell class="font-mono text-xs">{{ r.sku_code }}</TableCell>
@@ -145,7 +144,6 @@ const statusLabel: Record<string, string> = {
                                     {{ r.stock }}
                                 </TableCell>
                                 <TableCell class="text-right text-xs">{{ formatRp(r.price) }}</TableCell>
-                                <TableCell class="text-right text-xs">{{ formatRp(r.cost_price) }}</TableCell>
                                 <TableCell class="text-right text-xs font-semibold">{{ formatRp(r.stock_value) }}</TableCell>
                                 <TableCell>
                                     <Badge :variant="statusVariant[r.stock_status]" class="text-xs">{{ statusLabel[r.stock_status] }}</Badge>
@@ -153,6 +151,17 @@ const statusLabel: Record<string, string> = {
                             </TableRow>
                         </TableBody>
                     </Table>
+                    <div v-if="rows.last_page > 1" class="flex items-center justify-between px-4 py-3 border-t text-sm">
+                        <span class="text-muted-foreground">Menampilkan {{ rows.from ?? 0 }}–{{ rows.to ?? 0 }} dari {{ rows.total }} data</span>
+                        <div class="flex gap-1 flex-wrap">
+                            <template v-for="link in rows.links" :key="link.label">
+                                <button v-if="link.url" @click="router.get(link.url, {}, { preserveScroll: true })"
+                                    :class="['inline-flex items-center justify-center rounded-md border px-2 h-8 text-xs font-medium transition-colors', link.active ? 'bg-primary text-primary-foreground border-primary' : 'border-input bg-background hover:bg-accent']"
+                                    v-html="link.label" />
+                                <span v-else class="inline-flex items-center justify-center rounded-md border border-input px-2 h-8 text-xs font-medium opacity-50 cursor-not-allowed" v-html="link.label" />
+                            </template>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
         </div>

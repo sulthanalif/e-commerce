@@ -56,6 +56,7 @@ interface Order {
     }>
     total_product_price: number
     shipping_cost: number
+    service_fee: number
     voucher_discount: number
     shipping_voucher_discount: number
     grand_total: number
@@ -924,6 +925,10 @@ onUnmounted(() => {
                                             {{ order.shipping_cost > 0 ? fmt(order.shipping_cost) : 'GRATIS' }}
                                         </span>
                                     </span>
+                                </div>
+                                <div v-if="order.service_fee > 0" style="display:flex;justify-content:space-between;font-size:var(--jp-text-sm);color:var(--jp-gray-600);">
+                                    <span>Biaya Layanan</span>
+                                    <span>{{ fmt(order.service_fee) }}</span>
                                 </div>
                                 <div style="display:flex;justify-content:space-between;font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:var(--jp-gray-900);padding-top:var(--jp-space-2);border-top:1px solid var(--jp-gray-200);margin-top:var(--jp-space-1);">
                                     <span>Total Pembayaran</span>

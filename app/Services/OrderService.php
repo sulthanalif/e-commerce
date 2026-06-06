@@ -125,7 +125,8 @@ class OrderService
                 }
             }
 
-            $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost);
+            $serviceFee = (float) \App\Models\StoreSetting::get('service_fee', 0);
+            $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost + $serviceFee);
 
             // ─── Tax Calculation (Inclusive) ───────────────────────────────────
             $taxAmount = 0;
@@ -170,6 +171,7 @@ class OrderService
                 'total_product_price' => $subtotal,
                 'shipping_cost'       => $shippingCost,
                 'tax_amount'          => $taxAmount,
+                'service_fee'         => $serviceFee,
                 'grand_total'         => $grandTotal,
                 'status'              => 'pending',
                 'payment_method'      => $payload['payment_method'] ?? 'bank_transfer',

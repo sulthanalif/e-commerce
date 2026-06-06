@@ -408,6 +408,7 @@ class OrderController extends Controller
             'tracking_events'     => $order->shipper_tracking_events ?? [],
             'total_product_price' => (float) $order->total_product_price,
             'shipping_cost'             => (float) $order->shipping_cost,
+            'service_fee'               => (float) $order->service_fee,
             'voucher_discount'          => (float) $order->voucher_discount,
             'shipping_voucher_discount' => (float) $order->shipping_voucher_discount,
             'grand_total'               => (float) $order->grand_total,

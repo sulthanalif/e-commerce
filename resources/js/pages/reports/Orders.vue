@@ -12,7 +12,7 @@ import DatePicker from '@/components/ui/date-picker/DatePicker.vue';
 import { Download, Search, X, FileSpreadsheet } from 'lucide-vue-next';
 
 const props = defineProps<{
-    orders: any[];
+    orders: { data: any[]; links: any[]; current_page: number; last_page: number; per_page: number; from: number; to: number; total: number };
     summary: { total_orders: number; total_revenue: number; avg_order_value: number; total_cancelled: number };
     filters: Record<string, string>;
     salesList: { id: string; name: string }[];
@@ -163,10 +163,10 @@ function exportUrl(format: 'csv' | 'excel') {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-if="!orders.length">
+                            <TableRow v-if="!orders.data.length">
                                 <TableCell colspan="11" class="text-center py-8 text-muted-foreground">Tidak ada data</TableCell>
                             </TableRow>
-                            <TableRow v-for="o in orders" :key="o.id">
+                            <TableRow v-for="o in orders.data" :key="o.id">
                                 <TableCell class="font-mono text-xs">
                                     <Link :href="route('transactions.orders.show', o.id)" class="hover:underline text-primary">{{ o.order_number }}</Link>
                                 </TableCell>
@@ -183,6 +183,17 @@ function exportUrl(format: 'csv' | 'excel') {
                             </TableRow>
                         </TableBody>
                     </Table>
+                    <div v-if="orders.last_page > 1" class="flex items-center justify-between px-4 py-3 border-t text-sm">
+                        <span class="text-muted-foreground">Menampilkan {{ orders.from ?? 0 }}–{{ orders.to ?? 0 }} dari {{ orders.total }} data</span>
+                        <div class="flex gap-1 flex-wrap">
+                            <template v-for="link in orders.links" :key="link.label">
+                                <button v-if="link.url" @click="router.get(link.url, {}, { preserveScroll: true })"
+                                    :class="['inline-flex items-center justify-center rounded-md border px-2 h-8 text-xs font-medium transition-colors', link.active ? 'bg-primary text-primary-foreground border-primary' : 'border-input bg-background hover:bg-accent']"
+                                    v-html="link.label" />
+                                <span v-else class="inline-flex items-center justify-center rounded-md border border-input px-2 h-8 text-xs font-medium opacity-50 cursor-not-allowed" v-html="link.label" />
+                            </template>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
         </div>

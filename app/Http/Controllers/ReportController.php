@@ -42,17 +42,27 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'status', 'payment_method', 'courier', 'sales_id']);
 
-        $orders = Order::query()
-            ->with('user:id,name,email')
+        $base = fn () => Order::query()
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('created_at', '<=', $v))
             ->when($filters['status'] ?? null,    fn ($q, $v) => $q->where('status', $v))
             ->when($filters['payment_method'] ?? null, fn ($q, $v) => $q->where('payment_method', $v))
             ->when($filters['courier'] ?? null,   fn ($q, $v) => $q->where('courier', $v))
-            ->when($filters['sales_id'] ?? null,  fn ($q, $v) => $q->where('sales_id', $v))
+            ->when($filters['sales_id'] ?? null,  fn ($q, $v) => $q->where('sales_id', $v));
+
+        $summary = [
+            'total_orders'    => $base()->count(),
+            'total_revenue'   => $base()->where('status', 'completed')->sum('grand_total'),
+            'avg_order_value' => $base()->where('status', 'completed')->avg('grand_total') ?? 0,
+            'total_cancelled' => $base()->where('status', 'cancelled')->count(),
+        ];
+
+        $orders = $base()
+            ->with('user:id,name,email')
             ->latest()
-            ->get()
-            ->map(fn ($o) => [
+            ->paginate(50)
+            ->appends($request->except('page'))
+            ->through(fn ($o) => [
                 'id'                  => $o->id,
                 'order_number'        => $o->order_number,
                 'customer'            => $o->user?->name ?? $o->guest_email ?? $o->receiver_name ?? '-',
@@ -69,13 +79,6 @@ class ReportController extends Controller implements HasMiddleware
                 'created_at'          => $o->created_at->format('Y-m-d H:i'),
                 'completed_at'        => $o->completed_at?->format('Y-m-d H:i'),
             ]);
-
-        $summary = [
-            'total_orders'    => $orders->count(),
-            'total_revenue'   => $orders->where('status', 'completed')->sum('grand_total'),
-            'avg_order_value' => $orders->where('status', 'completed')->avg('grand_total') ?? 0,
-            'total_cancelled' => $orders->where('status', 'cancelled')->count(),
-        ];
 
         return Inertia::render('reports/Orders', [
             'orders'    => $orders,
@@ -127,7 +130,7 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'category_id', 'brand_id']);
 
-        $data = OrderItem::query()
+        $base = fn () => OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->join('product_skus', 'order_items.product_sku_id', '=', 'product_skus.id')
             ->join('products', 'product_skus.product_id', '=', 'products.id')
@@ -135,7 +138,18 @@ class ReportController extends Controller implements HasMiddleware
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('orders.completed_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('orders.completed_at', '<=', $v))
             ->when($filters['category_id'] ?? null, fn ($q, $v) => $q->where('products.category_id', $v))
-            ->when($filters['brand_id'] ?? null,    fn ($q, $v) => $q->where('products.brand_id', $v))
+            ->when($filters['brand_id'] ?? null,    fn ($q, $v) => $q->where('products.brand_id', $v));
+
+        $summaryData = $base()
+            ->select(
+                'order_items.product_name',
+                DB::raw('SUM(order_items.quantity) as qty_sold'),
+                DB::raw('SUM(order_items.quantity * order_items.price_at_purchase) as revenue')
+            )
+            ->groupBy('order_items.product_name', 'order_items.sku_code')
+            ->get();
+
+        $data = $base()
             ->select(
                 'order_items.product_name', 'order_items.sku_code',
                 DB::raw('SUM(order_items.quantity) as qty_sold'),
@@ -145,15 +159,16 @@ class ReportController extends Controller implements HasMiddleware
             )
             ->groupBy('order_items.product_name', 'order_items.sku_code')
             ->orderByDesc('qty_sold')
-            ->get();
+            ->paginate(50)
+            ->appends($request->except('page'));
 
         return Inertia::render('reports/Products', [
             'rows'    => $data,
             'summary' => [
-                'total_sku'     => $data->count(),
-                'total_qty'     => $data->sum('qty_sold'),
-                'total_revenue' => $data->sum('revenue'),
-                'top_product'   => $data->first()?->product_name ?? '-',
+                'total_sku'     => $summaryData->count(),
+                'total_qty'     => $summaryData->sum('qty_sold'),
+                'total_revenue' => $summaryData->sum('revenue'),
+                'top_product'   => $summaryData->sortByDesc('qty_sold')->first()?->product_name ?? '-',
             ],
             'filters' => $filters,
         ]);
@@ -195,12 +210,19 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'type', 'discount_type']);
 
-        $rows = VoucherUsage::query()
+        $base = fn () => VoucherUsage::query()
             ->join('vouchers', 'voucher_usages.voucher_id', '=', 'vouchers.id')
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('voucher_usages.created_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('voucher_usages.created_at', '<=', $v))
             ->when($filters['type'] ?? null,          fn ($q, $v) => $q->where('vouchers.type', $v))
-            ->when($filters['discount_type'] ?? null, fn ($q, $v) => $q->where('vouchers.discount_type', $v))
+            ->when($filters['discount_type'] ?? null, fn ($q, $v) => $q->where('vouchers.discount_type', $v));
+
+        $summaryData = $base()
+            ->select('vouchers.code', DB::raw('COUNT(voucher_usages.id) as usage_count'), DB::raw('SUM(voucher_usages.discount_applied) as total_discount'))
+            ->groupBy('vouchers.id', 'vouchers.code')
+            ->get();
+
+        $rows = $base()
             ->select(
                 'vouchers.code', 'vouchers.name', 'vouchers.type', 'vouchers.discount_type',
                 'vouchers.discount_value', 'vouchers.quota', 'vouchers.used_count',
@@ -211,15 +233,16 @@ class ReportController extends Controller implements HasMiddleware
             ->groupBy('vouchers.id', 'vouchers.code', 'vouchers.name', 'vouchers.type',
                       'vouchers.discount_type', 'vouchers.discount_value', 'vouchers.quota', 'vouchers.used_count')
             ->orderByDesc('usage_count')
-            ->get();
+            ->paginate(50)
+            ->appends($request->except('page'));
 
         return Inertia::render('reports/Vouchers', [
             'rows'    => $rows,
             'summary' => [
-                'total_usages'    => $rows->sum('usage_count'),
-                'total_discount'  => $rows->sum('total_discount'),
-                'unique_vouchers' => $rows->count(),
-                'most_used'       => $rows->first()?->code ?? '-',
+                'total_usages'    => $summaryData->sum('usage_count'),
+                'total_discount'  => $summaryData->sum('total_discount'),
+                'unique_vouchers' => $summaryData->count(),
+                'most_used'       => $summaryData->sortByDesc('usage_count')->first()?->code ?? '-',
             ],
             'filters' => $filters,
         ]);
@@ -258,6 +281,14 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'type']);
 
+        $basePoints = fn () => UserPoint::query()
+            ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '>=', $v))
+            ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('created_at', '<=', $v))
+            ->when($filters['type'] ?? null,      fn ($q, $v) => $q->where('type', $v));
+
+        $earnTotal   = $basePoints()->where('points', '>', 0)->sum('points');
+        $redeemTotal = $basePoints()->where('points', '<', 0)->sum('points');
+
         $rows = UserPoint::query()
             ->join('users', 'user_points.user_id', '=', 'users.id')
             ->leftJoin('orders', 'user_points.order_id', '=', 'orders.id')
@@ -267,13 +298,11 @@ class ReportController extends Controller implements HasMiddleware
             ->select('users.name as customer', 'users.email', 'user_points.type', 'user_points.points',
                      'orders.order_number', 'user_points.note', 'user_points.created_at')
             ->orderByDesc('user_points.created_at')
-            ->get()
-            ->map(fn ($r) => array_merge($r->toArray(), [
+            ->paginate(50)
+            ->appends($request->except('page'))
+            ->through(fn ($r) => array_merge($r->toArray(), [
                 'created_at' => \Carbon\Carbon::parse($r->created_at)->format('Y-m-d H:i'),
             ]));
-
-        $earnTotal   = UserPoint::where('points', '>', 0)->when($filters['type'] ?? null, fn ($q, $v) => $q->where('type', $v))->sum('points');
-        $redeemTotal = UserPoint::where('points', '<', 0)->when($filters['type'] ?? null, fn ($q, $v) => $q->where('type', $v))->sum('points');
 
         return Inertia::render('reports/Points', [
             'rows'    => $rows,
@@ -281,7 +310,7 @@ class ReportController extends Controller implements HasMiddleware
                 'total_earn'    => (int) $earnTotal,
                 'total_redeem'  => (int) abs($redeemTotal),
                 'net_points'    => (int) ($earnTotal + $redeemTotal),
-                'total_records' => $rows->count(),
+                'total_records' => $basePoints()->count(),
             ],
             'filters' => $filters,
         ]);
@@ -315,12 +344,20 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'sales_id']);
 
-        $rows = Order::query()
+        $base = fn () => Order::query()
             ->join('users', 'orders.sales_id', '=', 'users.id')
             ->whereNotNull('orders.sales_id')
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('orders.created_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('orders.created_at', '<=', $v))
-            ->when($filters['sales_id'] ?? null,  fn ($q, $v) => $q->where('orders.sales_id', $v))
+            ->when($filters['sales_id'] ?? null,  fn ($q, $v) => $q->where('orders.sales_id', $v));
+
+        $summaryData = $base()
+            ->select('users.id', DB::raw('COUNT(orders.id) as total_orders'),
+                DB::raw("SUM(CASE WHEN orders.status = 'completed' THEN orders.grand_total ELSE 0 END) as revenue"))
+            ->groupBy('users.id', 'users.name', 'users.email')
+            ->get();
+
+        $rows = $base()
             ->select(
                 'users.id as sales_id', 'users.name as sales_name', 'users.email as sales_email',
                 DB::raw('COUNT(orders.id) as total_orders'),
@@ -330,15 +367,16 @@ class ReportController extends Controller implements HasMiddleware
             )
             ->groupBy('users.id', 'users.name', 'users.email')
             ->orderByDesc('revenue')
-            ->get();
+            ->paginate(50)
+            ->appends($request->except('page'));
 
         return Inertia::render('reports/Sales', [
             'rows'      => $rows,
             'summary'   => [
-                'total_sales_agents' => $rows->count(),
-                'total_orders'       => $rows->sum('total_orders'),
-                'total_revenue'      => $rows->sum('revenue'),
-                'top_sales'          => $rows->first()?->sales_name ?? '-',
+                'total_sales_agents' => $summaryData->count(),
+                'total_orders'       => $summaryData->sum('total_orders'),
+                'total_revenue'      => $summaryData->sum('revenue'),
+                'top_sales'          => $summaryData->sortByDesc('revenue')->first()?->sales_name ?? '-',
             ],
             'filters'   => $filters,
             'salesList' => User::role('sales')->get(['id', 'name']),
@@ -379,33 +417,43 @@ class ReportController extends Controller implements HasMiddleware
         $filters   = $request->only(['category_id', 'brand_id', 'low_stock_threshold']);
         $threshold = (int) ($filters['low_stock_threshold'] ?? 5);
 
-        $rows = ProductSku::query()
+        $base = fn () => ProductSku::query()
             ->join('products', 'product_skus.product_id', '=', 'products.id')
             ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
             ->leftJoin('brands', 'products.brand_id', '=', 'brands.id')
             ->where('products.is_active', true)
             ->when($filters['category_id'] ?? null, fn ($q, $v) => $q->where('products.category_id', $v))
-            ->when($filters['brand_id'] ?? null,    fn ($q, $v) => $q->where('products.brand_id', $v))
+            ->when($filters['brand_id'] ?? null,    fn ($q, $v) => $q->where('products.brand_id', $v));
+
+        $summary = $base()->select(
+            DB::raw('COUNT(*) as total_sku'),
+            DB::raw('SUM(product_skus.stock * product_skus.price) as total_stock_value'),
+            DB::raw("SUM(CASE WHEN product_skus.stock <= 0 THEN 1 ELSE 0 END) as out_of_stock"),
+            DB::raw("SUM(CASE WHEN product_skus.stock > 0 AND product_skus.stock <= {$threshold} THEN 1 ELSE 0 END) as low_stock_count")
+        )->first();
+
+        $rows = $base()
             ->select(
                 'products.id as product_id', 'products.name as product_name',
                 'product_skus.id as sku_id', 'product_skus.sku_code',
                 'categories.name as category', 'brands.name as brand',
-                'product_skus.stock', 'product_skus.price', 'product_skus.cost_price',
-                DB::raw('(product_skus.stock * product_skus.cost_price) as stock_value')
+                'product_skus.stock', 'product_skus.price',
+                DB::raw('(product_skus.stock * product_skus.price) as stock_value')
             )
             ->orderBy('product_skus.stock')
-            ->get()
-            ->map(fn ($r) => array_merge($r->toArray(), [
+            ->paginate(50)
+            ->appends($request->except('page'))
+            ->through(fn ($r) => array_merge($r->toArray(), [
                 'stock_status' => $r->stock <= 0 ? 'habis' : ($r->stock <= $threshold ? 'rendah' : 'normal'),
             ]));
 
         return Inertia::render('reports/Stock', [
             'rows'       => $rows,
             'summary'    => [
-                'total_sku'         => $rows->count(),
-                'total_stock_value' => $rows->sum('stock_value'),
-                'low_stock_count'   => $rows->where('stock_status', 'rendah')->count(),
-                'out_of_stock'      => $rows->where('stock_status', 'habis')->count(),
+                'total_sku'         => (int) ($summary->total_sku ?? 0),
+                'total_stock_value' => (float) ($summary->total_stock_value ?? 0),
+                'low_stock_count'   => (int) ($summary->low_stock_count ?? 0),
+                'out_of_stock'      => (int) ($summary->out_of_stock ?? 0),
             ],
             'filters'    => array_merge($filters, ['low_stock_threshold' => $threshold]),
             'categories' => DB::table('categories')->where('is_active', true)->get(['id', 'name']),
@@ -427,15 +475,15 @@ class ReportController extends Controller implements HasMiddleware
             ->when($filters['category_id'] ?? null, fn ($q, $v) => $q->where('products.category_id', $v))
             ->when($filters['brand_id'] ?? null,    fn ($q, $v) => $q->where('products.brand_id', $v))
             ->select('products.name', 'product_skus.sku_code', 'categories.name as category',
-                     'brands.name as brand', 'product_skus.stock', 'product_skus.price', 'product_skus.cost_price',
-                     DB::raw('(product_skus.stock * product_skus.cost_price) as stock_value'))
+                     'brands.name as brand', 'product_skus.stock', 'product_skus.price',
+                     DB::raw('(product_skus.stock * product_skus.price) as stock_value'))
             ->orderBy('product_skus.stock')
             ->get();
 
-        $headings = ['Produk', 'SKU Code', 'Kategori', 'Brand', 'Stok', 'Harga Jual', 'Harga Modal', 'Nilai Stok', 'Status'];
+        $headings = ['Produk', 'SKU Code', 'Kategori', 'Brand', 'Stok', 'Harga Jual', 'Nilai Stok', 'Status'];
         $data     = $rows->map(fn ($r) => [
             $r->name, $r->sku_code, $r->category, $r->brand, $r->stock,
-            (float) $r->price, (float) $r->cost_price, (float) $r->stock_value,
+            (float) $r->price, (float) $r->stock_value,
             $r->stock <= 0 ? 'Habis' : ($r->stock <= $threshold ? 'Rendah' : 'Normal'),
         ])->toArray();
 
@@ -448,30 +496,42 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'status', 'job_posting_id']);
 
-        $rows = JobApplication::query()
+        $base = fn () => JobApplication::query()
             ->join('job_postings', 'job_applications.job_posting_id', '=', 'job_postings.id')
             ->leftJoin('job_categories', 'job_postings.job_category_id', '=', 'job_categories.id')
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('job_applications.created_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('job_applications.created_at', '<=', $v))
             ->when($filters['status'] ?? null,    fn ($q, $v) => $q->where('job_applications.status', $v))
-            ->when($filters['job_posting_id'] ?? null, fn ($q, $v) => $q->where('job_applications.job_posting_id', $v))
+            ->when($filters['job_posting_id'] ?? null, fn ($q, $v) => $q->where('job_applications.job_posting_id', $v));
+
+        $statusCounts = $base()
+            ->select('job_applications.status', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('job_applications.status')
+            ->get()->pluck('cnt', 'status');
+
+        $topPosition = $base()
+            ->select('job_postings.title', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('job_postings.title')
+            ->orderByDesc('cnt')
+            ->first()?->title ?? '-';
+
+        $rows = $base()
             ->select('job_applications.id', 'job_applications.name', 'job_applications.email',
                      'job_applications.phone', 'job_postings.title as position',
                      'job_categories.name as category', 'job_applications.status', 'job_applications.created_at')
             ->orderByDesc('job_applications.created_at')
-            ->get()
-            ->map(fn ($r) => array_merge($r->toArray(), [
+            ->paginate(50)
+            ->appends($request->except('page'))
+            ->through(fn ($r) => array_merge($r->toArray(), [
                 'created_at' => \Carbon\Carbon::parse($r->created_at)->format('Y-m-d H:i'),
             ]));
-
-        $statusCounts = $rows->groupBy('status')->map->count();
 
         return Inertia::render('reports/Applications', [
             'rows'        => $rows,
             'summary'     => [
-                'total'         => $rows->count(),
+                'total'         => $statusCounts->sum(),
                 'status_counts' => $statusCounts,
-                'top_position'  => $rows->groupBy('position')->map->count()->sortDesc()->keys()->first() ?? '-',
+                'top_position'  => $topPosition,
             ],
             'filters'     => $filters,
             'jobPostings' => DB::table('job_postings')->where('is_active', true)->get(['id', 'title']),
@@ -508,30 +568,42 @@ class ReportController extends Controller implements HasMiddleware
     {
         $filters = $request->only(['date_from', 'date_to', 'rating', 'product_id']);
 
-        $rows = ProductReview::query()
+        $base = fn () => ProductReview::query()
             ->join('products', 'product_reviews.product_id', '=', 'products.id')
             ->when($filters['date_from'] ?? null, fn ($q, $v) => $q->whereDate('product_reviews.created_at', '>=', $v))
             ->when($filters['date_to'] ?? null,   fn ($q, $v) => $q->whereDate('product_reviews.created_at', '<=', $v))
             ->when($filters['rating'] ?? null,    fn ($q, $v) => $q->where('product_reviews.rating', $v))
-            ->when($filters['product_id'] ?? null, fn ($q, $v) => $q->where('product_reviews.product_id', $v))
+            ->when($filters['product_id'] ?? null, fn ($q, $v) => $q->where('product_reviews.product_id', $v));
+
+        $ratingDist = $base()
+            ->select('product_reviews.rating', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('product_reviews.rating')
+            ->get()->pluck('cnt', 'rating');
+
+        $aggSummary = $base()->select(
+            DB::raw('COUNT(*) as total'),
+            DB::raw('AVG(product_reviews.rating) as avg_rating'),
+            DB::raw('SUM(CASE WHEN product_reviews.is_approved = 1 THEN 1 ELSE 0 END) as approved')
+        )->first();
+
+        $rows = $base()
             ->select('products.id as product_id', 'products.name as product_name',
                      'product_reviews.id', 'product_reviews.name as reviewer', 'product_reviews.email',
                      'product_reviews.rating', 'product_reviews.body',
                      'product_reviews.is_approved', 'product_reviews.created_at')
             ->orderByDesc('product_reviews.created_at')
-            ->get()
-            ->map(fn ($r) => array_merge($r->toArray(), [
+            ->paginate(50)
+            ->appends($request->except('page'))
+            ->through(fn ($r) => array_merge($r->toArray(), [
                 'created_at' => \Carbon\Carbon::parse($r->created_at)->format('Y-m-d H:i'),
             ]));
-
-        $ratingDist = $rows->groupBy('rating')->map->count();
 
         return Inertia::render('reports/Reviews', [
             'rows'     => $rows,
             'summary'  => [
-                'total'       => $rows->count(),
-                'avg_rating'  => round($rows->avg('rating') ?? 0, 2),
-                'approved'    => $rows->where('is_approved', true)->count(),
+                'total'       => (int) ($aggSummary->total ?? 0),
+                'avg_rating'  => round((float) ($aggSummary->avg_rating ?? 0), 2),
+                'approved'    => (int) ($aggSummary->approved ?? 0),
                 'rating_dist' => $ratingDist,
             ],
             'filters'  => $filters,

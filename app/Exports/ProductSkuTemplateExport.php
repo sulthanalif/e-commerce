@@ -159,20 +159,19 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
             'A' => 'product_code',
             'B' => 'warehouse_sku',
             'C' => 'price',
-            'D' => 'cost_price',
-            'E' => 'stock',
-            'F' => 'weight',
-            'G' => 'length',
-            'H' => 'width',
-            'I' => 'height',
-            'J' => 'attribute_1_name',
-            'K' => 'attribute_1_value',
-            'L' => 'attribute_2_name',
-            'M' => 'attribute_2_value',
-            'N' => 'attribute_3_name',
-            'O' => 'attribute_3_value',
-            'P' => 'attribute_4_name',
-            'Q' => 'attribute_4_value',
+            'D' => 'stock',
+            'E' => 'weight',
+            'F' => 'length',
+            'G' => 'width',
+            'H' => 'height',
+            'I' => 'attribute_1_name',
+            'J' => 'attribute_1_value',
+            'K' => 'attribute_2_name',
+            'L' => 'attribute_2_value',
+            'M' => 'attribute_3_name',
+            'N' => 'attribute_3_value',
+            'O' => 'attribute_4_name',
+            'P' => 'attribute_4_value',
         ];
 
         foreach ($headers as $col => $header) {
@@ -185,7 +184,7 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
         );
 
         // ── VLOOKUP formulas for attribute name columns ───────────────
-        $vlookupCols = ['J' => 2, 'L' => 3, 'N' => 4, 'P' => 5];
+        $vlookupCols = ['I' => 2, 'K' => 3, 'M' => 4, 'O' => 5];
         for ($row = 2; $row <= 201; $row++) {
             foreach ($vlookupCols as $col => $colIndex) {
                 $sheet->setCellValue(
@@ -208,7 +207,7 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
         $validation->setFormula1("\$S\$2:\$S\${$lastDataRow}");
 
         // ── Styles ────────────────────────────────────────────────────
-        $sheet->getStyle('A1:Q1')->applyFromArray([
+        $sheet->getStyle('A1:P1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '92400E']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -219,26 +218,26 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
             'font' => ['bold' => true],
         ]);
 
-        foreach (['J', 'L', 'N', 'P'] as $col) {
+        foreach (['I', 'K', 'M', 'O'] as $col) {
             $sheet->getStyle("{$col}2:{$col}201")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F3F4F6']],
                 'font' => ['color' => ['rgb' => '6B7280'], 'italic' => true],
             ]);
         }
 
-        $sheet->getStyle('C2:D201')->applyFromArray([
+        $sheet->getStyle('C2:C201')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'ECFDF5']],
         ]);
-        $sheet->getStyle('C2:D201')
+        $sheet->getStyle('C2:C201')
             ->getNumberFormat()
             ->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
         // ── Column widths ─────────────────────────────────────────────
         $widths = [
-            'A' => 18, 'B' => 22, 'C' => 15, 'D' => 15,
-            'E' => 10, 'F' => 10, 'G' => 10, 'H' => 10, 'I' => 10,
-            'J' => 22, 'K' => 20, 'L' => 22, 'M' => 20,
-            'N' => 22, 'O' => 20, 'P' => 22, 'Q' => 20,
+            'A' => 18, 'B' => 22, 'C' => 15,
+            'D' => 10, 'E' => 10, 'F' => 10, 'G' => 10, 'H' => 10,
+            'I' => 22, 'J' => 20, 'K' => 22, 'L' => 20,
+            'M' => 22, 'N' => 20, 'O' => 22, 'P' => 20,
         ];
         foreach ($widths as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);

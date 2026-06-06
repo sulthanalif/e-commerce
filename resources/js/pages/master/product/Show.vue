@@ -17,7 +17,6 @@ interface Sku {
     sku_code: string;
     warehouse_sku: string | null;
     price: number;
-    cost_price: number | null;
     stock: number;
     weight: number;
     length: number | null;
@@ -152,7 +151,6 @@ const breadcrumbs = [
                                         <th class="p-4 text-left">SKU Gudang</th>
                                         <th v-if="hasVariants" class="p-4 text-left">Varian</th>
                                         <th class="p-4 text-left">Harga Jual</th>
-                                        <th class="p-4 text-left">Harga Modal</th>
                                         <th class="p-4 text-left">Stok</th>
                                         <th class="p-4 text-left">Berat</th>
                                         <th class="p-4 text-left">P × L × T (cm)</th>
@@ -175,10 +173,6 @@ const breadcrumbs = [
                                             </div>
                                         </td>
                                         <td class="p-4 font-bold text-primary">{{ fmt(sku.price) }}</td>
-                                        <td class="p-4 text-slate-600">
-                                            <span v-if="sku.cost_price">{{ fmt(sku.cost_price) }}</span>
-                                            <span v-else class="text-slate-300">—</span>
-                                        </td>
                                         <td class="p-4">
                                             <div class="flex items-center gap-1.5">
                                                 <span :class="sku.stock <= 5 ? 'text-destructive font-black' : 'font-medium'">{{ sku.stock }}</span>

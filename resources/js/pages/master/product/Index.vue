@@ -273,7 +273,6 @@ interface SkuRow {
     sku_code: string
     warehouse_sku: string | null
     price: number
-    cost_price: number | null
     stock: number
     weight: number
     length: number | null
@@ -580,19 +579,9 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                             <td class="px-3 py-2 text-muted-foreground">Harga jual saat ini, terisi otomatis sebagai referensi. Jangan diubah.</td>
                                         </tr>
                                         <tr class="hover:bg-muted/20">
-                                            <td class="px-3 py-2 font-mono text-[11px]">current_cost_price</td>
-                                            <td class="px-3 py-2"><span class="text-emerald-600 font-medium">Otomatis</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Harga modal saat ini, terisi otomatis sebagai referensi. Jangan diubah.</td>
-                                        </tr>
-                                        <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">price</td>
                                             <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
                                             <td class="px-3 py-2 text-muted-foreground">Harga jual baru dalam Rupiah. Angka bulat tanpa titik/koma. Contoh: <span class="font-mono bg-muted px-1 rounded">17500000</span>.</td>
-                                        </tr>
-                                        <tr class="hover:bg-muted/20">
-                                            <td class="px-3 py-2 font-mono text-[11px]">cost_price</td>
-                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Harga modal baru dalam Rupiah. Kosongkan jika tidak ingin mengubah harga modal.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -604,7 +593,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <TabsContent value="sku" class="flex flex-col gap-4 mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
                         <div class="rounded-lg border bg-amber-50 border-amber-200 p-3 text-xs text-amber-700 space-y-1">
                             <p class="font-semibold">Template SKU / Varian (Child)</p>
-                            <p>Berisi data varian per produk: atribut, harga, harga modal, stok, berat, SKU Gudang.</p>
+                            <p>Berisi data varian per produk: atribut, harga, stok, berat, SKU Gudang.</p>
                             <p class="italic">⚠ Produk harus sudah ada di sistem (import parent terlebih dahulu).</p>
                         </div>
 
@@ -674,11 +663,6 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                             <td class="px-3 py-2 font-mono text-[11px]">price</td>
                                             <td class="px-3 py-2"><span class="font-semibold text-destructive">Wajib</span></td>
                                             <td class="px-3 py-2 text-muted-foreground">Harga jual dalam Rupiah, angka bulat tanpa titik/koma. Contoh: <span class="font-mono bg-muted px-1 rounded">17500000</span>.</td>
-                                        </tr>
-                                        <tr class="hover:bg-muted/20">
-                                            <td class="px-3 py-2 font-mono text-[11px]">cost_price</td>
-                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
-                                            <td class="px-3 py-2 text-muted-foreground">Harga modal/beli dalam Rupiah, angka bulat. Kosongkan jika tidak diketahui.</td>
                                         </tr>
                                         <tr class="hover:bg-muted/20">
                                             <td class="px-3 py-2 font-mono text-[11px]">stock</td>

@@ -18,7 +18,6 @@ class ProductSku extends Model
         'sku_code',
         'warehouse_sku',
         'price',
-        'cost_price',
         'stock',
         'weight',
         'length',
@@ -28,7 +27,6 @@ class ProductSku extends Model
 
     protected $casts = [
         'price'      => 'decimal:2',
-        'cost_price' => 'decimal:2',
         'weight'     => 'decimal:2',
         'length'     => 'decimal:2',
         'width'      => 'decimal:2',

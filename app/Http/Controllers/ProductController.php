@@ -69,7 +69,6 @@ class ProductController extends Controller implements HasMiddleware
                 'sku_code'     => $s->sku_code,
                 'warehouse_sku'=> $s->warehouse_sku,
                 'price'        => (float) $s->price,
-                'cost_price'   => $s->cost_price ? (float) $s->cost_price : null,
                 'stock'        => (int) $s->stock,
                 'weight'       => (float) $s->weight,
                 'length'       => $s->length ? (float) $s->length : null,
@@ -86,7 +85,6 @@ class ProductController extends Controller implements HasMiddleware
             'skus'               => ['required', 'array'],
             'skus.*.id'          => ['required', 'string', 'exists:product_skus,id'],
             'skus.*.price'       => ['required', 'numeric', 'min:0'],
-            'skus.*.cost_price'  => ['nullable', 'numeric', 'min:0'],
             'skus.*.stock'       => ['required', 'integer', 'min:0'],
             'skus.*.weight'      => ['required', 'numeric', 'min:1'],
             'skus.*.length'      => ['nullable', 'numeric', 'min:0'],
@@ -98,7 +96,6 @@ class ProductController extends Controller implements HasMiddleware
         foreach ($data['skus'] as $skuData) {
             \App\Models\ProductSku::where('id', $skuData['id'])->update([
                 'price'         => $skuData['price'],
-                'cost_price'    => $skuData['cost_price'] ?? null,
                 'stock'         => $skuData['stock'],
                 'weight'        => $skuData['weight'],
                 'length'        => $skuData['length'] ?? null,

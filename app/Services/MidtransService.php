@@ -344,6 +344,15 @@ class MidtransService
             ];
         }
 
+        if ((float) $order->service_fee > 0) {
+            $items[] = [
+                'id'       => 'service-fee',
+                'price'    => (int) round($order->service_fee),
+                'quantity' => 1,
+                'name'     => 'Biaya Layanan',
+            ];
+        }
+
         return $items;
     }
 

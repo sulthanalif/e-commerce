@@ -75,7 +75,6 @@ class StoreProductRequest extends FormRequest
                     ->ignore($productId, 'product_id'),
             ],
             'skus.*.price'          => ['required', 'numeric', 'min:0'],
-            'skus.*.cost_price'     => ['nullable', 'numeric', 'min:0'],
             'skus.*.stock'          => ['required', 'integer', 'min:0'],
             'skus.*.weight'         => ['required', 'numeric', 'min:1'],
             'skus.*.length'         => ['nullable', 'numeric', 'min:0'],

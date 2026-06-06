@@ -54,17 +54,7 @@ class ProductPriceUpdateImport
                 continue;
             }
 
-            $update = ['price' => (float) $row['price']];
-
-            if (isset($row['cost_price']) && $row['cost_price'] !== '') {
-                if (is_numeric($row['cost_price'])) {
-                    $update['cost_price'] = (float) $row['cost_price'];
-                } else {
-                    $this->errors[] = "Baris {$line}: cost_price '{$row['cost_price']}' bukan angka, dilewati.";
-                }
-            }
-
-            $sku->update($update);
+            $sku->update(['price' => (float) $row['price']]);
             $this->updated++;
         }
     }

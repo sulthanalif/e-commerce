@@ -17,6 +17,7 @@ interface Settings {
     bank_accounts: BankAccount[]
     tax_enabled: boolean
     tax_percentage: number
+    service_fee: number
     midtrans_server_key: string
     midtrans_client_key: string
     midtrans_environment: string
@@ -79,6 +80,7 @@ const form = useForm({
     bank_accounts: (props.settings.bank_accounts ?? []) as BankAccount[],
     tax_enabled: props.settings.tax_enabled ?? false,
     tax_percentage: props.settings.tax_percentage ?? 11,
+    service_fee: props.settings.service_fee ?? 0,
     midtrans_merchant_id: props.settings.midtrans_merchant_id ?? '',
     midtrans_server_key: props.settings.midtrans_server_key ?? '',
     midtrans_client_key: props.settings.midtrans_client_key ?? '',
@@ -189,6 +191,29 @@ const submit = () => {
                         </div>
                         <p class="text-xs text-gray-400">Akan ditampilkan di halaman keranjang & checkout sebagai "Sudah termasuk PPN {{ form.tax_percentage }}%"</p>
                         <p v-if="form.errors.tax_percentage" class="text-xs text-red-500">{{ form.errors.tax_percentage }}</p>
+                    </div>
+                </div>
+
+                <!-- Biaya Layanan -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                    <h2 class="font-semibold text-gray-800">Biaya Layanan</h2>
+                    <p class="text-sm text-gray-500">Biaya layanan yang dikenakan pada setiap transaksi (akan ditambahkan ke total belanja).</p>
+
+                    <div class="space-y-1.5">
+                        <Label for="service_fee">Nominal Biaya Layanan (Rp)</Label>
+                        <div class="flex items-center gap-2 max-w-xs">
+                            <span class="text-sm text-gray-500 font-medium">Rp</span>
+                            <Input
+                                id="service_fee"
+                                v-model.number="form.service_fee"
+                                type="number"
+                                min="0"
+                                step="500"
+                                placeholder="0"
+                            />
+                        </div>
+                        <p class="text-xs text-gray-400">Set ke 0 untuk tidak mengenakan biaya layanan.</p>
+                        <p v-if="form.errors.service_fee" class="text-xs text-red-500">{{ form.errors.service_fee }}</p>
                     </div>
                 </div>
 

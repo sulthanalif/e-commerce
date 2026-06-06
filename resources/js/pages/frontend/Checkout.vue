@@ -44,6 +44,7 @@ const props = defineProps<{
     addresses: Address[]
     bankAccounts: BankAccount[]
     midtransEnabledMethods: string[]
+    serviceFee: number
 }>()
 
 const MIDTRANS_METHOD_LABELS: Record<string, { label: string; icon: string }> = {
@@ -307,7 +308,7 @@ const shippingCost = computed(() => {
     return Math.max(0, rate - shippingDiscount.value)
 })
 
-const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount.value + shippingCost.value))
+const grandTotal = computed(() => Math.max(0, totalPrice.value - productDiscount.value + shippingCost.value + (props.serviceFee ?? 0)))
 
 // --- Payment ---
 const paymentType  = ref<'bank_transfer' | 'midtrans'>('bank_transfer')
@@ -976,6 +977,11 @@ const submitOrder = async () => {
                                                 {{ selectedRate ? fmt(shippingCost) : '-' }}
                                             </template>
                                         </span>
+                                    </div>
+
+                                    <div v-if="currentPanel === 3 && (serviceFee ?? 0) > 0" class="jp-summary-row">
+                                        <span class="jp-summary-label">Biaya Layanan</span>
+                                        <span class="jp-summary-value">{{ fmt(serviceFee) }}</span>
                                     </div>
 
                                     <hr class="jp-summary-divider">

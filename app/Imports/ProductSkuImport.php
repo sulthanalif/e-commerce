@@ -77,7 +77,6 @@ class ProductSkuImport
                 'sku_code'      => $skuCode,
                 'warehouse_sku' => $row['warehouse_sku'] ?? null ?: null,
                 'price'         => (float) $row['price'],
-                'cost_price'    => is_numeric($row['cost_price'] ?? '') ? (float) $row['cost_price'] : null,
                 'stock'         => (int) $row['stock'],
                 'weight'        => (float) $row['weight'],
                 'length'        => is_numeric($row['length'] ?? '')  ? (float) $row['length']  : null,

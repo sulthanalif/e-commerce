@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 namespace Database\Seeders;
 
@@ -46,8 +46,8 @@ class ProductSeeder extends Seeder
         $getCat = fn(string $name) => Category::where('name', $name)->first();
 
 
-        // Format: PRD-{BRAND}-{CATEGORY}-{NNNN}           ← baseCode (also used as online_code)
-        //         PRD-{BRAND}-{CATEGORY}-{NNNN}-{VARIANT}  ← sku_code (baseCode + variant slug)
+        // Format: PRD-{BRAND}-{CATEGORY}-{NNNN}           â† baseCode (also used as online_code)
+        //         PRD-{BRAND}-{CATEGORY}-{NNNN}-{VARIANT}  â† sku_code (baseCode + variant slug)
         $makeSlug     = fn(string $s): string => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $s));
         $buildBaseCode = function (string $brand, string $category) use ($makeSlug): string {
             $prefix  = 'PRD-' . $makeSlug($brand) . '-' . $makeSlug($category) . '-';
@@ -71,19 +71,19 @@ class ProductSeeder extends Seeder
             return $code;
         };
 
-        // ─── Data Produk ─────────────────────────────────────────────
+        // â”€â”€â”€ Data Produk â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $products = [
 
-            // ── GPU ──────────────────────────────────────────────────
+            // â”€â”€ GPU â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'GPU-RTX4090',
                 'category'          => 'GPU',
                 'brand'             => 'NVIDIA',
                 'name'              => 'RTX 4090 24GB GDDR6X',
                 'short_description' => 'Kartu grafis flagship GeForce generasi Ada Lovelace untuk gaming 4K dan kreator konten.',
-                'description'       => '<p><strong>GeForce RTX 4090</strong> hadir dengan <strong>16384 CUDA Cores</strong>, 24GB GDDR6X 384-bit, dan TDP 450W.</p><h2>Fitur Utama</h2><ul><li>DLSS 3 Frame Generation untuk framerate 2× lebih tinggi</li><li>Ray Tracing generasi ke-3 yang lebih cepat dan realistis</li><li>AV1 encode/decode untuk streaming performa tinggi</li><li>DisplayPort 1.4a &amp; HDMI 2.1 untuk resolusi hingga 8K</li></ul><h2>Ideal Untuk</h2><p>Gaming 4K ultra settings, rendering 3D profesional, AI inference, dan kreasi konten resolusi tinggi.</p>',
+                'description'       => '<p><strong>GeForce RTX 4090</strong> hadir dengan <strong>16384 CUDA Cores</strong>, 24GB GDDR6X 384-bit, dan TDP 450W.</p><h2>Fitur Utama</h2><ul><li>DLSS 3 Frame Generation untuk framerate 2Ã— lebih tinggi</li><li>Ray Tracing generasi ke-3 yang lebih cepat dan realistis</li><li>AV1 encode/decode untuk streaming performa tinggi</li><li>DisplayPort 1.4a &amp; HDMI 2.1 untuk resolusi hingga 8K</li></ul><h2>Ideal Untuk</h2><p>Gaming 4K ultra settings, rendering 3D profesional, AI inference, dan kreasi konten resolusi tinggi.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 GPU Core', 'rows' => [
+                    ['section' => 'ðŸ”¥ GPU Core', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'NVIDIA Ada Lovelace'],
                         ['label' => 'CUDA Cores', 'value' => '16.384'],
                         ['label' => 'Tensor Cores (Gen 4)', 'value' => '512'],
@@ -91,22 +91,22 @@ class ProductSeeder extends Seeder
                         ['label' => 'Base Clock', 'value' => '2.235 MHz'],
                         ['label' => 'Boost Clock', 'value' => '2.520 MHz'],
                     ]],
-                    ['section' => '💾 Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Memory', 'rows' => [
                         ['label' => 'VRAM', 'value' => '24GB GDDR6X'],
                         ['label' => 'Memory Bus', 'value' => '384-bit'],
                         ['label' => 'Memory Speed', 'value' => '21 Gbps'],
                         ['label' => 'Memory Bandwidth', 'value' => '1.008 GB/s'],
                     ]],
-                    ['section' => '⚡ Power & Thermal', 'rows' => [
+                    ['section' => 'âš¡ Power & Thermal', 'rows' => [
                         ['label' => 'TDP', 'value' => '450W'],
                         ['label' => 'Recommended PSU', 'value' => '850W minimum, 1000W+ disarankan'],
-                        ['label' => 'Konektor Daya', 'value' => '1× 16-pin (600W)'],
+                        ['label' => 'Konektor Daya', 'value' => '1Ã— 16-pin (600W)'],
                     ]],
-                    ['section' => '✨ Teknologi', 'rows' => [
+                    ['section' => 'âœ¨ Teknologi', 'rows' => [
                         ['label' => 'DLSS', 'value' => 'DLSS 3 (Frame Generation + Super Resolution)'],
                         ['label' => 'Ray Tracing', 'value' => 'Ya, hardware accelerated (Gen 3)'],
                         ['label' => 'DirectX', 'value' => 'DirectX 12 Ultimate'],
-                        ['label' => 'Output', 'value' => '3× DisplayPort 1.4a, 1× HDMI 2.1'],
+                        ['label' => 'Output', 'value' => '3Ã— DisplayPort 1.4a, 1Ã— HDMI 2.1'],
                     ]],
                 ],
                 'warranty'     => '3 Tahun Garansi Resmi NVIDIA',
@@ -133,7 +133,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Founders Edition',
                         'warehouse_sku' => 'WH-RTX4090-FE',
                         'price'         => 22500000,
-                        'cost_price'    => 19000000,
                         'stock'         => 8,
                         'weight'        => 2200,
                         'length'        => 33.6,
@@ -148,24 +147,24 @@ class ProductSeeder extends Seeder
                 'brand'             => 'NVIDIA',
                 'name'              => 'RTX 4070 Ti Super 16GB',
                 'short_description' => 'GPU gaming performa tinggi dengan 16GB GDDR6X dan DLSS 3.',
-                'description'       => '<p><strong>GeForce RTX 4070 Ti Super</strong> menghadirkan <strong>8448 CUDA Cores</strong> dan 16GB GDDR6X 256-bit — performa 4K yang luar biasa dengan efisiensi daya tinggi.</p><h2>Keunggulan</h2><ul><li>DLSS 3 &amp; Frame Generation untuk pengalaman gaming ultra-smooth</li><li>Ada Lovelace architecture dengan efisiensi per-watt terbaik di kelasnya</li><li>NVIDIA Reflex untuk latensi input terendah di game kompetitif</li></ul><h2>Target Pengguna</h2><p>Gamer 1440p dan 4K yang menginginkan performa premium tanpa harus memilih GPU tertinggi.</p>',
+                'description'       => '<p><strong>GeForce RTX 4070 Ti Super</strong> menghadirkan <strong>8448 CUDA Cores</strong> dan 16GB GDDR6X 256-bit â€” performa 4K yang luar biasa dengan efisiensi daya tinggi.</p><h2>Keunggulan</h2><ul><li>DLSS 3 &amp; Frame Generation untuk pengalaman gaming ultra-smooth</li><li>Ada Lovelace architecture dengan efisiensi per-watt terbaik di kelasnya</li><li>NVIDIA Reflex untuk latensi input terendah di game kompetitif</li></ul><h2>Target Pengguna</h2><p>Gamer 1440p dan 4K yang menginginkan performa premium tanpa harus memilih GPU tertinggi.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 GPU Core', 'rows' => [
+                    ['section' => 'ðŸ”¥ GPU Core', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'NVIDIA Ada Lovelace'],
                         ['label' => 'CUDA Cores', 'value' => '8.448'],
                         ['label' => 'Base Clock', 'value' => '2.340 MHz'],
                         ['label' => 'Boost Clock', 'value' => '2.610 MHz'],
                     ]],
-                    ['section' => '💾 Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Memory', 'rows' => [
                         ['label' => 'VRAM', 'value' => '16GB GDDR6X'],
                         ['label' => 'Memory Bus', 'value' => '256-bit'],
                         ['label' => 'Memory Bandwidth', 'value' => '672 GB/s'],
                     ]],
-                    ['section' => '⚡ Power & Thermal', 'rows' => [
+                    ['section' => 'âš¡ Power & Thermal', 'rows' => [
                         ['label' => 'TDP', 'value' => '285W'],
                         ['label' => 'Recommended PSU', 'value' => '700W'],
                     ]],
-                    ['section' => '✨ Teknologi', 'rows' => [
+                    ['section' => 'âœ¨ Teknologi', 'rows' => [
                         ['label' => 'DLSS', 'value' => 'DLSS 3 (Frame Generation)'],
                         ['label' => 'Ray Tracing', 'value' => 'Ya, hardware accelerated'],
                         ['label' => 'DirectX', 'value' => 'DirectX 12 Ultimate'],
@@ -194,7 +193,6 @@ class ProductSeeder extends Seeder
                         'val'           => '16GB GDDR6X',
                         'warehouse_sku' => 'WH-RTX4070TIS-16G',
                         'price'         => 11500000,
-                        'cost_price'    => 9800000,
                         'stock'         => 12,
                         'weight'        => 1650,
                         'length'        => 30.0,
@@ -209,28 +207,28 @@ class ProductSeeder extends Seeder
                 'brand'             => 'AMD',
                 'name'              => 'Radeon RX 7900 XTX 24GB',
                 'short_description' => 'GPU flagship AMD RDNA 3 dengan 24GB GDDR6 untuk 4K gaming.',
-                'description'       => '<p><strong>Radeon RX 7900 XTX</strong> hadir dengan <strong>6144 Stream Processors</strong>, 24GB GDDR6 384-bit, dan TDP 355W — performa 4K native yang impresif dari AMD.</p><h2>Teknologi Unggulan</h2><ul><li>DisplayPort 2.1 untuk gaming 4K 165Hz atau 8K tanpa kompromi</li><li>AMD Radeon Super Resolution (RSR) dan FidelityFX Super Resolution (FSR)</li><li>Infinity Cache generasi ke-2 untuk bandwidth efisien</li></ul><p>Pilihan tepat untuk gamer yang menginginkan performa 4K tinggi dengan VRAM melimpah.</p>',
+                'description'       => '<p><strong>Radeon RX 7900 XTX</strong> hadir dengan <strong>6144 Stream Processors</strong>, 24GB GDDR6 384-bit, dan TDP 355W â€” performa 4K native yang impresif dari AMD.</p><h2>Teknologi Unggulan</h2><ul><li>DisplayPort 2.1 untuk gaming 4K 165Hz atau 8K tanpa kompromi</li><li>AMD Radeon Super Resolution (RSR) dan FidelityFX Super Resolution (FSR)</li><li>Infinity Cache generasi ke-2 untuk bandwidth efisien</li></ul><p>Pilihan tepat untuk gamer yang menginginkan performa 4K tinggi dengan VRAM melimpah.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 GPU Core', 'rows' => [
+                    ['section' => 'ðŸ”¥ GPU Core', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'AMD RDNA 3'],
                         ['label' => 'Stream Processors', 'value' => '6.144'],
                         ['label' => 'Compute Units', 'value' => '96 CU'],
                         ['label' => 'Game Clock', 'value' => '2.300 MHz'],
                         ['label' => 'Boost Clock', 'value' => '2.498 MHz'],
                     ]],
-                    ['section' => '💾 Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Memory', 'rows' => [
                         ['label' => 'VRAM', 'value' => '24GB GDDR6'],
                         ['label' => 'Memory Bus', 'value' => '384-bit'],
                         ['label' => 'Infinity Cache', 'value' => '96MB'],
                         ['label' => 'Memory Bandwidth', 'value' => '960 GB/s'],
                     ]],
-                    ['section' => '⚡ Power & Thermal', 'rows' => [
+                    ['section' => 'âš¡ Power & Thermal', 'rows' => [
                         ['label' => 'TDP', 'value' => '355W'],
                         ['label' => 'Recommended PSU', 'value' => '800W'],
                     ]],
-                    ['section' => '✨ Output & Konektivitas', 'rows' => [
-                        ['label' => 'Display Output', 'value' => '2× DisplayPort 2.1, 1× HDMI 2.1, 1× USB-C'],
-                        ['label' => 'Max Resolution', 'value' => '8K (7680×4320)'],
+                    ['section' => 'âœ¨ Output & Konektivitas', 'rows' => [
+                        ['label' => 'Display Output', 'value' => '2Ã— DisplayPort 2.1, 1Ã— HDMI 2.1, 1Ã— USB-C'],
+                        ['label' => 'Max Resolution', 'value' => '8K (7680Ã—4320)'],
                     ]],
                 ],
                 'warranty'     => '3 Tahun Garansi Resmi AMD',
@@ -256,7 +254,6 @@ class ProductSeeder extends Seeder
                         'val'           => '24GB GDDR6',
                         'warehouse_sku' => 'WH-RX7900XTX-24G',
                         'price'         => 14200000,
-                        'cost_price'    => 12000000,
                         'stock'         => 6,
                         'weight'        => 2100,
                         'length'        => 28.7,
@@ -273,26 +270,26 @@ class ProductSeeder extends Seeder
                 'short_description' => 'RTX 4080 Super versi OC dengan sistem pendingin triple fan ROG.',
                 'description'       => '<p><strong>ASUS ROG STRIX GeForce RTX 4080 Super OC Edition</strong> menggabungkan GPU AD103 dengan sistem pendingin ROG Triple Fan 2.9 slot untuk performa dan suhu optimal.</p><h2>Fitur ROG STRIX</h2><ul><li>Triple-fan cooling dengan 2,9-slot PCB untuk termal terbaik</li><li>Dual BIOS: Performance &amp; Quiet mode</li><li>RGB Aura Sync untuk sinkronisasi pencahayaan sistem</li><li>Factory overclocked: Boost clock 2610 MHz</li></ul><p>Pilihan para enthusiast yang menginginkan performa RTX 4080 Super dengan build quality premium.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 GPU Core', 'rows' => [
+                    ['section' => 'ðŸ”¥ GPU Core', 'rows' => [
                         ['label' => 'GPU Chip', 'value' => 'NVIDIA AD103'],
                         ['label' => 'CUDA Cores', 'value' => '10.240'],
                         ['label' => 'Boost Clock (OC Mode)', 'value' => '2.610 MHz'],
                         ['label' => 'Boost Clock (Default)', 'value' => '2.595 MHz'],
                     ]],
-                    ['section' => '💾 Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Memory', 'rows' => [
                         ['label' => 'VRAM', 'value' => '16GB GDDR6X'],
                         ['label' => 'Memory Bus', 'value' => '256-bit'],
                         ['label' => 'Memory Bandwidth', 'value' => '736 GB/s'],
                     ]],
-                    ['section' => '⚡ Power & Thermal', 'rows' => [
+                    ['section' => 'âš¡ Power & Thermal', 'rows' => [
                         ['label' => 'TDP', 'value' => '320W'],
                         ['label' => 'Recommended PSU', 'value' => '750W'],
                         ['label' => 'Slot', 'value' => '2.9 Slot'],
                     ]],
-                    ['section' => '✨ Fitur ROG', 'rows' => [
+                    ['section' => 'âœ¨ Fitur ROG', 'rows' => [
                         ['label' => 'Dual BIOS', 'value' => 'Performance / Quiet Mode'],
                         ['label' => 'RGB', 'value' => 'Aura Sync RGB'],
-                        ['label' => 'Konektor Daya', 'value' => '2× 8-pin PCIe'],
+                        ['label' => 'Konektor Daya', 'value' => '2Ã— 8-pin PCIe'],
                     ]],
                 ],
                 'warranty'     => '3 Tahun Garansi Resmi ASUS',
@@ -318,7 +315,6 @@ class ProductSeeder extends Seeder
                         'val'           => '16GB GDDR6X OC',
                         'warehouse_sku' => 'WH-ASUS-ROG-RTX4080S',
                         'price'         => 14500000,
-                        'cost_price'    => 12200000,
                         'stock'         => 5,
                         'weight'        => 1820,
                         'length'        => 34.1,
@@ -333,20 +329,20 @@ class ProductSeeder extends Seeder
                 'brand'             => 'AMD',
                 'name'              => 'Radeon RX 6600 8GB GDDR6',
                 'short_description' => 'GPU gaming 1080p terjangkau dengan RDNA 2 dan 8GB GDDR6.',
-                'description'       => '<p><strong>Radeon RX 6600</strong> adalah pilihan budget terbaik untuk gaming <strong>1080p</strong> dengan teknologi AMD RDNA 2 yang efisien.</p><h2>Keunggulan</h2><ul><li>AMD Smart Access Memory (SAM) untuk performa optimal bersama CPU AMD</li><li>FidelityFX Super Resolution (FSR) untuk framerate lebih tinggi</li><li>TDP hanya 132W — hemat daya dan tidak butuh PSU besar</li></ul><p>Solusi GPU paling value untuk gaming 1080p di semua judul game populer.</p>',
+                'description'       => '<p><strong>Radeon RX 6600</strong> adalah pilihan budget terbaik untuk gaming <strong>1080p</strong> dengan teknologi AMD RDNA 2 yang efisien.</p><h2>Keunggulan</h2><ul><li>AMD Smart Access Memory (SAM) untuk performa optimal bersama CPU AMD</li><li>FidelityFX Super Resolution (FSR) untuk framerate lebih tinggi</li><li>TDP hanya 132W â€” hemat daya dan tidak butuh PSU besar</li></ul><p>Solusi GPU paling value untuk gaming 1080p di semua judul game populer.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 GPU Core', 'rows' => [
+                    ['section' => 'ðŸ”¥ GPU Core', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'AMD RDNA 2'],
                         ['label' => 'Stream Processors', 'value' => '1.792'],
                         ['label' => 'Game Clock', 'value' => '2.044 MHz'],
                         ['label' => 'Boost Clock', 'value' => '2.491 MHz'],
                     ]],
-                    ['section' => '💾 Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Memory', 'rows' => [
                         ['label' => 'VRAM', 'value' => '8GB GDDR6'],
                         ['label' => 'Memory Bus', 'value' => '128-bit'],
                         ['label' => 'Infinity Cache', 'value' => '32MB'],
                     ]],
-                    ['section' => '⚡ Power & Thermal', 'rows' => [
+                    ['section' => 'âš¡ Power & Thermal', 'rows' => [
                         ['label' => 'TDP', 'value' => '132W'],
                         ['label' => 'Recommended PSU', 'value' => '500W'],
                     ]],
@@ -371,7 +367,6 @@ class ProductSeeder extends Seeder
                         'val'           => '8GB GDDR6',
                         'warehouse_sku' => 'WH-RX6600-8G',
                         'price'         => 2200000,
-                        'cost_price'    => 1850000,
                         'stock'         => 25,
                         'weight'        => 820,
                         'length'        => 24.0,
@@ -381,29 +376,29 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── CPU ───────────────────────────────────────────────────
+            // â”€â”€ CPU â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'CPU-R9-9950X',
                 'category'          => 'CPU',
                 'brand'             => 'AMD',
                 'name'              => 'Ryzen 9 9950X',
                 'short_description' => 'Prosesor desktop tertinggi AMD Zen 5 dengan 16 core dan boost 5.7GHz.',
-                'description'       => '<p><strong>AMD Ryzen 9 9950X</strong> membawa arsitektur <strong>Zen 5</strong> dengan 16 core / 32 thread dan boost clock hingga <strong>5.7GHz</strong> — prosesor desktop AMD paling kencang untuk workstation dan kreator.</p><h2>Keunggulan Zen 5</h2><ul><li>IPC (Instructions per Clock) tertinggi dalam sejarah AMD</li><li>L2 + L3 cache total 80MB untuk data throughput masif</li><li>Dukungan DDR5 dan PCIe 5.0 untuk bandwidth generasi terbaru</li><li>Platform AM5 yang kompatibel dengan Ryzen 7000 series</li></ul><p>Ideal untuk rendering 3D, encoding video, komputasi AI, dan workstation kreatif.</p>',
+                'description'       => '<p><strong>AMD Ryzen 9 9950X</strong> membawa arsitektur <strong>Zen 5</strong> dengan 16 core / 32 thread dan boost clock hingga <strong>5.7GHz</strong> â€” prosesor desktop AMD paling kencang untuk workstation dan kreator.</p><h2>Keunggulan Zen 5</h2><ul><li>IPC (Instructions per Clock) tertinggi dalam sejarah AMD</li><li>L2 + L3 cache total 80MB untuk data throughput masif</li><li>Dukungan DDR5 dan PCIe 5.0 untuk bandwidth generasi terbaru</li><li>Platform AM5 yang kompatibel dengan Ryzen 7000 series</li></ul><p>Ideal untuk rendering 3D, encoding video, komputasi AI, dan workstation kreatif.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 Prosesor', 'rows' => [
+                    ['section' => 'ðŸ”¥ Prosesor', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'AMD Zen 5'],
                         ['label' => 'Core / Thread', 'value' => '16C / 32T'],
                         ['label' => 'Base Clock', 'value' => '4.3 GHz'],
                         ['label' => 'Boost Clock', 'value' => '5.7 GHz'],
                         ['label' => 'TDP', 'value' => '170W'],
                     ]],
-                    ['section' => '💾 Cache & Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Cache & Memory', 'rows' => [
                         ['label' => 'L2 Cache', 'value' => '16MB (1MB per core)'],
                         ['label' => 'L3 Cache', 'value' => '64MB'],
                         ['label' => 'Dukungan RAM', 'value' => 'DDR5-5600 (native)'],
                         ['label' => 'Channel RAM', 'value' => 'Dual Channel'],
                     ]],
-                    ['section' => '📌 Platform', 'rows' => [
+                    ['section' => 'ðŸ“Œ Platform', 'rows' => [
                         ['label' => 'Soket', 'value' => 'AM5 (LGA 1718)'],
                         ['label' => 'PCIe', 'value' => 'PCIe 5.0 x16 + PCIe 4.0'],
                         ['label' => 'Integrated GPU', 'value' => 'Tidak (discrete GPU required)'],
@@ -438,7 +433,6 @@ class ProductSeeder extends Seeder
                         'val'           => '16C/32T 5.7GHz AM5',
                         'warehouse_sku' => 'WH-R9-9950X',
                         'price'         => 12500000,
-                        'cost_price'    => 10500000,
                         'stock'         => 10,
                         'weight'        => 95,
                         'length'        => 10.5,
@@ -453,21 +447,21 @@ class ProductSeeder extends Seeder
                 'brand'             => 'AMD',
                 'name'              => 'Ryzen 7 7800X3D',
                 'short_description' => 'CPU gaming terbaik AMD dengan 3D V-Cache untuk frame rate tertinggi.',
-                'description'       => '<p><strong>AMD Ryzen 7 7800X3D</strong> menggabungkan 8 core Zen 4 dengan <strong>96MB 3D V-Cache</strong> — menjadikannya raja performa gaming di semua pengujian benchmark.</p><h2>Apa itu 3D V-Cache?</h2><p>Teknologi AMD 3D V-Cache menumpuk SRAM langsung di atas die prosesor, menghasilkan cache L3 yang sangat besar (96MB total). Hasilnya: latensi cache turun drastis dan framerate gaming naik hingga 30% dibanding prosesor biasa.</p><h2>Ideal Untuk</h2><ul><li>Gaming kompetitif: CS2, Valorant, CoD MW</li><li>Gaming AAA: Cyberpunk 2077, Hogwarts Legacy, Starfield</li><li>Live streaming sambil gaming tanpa penurunan performa</li></ul>',
+                'description'       => '<p><strong>AMD Ryzen 7 7800X3D</strong> menggabungkan 8 core Zen 4 dengan <strong>96MB 3D V-Cache</strong> â€” menjadikannya raja performa gaming di semua pengujian benchmark.</p><h2>Apa itu 3D V-Cache?</h2><p>Teknologi AMD 3D V-Cache menumpuk SRAM langsung di atas die prosesor, menghasilkan cache L3 yang sangat besar (96MB total). Hasilnya: latensi cache turun drastis dan framerate gaming naik hingga 30% dibanding prosesor biasa.</p><h2>Ideal Untuk</h2><ul><li>Gaming kompetitif: CS2, Valorant, CoD MW</li><li>Gaming AAA: Cyberpunk 2077, Hogwarts Legacy, Starfield</li><li>Live streaming sambil gaming tanpa penurunan performa</li></ul>',
                 'specifications'    => [
-                    ['section' => '🔥 Prosesor', 'rows' => [
+                    ['section' => 'ðŸ”¥ Prosesor', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'AMD Zen 4 + 3D V-Cache'],
                         ['label' => 'Core / Thread', 'value' => '8C / 16T'],
                         ['label' => 'Base Clock', 'value' => '4.2 GHz'],
                         ['label' => 'Boost Clock', 'value' => '5.0 GHz'],
                         ['label' => 'TDP', 'value' => '120W'],
                     ]],
-                    ['section' => '💾 Cache & Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Cache & Memory', 'rows' => [
                         ['label' => 'L2 Cache', 'value' => '8MB'],
                         ['label' => 'L3 Cache', 'value' => '96MB (3D V-Cache)'],
                         ['label' => 'Dukungan RAM', 'value' => 'DDR5-5200 (native)'],
                     ]],
-                    ['section' => '📌 Platform', 'rows' => [
+                    ['section' => 'ðŸ“Œ Platform', 'rows' => [
                         ['label' => 'Soket', 'value' => 'AM5 (LGA 1718)'],
                         ['label' => 'PCIe', 'value' => 'PCIe 5.0'],
                         ['label' => 'Proses', 'value' => 'TSMC 5nm + 6nm (cache)'],
@@ -500,7 +494,6 @@ class ProductSeeder extends Seeder
                         'val'           => '8C/16T 5.0GHz AM5',
                         'warehouse_sku' => 'WH-R7-7800X3D',
                         'price'         => 5900000,
-                        'cost_price'    => 4900000,
                         'stock'         => 20,
                         'weight'        => 85,
                         'length'        => 10.5,
@@ -515,9 +508,9 @@ class ProductSeeder extends Seeder
                 'brand'             => 'Intel',
                 'name'              => 'Core i9-14900K',
                 'short_description' => 'Prosesor Intel generasi ke-14 dengan 24 core dan boost clock 6.0GHz.',
-                'description'       => '<p><strong>Intel Core i9-14900K</strong> menghadirkan arsitektur hybrid dengan <strong>8 P-Core + 16 E-Core</strong> (total 24 core / 32 thread) dan boost clock tertinggi <strong>6.0GHz</strong> tanpa membutuhkan overclock tambahan.</p><h2>Arsitektur Hybrid Intel</h2><ul><li>P-Core (Performance): untuk beban berat — gaming, rendering, enkripsi</li><li>E-Core (Efficient): untuk tugas ringan dan multitasking paralel</li><li>Intel Thread Director mengatur distribusi beban secara cerdas</li></ul><h2>Kompatibilitas</h2><p>Platform LGA1700 dengan dukungan DDR4 dan DDR5 dual channel, serta PCIe 5.0 untuk storage dan GPU terbaru.</p>',
+                'description'       => '<p><strong>Intel Core i9-14900K</strong> menghadirkan arsitektur hybrid dengan <strong>8 P-Core + 16 E-Core</strong> (total 24 core / 32 thread) dan boost clock tertinggi <strong>6.0GHz</strong> tanpa membutuhkan overclock tambahan.</p><h2>Arsitektur Hybrid Intel</h2><ul><li>P-Core (Performance): untuk beban berat â€” gaming, rendering, enkripsi</li><li>E-Core (Efficient): untuk tugas ringan dan multitasking paralel</li><li>Intel Thread Director mengatur distribusi beban secara cerdas</li></ul><h2>Kompatibilitas</h2><p>Platform LGA1700 dengan dukungan DDR4 dan DDR5 dual channel, serta PCIe 5.0 untuk storage dan GPU terbaru.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 Prosesor', 'rows' => [
+                    ['section' => 'ðŸ”¥ Prosesor', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'Intel Raptor Lake Refresh'],
                         ['label' => 'Core / Thread', 'value' => '24C (8P+16E) / 32T'],
                         ['label' => 'P-Core Base / Boost', 'value' => '3.2 GHz / 6.0 GHz'],
@@ -525,12 +518,12 @@ class ProductSeeder extends Seeder
                         ['label' => 'TDP (Base)', 'value' => '125W'],
                         ['label' => 'TDP (Turbo/PL2)', 'value' => '253W'],
                     ]],
-                    ['section' => '💾 Cache & Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Cache & Memory', 'rows' => [
                         ['label' => 'L3 Cache', 'value' => '36MB'],
                         ['label' => 'Dukungan RAM', 'value' => 'DDR4-3200 atau DDR5-5600'],
                         ['label' => 'Channel RAM', 'value' => 'Dual Channel'],
                     ]],
-                    ['section' => '📌 Platform', 'rows' => [
+                    ['section' => 'ðŸ“Œ Platform', 'rows' => [
                         ['label' => 'Soket', 'value' => 'LGA1700'],
                         ['label' => 'PCIe', 'value' => 'PCIe 5.0 x16 + PCIe 4.0'],
                         ['label' => 'Proses', 'value' => 'Intel 7 (10nm ESF)'],
@@ -564,7 +557,6 @@ class ProductSeeder extends Seeder
                         'val'           => '24C/32T 6.0GHz LGA1700',
                         'warehouse_sku' => 'WH-I9-14900K',
                         'price'         => 8200000,
-                        'cost_price'    => 6900000,
                         'stock'         => 15,
                         'weight'        => 95,
                         'length'        => 10.5,
@@ -579,20 +571,20 @@ class ProductSeeder extends Seeder
                 'brand'             => 'Intel',
                 'name'              => 'Core i5-13400F',
                 'short_description' => 'Prosesor gaming budget Intel 10 core tanpa IGP untuk LGA1700.',
-                'description'       => '<p><strong>Intel Core i5-13400F</strong> adalah prosesor <strong>Raptor Lake</strong> 10 core (6P + 4E) / 16 thread dengan boost clock 4.6GHz — pilihan paling value untuk gaming 1080p.</p><h2>Mengapa i5-13400F?</h2><ul><li>Tanpa integrated graphics sehingga harga lebih terjangkau</li><li>TDP hanya 65W — cocok untuk casing compact dengan airflow minimal</li><li>Performa gaming yang kompetitif di semua game 1080p</li><li>Kompatibel dengan motherboard B660/B760 yang terjangkau</li></ul><p>Pasangkan dengan GPU dedicated seperti RTX 4060 atau RX 7600 untuk build gaming 1080p terbaik.</p>',
+                'description'       => '<p><strong>Intel Core i5-13400F</strong> adalah prosesor <strong>Raptor Lake</strong> 10 core (6P + 4E) / 16 thread dengan boost clock 4.6GHz â€” pilihan paling value untuk gaming 1080p.</p><h2>Mengapa i5-13400F?</h2><ul><li>Tanpa integrated graphics sehingga harga lebih terjangkau</li><li>TDP hanya 65W â€” cocok untuk casing compact dengan airflow minimal</li><li>Performa gaming yang kompetitif di semua game 1080p</li><li>Kompatibel dengan motherboard B660/B760 yang terjangkau</li></ul><p>Pasangkan dengan GPU dedicated seperti RTX 4060 atau RX 7600 untuk build gaming 1080p terbaik.</p>',
                 'specifications'    => [
-                    ['section' => '🔥 Prosesor', 'rows' => [
+                    ['section' => 'ðŸ”¥ Prosesor', 'rows' => [
                         ['label' => 'Arsitektur', 'value' => 'Intel Raptor Lake'],
                         ['label' => 'Core / Thread', 'value' => '10C (6P+4E) / 16T'],
                         ['label' => 'P-Core Boost', 'value' => '4.6 GHz'],
                         ['label' => 'E-Core Boost', 'value' => '3.3 GHz'],
                         ['label' => 'TDP', 'value' => '65W'],
                     ]],
-                    ['section' => '💾 Cache & Memory', 'rows' => [
+                    ['section' => 'ðŸ’¾ Cache & Memory', 'rows' => [
                         ['label' => 'L3 Cache', 'value' => '20MB'],
                         ['label' => 'Dukungan RAM', 'value' => 'DDR4-3200 atau DDR5-4800'],
                     ]],
-                    ['section' => '📌 Platform', 'rows' => [
+                    ['section' => 'ðŸ“Œ Platform', 'rows' => [
                         ['label' => 'Soket', 'value' => 'LGA1700'],
                         ['label' => 'Integrated GPU', 'value' => 'Tidak ada (F series)'],
                         ['label' => 'Proses', 'value' => 'Intel 7 (10nm)'],
@@ -625,7 +617,6 @@ class ProductSeeder extends Seeder
                         'val'           => '10C/16T 4.6GHz LGA1700',
                         'warehouse_sku' => 'WH-I5-13400F',
                         'price'         => 1950000,
-                        'cost_price'    => 1620000,
                         'stock'         => 35,
                         'weight'        => 85,
                         'length'        => 10.5,
@@ -635,23 +626,23 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── RAM ───────────────────────────────────────────────────
+            // â”€â”€ RAM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'RAM-GS-TZ5-32GB',
                 'category'          => 'RAM',
                 'brand'             => 'G.Skill',
                 'name'              => 'G.Skill Trident Z5 RGB DDR5',
                 'short_description' => 'RAM DDR5 overclock dengan RGB premium untuk platform Intel dan AMD.',
-                'description'       => '<p><strong>G.Skill Trident Z5 RGB</strong> hadir dengan desain heatspreader aluminium CNC premium dan pencahayaan RGB yang dapat dikustomisasi via iCUE, ASUS Aura, dan MSI Mystic Light.</p><h2>Keunggulan DDR5</h2><ul><li>Bandwidth 2× DDR4 untuk transfer data masif</li><li>Error correction on-die (ECC opsional) untuk stabilitas</li><li>Overclocking XMP 3.0 / EXPO profile siap pakai</li></ul><p>Tersedia dalam kit 32GB (2×16GB) dan 64GB (2×32GB) dengan speed DDR5-6000.</p>',
+                'description'       => '<p><strong>G.Skill Trident Z5 RGB</strong> hadir dengan desain heatspreader aluminium CNC premium dan pencahayaan RGB yang dapat dikustomisasi via iCUE, ASUS Aura, dan MSI Mystic Light.</p><h2>Keunggulan DDR5</h2><ul><li>Bandwidth 2Ã— DDR4 untuk transfer data masif</li><li>Error correction on-die (ECC opsional) untuk stabilitas</li><li>Overclocking XMP 3.0 / EXPO profile siap pakai</li></ul><p>Tersedia dalam kit 32GB (2Ã—16GB) dan 64GB (2Ã—32GB) dengan speed DDR5-6000.</p>',
                 'specifications'    => [
-                    ['section' => '💾 Spesifikasi RAM', 'rows' => [
+                    ['section' => 'ðŸ’¾ Spesifikasi RAM', 'rows' => [
                         ['label' => 'Tipe', 'value' => 'DDR5 SDRAM'],
                         ['label' => 'Kapasitas Kit', 'value' => '32GB / 64GB (tersedia)'],
                         ['label' => 'Speed', 'value' => 'DDR5-6000 (PC5-48000)'],
                         ['label' => 'Latency', 'value' => 'CL30-40-40-96'],
                         ['label' => 'Tegangan', 'value' => '1.35V'],
                     ]],
-                    ['section' => '📌 Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“Œ Kompatibilitas', 'rows' => [
                         ['label' => 'Platform', 'value' => 'Intel LGA1700 (DDR5), AMD AM5'],
                         ['label' => 'XMP / EXPO', 'value' => 'XMP 3.0 & AMD EXPO'],
                         ['label' => 'Form Factor', 'value' => 'DIMM (Desktop)'],
@@ -667,7 +658,6 @@ class ProductSeeder extends Seeder
                         'val'           => '32GB DDR5-6000',
                         'warehouse_sku' => 'WH-TZ5-32G-6000',
                         'price'         => 1850000,
-                        'cost_price'    => 1550000,
                         'stock'         => 30,
                         'weight'        => 120,
                         'length'        => 13.5,
@@ -679,7 +669,6 @@ class ProductSeeder extends Seeder
                         'val'           => '64GB DDR5-6000',
                         'warehouse_sku' => 'WH-TZ5-64G-6000',
                         'price'         => 3500000,
-                        'cost_price'    => 2950000,
                         'stock'         => 12,
                         'weight'        => 240,
                         'length'        => 13.5,
@@ -694,15 +683,15 @@ class ProductSeeder extends Seeder
                 'brand'             => 'Kingston',
                 'name'              => 'Kingston FURY Beast DDR4',
                 'short_description' => 'RAM DDR4 gaming dengan kecepatan 3200MHz, kompatibel luas.',
-                'description'       => '<p><strong>Kingston FURY Beast DDR4</strong> menawarkan performa gaming solid dengan heatspreader low-profile untuk kompatibilitas CPU cooler terbaik — termasuk cooler besar seperti Noctua NH-D15.</p><h2>Kenapa FURY Beast?</h2><ul><li>Intel XMP 2.0 untuk overclocking mudah tanpa masuk BIOS manual</li><li>Desain tanpa RGB untuk tampilan clean dan fokus performa</li><li>Heatspreader low-profile: tinggi hanya 31.25mm</li></ul><p>Tersedia dalam pilihan 8GB dan 16GB per modul.</p>',
+                'description'       => '<p><strong>Kingston FURY Beast DDR4</strong> menawarkan performa gaming solid dengan heatspreader low-profile untuk kompatibilitas CPU cooler terbaik â€” termasuk cooler besar seperti Noctua NH-D15.</p><h2>Kenapa FURY Beast?</h2><ul><li>Intel XMP 2.0 untuk overclocking mudah tanpa masuk BIOS manual</li><li>Desain tanpa RGB untuk tampilan clean dan fokus performa</li><li>Heatspreader low-profile: tinggi hanya 31.25mm</li></ul><p>Tersedia dalam pilihan 8GB dan 16GB per modul.</p>',
                 'specifications'    => [
-                    ['section' => '💾 Spesifikasi RAM', 'rows' => [
+                    ['section' => 'ðŸ’¾ Spesifikasi RAM', 'rows' => [
                         ['label' => 'Tipe', 'value' => 'DDR4 SDRAM'],
                         ['label' => 'Speed', 'value' => 'DDR4-3200 (PC4-25600)'],
                         ['label' => 'Latency', 'value' => 'CL16'],
                         ['label' => 'Tegangan', 'value' => '1.35V'],
                     ]],
-                    ['section' => '📌 Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“Œ Kompatibilitas', 'rows' => [
                         ['label' => 'Platform', 'value' => 'Intel LGA1200/1700 (DDR4), AMD AM4'],
                         ['label' => 'XMP', 'value' => 'Intel XMP 2.0'],
                         ['label' => 'Form Factor', 'value' => 'DIMM (Desktop)'],
@@ -718,7 +707,6 @@ class ProductSeeder extends Seeder
                         'val'           => '8GB DDR4-3200',
                         'warehouse_sku' => 'WH-KIN-FURY-8G',
                         'price'         => 280000,
-                        'cost_price'    => 230000,
                         'stock'         => 60,
                         'weight'        => 60,
                         'length'        => 13.5,
@@ -730,7 +718,6 @@ class ProductSeeder extends Seeder
                         'val'           => '16GB DDR4-3200',
                         'warehouse_sku' => 'WH-KIN-FURY-16G',
                         'price'         => 580000,
-                        'cost_price'    => 480000,
                         'stock'         => 45,
                         'weight'        => 120,
                         'length'        => 13.5,
@@ -740,22 +727,22 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── STORAGE ───────────────────────────────────────────────
+            // â”€â”€ STORAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'SSD-SAM-990PRO',
                 'category'          => 'STORAGE',
                 'brand'             => 'Samsung',
                 'name'              => 'Samsung 990 Pro NVMe PCIe 4.0',
                 'short_description' => 'SSD NVMe PCIe 4.0 ultra-cepat 7.4 GB/s untuk gaming dan kreator.',
-                'description'       => '<p><strong>Samsung 990 Pro</strong> hadir dengan controller Samsung Elpis generasi terbaru dan NAND V7 (176-layer). Kecepatan sequential read <strong>7450 MB/s</strong> dan write <strong>6900 MB/s</strong> — salah satu SSD PCIe 4.0 tercepat di dunia.</p><h2>Fitur Unggulan</h2><ul><li>Samsung Magician: monitoring suhu, health, dan optimasi performa</li><li>Enkripsi AES 256-bit hardware untuk keamanan data</li><li>Thermal throttling cerdas untuk performa konsisten dalam jangka panjang</li></ul><p>Tersedia dalam 1TB dan 2TB dengan garansi Samsung 5 tahun.</p>',
+                'description'       => '<p><strong>Samsung 990 Pro</strong> hadir dengan controller Samsung Elpis generasi terbaru dan NAND V7 (176-layer). Kecepatan sequential read <strong>7450 MB/s</strong> dan write <strong>6900 MB/s</strong> â€” salah satu SSD PCIe 4.0 tercepat di dunia.</p><h2>Fitur Unggulan</h2><ul><li>Samsung Magician: monitoring suhu, health, dan optimasi performa</li><li>Enkripsi AES 256-bit hardware untuk keamanan data</li><li>Thermal throttling cerdas untuk performa konsisten dalam jangka panjang</li></ul><p>Tersedia dalam 1TB dan 2TB dengan garansi Samsung 5 tahun.</p>',
                 'specifications'    => [
-                    ['section' => '⚡ Performa', 'rows' => [
+                    ['section' => 'âš¡ Performa', 'rows' => [
                         ['label' => 'Sequential Read', 'value' => '7.450 MB/s'],
                         ['label' => 'Sequential Write', 'value' => '6.900 MB/s'],
                         ['label' => 'Random Read (4K)', 'value' => '1.600.000 IOPS'],
                         ['label' => 'Random Write (4K)', 'value' => '1.550.000 IOPS'],
                     ]],
-                    ['section' => '📌 Spesifikasi', 'rows' => [
+                    ['section' => 'ðŸ“Œ Spesifikasi', 'rows' => [
                         ['label' => 'Interface', 'value' => 'PCIe 4.0 x4, NVMe 2.0'],
                         ['label' => 'Form Factor', 'value' => 'M.2 2280'],
                         ['label' => 'Controller', 'value' => 'Samsung Elpis'],
@@ -773,7 +760,6 @@ class ProductSeeder extends Seeder
                         'val'           => '1TB PCIe 4.0',
                         'warehouse_sku' => 'WH-990PRO-1TB',
                         'price'         => 1100000,
-                        'cost_price'    => 920000,
                         'stock'         => 40,
                         'weight'        => 9,
                         'length'        => 8.0,
@@ -785,7 +771,6 @@ class ProductSeeder extends Seeder
                         'val'           => '2TB PCIe 4.0',
                         'warehouse_sku' => 'WH-990PRO-2TB',
                         'price'         => 2100000,
-                        'cost_price'    => 1750000,
                         'stock'         => 25,
                         'weight'        => 9,
                         'length'        => 8.0,
@@ -802,11 +787,11 @@ class ProductSeeder extends Seeder
                 'short_description' => 'SSD NVMe M.2 terjangkau dengan performa solid untuk sehari-hari.',
                 'description'       => '<p><strong>Kingston NV3</strong> adalah SSD NVMe PCIe 4.0 yang menawarkan kecepatan baca hingga <strong>6.000 MB/s</strong> dengan harga yang sangat kompetitif. Pilihan upgrade terbaik untuk laptop atau PC desktop.</p><h2>Ideal Untuk</h2><ul><li>Upgrade dari HDD ke SSD untuk performa lebih responsif</li><li>Storage sekunder untuk game dan media</li><li>Laptop upgrade dengan slot M.2 2280</li></ul><p>Tersedia dalam pilihan 512GB dan 1TB.</p>',
                 'specifications'    => [
-                    ['section' => '⚡ Performa', 'rows' => [
+                    ['section' => 'âš¡ Performa', 'rows' => [
                         ['label' => 'Sequential Read', 'value' => '6.000 MB/s'],
                         ['label' => 'Sequential Write (1TB)', 'value' => '5.000 MB/s'],
                     ]],
-                    ['section' => '📌 Spesifikasi', 'rows' => [
+                    ['section' => 'ðŸ“Œ Spesifikasi', 'rows' => [
                         ['label' => 'Interface', 'value' => 'PCIe 4.0 x4, NVMe'],
                         ['label' => 'Form Factor', 'value' => 'M.2 2280'],
                         ['label' => 'NAND', 'value' => '3D TLC NAND'],
@@ -823,7 +808,6 @@ class ProductSeeder extends Seeder
                         'val'           => '512GB PCIe 4.0',
                         'warehouse_sku' => 'WH-KIN-NV3-512',
                         'price'         => 350000,
-                        'cost_price'    => 290000,
                         'stock'         => 55,
                         'weight'        => 8,
                         'length'        => 8.0,
@@ -835,7 +819,6 @@ class ProductSeeder extends Seeder
                         'val'           => '1TB PCIe 4.0',
                         'warehouse_sku' => 'WH-KIN-NV3-1TB',
                         'price'         => 620000,
-                        'cost_price'    => 510000,
                         'stock'         => 40,
                         'weight'        => 8,
                         'length'        => 8.0,
@@ -845,27 +828,27 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── MOBO ──────────────────────────────────────────────────
+            // â”€â”€ MOBO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'MOBO-ASUS-X670E-E',
                 'category'          => 'MOBO',
                 'brand'             => 'ASUS',
                 'name'              => 'ROG STRIX X670E-E Gaming WiFi',
                 'short_description' => 'Motherboard AM5 premium dengan WiFi 6E dan overclocking lengkap.',
-                'description'       => '<p><strong>ASUS ROG STRIX X670E-E Gaming WiFi</strong> adalah motherboard AM5 ATX kelas tertinggi dengan chipset AMD X670E — pilihan para enthusiast untuk memaksimalkan Ryzen 7000 series.</p><h2>Fitur Unggulan</h2><ul><li>20+2 power stages untuk overclocking CPU yang stabil</li><li>4× M.2 PCIe 5.0 untuk storage kecepatan tertinggi</li><li>WiFi 6E (2.4/5/6GHz) + Bluetooth 5.3</li><li>2.5G LAN untuk jaringan kabel ultra-cepat</li><li>DDR5 hingga 6400MHz+ OC</li></ul><p>Kompatibel dengan semua prosesor socket AM5 (Ryzen 7000, 8000, 9000 series).</p>',
+                'description'       => '<p><strong>ASUS ROG STRIX X670E-E Gaming WiFi</strong> adalah motherboard AM5 ATX kelas tertinggi dengan chipset AMD X670E â€” pilihan para enthusiast untuk memaksimalkan Ryzen 7000 series.</p><h2>Fitur Unggulan</h2><ul><li>20+2 power stages untuk overclocking CPU yang stabil</li><li>4Ã— M.2 PCIe 5.0 untuk storage kecepatan tertinggi</li><li>WiFi 6E (2.4/5/6GHz) + Bluetooth 5.3</li><li>2.5G LAN untuk jaringan kabel ultra-cepat</li><li>DDR5 hingga 6400MHz+ OC</li></ul><p>Kompatibel dengan semua prosesor socket AM5 (Ryzen 7000, 8000, 9000 series).</p>',
                 'specifications'    => [
-                    ['section' => '📌 Spesifikasi Utama', 'rows' => [
+                    ['section' => 'ðŸ“Œ Spesifikasi Utama', 'rows' => [
                         ['label' => 'Soket', 'value' => 'AMD AM5 (LGA 1718)'],
                         ['label' => 'Chipset', 'value' => 'AMD X670E'],
-                        ['label' => 'Form Factor', 'value' => 'ATX (30.5 × 24.4 cm)'],
-                        ['label' => 'Dukungan RAM', 'value' => 'DDR5 4× DIMM, maks 192GB'],
+                        ['label' => 'Form Factor', 'value' => 'ATX (30.5 Ã— 24.4 cm)'],
+                        ['label' => 'Dukungan RAM', 'value' => 'DDR5 4Ã— DIMM, maks 192GB'],
                         ['label' => 'RAM Speed (OC)', 'value' => 'Hingga DDR5-6400+'],
                         ['label' => 'VRM', 'value' => '20+2 Power Stages'],
                     ]],
-                    ['section' => '🔌 Konektivitas', 'rows' => [
-                        ['label' => 'M.2 Slot', 'value' => '4× M.2 (PCIe 5.0 + PCIe 4.0)'],
-                        ['label' => 'PCIe x16', 'value' => '2× PCIe 5.0 x16'],
-                        ['label' => 'USB Rear', 'value' => 'USB 3.2 Gen2×2 (20Gbps), USB-C'],
+                    ['section' => 'ðŸ”Œ Konektivitas', 'rows' => [
+                        ['label' => 'M.2 Slot', 'value' => '4Ã— M.2 (PCIe 5.0 + PCIe 4.0)'],
+                        ['label' => 'PCIe x16', 'value' => '2Ã— PCIe 5.0 x16'],
+                        ['label' => 'USB Rear', 'value' => 'USB 3.2 Gen2Ã—2 (20Gbps), USB-C'],
                         ['label' => 'LAN', 'value' => '2.5G Intel LAN'],
                         ['label' => 'WiFi', 'value' => 'WiFi 6E (802.11ax) + BT 5.3'],
                         ['label' => 'Audio', 'value' => 'ROG SupremeFX 7.1 HD Audio'],
@@ -880,7 +863,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'AM5 ATX DDR5',
                         'warehouse_sku' => 'WH-ASUS-X670E-E',
                         'price'         => 5800000,
-                        'cost_price'    => 4900000,
                         'stock'         => 8,
                         'weight'        => 1450,
                         'length'        => 30.5,
@@ -895,18 +877,18 @@ class ProductSeeder extends Seeder
                 'brand'             => 'ASUS',
                 'name'              => 'ASUS Prime B760M-K D4',
                 'short_description' => 'Motherboard mATX Intel B760 LGA1700 DDR4 untuk build hemat.',
-                'description'       => '<p><strong>ASUS Prime B760M-K D4</strong> adalah motherboard mATX LGA1700 dengan chipset Intel B760 yang mendukung DDR4 — solusi terjangkau untuk build gaming atau kantor compact.</p><h2>Kenapa B760M-K?</h2><ul><li>Mendukung Intel Core Gen 12 dan Gen 13 (Alder Lake + Raptor Lake)</li><li>2× M.2 slot untuk storage NVMe kecepatan tinggi</li><li>Pre-mounted I/O shield untuk kemudahan perakitan</li><li>USB 3.2 Gen 1 untuk transfer data cepat</li></ul><p>Pilihan paling cost-effective untuk build berbasis Core i5-13400F atau i3-13100F.</p>',
+                'description'       => '<p><strong>ASUS Prime B760M-K D4</strong> adalah motherboard mATX LGA1700 dengan chipset Intel B760 yang mendukung DDR4 â€” solusi terjangkau untuk build gaming atau kantor compact.</p><h2>Kenapa B760M-K?</h2><ul><li>Mendukung Intel Core Gen 12 dan Gen 13 (Alder Lake + Raptor Lake)</li><li>2Ã— M.2 slot untuk storage NVMe kecepatan tinggi</li><li>Pre-mounted I/O shield untuk kemudahan perakitan</li><li>USB 3.2 Gen 1 untuk transfer data cepat</li></ul><p>Pilihan paling cost-effective untuk build berbasis Core i5-13400F atau i3-13100F.</p>',
                 'specifications'    => [
-                    ['section' => '📌 Spesifikasi Utama', 'rows' => [
+                    ['section' => 'ðŸ“Œ Spesifikasi Utama', 'rows' => [
                         ['label' => 'Soket', 'value' => 'Intel LGA1700'],
                         ['label' => 'Chipset', 'value' => 'Intel B760'],
-                        ['label' => 'Form Factor', 'value' => 'mATX (24.4 × 24.4 cm)'],
-                        ['label' => 'Dukungan RAM', 'value' => 'DDR4, 2× DIMM, maks 64GB'],
+                        ['label' => 'Form Factor', 'value' => 'mATX (24.4 Ã— 24.4 cm)'],
+                        ['label' => 'Dukungan RAM', 'value' => 'DDR4, 2Ã— DIMM, maks 64GB'],
                         ['label' => 'RAM Speed', 'value' => 'DDR4-3200 (native), OC hingga 4800'],
                     ]],
-                    ['section' => '🔌 Konektivitas', 'rows' => [
-                        ['label' => 'M.2 Slot', 'value' => '2× M.2 (PCIe 4.0 + PCIe 3.0)'],
-                        ['label' => 'SATA', 'value' => '4× SATA 6Gbps'],
+                    ['section' => 'ðŸ”Œ Konektivitas', 'rows' => [
+                        ['label' => 'M.2 Slot', 'value' => '2Ã— M.2 (PCIe 4.0 + PCIe 3.0)'],
+                        ['label' => 'SATA', 'value' => '4Ã— SATA 6Gbps'],
                         ['label' => 'USB Rear', 'value' => 'USB 3.2 Gen 1, USB 2.0'],
                         ['label' => 'LAN', 'value' => '1G Realtek LAN'],
                         ['label' => 'Audio', 'value' => 'Realtek ALC897 HD Audio'],
@@ -921,7 +903,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'LGA1700 mATX DDR4',
                         'warehouse_sku' => 'WH-ASUS-B760M-D4',
                         'price'         => 1150000,
-                        'cost_price'    => 950000,
                         'stock'         => 20,
                         'weight'        => 680,
                         'length'        => 24.4,
@@ -931,25 +912,25 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── PSU ───────────────────────────────────────────────────
+            // â”€â”€ PSU â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'PSU-COR-RM850X',
                 'category'          => 'PSU',
                 'brand'             => 'Corsair',
                 'name'              => 'Corsair RM850x 80+ Gold',
                 'short_description' => 'PSU fully-modular 850W sertifikasi 80+ Gold dengan zero RPM mode.',
-                'description'       => '<p><strong>Corsair RM850x</strong> menggunakan komponen premium grade 105°C dengan sertifikasi <strong>80 PLUS Gold</strong>. Fully modular dengan kabel flat untuk manajemen kabel yang rapi dan airflow lebih baik.</p><h2>Fitur Unggulan</h2><ul><li>Zero RPM fan mode: fanless saat beban &lt; 40% untuk operasi yang senyap</li><li>Single +12V rail untuk kompatibilitas maksimal dengan GPU high-end</li><li>Fully modular: pasang hanya kabel yang dibutuhkan</li><li>Garansi 10 tahun — salah satu terlama di industri</li></ul><p>Tersedia dalam 650W dan 850W untuk berbagai konfigurasi build.</p>',
+                'description'       => '<p><strong>Corsair RM850x</strong> menggunakan komponen premium grade 105Â°C dengan sertifikasi <strong>80 PLUS Gold</strong>. Fully modular dengan kabel flat untuk manajemen kabel yang rapi dan airflow lebih baik.</p><h2>Fitur Unggulan</h2><ul><li>Zero RPM fan mode: fanless saat beban &lt; 40% untuk operasi yang senyap</li><li>Single +12V rail untuk kompatibilitas maksimal dengan GPU high-end</li><li>Fully modular: pasang hanya kabel yang dibutuhkan</li><li>Garansi 10 tahun â€” salah satu terlama di industri</li></ul><p>Tersedia dalam 650W dan 850W untuk berbagai konfigurasi build.</p>',
                 'specifications'    => [
-                    ['section' => '⚡ Daya & Efisiensi', 'rows' => [
+                    ['section' => 'âš¡ Daya & Efisiensi', 'rows' => [
                         ['label' => 'Sertifikasi', 'value' => '80 PLUS Gold'],
                         ['label' => 'Efisiensi Tipikal', 'value' => '90% pada beban 50%'],
                         ['label' => 'Modularity', 'value' => 'Fully Modular'],
                         ['label' => 'Rail +12V', 'value' => 'Single Rail'],
                     ]],
-                    ['section' => '📌 Spesifikasi', 'rows' => [
-                        ['label' => 'Form Factor', 'value' => 'ATX (150 × 160 × 86mm)'],
+                    ['section' => 'ðŸ“Œ Spesifikasi', 'rows' => [
+                        ['label' => 'Form Factor', 'value' => 'ATX (150 Ã— 160 Ã— 86mm)'],
                         ['label' => 'Fan', 'value' => '135mm rifle bearing (Zero RPM mode)'],
-                        ['label' => 'Konektor PCIe', 'value' => '4× PCIe 8-pin (2× per kabel)'],
+                        ['label' => 'Konektor PCIe', 'value' => '4Ã— PCIe 8-pin (2Ã— per kabel)'],
                         ['label' => 'Proteksi', 'value' => 'OVP, OCP, SCP, OTP, OPP'],
                         ['label' => 'Garansi', 'value' => '10 Tahun'],
                     ]],
@@ -963,7 +944,6 @@ class ProductSeeder extends Seeder
                         'val'           => '650W Gold Modular',
                         'warehouse_sku' => 'WH-COR-RM650X',
                         'price'         => 1150000,
-                        'cost_price'    => 950000,
                         'stock'         => 18,
                         'weight'        => 1650,
                         'length'        => 16.0,
@@ -975,7 +955,6 @@ class ProductSeeder extends Seeder
                         'val'           => '850W Gold Modular',
                         'warehouse_sku' => 'WH-COR-RM850X',
                         'price'         => 1450000,
-                        'cost_price'    => 1200000,
                         'stock'         => 14,
                         'weight'        => 1950,
                         'length'        => 16.0,
@@ -990,16 +969,16 @@ class ProductSeeder extends Seeder
                 'brand'             => 'Seasonic',
                 'name'              => 'Seasonic Focus GX-650 80+ Gold',
                 'short_description' => 'PSU fully-modular 650W premium dari Seasonic dengan garansi 10 tahun.',
-                'description'       => '<p><strong>Seasonic Focus GX-650</strong> menghadirkan kualitas premium khas Seasonic dengan sertifikasi <strong>80 PLUS Gold</strong> dan garansi 10 tahun yang luar biasa.</p><h2>Mengapa Seasonic?</h2><ul><li>Seasonic adalah OEM (pembuat asli) PSU untuk banyak brand lain — kualitas sudah teruji</li><li>Fanless mode hingga 30% beban untuk operasi senyap sempurna</li><li>Komponen kelas industri dengan toleransi suhu tinggi</li><li>Fully modular dengan kabel ribbon untuk kemudahan routing</li></ul>',
+                'description'       => '<p><strong>Seasonic Focus GX-650</strong> menghadirkan kualitas premium khas Seasonic dengan sertifikasi <strong>80 PLUS Gold</strong> dan garansi 10 tahun yang luar biasa.</p><h2>Mengapa Seasonic?</h2><ul><li>Seasonic adalah OEM (pembuat asli) PSU untuk banyak brand lain â€” kualitas sudah teruji</li><li>Fanless mode hingga 30% beban untuk operasi senyap sempurna</li><li>Komponen kelas industri dengan toleransi suhu tinggi</li><li>Fully modular dengan kabel ribbon untuk kemudahan routing</li></ul>',
                 'specifications'    => [
-                    ['section' => '⚡ Daya & Efisiensi', 'rows' => [
+                    ['section' => 'âš¡ Daya & Efisiensi', 'rows' => [
                         ['label' => 'Kapasitas', 'value' => '650W'],
                         ['label' => 'Sertifikasi', 'value' => '80 PLUS Gold'],
                         ['label' => 'Modularity', 'value' => 'Fully Modular'],
                         ['label' => 'Fanless Mode', 'value' => 'Ya, hingga 30% beban'],
                     ]],
-                    ['section' => '📌 Spesifikasi', 'rows' => [
-                        ['label' => 'Form Factor', 'value' => 'ATX (150 × 150 × 86mm)'],
+                    ['section' => 'ðŸ“Œ Spesifikasi', 'rows' => [
+                        ['label' => 'Form Factor', 'value' => 'ATX (150 Ã— 150 Ã— 86mm)'],
                         ['label' => 'Fan', 'value' => '120mm Fluid Dynamic Bearing'],
                         ['label' => 'Proteksi', 'value' => 'OVP, OCP, SCP, OTP, UVP'],
                         ['label' => 'Garansi', 'value' => '10 Tahun'],
@@ -1014,7 +993,6 @@ class ProductSeeder extends Seeder
                         'val'           => '650W Gold Modular',
                         'warehouse_sku' => 'WH-SEA-GX650',
                         'price'         => 990000,
-                        'cost_price'    => 820000,
                         'stock'         => 16,
                         'weight'        => 1420,
                         'length'        => 15.0,
@@ -1024,31 +1002,31 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── PC CASE ───────────────────────────────────────────────
+            // â”€â”€ PC CASE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'CASE-LL-O11D',
                 'category'          => 'PC CASE',
                 'brand'             => 'Lian Li',
                 'name'              => 'Lian Li O11 Dynamic EVO',
                 'short_description' => 'Casing mid tower ikonik dengan dukungan radiator 360mm di tiga sisi.',
-                'description'       => '<p><strong>Lian Li O11 Dynamic EVO</strong> adalah evolusi dari casing legendaris O11D dengan panel kaca tempered dual-side dan fleksibilitas konfigurasi pendinginan terluas di kelasnya.</p><h2>Konfigurasi Pendinginan</h2><ul><li>Radiator 360mm di sisi top, bottom, dan side — maksimum 3× 360mm AIO</li><li>Mendukung hingga 7 fan 120mm atau 3 fan 140mm</li><li>Duct udara bawaan untuk aliran udara terarah</li></ul><h2>Build Quality</h2><p>Konstruksi aluminium + kaca tempered 4mm dengan kaki rubber anti-slip. Tersedia warna Hitam dan Putih.</p>',
+                'description'       => '<p><strong>Lian Li O11 Dynamic EVO</strong> adalah evolusi dari casing legendaris O11D dengan panel kaca tempered dual-side dan fleksibilitas konfigurasi pendinginan terluas di kelasnya.</p><h2>Konfigurasi Pendinginan</h2><ul><li>Radiator 360mm di sisi top, bottom, dan side â€” maksimum 3Ã— 360mm AIO</li><li>Mendukung hingga 7 fan 120mm atau 3 fan 140mm</li><li>Duct udara bawaan untuk aliran udara terarah</li></ul><h2>Build Quality</h2><p>Konstruksi aluminium + kaca tempered 4mm dengan kaki rubber anti-slip. Tersedia warna Hitam dan Putih.</p>',
                 'specifications'    => [
-                    ['section' => '📦 Dimensi & Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“¦ Dimensi & Kompatibilitas', 'rows' => [
                         ['label' => 'Form Factor', 'value' => 'Mid Tower'],
                         ['label' => 'Kompatibilitas Mobo', 'value' => 'E-ATX, ATX, mATX, Mini-ITX'],
                         ['label' => 'Max GPU Length', 'value' => '420mm'],
                         ['label' => 'Max CPU Cooler Height', 'value' => '167mm'],
                         ['label' => 'Max PSU Length', 'value' => '220mm'],
                     ]],
-                    ['section' => '❄️ Pendinginan', 'rows' => [
+                    ['section' => 'â„ï¸ Pendinginan', 'rows' => [
                         ['label' => 'Max Radiator', 'value' => '360mm top, 360mm side, 360mm bottom'],
-                        ['label' => 'Fan Slot', 'value' => '7× 120mm / 3× 140mm'],
+                        ['label' => 'Fan Slot', 'value' => '7Ã— 120mm / 3Ã— 140mm'],
                         ['label' => 'Panel', 'value' => 'Tempered Glass (side + front)'],
                     ]],
-                    ['section' => '📌 Material & Lainnya', 'rows' => [
+                    ['section' => 'ðŸ“Œ Material & Lainnya', 'rows' => [
                         ['label' => 'Material', 'value' => 'Aluminium + Tempered Glass 4mm'],
-                        ['label' => 'Drive Bay', 'value' => '2× 3.5" HDD, 4× 2.5" SSD'],
-                        ['label' => 'Front I/O', 'value' => 'USB 3.0 ×2, USB-C 3.1, Audio'],
+                        ['label' => 'Drive Bay', 'value' => '2Ã— 3.5" HDD, 4Ã— 2.5" SSD'],
+                        ['label' => 'Front I/O', 'value' => 'USB 3.0 Ã—2, USB-C 3.1, Audio'],
                     ]],
                 ],
                 'warranty'     => '2 Tahun Garansi Resmi Lian Li',
@@ -1060,7 +1038,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Hitam',
                         'warehouse_sku' => 'WH-LL-O11D-BLK',
                         'price'         => 1650000,
-                        'cost_price'    => 1380000,
                         'stock'         => 10,
                         'weight'        => 7800,
                         'length'        => 46.5,
@@ -1072,7 +1049,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Putih',
                         'warehouse_sku' => 'WH-LL-O11D-WHT',
                         'price'         => 1700000,
-                        'cost_price'    => 1420000,
                         'stock'         => 7,
                         'weight'        => 7800,
                         'length'        => 46.5,
@@ -1087,22 +1063,22 @@ class ProductSeeder extends Seeder
                 'brand'             => 'NZXT',
                 'name'              => 'NZXT H7 Flow Mid Tower',
                 'short_description' => 'Casing airflow tinggi dengan mesh panel untuk suhu optimal.',
-                'description'       => '<p><strong>NZXT H7 Flow</strong> mengutamakan aliran udara dengan panel depan dan atas <strong>full-mesh</strong> untuk intake udara dingin yang maksimal — suhu komponen lebih rendah, performa lebih konsisten.</p><h2>Desain &amp; Build</h2><ul><li>Panel mesh depan: resistansi udara minimum untuk airflow optimal</li><li>PSU shroud bawaan untuk manajemen kabel yang bersih</li><li>Bracket GPU vertikal opsional (terjual terpisah)</li><li>Finishing matte elegan dengan trim putih atau hitam</li></ul>',
+                'description'       => '<p><strong>NZXT H7 Flow</strong> mengutamakan aliran udara dengan panel depan dan atas <strong>full-mesh</strong> untuk intake udara dingin yang maksimal â€” suhu komponen lebih rendah, performa lebih konsisten.</p><h2>Desain &amp; Build</h2><ul><li>Panel mesh depan: resistansi udara minimum untuk airflow optimal</li><li>PSU shroud bawaan untuk manajemen kabel yang bersih</li><li>Bracket GPU vertikal opsional (terjual terpisah)</li><li>Finishing matte elegan dengan trim putih atau hitam</li></ul>',
                 'specifications'    => [
-                    ['section' => '📦 Dimensi & Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“¦ Dimensi & Kompatibilitas', 'rows' => [
                         ['label' => 'Form Factor', 'value' => 'Mid Tower'],
                         ['label' => 'Kompatibilitas Mobo', 'value' => 'ATX, mATX, Mini-ITX'],
                         ['label' => 'Max GPU Length', 'value' => '400mm'],
                         ['label' => 'Max CPU Cooler Height', 'value' => '185mm'],
                     ]],
-                    ['section' => '❄️ Pendinginan', 'rows' => [
+                    ['section' => 'â„ï¸ Pendinginan', 'rows' => [
                         ['label' => 'Max Radiator', 'value' => '360mm top, 280mm front, 120mm rear'],
-                        ['label' => 'Fan Slot', 'value' => '7× fan (berbagai ukuran)'],
+                        ['label' => 'Fan Slot', 'value' => '7Ã— fan (berbagai ukuran)'],
                         ['label' => 'Panel', 'value' => 'Tempered Glass (side) + Mesh (front/top)'],
                     ]],
-                    ['section' => '📌 Lainnya', 'rows' => [
-                        ['label' => 'Drive Bay', 'value' => '2× 3.5" HDD, 3× 2.5" SSD'],
-                        ['label' => 'Front I/O', 'value' => 'USB 3.2 Gen 2 ×2, USB-C, Audio'],
+                    ['section' => 'ðŸ“Œ Lainnya', 'rows' => [
+                        ['label' => 'Drive Bay', 'value' => '2Ã— 3.5" HDD, 3Ã— 2.5" SSD'],
+                        ['label' => 'Front I/O', 'value' => 'USB 3.2 Gen 2 Ã—2, USB-C, Audio'],
                     ]],
                 ],
                 'warranty'     => '2 Tahun Garansi Resmi NZXT',
@@ -1114,7 +1090,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Hitam',
                         'warehouse_sku' => 'WH-NZXT-H7-BLK',
                         'price'         => 1150000,
-                        'cost_price'    => 960000,
                         'stock'         => 12,
                         'weight'        => 7200,
                         'length'        => 48.0,
@@ -1126,7 +1101,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Putih',
                         'warehouse_sku' => 'WH-NZXT-H7-WHT',
                         'price'         => 1200000,
-                        'cost_price'    => 1000000,
                         'stock'         => 8,
                         'weight'        => 7200,
                         'length'        => 48.0,
@@ -1136,23 +1110,23 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── COOLING ───────────────────────────────────────────────
+            // â”€â”€ COOLING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'AIO-ASUS-RYUJIN360',
                 'category'          => 'COOLING',
                 'brand'             => 'ASUS',
                 'name'              => 'ROG Ryujin III 360 ARGB AIO',
                 'short_description' => 'AIO 360mm dengan display OLED dan tiga fan 120mm ARGB.',
-                'description'       => '<p><strong>ASUS ROG Ryujin III 360 ARGB</strong> adalah AIO liquid cooler premium dengan radiator 360mm, tiga fan ROG 120mm ARGB, dan pompa dengan <strong>display OLED</strong> yang dapat dikustomisasi.</p><h2>Fitur Unggulan</h2><ul><li>Display OLED 1.77" pada pump head — tampilkan suhu, animasi, atau GIF</li><li>Tiga fan ROG ARGB 120mm dengan static pressure tinggi</li><li>Kompatibel AM5, LGA1700, AM4 tanpa bracket tambahan</li><li>Software ROG Armoury Crate untuk kontrol lengkap</li></ul>',
+                'description'       => '<p><strong>ASUS ROG Ryujin III 360 ARGB</strong> adalah AIO liquid cooler premium dengan radiator 360mm, tiga fan ROG 120mm ARGB, dan pompa dengan <strong>display OLED</strong> yang dapat dikustomisasi.</p><h2>Fitur Unggulan</h2><ul><li>Display OLED 1.77" pada pump head â€” tampilkan suhu, animasi, atau GIF</li><li>Tiga fan ROG ARGB 120mm dengan static pressure tinggi</li><li>Kompatibel AM5, LGA1700, AM4 tanpa bracket tambahan</li><li>Software ROG Armoury Crate untuk kontrol lengkap</li></ul>',
                 'specifications'    => [
-                    ['section' => '❄️ Spesifikasi AIO', 'rows' => [
-                        ['label' => 'Radiator', 'value' => '360mm (400 × 120 × 27mm)'],
-                        ['label' => 'Fan', 'value' => '3× ROG 120mm ARGB PWM'],
-                        ['label' => 'Fan Speed', 'value' => '300–2400 RPM'],
-                        ['label' => 'Pump Speed', 'value' => '800–3600 RPM'],
+                    ['section' => 'â„ï¸ Spesifikasi AIO', 'rows' => [
+                        ['label' => 'Radiator', 'value' => '360mm (400 Ã— 120 Ã— 27mm)'],
+                        ['label' => 'Fan', 'value' => '3Ã— ROG 120mm ARGB PWM'],
+                        ['label' => 'Fan Speed', 'value' => '300â€“2400 RPM'],
+                        ['label' => 'Pump Speed', 'value' => '800â€“3600 RPM'],
                         ['label' => 'Display', 'value' => 'OLED 1.77" pada pump head'],
                     ]],
-                    ['section' => '📌 Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“Œ Kompatibilitas', 'rows' => [
                         ['label' => 'Soket Intel', 'value' => 'LGA1700, LGA1200, LGA115x'],
                         ['label' => 'Soket AMD', 'value' => 'AM5, AM4'],
                         ['label' => 'Koneksi', 'value' => 'USB 2.0 (pump), 3-pin ARGB, 4-pin PWM'],
@@ -1167,7 +1141,6 @@ class ProductSeeder extends Seeder
                         'val'           => '360mm AIO',
                         'warehouse_sku' => 'WH-ROG-RYUJIN-360',
                         'price'         => 2850000,
-                        'cost_price'    => 2400000,
                         'stock'         => 8,
                         'weight'        => 1280,
                         'length'        => 39.4,
@@ -1182,17 +1155,17 @@ class ProductSeeder extends Seeder
                 'brand'             => 'Noctua',
                 'name'              => 'Noctua NH-D15',
                 'short_description' => 'CPU cooler dual tower legendaris dengan dua fan NF-A15.',
-                'description'       => '<p><strong>Noctua NH-D15</strong> adalah air cooler dual-tower paling legendaris yang pernah ada — mendinginkan CPU high-TDP hingga 250W+ dengan suara operasi yang sangat senyap.</p><h2>Mengapa NH-D15?</h2><ul><li>Dua fan NF-A15 140mm PWM: airflow tinggi, noise rendah (24.6 dBA)</li><li>Enam heatpipe tembaga langsung menyentuh heat spreader CPU</li><li>SecuFirm2+ bracket untuk pemasangan aman di semua soket modern</li><li>Tersedia bracket AM5 dan LGA1700 dalam paket</li></ul><p>Performa setara atau mengalahkan banyak AIO 240mm dengan keandalan air cooler yang terbukti.</p>',
+                'description'       => '<p><strong>Noctua NH-D15</strong> adalah air cooler dual-tower paling legendaris yang pernah ada â€” mendinginkan CPU high-TDP hingga 250W+ dengan suara operasi yang sangat senyap.</p><h2>Mengapa NH-D15?</h2><ul><li>Dua fan NF-A15 140mm PWM: airflow tinggi, noise rendah (24.6 dBA)</li><li>Enam heatpipe tembaga langsung menyentuh heat spreader CPU</li><li>SecuFirm2+ bracket untuk pemasangan aman di semua soket modern</li><li>Tersedia bracket AM5 dan LGA1700 dalam paket</li></ul><p>Performa setara atau mengalahkan banyak AIO 240mm dengan keandalan air cooler yang terbukti.</p>',
                 'specifications'    => [
-                    ['section' => '❄️ Spesifikasi Cooler', 'rows' => [
+                    ['section' => 'â„ï¸ Spesifikasi Cooler', 'rows' => [
                         ['label' => 'Tipe', 'value' => 'Dual Tower Air Cooler'],
-                        ['label' => 'Fan', 'value' => '2× NF-A15 140mm PWM'],
-                        ['label' => 'Fan Speed', 'value' => '300–1500 RPM (PWM)'],
+                        ['label' => 'Fan', 'value' => '2Ã— NF-A15 140mm PWM'],
+                        ['label' => 'Fan Speed', 'value' => '300â€“1500 RPM (PWM)'],
                         ['label' => 'Noise Level', 'value' => '24.6 dBA (maks)'],
-                        ['label' => 'Heatpipe', 'value' => '6× tembaga 6mm'],
+                        ['label' => 'Heatpipe', 'value' => '6Ã— tembaga 6mm'],
                         ['label' => 'TDP Rating', 'value' => '250W+ (tergantung sistem)'],
                     ]],
-                    ['section' => '📌 Kompatibilitas', 'rows' => [
+                    ['section' => 'ðŸ“Œ Kompatibilitas', 'rows' => [
                         ['label' => 'Soket Intel', 'value' => 'LGA1700, LGA1200, LGA115x, LGA2011/66'],
                         ['label' => 'Soket AMD', 'value' => 'AM5, AM4'],
                         ['label' => 'Tinggi', 'value' => '165mm'],
@@ -1208,7 +1181,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Dual Tower Air Cooler',
                         'warehouse_sku' => 'WH-NOC-NHD15',
                         'price'         => 920000,
-                        'cost_price'    => 765000,
                         'stock'         => 14,
                         'weight'        => 1320,
                         'length'        => 16.5,
@@ -1218,16 +1190,16 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── PRE-BUILT ─────────────────────────────────────────────
+            // â”€â”€ PRE-BUILT â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'PC-ULTRA-RTX4090',
                 'category'          => 'PRE-BUILT',
                 'brand'             => 'ASUS',
-                'name'              => 'Gaming Point Ultra — RTX 4090 Build',
+                'name'              => 'Gaming Point Ultra â€” RTX 4090 Build',
                 'short_description' => 'PC gaming pre-built ultimate dengan RTX 4090 + Ryzen 9, siap 4K.',
-                'description'       => '<p><strong>Gaming Point Ultra</strong> adalah puncak performa PC gaming siap pakai dari Jaya PC — ditenagai <strong>RTX 4090 24GB</strong> dan <strong>Ryzen 9 9950X</strong> untuk pengalaman gaming 4K yang tak tertandingi.</p><h2>Spesifikasi Lengkap</h2><ul><li>GPU: NVIDIA GeForce RTX 4090 24GB GDDR6X</li><li>CPU: AMD Ryzen 9 9950X (16C/32T, 5.7GHz)</li><li>RAM: 64GB G.Skill Trident Z5 DDR5-6000</li><li>Storage: 2TB Samsung 990 Pro NVMe PCIe 4.0</li><li>PSU: 1000W 80+ Platinum</li><li>Casing: Lian Li O11 Dynamic EVO</li></ul><h2>Layanan Jaya PC</h2><p>Semua unit dirakit, dites burn-in 24 jam, dan dilengkapi garansi komponen penuh sebelum dikirim ke tangan kamu.</p>',
+                'description'       => '<p><strong>Gaming Point Ultra</strong> adalah puncak performa PC gaming siap pakai dari Jaya PC â€” ditenagai <strong>RTX 4090 24GB</strong> dan <strong>Ryzen 9 9950X</strong> untuk pengalaman gaming 4K yang tak tertandingi.</p><h2>Spesifikasi Lengkap</h2><ul><li>GPU: NVIDIA GeForce RTX 4090 24GB GDDR6X</li><li>CPU: AMD Ryzen 9 9950X (16C/32T, 5.7GHz)</li><li>RAM: 64GB G.Skill Trident Z5 DDR5-6000</li><li>Storage: 2TB Samsung 990 Pro NVMe PCIe 4.0</li><li>PSU: 1000W 80+ Platinum</li><li>Casing: Lian Li O11 Dynamic EVO</li></ul><h2>Layanan Jaya PC</h2><p>Semua unit dirakit, dites burn-in 24 jam, dan dilengkapi garansi komponen penuh sebelum dikirim ke tangan kamu.</p>',
                 'specifications'    => [
-                    ['section' => '🖥️ Komponen Utama', 'rows' => [
+                    ['section' => 'ðŸ–¥ï¸ Komponen Utama', 'rows' => [
                         ['label' => 'GPU', 'value' => 'NVIDIA GeForce RTX 4090 24GB GDDR6X'],
                         ['label' => 'CPU', 'value' => 'AMD Ryzen 9 9950X (16C/32T, 5.7GHz)'],
                         ['label' => 'Motherboard', 'value' => 'ASUS ROG STRIX X670E-E WiFi'],
@@ -1237,13 +1209,13 @@ class ProductSeeder extends Seeder
                         ['label' => 'PSU', 'value' => '1000W 80+ Platinum Fully Modular'],
                         ['label' => 'Casing', 'value' => 'Lian Li O11 Dynamic EVO'],
                     ]],
-                    ['section' => '📌 Target Penggunaan', 'rows' => [
+                    ['section' => 'ðŸ“Œ Target Penggunaan', 'rows' => [
                         ['label' => 'Gaming', 'value' => '4K Ultra + Ray Tracing di semua game AAA'],
                         ['label' => 'Rendering', 'value' => '3D rendering & VFX workstation-class'],
                         ['label' => 'Streaming', 'value' => '4K60 live streaming tanpa penurunan FPS'],
                         ['label' => 'AI', 'value' => 'AI inference & local LLM (24GB VRAM)'],
                     ]],
-                    ['section' => '🛡️ Garansi', 'rows' => [
+                    ['section' => 'ðŸ›¡ï¸ Garansi', 'rows' => [
                         ['label' => 'Garansi Unit', 'value' => '1 Tahun oleh Jaya PC'],
                         ['label' => 'Garansi Komponen', 'value' => 'Sesuai garansi masing-masing brand'],
                         ['label' => 'Burn-in Test', 'value' => '24 jam sebelum pengiriman'],
@@ -1278,7 +1250,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'RTX 4090 + Ryzen 9 9950X',
                         'warehouse_sku' => 'WH-PC-ULTRA-4090',
                         'price'         => 65000000,
-                        'cost_price'    => 55000000,
                         'stock'         => 3,
                         'weight'        => 14000,
                         'length'        => 50.0,
@@ -1291,18 +1262,18 @@ class ProductSeeder extends Seeder
                 'code'              => 'PC-PRO-RTX4070TIS',
                 'category'          => 'PRE-BUILT',
                 'brand'             => 'ASUS',
-                'name'              => 'Gaming Point Pro — RTX 4070 Ti Super',
+                'name'              => 'Gaming Point Pro â€” RTX 4070 Ti Super',
                 'short_description' => 'PC gaming pre-built performa tinggi RTX 4070 Ti Super + Ryzen 7.',
-                'description'       => '<p><strong>Gaming Point Pro</strong> adalah pilihan PC gaming high-performance yang menyeimbangkan harga dan performa — ditenagai <strong>RTX 4070 Ti Super</strong> dan <strong>Ryzen 7 7800X3D</strong>.</p><h2>Spesifikasi</h2><ul><li>GPU: NVIDIA GeForce RTX 4070 Ti Super 16GB GDDR6X</li><li>CPU: AMD Ryzen 7 7800X3D (8C/16T, 5.0GHz, 3D V-Cache)</li><li>RAM: 32GB DDR5-5600</li><li>Storage: 1TB NVMe SSD PCIe 4.0</li><li>PSU: 850W 80+ Gold</li></ul><h2>Performa</h2><p>Mampu menjalankan semua game AAA di 1440p Ultra atau 4K High dengan framerate konsisten di atas 60fps.</p>',
+                'description'       => '<p><strong>Gaming Point Pro</strong> adalah pilihan PC gaming high-performance yang menyeimbangkan harga dan performa â€” ditenagai <strong>RTX 4070 Ti Super</strong> dan <strong>Ryzen 7 7800X3D</strong>.</p><h2>Spesifikasi</h2><ul><li>GPU: NVIDIA GeForce RTX 4070 Ti Super 16GB GDDR6X</li><li>CPU: AMD Ryzen 7 7800X3D (8C/16T, 5.0GHz, 3D V-Cache)</li><li>RAM: 32GB DDR5-5600</li><li>Storage: 1TB NVMe SSD PCIe 4.0</li><li>PSU: 850W 80+ Gold</li></ul><h2>Performa</h2><p>Mampu menjalankan semua game AAA di 1440p Ultra atau 4K High dengan framerate konsisten di atas 60fps.</p>',
                 'specifications'    => [
-                    ['section' => '🖥️ Komponen Utama', 'rows' => [
+                    ['section' => 'ðŸ–¥ï¸ Komponen Utama', 'rows' => [
                         ['label' => 'GPU', 'value' => 'NVIDIA RTX 4070 Ti Super 16GB GDDR6X'],
                         ['label' => 'CPU', 'value' => 'AMD Ryzen 7 7800X3D (8C/16T, 5.0GHz)'],
-                        ['label' => 'RAM', 'value' => '32GB DDR5-5600 (2×16GB)'],
+                        ['label' => 'RAM', 'value' => '32GB DDR5-5600 (2Ã—16GB)'],
                         ['label' => 'Storage', 'value' => '1TB NVMe SSD PCIe 4.0'],
                         ['label' => 'PSU', 'value' => '850W 80+ Gold Modular'],
                     ]],
-                    ['section' => '🎮 Target Gaming', 'rows' => [
+                    ['section' => 'ðŸŽ® Target Gaming', 'rows' => [
                         ['label' => '1440p Ultra', 'value' => '100+ FPS rata-rata di game AAA'],
                         ['label' => '4K High', 'value' => '60+ FPS dengan DLSS 3 aktif'],
                         ['label' => 'Kompetitif', 'value' => '240+ FPS di game esports (1080p)'],
@@ -1335,7 +1306,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'RTX 4070 Ti Super + Ryzen 7 7800X3D',
                         'warehouse_sku' => 'WH-PC-PRO-4070TIS',
                         'price'         => 28500000,
-                        'cost_price'    => 24000000,
                         'stock'         => 5,
                         'weight'        => 12000,
                         'length'        => 48.0,
@@ -1348,20 +1318,20 @@ class ProductSeeder extends Seeder
                 'code'              => 'PC-OFFICE-STARTER',
                 'category'          => 'PRE-BUILT',
                 'brand'             => 'Intel',
-                'name'              => 'PC Office Starter — Full Set',
+                'name'              => 'PC Office Starter â€” Full Set',
                 'short_description' => 'Paket PC office lengkap dengan i5 dan 16GB DDR4, siap kerja.',
-                'description'       => '<p><strong>PC Office Starter</strong> adalah solusi PC kantor lengkap yang siap digunakan — cocok untuk administrasi, laporan, browsing, dan video call.</p><h2>Spesifikasi</h2><ul><li>CPU: Intel Core i5-12400 (6 core, 4.4GHz boost)</li><li>RAM: 16GB DDR4-3200</li><li>Storage: 512GB NVMe SSD</li><li>Casing: mATX compact dengan PSU 550W</li></ul><h2>Siap Kerja</h2><p>Unit sudah terinstal Windows 11 Pro, diuji, dan siap digunakan di hari yang sama setelah diterima.</p>',
+                'description'       => '<p><strong>PC Office Starter</strong> adalah solusi PC kantor lengkap yang siap digunakan â€” cocok untuk administrasi, laporan, browsing, dan video call.</p><h2>Spesifikasi</h2><ul><li>CPU: Intel Core i5-12400 (6 core, 4.4GHz boost)</li><li>RAM: 16GB DDR4-3200</li><li>Storage: 512GB NVMe SSD</li><li>Casing: mATX compact dengan PSU 550W</li></ul><h2>Siap Kerja</h2><p>Unit sudah terinstal Windows 11 Pro, diuji, dan siap digunakan di hari yang sama setelah diterima.</p>',
                 'specifications'    => [
-                    ['section' => '🖥️ Komponen', 'rows' => [
+                    ['section' => 'ðŸ–¥ï¸ Komponen', 'rows' => [
                         ['label' => 'CPU', 'value' => 'Intel Core i5-12400 (6C/12T, 4.4GHz)'],
                         ['label' => 'RAM', 'value' => '16GB DDR4-3200'],
                         ['label' => 'Storage', 'value' => '512GB NVMe SSD'],
                         ['label' => 'PSU', 'value' => '550W 80+ Bronze'],
                         ['label' => 'OS', 'value' => 'Windows 11 Pro (terinstal)'],
                     ]],
-                    ['section' => '📌 Kapabilitas', 'rows' => [
+                    ['section' => 'ðŸ“Œ Kapabilitas', 'rows' => [
                         ['label' => 'Office', 'value' => 'Microsoft Office, Google Workspace'],
-                        ['label' => 'Browser', 'value' => 'Chrome, Edge — multitab lancar'],
+                        ['label' => 'Browser', 'value' => 'Chrome, Edge â€” multitab lancar'],
                         ['label' => 'Video Call', 'value' => 'Zoom, Teams, Meet tanpa lag'],
                         ['label' => 'Desain Ringan', 'value' => 'Canva, CorelDRAW basic'],
                     ]],
@@ -1388,7 +1358,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'i5-12400 + 16GB DDR4',
                         'warehouse_sku' => 'WH-PC-OFFICE-STR',
                         'price'         => 5800000,
-                        'cost_price'    => 4900000,
                         'stock'         => 10,
                         'weight'        => 9500,
                         'length'        => 40.0,
@@ -1398,29 +1367,29 @@ class ProductSeeder extends Seeder
                 ],
             ],
 
-            // ── PC AIO ────────────────────────────────────────────────
+            // â”€â”€ PC AIO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             [
                 'code'              => 'PC-AIO-RYZEN5',
                 'category'          => 'PC AIO',
                 'brand'             => 'AMD',
                 'name'              => 'All-in-One PC Ryzen 5 24 Inch',
                 'short_description' => 'PC All-in-One 24 inci Ryzen 5 5600G 16GB untuk kantor modern.',
-                'description'       => '<p><strong>PC All-in-One 24 Inch</strong> hadir dengan layar IPS 24 inci FHD (1920×1080) dan <strong>Ryzen 5 5600G</strong> ber-GPU terintegrasi Radeon Vega 7 — solusi workspace modern tanpa kabel berantakan.</p><h2>Spesifikasi</h2><ul><li>Layar: 24" IPS FHD, 60Hz, 178° viewing angle</li><li>CPU/GPU: AMD Ryzen 5 5600G + Radeon Vega 7</li><li>RAM: 16GB DDR4-3200</li><li>Storage: 512GB SSD</li><li>Input: Keyboard &amp; Mouse wireless sudah termasuk</li></ul><h2>Ideal Untuk</h2><p>Kantor modern, resepsionis, ruang kerja rumah, dan kebutuhan komputasi ringan hingga menengah.</p>',
+                'description'       => '<p><strong>PC All-in-One 24 Inch</strong> hadir dengan layar IPS 24 inci FHD (1920Ã—1080) dan <strong>Ryzen 5 5600G</strong> ber-GPU terintegrasi Radeon Vega 7 â€” solusi workspace modern tanpa kabel berantakan.</p><h2>Spesifikasi</h2><ul><li>Layar: 24" IPS FHD, 60Hz, 178Â° viewing angle</li><li>CPU/GPU: AMD Ryzen 5 5600G + Radeon Vega 7</li><li>RAM: 16GB DDR4-3200</li><li>Storage: 512GB SSD</li><li>Input: Keyboard &amp; Mouse wireless sudah termasuk</li></ul><h2>Ideal Untuk</h2><p>Kantor modern, resepsionis, ruang kerja rumah, dan kebutuhan komputasi ringan hingga menengah.</p>',
                 'specifications'    => [
-                    ['section' => '🖥️ Layar', 'rows' => [
+                    ['section' => 'ðŸ–¥ï¸ Layar', 'rows' => [
                         ['label' => 'Ukuran', 'value' => '24 inch IPS'],
-                        ['label' => 'Resolusi', 'value' => '1920 × 1080 (Full HD)'],
+                        ['label' => 'Resolusi', 'value' => '1920 Ã— 1080 (Full HD)'],
                         ['label' => 'Refresh Rate', 'value' => '60Hz'],
-                        ['label' => 'Viewing Angle', 'value' => '178°/178°'],
+                        ['label' => 'Viewing Angle', 'value' => '178Â°/178Â°'],
                     ]],
-                    ['section' => '⚙️ Performa', 'rows' => [
+                    ['section' => 'âš™ï¸ Performa', 'rows' => [
                         ['label' => 'CPU', 'value' => 'AMD Ryzen 5 5600G (6C/12T, 4.4GHz)'],
                         ['label' => 'GPU', 'value' => 'AMD Radeon Vega 7 (terintegrasi)'],
                         ['label' => 'RAM', 'value' => '16GB DDR4-3200'],
                         ['label' => 'Storage', 'value' => '512GB SSD NVMe'],
                     ]],
-                    ['section' => '📌 Konektivitas', 'rows' => [
-                        ['label' => 'USB', 'value' => 'USB 3.0 ×3, USB 2.0 ×2, USB-C'],
+                    ['section' => 'ðŸ“Œ Konektivitas', 'rows' => [
+                        ['label' => 'USB', 'value' => 'USB 3.0 Ã—3, USB 2.0 Ã—2, USB-C'],
                         ['label' => 'LAN', 'value' => 'Gigabit Ethernet'],
                         ['label' => 'WiFi', 'value' => 'WiFi 5 (802.11ac)'],
                         ['label' => 'Aksesori', 'value' => 'Keyboard + Mouse wireless (sudah termasuk)'],
@@ -1449,7 +1418,6 @@ class ProductSeeder extends Seeder
                         'val'           => 'Ryzen 5 5600G 16GB 512GB',
                         'warehouse_sku' => 'WH-AIO-R5-5600G',
                         'price'         => 9200000,
-                        'cost_price'    => 7800000,
                         'stock'         => 6,
                         'weight'        => 6500,
                         'length'        => 55.0,
@@ -1460,7 +1428,7 @@ class ProductSeeder extends Seeder
             ],
         ];
 
-        // ─── Execute ──────────────────────────────────────────────────
+        // â”€â”€â”€ Execute â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         foreach ($products as $data) {
             $category = $getCat($data['category']);
             if (! $category) continue;
@@ -1494,7 +1462,6 @@ class ProductSeeder extends Seeder
                     'sku_code'      => $skuCode,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null,
                     'price'         => $skuData['price'],
-                    'cost_price'    => $skuData['cost_price'] ?? null,
                     'stock'         => $skuData['stock'],
                     'weight'        => $skuData['weight'],
                     'length'        => $skuData['length'] ?? null,

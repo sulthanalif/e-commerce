@@ -1,0 +1,1 @@
+import{c as a}from"./index-BwRfOayX.js";import{d as t,a as r,n,u as l,C as c,o as p}from"./app-DumLJvg4.js";const d=t({__name:"SheetFooter",props:{class:{}},setup(e){const s=e;return(o,m)=>(p(),r("div",{"data-slot":"sheet-footer",class:n(l(a)("mt-auto flex flex-col gap-2 p-4",s.class))},[c(o.$slots,"default")],2))}});export{d as _};

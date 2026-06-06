@@ -43,15 +43,16 @@ const permissionGroups = [
     { label: 'Karir',            permissions: ['job-category-page','job-category-create','job-category-edit','job-category-delete','job-posting-page','job-posting-create','job-posting-edit','job-posting-delete','job-application-page','job-application-edit','job-application-delete'] },
     { label: 'Transaksi',        permissions: ['order-page','voucher-page','voucher-create','voucher-edit','voucher-delete'] },
     { label: 'Laporan',          permissions: ['laporan-orders','laporan-products','laporan-vouchers','laporan-points','laporan-sales','laporan-stock','laporan-applications','laporan-reviews'] },
-    { label: 'Manajemen Akses',  permissions: ['user-page','user-create','user-edit','user-delete','role-page','role-create','role-edit','role-delete','permission-page','permission-create','permission-edit','permission-delete'] },
+    { label: 'Manajemen Akses',  permissions: ['user-page','user-create','user-edit','user-delete','user-toggle-active','role-page','role-create','role-edit','role-delete','permission-page','permission-create','permission-edit','permission-delete','activity-log-page'] },
     { label: 'Setelan',          permissions: ['setting-store','setting-shipping','setting-payment','career-setting-page','appearance-edit'] },
 ];
 
 const permissionLabels: Record<string, string> = {
     'dashboard': 'Dashboard',
-    'user-page': 'Lihat Pengguna', 'user-create': 'Tambah Pengguna', 'user-edit': 'Edit Pengguna', 'user-delete': 'Hapus Pengguna',
+    'user-page': 'Lihat Pengguna', 'user-create': 'Tambah Pengguna', 'user-edit': 'Edit Pengguna', 'user-delete': 'Hapus Pengguna', 'user-toggle-active': 'Aktif/Non-aktif',
     'role-page': 'Lihat Hak Akses', 'role-create': 'Tambah Hak Akses', 'role-edit': 'Edit Hak Akses', 'role-delete': 'Hapus Hak Akses',
     'permission-page': 'Lihat Izin', 'permission-create': 'Tambah Izin', 'permission-edit': 'Edit Izin', 'permission-delete': 'Hapus Izin',
+    'activity-log-page': 'Log Aktivitas',
     'setting-store': 'Profil Toko', 'setting-shipping': 'Pengiriman', 'setting-payment': 'Pembayaran',
     'career-setting-page': 'Setelan Karir', 'appearance-edit': 'Edit Tampilan',
     'category-page': 'Lihat Kategori', 'category-create': 'Tambah Kategori', 'category-edit': 'Edit Kategori', 'category-delete': 'Hapus Kategori',

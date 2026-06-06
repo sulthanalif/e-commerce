@@ -91,7 +91,7 @@ Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, '
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
 Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
 
@@ -109,12 +109,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
 
     // ── Admin panel routes (hanya superadmin & sales) ──────────────────────────
-    Route::middleware(['role:superadmin|sales'])->group(function () {
+    Route::middleware(['role:superadmin|sales|admin'])->group(function () {
 
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::middleware(['throttle:30,1'])->group(function () {
             Route::resource('users', UserController::class);
+            Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])
+                ->name('users.toggle-active')
+                ->middleware('can:user-toggle-active');
             Route::resource('roles', RoleController::class);
             Route::resource('permissions', PermissionController::class);
             Route::get('activity-logs', [ActivityLogController::class, 'index'])

@@ -4,7 +4,7 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Pencil, Trash } from 'lucide-vue-next';
+import { Pencil, Trash, BadgeCheck, BadgeX, ToggleLeft, ToggleRight } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'vue-sonner';
@@ -21,6 +21,8 @@ interface User {
     id: string;
     name: string;
     email: string;
+    email_verified_at: string | null;
+    is_active: boolean;
     roles: { id: string; name: string }[];
 }
 
@@ -36,6 +38,7 @@ const authPermissions = page.props.auth.permissions;
 const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-create'));
 const canEdit = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-edit'));
 const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-delete'));
+const canToggleActive = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-toggle-active'));
 
 const props = defineProps<{ users: PaginatedResponse<User>, roles: Role[] }>();
 
@@ -105,8 +108,54 @@ const columns: ColumnDef<User>[] = [
                 roles.map(role => h(Badge, { variant: 'outline' }, () => role.name))
             );
         },
-    }
+    },
+    {
+        accessorKey: 'is_active',
+        header: 'Status',
+        cell: ({ row }) => {
+            const user = row.original;
+            if (canToggleActive.value) {
+                return h(
+                    Button,
+                    {
+                        variant: user.is_active ? 'default' : 'secondary',
+                        size: 'sm',
+                        class: 'h-7 gap-1.5 text-xs',
+                        onClick: () => doToggleActive(user),
+                    },
+                    () => [
+                        h(user.is_active ? ToggleRight : ToggleLeft, { class: 'h-3.5 w-3.5' }),
+                        user.is_active ? 'Aktif' : 'Non-aktif',
+                    ]
+                );
+            }
+            return h(Badge, { variant: user.is_active ? 'default' : 'secondary' }, () => user.is_active ? 'Aktif' : 'Non-aktif');
+        },
+    },
+    {
+        accessorKey: 'email_verified_at',
+        header: 'Verif. Email',
+        cell: ({ row }) => {
+            const verified = !!row.original.email_verified_at;
+            return h('div', { class: 'flex items-center gap-1.5' }, [
+                h(verified ? BadgeCheck : BadgeX, {
+                    class: verified ? 'h-4 w-4 text-green-500' : 'h-4 w-4 text-muted-foreground',
+                }),
+                h('span', { class: verified ? 'text-sm text-green-600' : 'text-sm text-muted-foreground' },
+                    verified ? 'Terverifikasi' : 'Belum'
+                ),
+            ]);
+        },
+    },
 ];
+
+const toggleActiveForm = useForm({});
+
+const doToggleActive = (user: User) => {
+    toggleActiveForm.patch(route('users.toggle-active', user.id), {
+        preserveScroll: true,
+    });
+};
 
 const actionList: ActionItem<User>[] = [
     ...(canEdit.value ? [{

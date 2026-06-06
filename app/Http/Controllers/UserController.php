@@ -26,11 +26,11 @@ class UserController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            // Syntax: new Middleware('nama-middleware', only: ['method1', 'method2'])
             new Middleware('can:user-page', only: ['index']),
             new Middleware('can:user-create', only: ['store']),
             new Middleware('can:user-edit', only: ['update']),
             new Middleware('can:user-delete', only: ['destroy']),
+            new Middleware('can:user-toggle-active', only: ['toggleActive']),
         ];
     }
 
@@ -63,6 +63,26 @@ class UserController extends Controller implements HasMiddleware
         } catch (\Throwable $th) {
             Log::error('Error updating user: ' . $th->getMessage());
             return redirect()->back()->withErrors(['message' => 'Kesalahan pada sistem saat mengupdate user']);
+        }
+    }
+
+    public function toggleActive(string $id)
+    {
+        try {
+            $target = User::findOrFail($id);
+
+            if ($target->id === auth()->id()) {
+                return redirect()->back()->withErrors(['message' => 'Tidak dapat mengubah status akun sendiri.']);
+            }
+
+            $target->update(['is_active' => ! $target->is_active]);
+            $status = $target->is_active ? 'diaktifkan' : 'dinonaktifkan';
+            ActivityLog::record('user', 'update', "Pengguna {$target->name} {$status}", User::class, $target->id, $target->name);
+
+            return redirect()->back()->with('success', "User {$target->name} berhasil {$status}.");
+        } catch (\Throwable $th) {
+            Log::error('Error toggling user active: ' . $th->getMessage());
+            return redirect()->back()->withErrors(['message' => 'Kesalahan saat mengubah status user.']);
         }
     }
 

@@ -26,6 +26,7 @@ class RolePermissionSeeder extends Seeder
             'user-create',
             'user-edit',
             'user-delete',
+            'user-toggle-active',
             'role-page',
             'role-create',
             'role-edit',

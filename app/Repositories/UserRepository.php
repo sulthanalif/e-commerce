@@ -32,6 +32,11 @@ class UserRepository implements UserRepositoryInterface
             ]);
 
             $user->assignRole($dto->role);
+
+            if ($dto->role !== 'user') {
+                $user->email_verified_at = now();
+                $user->save();
+            }
         });
     }
 

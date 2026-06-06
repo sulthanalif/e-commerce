@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
@@ -44,7 +45,8 @@ class UserController extends Controller implements HasMiddleware
     public function store(StoreUserRequest $request)
     {
         try {
-            $this->service->store($request->toDto());
+            $user = $this->service->store($request->toDto());
+            ActivityLog::record('user', 'create', "Membuat pengguna baru: {$request->name}", User::class, $user?->id, $request->name);
             return redirect()->back()->with('success', 'Berhasil membuat user baru');
         } catch (\Throwable $th) {
             Log::error('Error creating user: ' . $th->getMessage());
@@ -56,6 +58,7 @@ class UserController extends Controller implements HasMiddleware
     {
         try {
             $this->service->update($request->toDto(), $id);
+            ActivityLog::record('user', 'update', "Mengubah data pengguna: {$request->name}", User::class, $id, $request->name);
             return redirect()->back()->with('success', 'Berhasil mengupdate user');
         } catch (\Throwable $th) {
             Log::error('Error updating user: ' . $th->getMessage());
@@ -66,7 +69,10 @@ class UserController extends Controller implements HasMiddleware
     public function destroy(string $id)
     {
         try {
+            $target = User::find($id);
+            $name   = $target?->name ?? $id;
             $this->service->delete($id);
+            ActivityLog::record('user', 'delete', "Menghapus pengguna: {$name}", User::class, $id, $name);
             return redirect()->back()->with('success', 'Berhasil menghapus user');
         } catch (\Throwable $th) {
             Log::error('Error deleting user: ' . $th->getMessage());

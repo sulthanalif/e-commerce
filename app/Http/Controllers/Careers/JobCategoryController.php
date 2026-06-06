@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Careers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCategory\StoreJobCategoryRequest;
 use App\Http\Requests\JobCategory\UpdateJobCategoryRequest;
+use App\Models\ActivityLog;
 use App\Services\JobCategoryService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -44,6 +45,7 @@ class JobCategoryController extends Controller implements HasMiddleware
     {
         try {
             $this->service->store($request->toDto());
+            ActivityLog::record('career', 'create', "Membuat kategori lowongan: {$request->name}", null, null, $request->name);
             return redirect()->back()->with('success', 'Kategori lowongan berhasil dibuat.');
         } catch (\Throwable $e) {
             Log::error('JobCategory store error: ' . $e->getMessage());
@@ -57,6 +59,7 @@ class JobCategoryController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($category, $request->toDto());
+            ActivityLog::record('career', 'update', "Mengubah kategori lowongan: {$category->name}", null, $category->id, $category->name);
             return redirect()->back()->with('success', 'Kategori lowongan berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('JobCategory update error: ' . $e->getMessage());
@@ -70,6 +73,7 @@ class JobCategoryController extends Controller implements HasMiddleware
 
         try {
             $this->service->delete($category);
+            ActivityLog::record('career', 'delete', "Menghapus kategori lowongan: {$category->name}", null, $category->id, $category->name);
             return redirect()->back()->with('success', 'Kategori lowongan berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('JobCategory destroy error: ' . $e->getMessage());

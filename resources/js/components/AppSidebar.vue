@@ -287,8 +287,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
-        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*'),
-        permission: ['user-page', 'role-page', 'permission-page'],
+        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*'),
+        permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page'],
         items: [
             {
                 title: 'Pengguna',
@@ -307,6 +307,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('permissions.index'),
                 isActive: route().current('permissions.*'),
                 permission: 'permission-page',
+            },
+            {
+                title: 'Log Aktivitas',
+                href: route('activity-logs.index'),
+                isActive: route().current('activity-logs.*'),
+                permission: 'activity-log-page',
             },
         ],
     },

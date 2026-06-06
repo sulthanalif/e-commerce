@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Careers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobPosting\StoreJobPostingRequest;
 use App\Http\Requests\JobPosting\UpdateJobPostingRequest;
+use App\Models\ActivityLog;
 use App\Services\JobCategoryService;
 use App\Services\JobPostingService;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class JobPostingController extends Controller implements HasMiddleware
     {
         try {
             $this->service->store($request->toDto());
+            ActivityLog::record('career', 'create', "Membuat lowongan kerja: {$request->title}", null, null, $request->title);
             return redirect()->route('careers.job-postings.index')->with('success', 'Lowongan kerja berhasil dibuat.');
         } catch (\Throwable $e) {
             Log::error('JobPosting store error: ' . $e->getMessage());
@@ -76,6 +78,7 @@ class JobPostingController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($posting, $request->toDto());
+            ActivityLog::record('career', 'update', "Mengubah lowongan kerja: {$posting->title}", null, $posting->id, $posting->title);
             return redirect()->route('careers.job-postings.index')->with('success', 'Lowongan kerja berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('JobPosting update error: ' . $e->getMessage());
@@ -89,6 +92,7 @@ class JobPostingController extends Controller implements HasMiddleware
 
         try {
             $this->service->delete($posting);
+            ActivityLog::record('career', 'delete', "Menghapus lowongan kerja: {$posting->title}", null, $posting->id, $posting->title);
             return redirect()->back()->with('success', 'Lowongan kerja berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('JobPosting destroy error: ' . $e->getMessage());

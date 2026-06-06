@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use App\Traits\ServiceAction;
@@ -70,6 +71,7 @@ class RoleController extends Controller
     protected function afterStore(Role $model, array $data): void
     {
         $model->givePermissionTo($this->tempPermissions);
+        ActivityLog::record('role', 'create', "Membuat hak akses: {$model->name}", Role::class, $model->id, $model->name);
     }
 
     protected function beforeUpdate(Role $model, array $data): array
@@ -82,6 +84,12 @@ class RoleController extends Controller
     protected function afterUpdate(Role $model, array $data): void
     {
         $model->syncPermissions($this->tempPermissions);
+        ActivityLog::record('role', 'update', "Mengubah hak akses: {$model->name}", Role::class, $model->id, $model->name);
+    }
+
+    protected function afterDestroy(Role $model): void
+    {
+        ActivityLog::record('role', 'delete', "Menghapus hak akses: {$model->name}", Role::class, $model->id, $model->name);
     }
 
 }

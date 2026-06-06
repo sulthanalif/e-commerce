@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBlogTagRequest;
+use App\Models\ActivityLog;
 use App\Services\BlogTagService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -41,6 +42,7 @@ class BlogTagController extends Controller implements HasMiddleware
     {
         try {
             $this->service->store($request->validated());
+            ActivityLog::record('blog', 'create', "Membuat tag blog: {$request->name}", null, null, $request->name);
             return redirect()->back()->with('success', 'Tag blog berhasil dibuat.');
         } catch (\Throwable $e) {
             Log::error('BlogTag store error: ' . $e->getMessage());
@@ -57,6 +59,7 @@ class BlogTagController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($blogTag, $request->validated());
+            ActivityLog::record('blog', 'update', "Mengubah tag blog: {$blogTag->name}", null, $blogTag->id, $blogTag->name);
             return redirect()->back()->with('success', 'Tag blog berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('BlogTag update error: ' . $e->getMessage());
@@ -73,6 +76,7 @@ class BlogTagController extends Controller implements HasMiddleware
 
         try {
             $this->service->delete($blogTag);
+            ActivityLog::record('blog', 'delete', "Menghapus tag blog: {$blogTag->name}", null, $blogTag->id, $blogTag->name);
             return redirect()->back()->with('success', 'Tag blog berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('BlogTag destroy error: ' . $e->getMessage());

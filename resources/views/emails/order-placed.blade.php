@@ -111,10 +111,85 @@
             </table>
 
             @php
+                $isMidtrans  = str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans');
+                $details     = $order->midtrans_payment_details ?? [];
+                $snapUrl     = null;
+                if ($order->midtrans_snap_token) {
+                    $isProduction = config('midtrans.is_production', false);
+                    $snapUrl = $isProduction
+                        ? 'https://app.midtrans.com/snap/v2/vtweb/' . $order->midtrans_snap_token
+                        : 'https://app.sandbox.midtrans.com/snap/v2/vtweb/' . $order->midtrans_snap_token;
+                }
+                $bankLabels  = ['bca'=>'BCA','bni'=>'BNI','bri'=>'BRI','cimb'=>'CIMB Niaga','permata'=>'Permata','mandiri'=>'Mandiri'];
                 $bankAccounts = json_decode(\App\Models\StoreSetting::get('bank_accounts', '[]'), true) ?? [];
             @endphp
-            @if(count($bankAccounts) > 0)
-            <!-- Payment Info -->
+
+            @if($isMidtrans)
+                @if(!empty($details['va_number']))
+                {{-- Virtual Account --}}
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                    <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">🏦 NOMOR VIRTUAL ACCOUNT</p>
+                    <div style="background:#fff;border-radius:8px;padding:16px 20px;border:1px solid #dbeafe;text-align:center;">
+                        <p style="margin:0;font-size:13px;color:#64748b;">{{ $bankLabels[$details['bank'] ?? ''] ?? strtoupper($details['bank'] ?? '') }} Virtual Account</p>
+                        <p style="margin:8px 0 4px;font-size:28px;font-weight:800;color:#2563eb;letter-spacing:3px;">{{ $details['va_number'] }}</p>
+                        <p style="margin:0;font-size:12px;color:#94a3b8;">Salin nomor di atas dan transfer melalui ATM / m-banking</p>
+                    </div>
+                    <p style="margin:12px 0 0;font-size:12px;color:#3b82f6;line-height:1.5;">Transfer tepat sesuai nominal tagihan. VA berlaku dalam batas waktu yang ditentukan.</p>
+                </div>
+
+                @elseif(!empty($details['bill_key']))
+                {{-- Mandiri Echannel --}}
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                    <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">🏦 MANDIRI BILL PAYMENT</p>
+                    <div style="background:#fff;border-radius:8px;padding:12px 16px;border:1px solid #dbeafe;">
+                        <p style="margin:0;font-size:13px;color:#64748b;">Kode Perusahaan</p>
+                        <p style="margin:4px 0 12px;font-size:20px;font-weight:800;color:#2563eb;letter-spacing:2px;">{{ $details['biller_key'] ?? '-' }}</p>
+                        <p style="margin:0;font-size:13px;color:#64748b;">Kode Bayar</p>
+                        <p style="margin:4px 0 0;font-size:20px;font-weight:800;color:#2563eb;letter-spacing:2px;">{{ $details['bill_key'] }}</p>
+                    </div>
+                </div>
+
+                @elseif(!empty($details['payment_code']))
+                {{-- Minimarket --}}
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                    <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">🏪 BAYAR DI {{ strtoupper($details['store'] ?? 'MINIMARKET') }}</p>
+                    <div style="background:#fff;border-radius:8px;padding:16px 20px;border:1px solid #dbeafe;text-align:center;">
+                        <p style="margin:0;font-size:13px;color:#64748b;">Kode Pembayaran</p>
+                        <p style="margin:8px 0 4px;font-size:28px;font-weight:800;color:#2563eb;letter-spacing:3px;">{{ $details['payment_code'] }}</p>
+                        <p style="margin:0;font-size:12px;color:#94a3b8;">Tunjukkan kode ini ke kasir {{ $details['store'] ?? 'minimarket' }}</p>
+                    </div>
+                </div>
+
+                @elseif(!empty($details['qr_direct_url']) || in_array($details['type'] ?? '', ['qris','gopay','shopeepay']))
+                {{-- QRIS / E-wallet --}}
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                    <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">📱 PEMBAYARAN {{ strtoupper($details['type'] ?? 'QRIS') }}</p>
+                    @if(!empty($details['qr_direct_url']))
+                    <div style="text-align:center;padding:12px 0;">
+                        <img src="{{ $details['qr_direct_url'] }}" alt="QR Code" style="width:180px;height:180px;border-radius:12px;border:1px solid #dbeafe;" />
+                        <p style="margin:8px 0 0;font-size:12px;color:#64748b;">Scan QR code menggunakan aplikasi e-wallet / QRIS</p>
+                    </div>
+                    @endif
+                    @if(!empty($details['deeplink_url']))
+                    <div style="text-align:center;margin-top:12px;">
+                        <a href="{{ $details['deeplink_url'] }}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;">Buka di Aplikasi</a>
+                    </div>
+                    @endif
+                </div>
+
+                @elseif($snapUrl)
+                {{-- Snap (credit card / paylater) --}}
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
+                    <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">💳 SELESAIKAN PEMBAYARAN</p>
+                    <p style="margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;">Klik tombol di bawah untuk menyelesaikan pembayaran melalui halaman Midtrans yang aman.</p>
+                    <div style="text-align:center;">
+                        <a href="{{ $snapUrl }}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 32px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:700;">Bayar Sekarang</a>
+                    </div>
+                </div>
+                @endif
+
+            @elseif(count($bankAccounts) > 0)
+            <!-- Bank Transfer -->
             <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:20px 24px;margin-top:24px;">
                 <p style="margin:0 0 12px;font-size:13px;font-weight:700;color:#1e40af;letter-spacing:0.3px;">💳 INFORMASI PEMBAYARAN</p>
                 @foreach($bankAccounts as $bank)
@@ -130,7 +205,13 @@
 
             <!-- CTA -->
             <div style="text-align:center;margin-top:32px;">
-                <a href="{{ url('/order/' . $order->order_number) }}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;">Lihat Pesanan &amp; Upload Bukti Bayar</a>
+                @if($isMidtrans && $snapUrl && empty($details['va_number']) && empty($details['payment_code']))
+                    <a href="{{ $snapUrl }}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;">Bayar Sekarang</a>
+                @else
+                    <a href="{{ url('/order/' . $order->order_number) }}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:14px 36px;border-radius:10px;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;">
+                        {{ $isMidtrans ? 'Lihat Detail Pesanan' : 'Lihat Pesanan &amp; Upload Bukti Bayar' }}
+                    </a>
+                @endif
             </div>
         </div>
 

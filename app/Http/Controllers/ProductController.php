@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Product\StoreProductRequest;
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Services\BrandService;
 use App\Services\CategoryService;
@@ -105,14 +106,16 @@ class ProductController extends Controller implements HasMiddleware
             ]);
         }
 
+        ActivityLog::record('product', 'bulk_update', "Bulk update harga/stok " . count($data['skus']) . " SKU produk");
+
         return response()->json(['success' => true, 'updated' => count($data['skus'])]);
     }
 
     public function store(StoreProductRequest $request)
     {
         try {
-            $this->service->storeProduct($request->toDto());
-
+            $product = $this->service->storeProduct($request->toDto());
+            ActivityLog::record('product', 'create', "Membuat produk: {$request->name}", Product::class, $product->id, $request->name);
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil ditambahkan');
         } catch (\Throwable $th) {
             Log::error('Error when create product: ' . $th->getMessage());
@@ -171,7 +174,7 @@ class ProductController extends Controller implements HasMiddleware
     {
         try {
             $this->service->updateProduct($request->toDto(), $id);
-
+            ActivityLog::record('product', 'update', "Mengubah produk: {$request->name}", Product::class, $id, $request->name);
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil diperbarui');
         } catch (\Throwable $th) {
             Log::error('Error when update product: ' . $th->getMessage());
@@ -182,8 +185,10 @@ class ProductController extends Controller implements HasMiddleware
     public function destroy(string $id)
     {
         try {
+            $product = $this->service->findById($id);
+            $name    = $product?->name ?? $id;
             $this->service->deleteProduct($id);
-
+            ActivityLog::record('product', 'delete', "Menghapus produk: {$name}", Product::class, $id, $name);
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil dihapus');
         } catch (\Throwable $th) {
             Log::error('Error when delete product: ' . $th->getMessage());

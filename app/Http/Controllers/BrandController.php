@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Brand\BrandRequest;
+use App\Models\ActivityLog;
 use App\Services\BrandService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -53,7 +54,7 @@ class BrandController extends Controller implements HasMiddleware
     {
         try {
             $this->service->storeBrand($request->toDto());
-
+            ActivityLog::record('brand', 'create', "Membuat brand: {$request->name}", null, null, $request->name);
             return redirect()->back()->with('success', 'Brand partner berhasil ditambahkan');
         } catch (\Throwable $th) {
             Log::error('Error when create brand: ' . $th->getMessage());
@@ -61,14 +62,11 @@ class BrandController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * Memperbarui data brand yang sudah ada.
-     */
     public function update(BrandRequest $request, string $id)
     {
         try {
             $this->service->updateBrand($request->toDto(), $id);
-
+            ActivityLog::record('brand', 'update', "Mengubah brand: {$request->name}", null, $id, $request->name);
             return redirect()->back()->with('success', 'Data brand berhasil diperbarui');
         } catch (\Throwable $th) {
             Log::error('Error when update brand: ' . $th->getMessage());
@@ -76,14 +74,11 @@ class BrandController extends Controller implements HasMiddleware
         }
     }
 
-    /**
-     * Menghapus brand secara bersih (termasuk logonya).
-     */
     public function destroy(string $id)
     {
         try {
             $this->service->deleteBrand($id);
-
+            ActivityLog::record('brand', 'delete', "Menghapus brand ID: {$id}", null, $id);
             return redirect()->back()->with('success', 'Brand telah dihapus dari barisan');
         } catch (\Throwable $th) {
             Log::error('Error when delete brand: ' . $th->getMessage());

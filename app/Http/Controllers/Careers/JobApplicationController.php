@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Careers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobApplication\UpdateJobApplicationRequest;
+use App\Models\ActivityLog;
 use App\Services\JobApplicationService;
 use App\Services\JobPostingService;
 use Illuminate\Http\Request;
@@ -62,6 +63,8 @@ class JobApplicationController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($application, $request->toDto());
+            $applicantName = $application->name ?? $application->id;
+            ActivityLog::record('career', 'update', "Mengubah status lamaran: {$applicantName}", null, $application->id, $applicantName);
             return redirect()->back()->with('success', 'Status lamaran berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('JobApplication update error: ' . $e->getMessage());
@@ -88,6 +91,7 @@ class JobApplicationController extends Controller implements HasMiddleware
         try {
             $this->service->bulkUpdateStatus($data['ids'], $data['status'], $data);
             $count = count($data['ids']);
+            ActivityLog::record('career', 'bulk_update', "Bulk update {$count} lamaran ke status '{$data['status']}'");
             return redirect()->back()->with('success', "{$count} lamaran berhasil diperbarui statusnya.");
         } catch (\Throwable $e) {
             Log::error('JobApplication bulkStatus error: ' . $e->getMessage());
@@ -100,7 +104,9 @@ class JobApplicationController extends Controller implements HasMiddleware
         $application = $this->service->findById($jobApplication) ?? abort(404);
 
         try {
+            $applicantName = $application->name ?? $application->id;
             $this->service->delete($application);
+            ActivityLog::record('career', 'delete', "Menghapus lamaran: {$applicantName}", null, $application->id, $applicantName);
             return redirect()->back()->with('success', 'Lamaran berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('JobApplication destroy error: ' . $e->getMessage());

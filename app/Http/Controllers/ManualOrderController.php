@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreManualOrderRequest;
+use App\Mail\OrderPlacedMail;
+use App\Models\ActivityLog;
+use App\Models\Order;
 use App\Models\ProductSku;
 use App\Models\StoreSetting;
 use App\Models\User;
@@ -12,6 +15,7 @@ use App\Services\VoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -140,6 +144,15 @@ class ManualOrderController extends Controller
                 ]);
             }
         }
+
+        // Kirim email konfirmasi ke pelanggan
+        $order->refresh();
+        $email = $order->user?->email ?? $order->guest_email;
+        if ($email) {
+            Mail::to($email)->queue(new OrderPlacedMail($order));
+        }
+
+        ActivityLog::record('order', 'create', "Membuat pesanan manual #{$order->order_number}", Order::class, $order->id, $order->order_number);
 
         return redirect()
             ->route('transactions.orders.show', $order->id)

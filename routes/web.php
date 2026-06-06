@@ -41,6 +41,7 @@ use App\Http\Controllers\Careers\JobPostingController;
 use App\Http\Controllers\Careers\JobApplicationController;
 use App\Http\Controllers\Frontend\CareerController;
 use App\Http\Controllers\Settings\CareerSettingController;
+use App\Http\Controllers\ActivityLogController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -116,6 +117,9 @@ Route::middleware(['auth'])->group(function () {
             Route::resource('users', UserController::class);
             Route::resource('roles', RoleController::class);
             Route::resource('permissions', PermissionController::class);
+            Route::get('activity-logs', [ActivityLogController::class, 'index'])
+                ->name('activity-logs.index')
+                ->middleware('can:activity-log-page');
         });
 
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {

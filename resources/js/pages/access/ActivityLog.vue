@@ -1,0 +1,268 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { Search, X } from 'lucide-vue-next';
+import { type BreadcrumbItem, type PaginatedResponse } from '@/types';
+import DatePicker from '@/components/ui/date-picker/DatePicker.vue';
+
+interface LogEntry {
+    id: string;
+    actor_label: string;
+    module: string;
+    action: string;
+    description: string;
+    subject_label: string | null;
+    ip_address: string | null;
+    created_at: string;
+}
+
+const props = defineProps<{
+    logs: PaginatedResponse<LogEntry>;
+    filters: Record<string, string>;
+    adminUsers: { id: string; name: string }[];
+    modules: Record<string, string>;
+    actions: Record<string, string>;
+}>();
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Dashboard', href: '/dashboard' },
+    { title: 'Manajemen Akses', href: '#' },
+    { title: 'Log Aktivitas', href: route('activity-logs.index') },
+];
+
+const form = ref<Record<string, string>>({ ...props.filters });
+
+function cleanParams() {
+    return Object.fromEntries(
+        Object.entries(form.value).filter(([, v]) => v && v !== '_all')
+    );
+}
+
+function applyFilter() {
+    router.get(route('activity-logs.index'), { ...cleanParams(), page: 1 }, { preserveScroll: true });
+}
+
+function clearFilter() {
+    form.value = {};
+    router.get(route('activity-logs.index'), {}, { preserveScroll: true });
+}
+
+function goToPage(page: number) {
+    router.get(route('activity-logs.index'), { ...cleanParams(), page }, { preserveScroll: true });
+}
+
+const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    login:           'default',
+    logout:          'secondary',
+    login_failed:    'destructive',
+    create:          'default',
+    update:          'secondary',
+    delete:          'destructive',
+    approve_payment: 'default',
+    process_order:   'default',
+    request_pickup:  'default',
+    bulk_pickup:     'outline',
+    cancel_order:    'destructive',
+    bulk_update:     'secondary',
+};
+</script>
+
+<template>
+    <Head title="Log Aktivitas" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex-1 space-y-4 p-6">
+            <div>
+                <h2 class="text-2xl font-bold tracking-tight">Log Aktivitas</h2>
+                <p class="text-sm text-muted-foreground">Rekam jejak seluruh aksi admin dan sistem</p>
+            </div>
+
+            <!-- Filter Bar -->
+            <Card>
+                <CardContent class="pt-5">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        <div class="space-y-1">
+                            <Label>Cari</Label>
+                            <Input
+                                v-model="form.search"
+                                class="w-full"
+                                placeholder="Deskripsi, aktor, IP..."
+                                @keyup.enter="applyFilter"
+                            />
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label>Modul</Label>
+                            <Select v-model="form.module">
+                                <SelectTrigger class="w-full">
+                                    <SelectValue placeholder="Semua Modul" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="_all">Semua Modul</SelectItem>
+                                    <SelectItem v-for="(label, key) in props.modules" :key="key" :value="key">
+                                        {{ label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label>Aksi</Label>
+                            <Select v-model="form.action">
+                                <SelectTrigger class="w-full">
+                                    <SelectValue placeholder="Semua Aksi" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="_all">Semua Aksi</SelectItem>
+                                    <SelectItem v-for="(label, key) in props.actions" :key="key" :value="key">
+                                        {{ label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label>Pengguna</Label>
+                            <Select v-model="form.user_id">
+                                <SelectTrigger class="w-full">
+                                    <SelectValue placeholder="Semua Pengguna" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="_all">Semua Pengguna</SelectItem>
+                                    <SelectItem v-for="u in props.adminUsers" :key="u.id" :value="u.id">
+                                        {{ u.name }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label>Dari Tanggal</Label>
+                            <DatePicker v-model="form.date_from" placeholder="Dari tanggal" />
+                        </div>
+
+                        <div class="space-y-1">
+                            <Label>Sampai Tanggal</Label>
+                            <DatePicker v-model="form.date_to" placeholder="Sampai tanggal" />
+                        </div>
+
+                        <div class="flex items-end gap-2">
+                            <Button class="flex-1" @click="applyFilter">
+                                <Search class="mr-2 h-4 w-4" />
+                                Filter
+                            </Button>
+                            <Button variant="outline" @click="clearFilter">
+                                <X class="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <!-- Table -->
+            <Card>
+                <div class="overflow-x-auto rounded-md">
+                    <Table>
+                        <colgroup>
+                            <col class="w-40" />        <!-- Waktu -->
+                            <col class="w-40" />        <!-- Aktor -->
+                            <col class="w-28" />        <!-- Modul -->
+                            <col class="w-36" />        <!-- Aksi -->
+                            <col />                     <!-- Deskripsi (sisa ruang) -->
+                            <col class="w-36" />        <!-- IP Address -->
+                        </colgroup>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead class="whitespace-nowrap">Waktu</TableHead>
+                                <TableHead>Aktor</TableHead>
+                                <TableHead>Modul</TableHead>
+                                <TableHead>Aksi</TableHead>
+                                <TableHead>Deskripsi</TableHead>
+                                <TableHead class="whitespace-nowrap">IP Address</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow v-for="log in props.logs.data" :key="log.id">
+                                <TableCell class="whitespace-nowrap text-xs text-muted-foreground">
+                                    {{ log.created_at }}
+                                </TableCell>
+                                <TableCell class="font-medium whitespace-nowrap">
+                                    {{ log.actor_label }}
+                                </TableCell>
+                                <TableCell class="whitespace-nowrap text-sm">
+                                    {{ props.modules[log.module] ?? log.module }}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge :variant="actionVariant[log.action] ?? 'outline'" class="whitespace-nowrap">
+                                        {{ props.actions[log.action] ?? log.action }}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell class="break-words">
+                                    <div class="text-sm">{{ log.description }}</div>
+                                    <div v-if="log.subject_label" class="text-xs text-muted-foreground">
+                                        {{ log.subject_label }}
+                                    </div>
+                                </TableCell>
+                                <TableCell class="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                                    {{ log.ip_address ?? '-' }}
+                                </TableCell>
+                            </TableRow>
+
+                            <TableRow v-if="props.logs.data.length === 0">
+                                <TableCell colspan="6" class="py-10 text-center text-muted-foreground">
+                                    Tidak ada log yang ditemukan
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="flex items-center justify-between border-t px-4 py-3">
+                    <p class="text-sm text-muted-foreground">
+                        Menampilkan {{ props.logs.from ?? 0 }}–{{ props.logs.to ?? 0 }}
+                        dari {{ props.logs.total }} log
+                    </p>
+                    <div class="flex gap-1">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="props.logs.current_page <= 1"
+                            @click="goToPage(props.logs.current_page - 1)"
+                        >
+                            Sebelumnya
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="props.logs.current_page >= props.logs.last_page"
+                            @click="goToPage(props.logs.current_page + 1)"
+                        >
+                            Berikutnya
+                        </Button>
+                    </div>
+                </div>
+            </Card>
+        </div>
+    </AppLayout>
+</template>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\PcPackage;
 use App\Models\Product;
 use App\Models\ProductSku;
@@ -58,6 +59,7 @@ class PcPackageController extends Controller
 
         $this->validateRequiredSlots($data['items'] ?? []);
         $this->service->create($data);
+        ActivityLog::record('product', 'create', "Membuat paket PC: {$data['name']}", PcPackage::class, null, $data['name']);
 
         return redirect()->route('master.pc-packages.index')
             ->with('success', 'Paket PC berhasil ditambahkan.');
@@ -95,6 +97,7 @@ class PcPackageController extends Controller
 
         $this->validateRequiredSlots($data['items'] ?? []);
         $this->service->update($pcPackage, $data);
+        ActivityLog::record('product', 'update', "Mengubah paket PC: {$data['name']}", PcPackage::class, $pcPackage->id, $data['name']);
 
         return redirect()->route('master.pc-packages.index')
             ->with('success', 'Paket PC berhasil diperbarui.');
@@ -102,7 +105,10 @@ class PcPackageController extends Controller
 
     public function destroy(PcPackage $pcPackage)
     {
+        $name = $pcPackage->name;
+        $id   = $pcPackage->id;
         $this->service->delete($pcPackage);
+        ActivityLog::record('product', 'delete', "Menghapus paket PC: {$name}", PcPackage::class, $id, $name);
 
         return redirect()->route('master.pc-packages.index')
             ->with('success', 'Paket PC berhasil dihapus.');

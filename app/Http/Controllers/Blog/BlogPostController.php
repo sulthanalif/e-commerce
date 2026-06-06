@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Blog;
 use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBlogPostRequest;
+use App\Models\ActivityLog;
 use App\Services\BlogCategoryService;
 use App\Services\BlogPostService;
 use App\Services\BlogTagService;
@@ -56,6 +57,7 @@ class BlogPostController extends Controller implements HasMiddleware
     {
         try {
             $this->service->store($request->validated());
+            ActivityLog::record('blog', 'create', "Membuat post blog: {$request->title}", null, null, $request->title);
             return redirect()->route('blogs.posts.index')->with('success', 'Post blog berhasil dipublikasikan.');
         } catch (\Throwable $e) {
             Log::error('BlogPost store error: ' . $e->getMessage());
@@ -86,6 +88,7 @@ class BlogPostController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($blogPost, $request->validated());
+            ActivityLog::record('blog', 'update', "Mengubah post blog: {$blogPost->title}", null, $blogPost->id, $blogPost->title);
             return redirect()->route('blogs.posts.index')->with('success', 'Post blog berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('BlogPost update error: ' . $e->getMessage());
@@ -102,6 +105,7 @@ class BlogPostController extends Controller implements HasMiddleware
 
         try {
             $this->service->delete($blogPost);
+            ActivityLog::record('blog', 'delete', "Menghapus post blog: {$blogPost->title}", null, $blogPost->id, $blogPost->title);
             return redirect()->back()->with('success', 'Post blog berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('BlogPost destroy error: ' . $e->getMessage());

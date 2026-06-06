@@ -87,6 +87,8 @@ class RolePermissionSeeder extends Seeder
             'blog-tag-edit',
             'blog-tag-delete',
 
+            'activity-log-page',
+
             //carrier
             'job-category-page',
             'job-posting-page',

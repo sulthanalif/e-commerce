@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBlogCategoryRequest;
+use App\Models\ActivityLog;
 use App\Services\BlogCategoryService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -41,6 +42,7 @@ class BlogCategoryController extends Controller implements HasMiddleware
     {
         try {
             $this->service->store($request->validated());
+            ActivityLog::record('blog', 'create', "Membuat kategori blog: {$request->name}", null, null, $request->name);
             return redirect()->back()->with('success', 'Kategori blog berhasil dibuat.');
         } catch (\Throwable $e) {
             Log::error('BlogCategory store error: ' . $e->getMessage());
@@ -57,6 +59,7 @@ class BlogCategoryController extends Controller implements HasMiddleware
 
         try {
             $this->service->update($cat, $request->validated());
+            ActivityLog::record('blog', 'update', "Mengubah kategori blog: {$cat->name}", null, $cat->id, $cat->name);
             return redirect()->back()->with('success', 'Kategori blog berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('BlogCategory update error: ' . $e->getMessage());
@@ -73,6 +76,7 @@ class BlogCategoryController extends Controller implements HasMiddleware
 
         try {
             $this->service->delete($cat);
+            ActivityLog::record('blog', 'delete', "Menghapus kategori blog: {$cat->name}", null, $cat->id, $cat->name);
             return redirect()->back()->with('success', 'Kategori blog berhasil dihapus.');
         } catch (\Throwable $e) {
             Log::error('BlogCategory destroy error: ' . $e->getMessage());

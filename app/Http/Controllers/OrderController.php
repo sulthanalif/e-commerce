@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\CreateShipperShipment;
 use App\Jobs\SyncShipperOrderStatus;
+use App\Models\ActivityLog;
 use App\Mail\OrderCancelledMail;
 use App\Mail\OrderCompletedMail;
 use App\Mail\OrderProcessingMail;
@@ -90,6 +91,15 @@ class OrderController extends Controller
             return back(); // Error message is already flashed in processStatusUpdate
         }
 
+        $actionKey = match ($request->status) {
+            'paid'       => 'approve_payment',
+            'processing' => 'process_order',
+            'cancelled'  => 'cancel_order',
+            default      => 'update',
+        };
+        $statusLabel = Order::STATUSES[$request->status] ?? $request->status;
+        ActivityLog::record('order', $actionKey, "Mengubah status pesanan #{$order->order_number} menjadi '{$statusLabel}'", Order::class, $id, $order->order_number);
+
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }
 
@@ -113,6 +123,9 @@ class OrderController extends Controller
                 $failCount++;
             }
         }
+
+        $statusLabel = Order::STATUSES[$request->status] ?? $request->status;
+        ActivityLog::record('order', 'bulk_update', "Bulk update {$successCount} pesanan ke status '{$statusLabel}'" . ($failCount ? ", {$failCount} gagal" : ''));
 
         if ($failCount > 0 && $successCount > 0) {
             return back()->with('success', "{$successCount} pesanan diperbarui, {$failCount} gagal (cek log Shipper).");
@@ -157,6 +170,8 @@ class OrderController extends Controller
                 $errors[] = "Order #{$order->order_number}: " . ($result['message'] ?? 'Gagal request pickup');
             }
         }
+
+        ActivityLog::record('order', 'bulk_pickup', "Bulk request pickup: {$successCount} berhasil" . ($failCount ? ", {$failCount} gagal" : '') . " dari " . count($request->ids) . " pesanan");
 
         if ($failCount > 0) {
             $msg = "{$successCount} pickup berhasil, {$failCount} gagal.";

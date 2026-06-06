@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ImageHandler;
 use App\Http\Requests\Discount\StoreDiscountRequest;
 use App\Http\Requests\Discount\UpdateDiscountRequest;
+use App\Models\ActivityLog;
 use App\Models\ProductSku;
 use App\Services\DiscountService;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ class DiscountController extends Controller
     {
         try {
             $id = $this->service->store($request->toDto());
+            ActivityLog::record('discount', 'create', "Membuat diskon: {$request->title}", null, $id, $request->title);
             return redirect()->route('discounts.edit', $id)
                              ->with('success', 'Diskon berhasil dibuat.');
         } catch (\Throwable $e) {
@@ -75,6 +77,7 @@ class DiscountController extends Controller
     {
         try {
             $this->service->update($id, $request->toDto());
+            ActivityLog::record('discount', 'update', "Mengubah diskon: {$request->title}", null, $id, $request->title);
             return redirect()->back()->with('success', 'Diskon berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('Discount update error: ' . $e->getMessage());
@@ -86,6 +89,7 @@ class DiscountController extends Controller
     {
         try {
             $this->service->delete($id);
+            ActivityLog::record('discount', 'delete', "Menghapus diskon ID: {$id}", null, $id);
             return redirect()->route('discounts.index')
                              ->with('success', 'Diskon berhasil dihapus.');
         } catch (\Throwable $e) {

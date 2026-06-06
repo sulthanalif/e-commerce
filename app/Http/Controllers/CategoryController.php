@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Category\StoreCategoryRequest;
 use App\Http\Requests\Category\UpdateCategoryRequest;
+use App\Models\ActivityLog;
 use App\Services\CategoryService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -45,7 +46,7 @@ class CategoryController extends Controller implements HasMiddleware
     {
         try {
             $this->service->storeCategory($request->toDto());
-
+            ActivityLog::record('category', 'create', "Membuat kategori: {$request->name}", null, null, $request->name);
             return redirect()->back()->with('success', 'Kategori berhasil ditambahkan');
         } catch (\Throwable $th) {
             Log::error('Error when create category: '.$th->getMessage());
@@ -57,7 +58,7 @@ class CategoryController extends Controller implements HasMiddleware
     {
         try {
             $this->service->updateCategory($request->toDto(), $id);
-
+            ActivityLog::record('category', 'update', "Mengubah kategori: {$request->name}", null, $id, $request->name);
             return redirect()->back()->with('success', 'Kategori berhasil diupdate');
         } catch (\Throwable $th) {
             Log::error('Error when update category: '.$th->getMessage());
@@ -69,7 +70,7 @@ class CategoryController extends Controller implements HasMiddleware
     {
         try {
             $this->service->deleteCategory($id);
-
+            ActivityLog::record('category', 'delete', "Menghapus kategori ID: {$id}", null, $id);
             return redirect()->back()->with('success', 'Kategori berhasil dihapus');
         } catch (\Throwable $th) {
             Log::error('Error when delete category: '.$th->getMessage());

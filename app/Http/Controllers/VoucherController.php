@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreVoucherRequest;
 use App\Http\Requests\UpdateVoucherRequest;
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\Voucher;
 use App\Services\VoucherService;
@@ -45,7 +46,8 @@ class VoucherController extends Controller implements HasMiddleware
 
     public function store(StoreVoucherRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $voucher = $this->service->store($request->validated());
+        ActivityLog::record('voucher', 'create', "Membuat voucher: {$request->name}", Voucher::class, $voucher?->id, $request->name);
         return redirect()->route('transactions.vouchers.index')->with('success', 'Voucher berhasil dibuat.');
     }
 
@@ -63,12 +65,16 @@ class VoucherController extends Controller implements HasMiddleware
     public function update(UpdateVoucherRequest $request, Voucher $voucher): RedirectResponse
     {
         $this->service->update($voucher, $request->validated());
+        ActivityLog::record('voucher', 'update', "Mengubah voucher: {$voucher->name}", Voucher::class, $voucher->id, $voucher->name);
         return redirect()->route('transactions.vouchers.index')->with('success', 'Voucher berhasil diperbarui.');
     }
 
     public function destroy(Voucher $voucher): RedirectResponse
     {
+        $name = $voucher->name;
+        $id   = $voucher->id;
         $this->service->delete($voucher);
+        ActivityLog::record('voucher', 'delete', "Menghapus voucher: {$name}", Voucher::class, $id, $name);
         return back()->with('success', 'Voucher berhasil dihapus.');
     }
 

@@ -52,9 +52,10 @@ class OrderController extends Controller
                 'courier_service'  => $o->courier_service,
                 'receiver_name'    => $o->receiver_name,
                 'receiver_phone'   => $o->receiver_phone,
-                'shipper_order_id'  => $o->shipper_order_id,
-                'shipper_awb'       => $o->shipper_awb,
-                'shipping_status'   => $this->computeShippingStatus($o),
+                'shipper_order_id'     => $o->shipper_order_id,
+                'shipper_awb'          => $o->shipper_awb,
+                'pickup_requested_at'  => $o->pickup_requested_at?->translatedFormat('d M Y, H:i'),
+                'shipping_status'      => $this->computeShippingStatus($o),
                 'user'             => $o->user ? ['name' => $o->user->name, 'email' => $o->user->email] : null,
                 'sales'            => $o->sales ? ['name' => $o->sales->name] : null,
                 'created_at'       => $o->created_at->translatedFormat('d M Y, H:i'),
@@ -165,6 +166,7 @@ class OrderController extends Controller
 
             if ($result['success']) {
                 $successCount++;
+                $order->update(['pickup_requested_at' => now()]);
             } else {
                 $failCount++;
                 $errors[] = "Order #{$order->order_number}: " . ($result['message'] ?? 'Gagal request pickup');
@@ -303,6 +305,7 @@ class OrderController extends Controller
         );
 
         if ($result['success']) {
+            $order->update(['pickup_requested_at' => now()]);
             $msg = 'Permintaan penjemputan berhasil dikirim ke Shipper.';
             if ($result['pickup_code']) {
                 $msg .= ' Kode pickup: ' . $result['pickup_code'];
@@ -436,6 +439,7 @@ class OrderController extends Controller
             'tracking_number'     => $order->tracking_number,
             'shipper_order_id'    => $order->shipper_order_id,
             'shipper_awb'         => $order->shipper_awb,
+            'pickup_requested_at' => $order->pickup_requested_at?->translatedFormat('d M Y, H:i'),
             'tracking_events'     => $order->shipper_tracking_events ?? [],
             'total_product_price' => (float) $order->total_product_price,
             'shipping_cost'             => (float) $order->shipping_cost,
@@ -508,15 +512,14 @@ class OrderController extends Controller
         }
 
         $events = $order->shipper_tracking_events ?? [];
-        if (empty($events)) {
-            return 'sedang_dijemput';   // pickup sudah dibuat, belum ada event
-        }
-
         $latestCode = (int) ($events[0]['status_code'] ?? 0);
 
-        if ($latestCode >= 4000) return 'terkirim';
-        if ($latestCode >= 2000) return 'sudah_dijemput';
+        if (empty($events) || $latestCode < 2000) {
+            return $order->pickup_requested_at ? 'pickup_requested' : 'menunggu_jemput';
+        }
 
-        return 'sedang_dijemput';       // 1000–1999: pengajuan pickup
+        if ($latestCode >= 4000) return 'terkirim';
+
+        return 'sudah_dijemput'; // 2000–3999: paket dijemput / dalam pengiriman
     }
 }

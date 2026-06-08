@@ -6,7 +6,7 @@ import {
     ArrowLeft, ClipboardList, Package, Truck, CheckCircle, XCircle,
     AlertCircle, ExternalLink, Clock, CreditCard, User, MapPin,
     Tag, RefreshCw, Pencil, FileImage, MessageSquare, Briefcase, FileDown, Printer,
-    Ban, CircleDollarSign, PackageCheck,
+    Ban, CircleDollarSign, PackageCheck, PackageSearch,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,6 +53,7 @@ interface Order {
     tracking_number: string | null
     shipper_order_id: string | null
     shipper_awb: string | null
+    pickup_requested_at: string | null
     tracking_events: Array<{
         timestamp: string | null
         status_code: number
@@ -363,15 +364,16 @@ const shippingStatus = computed(() => {
     const events     = props.order.tracking_events ?? []
     const latestCode = (events[0]?.status_code ?? 0) as number
 
-    if (events.length === 0)
-        return { label: 'Menunggu Jemput',  icon: Clock,        class: 'bg-orange-50 text-orange-600 border-orange-200' }
+    if (events.length === 0 || latestCode < 2000) {
+        if (props.order.pickup_requested_at)
+            return { label: 'Pickup Diminta',   icon: PackageSearch, class: 'bg-blue-50 text-blue-600 border-blue-200',  sub: props.order.pickup_requested_at }
+        return     { label: 'Menunggu Jemput',  icon: Clock,         class: 'bg-orange-50 text-orange-600 border-orange-200', sub: null }
+    }
 
     if (latestCode >= 4000)
-        return { label: 'Sudah Terkirim',   icon: PackageCheck, class: 'bg-green-100 text-green-700 border-green-200' }
-    if (latestCode >= 2000)
-        return { label: 'Dalam Pengiriman', icon: Truck,        class: 'bg-blue-100 text-blue-700 border-blue-200' }
+        return { label: 'Sudah Terkirim',   icon: PackageCheck, class: 'bg-green-100 text-green-700 border-green-200', sub: null }
 
-    return { label: 'Sedang Dijemput',      icon: Truck,        class: 'bg-orange-100 text-orange-700 border-orange-200' }
+    return { label: 'Dalam Pengiriman',     icon: Truck,        class: 'bg-blue-100 text-blue-700 border-blue-200',    sub: null }
 })
 </script>
 
@@ -477,6 +479,7 @@ const shippingStatus = computed(() => {
                     <div class="min-w-0">
                         <p class="text-[10px] font-semibold opacity-60 uppercase tracking-wide mb-0.5">Pengiriman</p>
                         <p class="text-sm font-bold truncate">{{ shippingStatus.label }}</p>
+                        <p v-if="shippingStatus.sub" class="text-xs opacity-70 mt-0.5">{{ shippingStatus.sub }}</p>
                         <p v-if="order.shipper_awb" class="text-xs opacity-70 font-mono mt-0.5">AWB: {{ order.shipper_awb }}</p>
                     </div>
                 </div>

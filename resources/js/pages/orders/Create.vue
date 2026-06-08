@@ -17,7 +17,7 @@ import InputError from '@/components/InputError.vue'
 interface SalesUser     { id: string; name: string; email: string }
 interface Region        { code: string; name: string }
 interface ProductResult { sku_id: string; sku_code: string; name: string; price: number; original_price: number | null; discount_label: string | null; stock: number; image: string | null; attributes: Record<string, string> }
-interface SelectedItem  { sku_id: string; sku_code: string; name: string; price: number; original_price: number | null; discount_label: string | null; stock: number; image: string | null; qty: number }
+interface SelectedItem  { sku_id: string; sku_code: string; name: string; price: number; original_price: number | null; discount_label: string | null; stock: number; image: string | null; qty: number; attributes: Record<string, string> }
 interface ShippingRate  { courier: string; courier_code: string; service: string; service_code: string; rate_type: string; price: number; etd: string }
 interface AppliedVoucher { code: string; name: string; type: string; discount: number }
 interface BankAccount   { bank: string; account_number: string; account_name: string }
@@ -634,11 +634,22 @@ const submit = () => {
                                         <button v-for="p in productResults" :key="p.sku_id" type="button"
                                                 class="w-full text-left px-3 py-2.5 hover:bg-gray-50 transition-colors flex items-center gap-3"
                                                 @click="addProduct(p)">
-                                            <img v-if="p.image" :src="p.image" class="w-10 h-10 rounded object-cover flex-shrink-0" />
-                                            <div v-else class="w-10 h-10 rounded bg-gray-100 flex-shrink-0 flex items-center justify-center"><ShoppingCart class="w-4 h-4 text-gray-300" /></div>
+                                            <div class="w-10 h-10 rounded bg-gray-100 flex-shrink-0 flex items-center justify-center relative overflow-hidden">
+                                                <ShoppingCart class="w-4 h-4 text-gray-300" />
+                                                <img v-if="p.image" :src="p.image" class="absolute inset-0 w-full h-full object-cover rounded" @error="(e) => (e.target as HTMLImageElement).style.display = 'none'" />
+                                            </div>
                                             <div class="flex-1 min-w-0">
                                                 <div class="text-sm font-medium text-gray-800 truncate">{{ p.name }}</div>
-                                                <div class="text-xs text-gray-400">{{ p.sku_code }} · Stok: {{ p.stock }}</div>
+                                                <div class="text-xs text-gray-400 flex items-center gap-1 flex-wrap">
+                                                    <span>{{ p.sku_code }}</span>
+                                                    <span>·</span>
+                                                    <span>Stok: {{ p.stock }}</span>
+                                                    <template v-if="p.attributes && Object.keys(p.attributes).length">
+                                                        <span>·</span>
+                                                        <span v-for="(val, key) in p.attributes" :key="key"
+                                                              class="bg-gray-100 text-gray-600 rounded px-1.5 py-0.5 text-[10px] font-medium">{{ val }}</span>
+                                                    </template>
+                                                </div>
                                             </div>
                                             <div class="text-right flex-shrink-0">
                                                 <div class="text-sm font-semibold text-primary">{{ fmt(p.price) }}</div>
@@ -666,11 +677,19 @@ const submit = () => {
                                             <tr v-for="item in selectedItems" :key="item.sku_id" class="hover:bg-gray-50">
                                                 <td class="px-3 py-2.5">
                                                     <div class="flex items-center gap-2">
-                                                        <img v-if="item.image" :src="item.image" class="w-9 h-9 rounded object-cover flex-shrink-0" />
-                                                        <div v-else class="w-9 h-9 rounded bg-gray-100 flex-shrink-0" />
+                                                        <div class="w-9 h-9 rounded bg-gray-100 flex-shrink-0 flex items-center justify-center relative overflow-hidden">
+                                                            <ShoppingCart class="w-4 h-4 text-gray-300" />
+                                                            <img v-if="item.image" :src="item.image" class="absolute inset-0 w-full h-full object-cover rounded" @error="(e) => (e.target as HTMLImageElement).style.display = 'none'" />
+                                                        </div>
                                                         <div>
                                                             <div class="font-medium text-gray-800 leading-tight">{{ item.name }}</div>
-                                                            <div class="text-xs text-gray-400">{{ item.sku_code }}</div>
+                                                            <div class="text-xs text-gray-400 flex items-center gap-1 flex-wrap">
+                                                                <span>{{ item.sku_code }}</span>
+                                                                <template v-if="item.attributes && Object.keys(item.attributes).length">
+                                                                    <span v-for="(val, key) in item.attributes" :key="key"
+                                                                          class="bg-blue-50 text-blue-600 rounded px-1.5 py-0.5 font-medium">{{ val }}</span>
+                                                                </template>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </td>

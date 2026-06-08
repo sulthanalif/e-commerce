@@ -41,12 +41,21 @@ class OrderRepository implements OrderRepositoryInterface
                 'pending' => $query->where(function ($q) {
                     $q->whereNull('courier')->orWhereNull('shipper_order_id');
                 }),
-                'sedang_dijemput' => $query->whereNotNull('courier')
+                'menunggu_jemput' => $query->whereNotNull('courier')
                     ->whereNotNull('shipper_order_id')
+                    ->whereNull('pickup_requested_at')
                     ->where(function ($q) {
                         $q->whereNull('shipper_tracking_events')
                           ->orWhereRaw("JSON_LENGTH(shipper_tracking_events) = 0")
-                          ->orWhereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) BETWEEN 1 AND 1999");
+                          ->orWhereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) < 2000");
+                    }),
+                'pickup_requested' => $query->whereNotNull('courier')
+                    ->whereNotNull('shipper_order_id')
+                    ->whereNotNull('pickup_requested_at')
+                    ->where(function ($q) {
+                        $q->whereNull('shipper_tracking_events')
+                          ->orWhereRaw("JSON_LENGTH(shipper_tracking_events) = 0")
+                          ->orWhereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(shipper_tracking_events, '$[0].status_code')) AS UNSIGNED) < 2000");
                     }),
                 'sudah_dijemput' => $query->whereNotNull('shipper_order_id')
                     ->whereRaw("JSON_LENGTH(IFNULL(shipper_tracking_events, '[]')) > 0")

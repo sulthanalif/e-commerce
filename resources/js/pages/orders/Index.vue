@@ -62,10 +62,11 @@ const PAYMENT_STATUS: Record<string, { label: string; class: string }> = {
 }
 
 const SHIPPING_STATUS: Record<string, { label: string; class: string }> = {
-    pending:         { label: 'Pending',          class: 'bg-yellow-50 text-yellow-600 border-yellow-200' },
-    sedang_dijemput: { label: 'Sedang Dijemput',  class: 'bg-orange-100 text-orange-700 border-orange-200' },
-    sudah_dijemput:  { label: 'Dalam Pengiriman', class: 'bg-blue-100 text-blue-700 border-blue-200' },
-    terkirim:        { label: 'Sudah Terkirim',   class: 'bg-green-100 text-green-700 border-green-200' },
+    pending:           { label: 'Pending',          class: 'bg-yellow-50 text-yellow-600 border-yellow-200' },
+    menunggu_jemput:   { label: 'Menunggu Jemput',  class: 'bg-orange-50 text-orange-600 border-orange-200' },
+    pickup_requested:  { label: 'Pickup Diminta',   class: 'bg-blue-50 text-blue-600 border-blue-200' },
+    sudah_dijemput:    { label: 'Dalam Pengiriman', class: 'bg-blue-100 text-blue-700 border-blue-200' },
+    terkirim:          { label: 'Sudah Terkirim',   class: 'bg-green-100 text-green-700 border-green-200' },
 }
 
 const getPaymentStatus = (o: Order) => {
@@ -517,7 +518,8 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                             <SelectContent>
                                 <SelectItem value="__all__">Semua Pengiriman</SelectItem>
                                 <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="sedang_dijemput">Sedang Dijemput</SelectItem>
+                                <SelectItem value="menunggu_jemput">Menunggu Jemput</SelectItem>
+                                <SelectItem value="pickup_requested">Pickup Diminta</SelectItem>
                                 <SelectItem value="sudah_dijemput">Dalam Pengiriman</SelectItem>
                                 <SelectItem value="terkirim">Sudah Terkirim</SelectItem>
                             </SelectContent>

@@ -199,7 +199,7 @@ class ManualOrderController extends Controller
     {
         $q = $request->string('q')->trim();
 
-        $skus = ProductSku::with(['product.images', 'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
+        $skus = ProductSku::with(['image', 'product.images', 'discountItems' => fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
                 ->where('is_active', true)
                 ->where('start_date', '<=', now())
                 ->where('end_date', '>=', now())
@@ -235,9 +235,11 @@ class ManualOrderController extends Controller
                     'original_price' => $discItem ? $basePrice : null,
                     'discount_label' => $discountLabel,
                     'stock'          => $sku->stock,
-                    'image'          => $sku->product->images->first()?->image_path
-                        ? '/storage/' . $sku->product->images->first()->image_path
-                        : null,
+                    'image'          => $sku->image?->image_path
+                        ? '/storage/' . $sku->image->image_path
+                        : ($sku->product->images->first()?->image_path
+                            ? '/storage/' . $sku->product->images->first()->image_path
+                            : null),
                     'attributes'     => $sku->attributes ?? [],
                 ];
             });

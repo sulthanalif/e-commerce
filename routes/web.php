@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\Master\PcPackageController;
+use App\Http\Controllers\Master\PcCompatibilityController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
@@ -140,6 +141,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('products', ProductController::class);
             Route::resource('brands', BrandController::class);
             Route::resource('pc-packages', PcPackageController::class)->except(['show']);
+            Route::resource('pc-compatibility', PcCompatibilityController::class)
+                ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+                ->parameters(['pc-compatibility' => 'pcCompatibility']);
         });
 
         Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');

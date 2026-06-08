@@ -76,6 +76,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'brand-page',
             },
             {
+                title: 'Kompatibilitas PC',
+                href: route('master.pc-compatibility.index'),
+                isActive: route().current('master.pc-compatibility.*'),
+                permission: 'brand-page',
+            },
+            {
                 title: 'Diskon',
                 href: route('discounts.index'),
                 isActive: route().current('discounts.*'),

@@ -8,11 +8,16 @@ import Label from '@/components/ui/label/Label.vue'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import InputError from '@/components/InputError.vue'
-import { ArrowLeft, Loader2, Package } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, Package, AlertTriangle, CheckCircle2 } from 'lucide-vue-next'
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import ComboBox from '@/components/ui/combo-box/ComboBox.vue'
+import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue'
+
+interface SpecRow {
+    label: string
+    value: string
+}
 
 interface SkuOption {
     id: string
@@ -22,6 +27,16 @@ interface SkuOption {
     category: string
     price: number
     variant: string
+    image_url: string | null
+    specs: SpecRow[]
+}
+
+interface CompatibilityRule {
+    name: string
+    slot_a: string
+    attribute_a: string
+    slot_b: string
+    attribute_b: string
 }
 
 interface PackageItem {
@@ -44,16 +59,17 @@ interface ExistingPackage {
 const props = defineProps<{
     products: SkuOption[]
     package?: ExistingPackage
+    rules?: CompatibilityRule[]
 }>()
 
 const isEdit = computed(() => !!props.package)
 
 const SLOTS = [
-    { key: 'cpu',     label: 'Processor (CPU)',     icon: '🧠', required: true },
-    { key: 'gpu',     label: 'Graphics Card (GPU)', icon: '🖥️', required: true },
+    { key: 'cpu',     label: 'Processor (CPU)',     icon: '🧠', required: true  },
     { key: 'mobo',    label: 'Motherboard',          icon: '📋', required: false },
-    { key: 'ram',     label: 'RAM',                  icon: '💾', required: true },
-    { key: 'ssd',     label: 'Storage (SSD/HDD)',   icon: '💿', required: true },
+    { key: 'ram',     label: 'RAM',                  icon: '💾', required: true  },
+    { key: 'ssd',     label: 'Storage (SSD/HDD)',   icon: '💿', required: true  },
+    { key: 'gpu',     label: 'Graphics Card (GPU)', icon: '🖥️', required: true  },
     { key: 'psu',     label: 'Power Supply (PSU)',  icon: '⚡', required: false },
     { key: 'case',    label: 'PC Case',              icon: '📦', required: false },
     { key: 'cooling', label: 'CPU Cooler',           icon: '❄️', required: false },
@@ -93,15 +109,64 @@ const SLOT_CATEGORIES: Record<string, string[]> = {
     cooling: ['COOLING'],
 }
 
-const skuOptionsForSlot = (slotKey: string) => {
+// Base options: filtered by component category
+const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
     const cats = SLOT_CATEGORIES[slotKey] ?? []
-    const list = cats.length
+    return cats.length
         ? props.products.filter(p => cats.some(c => p.category.toUpperCase() === c.toUpperCase()))
         : props.products
-    return list.map(p => ({
-        value: p.id,
-        label: `${p.name}${p.variant ? ' [' + p.variant + ']' : ''}${p.brand ? ' — ' + p.brand : ''} · ${fmt(p.price)}`,
-    }))
+}
+
+// Smart options: further filtered by compatibility rules based on already-selected slots
+const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
+    const base = baseOptionsForSlot(slotKey)
+    if (!props.rules?.length) return base
+
+    // Collect the expected attributes for THIS slot from all rules whose OTHER slot is already filled
+    const applicableAttrs: string[] = []
+    for (const rule of props.rules) {
+        const isSlotA   = rule.slot_a === slotKey
+        const isSlotB   = rule.slot_b === slotKey
+        if (!isSlotA && !isSlotB) continue
+
+        const otherSlot = isSlotA ? rule.slot_b : rule.slot_a
+        const otherSku  = selectedSku(otherSlot)
+        if (!otherSku) continue
+
+        const otherAttr = isSlotA ? rule.attribute_b : rule.attribute_a
+        const thisAttr  = isSlotA ? rule.attribute_a : rule.attribute_b
+
+        // Other slot is filled AND satisfies this rule → apply filter to this slot
+        if (specMatchesAttribute(otherSku.specs, otherAttr)) {
+            applicableAttrs.push(thisAttr)
+        }
+    }
+
+    if (!applicableAttrs.length) return base
+
+    // Keep products that satisfy ANY applicable attribute (OR logic)
+    return base.filter(sku => applicableAttrs.some(attr => specMatchesAttribute(sku.specs, attr)))
+}
+
+// Returns a hint label when a slot's options are being filtered by compatibility
+const slotFilterHint = (slotKey: string): string | null => {
+    if (!props.rules?.length) return null
+    for (const rule of props.rules) {
+        const isSlotA   = rule.slot_a === slotKey
+        const isSlotB   = rule.slot_b === slotKey
+        if (!isSlotA && !isSlotB) continue
+
+        const otherSlot = isSlotA ? rule.slot_b : rule.slot_a
+        const otherSku  = selectedSku(otherSlot)
+        if (!otherSku) continue
+
+        const otherAttr = isSlotA ? rule.attribute_b : rule.attribute_a
+        if (specMatchesAttribute(otherSku.specs, otherAttr)) {
+            const otherLabel = SLOTS.find(s => s.key === otherSlot)?.label ?? otherSlot
+            return `Disesuaikan dengan ${otherLabel}: ${otherSku.name}`
+        }
+    }
+    return null
 }
 
 const selectedSku = (slot: string): SkuOption | undefined => {
@@ -112,8 +177,79 @@ const selectedSku = (slot: string): SkuOption | undefined => {
 
 const setSku = (slot: string, skuId: string | null) => {
     const item = form.items.find(i => i.component_slot === slot)
-    if (item) item.product_sku_id = skuId ?? null
+    if (item) item.product_sku_id = skuId
 }
+
+// Compatibility warning logic
+// Rule attribute format: "key: value" — matches spec label contains key AND spec value contains expected
+const specMatchesAttribute = (specs: SpecRow[], attribute: string): boolean => {
+    const colonIdx = attribute.indexOf(':')
+    if (colonIdx === -1) {
+        const expected = attribute.trim().toLowerCase()
+        return specs.some(s => s.value.toLowerCase().includes(expected))
+    }
+    const key      = attribute.slice(0, colonIdx).trim().toLowerCase()
+    const expected = attribute.slice(colonIdx + 1).trim().toLowerCase()
+    return specs.some(s =>
+        s.label.toLowerCase().includes(key) &&
+        s.value.toLowerCase().includes(expected)
+    )
+}
+
+interface CompatWarning {
+    slotA: string
+    labelA: string
+    slotB: string
+    labelB: string
+    skuNameA: string
+    skuNameB: string
+    options: string   // human-readable list of acceptable rule options
+}
+
+const compatibilityWarnings = computed((): CompatWarning[] => {
+    if (!props.rules?.length) return []
+
+    // Group rules by (slot_a, slot_b) — one group = one slot pair check
+    const groups = new Map<string, CompatibilityRule[]>()
+    for (const rule of props.rules) {
+        const key = `${rule.slot_a}|${rule.slot_b}`
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key)!.push(rule)
+    }
+
+    const warnings: CompatWarning[] = []
+
+    for (const [key, rules] of groups.entries()) {
+        const [slotA, slotB] = key.split('|')
+        const skuA = selectedSku(slotA)
+        const skuB = selectedSku(slotB)
+        if (!skuA || !skuB) continue
+
+        // Compatible if ANY rule in this group is fully satisfied by both products
+        const isCompatible = rules.some(rule =>
+            specMatchesAttribute(skuA.specs, rule.attribute_a) &&
+            specMatchesAttribute(skuB.specs, rule.attribute_b)
+        )
+
+        if (!isCompatible) {
+            warnings.push({
+                slotA,
+                slotB,
+                labelA:   SLOTS.find(s => s.key === slotA)?.label ?? slotA,
+                labelB:   SLOTS.find(s => s.key === slotB)?.label ?? slotB,
+                skuNameA: skuA.name,
+                skuNameB: skuB.name,
+                options:  rules.map(r => `${r.attribute_a} ↔ ${r.attribute_b}`).join(' | '),
+            })
+        }
+    }
+    return warnings
+})
+
+// Slots that have an active compatibility warning
+const slotsWithWarning = computed(() =>
+    new Set(compatibilityWarnings.value.flatMap(w => [w.slotA, w.slotB]))
+)
 
 const totalPrice = computed(() =>
     form.items.reduce((sum, item) => {
@@ -132,13 +268,6 @@ const requiredFilled = computed(() =>
 )
 
 const submitAttempted = ref(false)
-
-const slotHasError = (slotKey: string): boolean => {
-    if (!submitAttempted.value) return false
-    const slot = SLOTS.find(s => s.key === slotKey)
-    if (!slot?.required) return false
-    return !form.items.find(i => i.component_slot === slotKey && i.product_sku_id)
-}
 
 const onSubmit = () => {
     submitAttempted.value = true
@@ -288,56 +417,66 @@ const onSubmit = () => {
                 <!-- Right: Component Slots -->
                 <div class="lg:col-span-2 flex flex-col gap-3">
                     <div class="rounded-xl border bg-white shadow-sm p-5">
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Pilih Komponen (per SKU/Varian)</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">
+                            Pilih Komponen — klik slot untuk membuka pencarian produk
+                        </p>
+                        <!-- Required slots error banner (hanya muncul setelah klik submit) -->
+                        <div v-if="submitAttempted && requiredFilled < requiredTotal"
+                             class="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                            <AlertTriangle class="w-4 h-4 flex-shrink-0" />
+                            Mohon lengkapi semua komponen wajib sebelum menyimpan paket.
+                        </div>
+                        <InputError :message="form.errors.items" class="mb-3" />
 
-                        <div class="flex flex-col gap-4">
-                            <div v-for="slot in SLOTS" :key="slot.key"
-                                 class="rounded-lg border p-3 transition-colors"
-                                 :class="slotHasError(slot.key)
-                                     ? 'border-destructive bg-destructive/5'
-                                     : selectedSku(slot.key)
-                                         ? 'border-blue-300 bg-blue-50/40'
-                                         : 'border-slate-200 bg-slate-50/30'">
+                        <div class="flex flex-col gap-3">
+                            <ComponentSlotPicker
+                                v-for="slot in SLOTS"
+                                :key="slot.key"
+                                :slot="slot"
+                                :selected-sku="selectedSku(slot.key)"
+                                :options="skuOptionsForSlot(slot.key)"
+                                :has-error="false"
+                                :has-warning="slotsWithWarning.has(slot.key)"
+                                :filter-hint="slotFilterHint(slot.key)"
+                                @select="(id) => setSku(slot.key, id)"
+                            />
+                        </div>
 
-                                <div class="flex items-center gap-2 mb-2">
-                                    <span class="text-base">{{ slot.icon }}</span>
-                                    <span class="text-xs font-bold uppercase tracking-wider"
-                                          :class="slotHasError(slot.key) ? 'text-destructive' : 'text-slate-600'">
-                                        {{ slot.label }}
-                                        <span v-if="slot.required" class="text-destructive ml-0.5">*</span>
-                                    </span>
-                                    <span v-if="!selectedSku(slot.key) && !slot.required"
-                                          class="ml-auto text-[10px] text-slate-400 italic">Opsional</span>
-                                </div>
-
-                                <ComboBox
-                                    :model-value="form.items.find(i => i.component_slot === slot.key)?.product_sku_id ?? null"
-                                    :options="skuOptionsForSlot(slot.key)"
-                                    placeholder="— Tidak dipilih —"
-                                    search-placeholder="Cari produk / varian..."
-                                    empty-text="Produk tidak ditemukan."
-                                    @update:model-value="(val) => setSku(slot.key, val ?? null)"
-                                />
-
-                                <p v-if="slotHasError(slot.key)"
-                                   class="text-xs text-destructive mt-1.5 flex items-center gap-1">
-                                    <span>⚠</span> Komponen ini wajib dipilih.
+                        <!-- Compatibility Warnings -->
+                        <div v-if="compatibilityWarnings.length > 0"
+                             class="mt-4 flex flex-col gap-2">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                                <AlertTriangle class="w-3.5 h-3.5" />
+                                Peringatan Kompatibilitas ({{ compatibilityWarnings.length }})
+                            </p>
+                            <div v-for="(w, i) in compatibilityWarnings" :key="i"
+                                 class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs">
+                                <p class="font-bold text-amber-800 mb-1.5 flex items-center gap-1">
+                                    <AlertTriangle class="w-3 h-3 flex-shrink-0" />
+                                    {{ w.labelA }} ↔ {{ w.labelB }} tidak kompatibel
                                 </p>
-
-                                <!-- Selected SKU preview -->
-                                <div v-if="selectedSku(slot.key)"
-                                     class="mt-2 flex items-center justify-between text-xs text-slate-600">
-                                    <span class="font-medium text-blue-700">
-                                        ✓ {{ selectedSku(slot.key)!.category }}
-                                        <span v-if="selectedSku(slot.key)!.variant" class="text-slate-500">
-                                            — {{ selectedSku(slot.key)!.variant }}
-                                        </span>
+                                <div class="flex flex-col gap-1 text-amber-700 pl-4">
+                                    <span>
+                                        <span class="font-semibold">{{ w.labelA }}:</span>
+                                        <span class="italic"> {{ w.skuNameA }}</span>
                                     </span>
-                                    <span class="font-bold text-slate-800">
-                                        {{ fmt(selectedSku(slot.key)!.price) }}
+                                    <span>
+                                        <span class="font-semibold">{{ w.labelB }}:</span>
+                                        <span class="italic"> {{ w.skuNameB }}</span>
+                                    </span>
+                                    <span class="mt-1 text-amber-600">
+                                        Harus memenuhi salah satu pasangan atribut:
+                                        <code class="rounded bg-amber-100 px-1 font-mono">{{ w.options }}</code>
                                     </span>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- All compatible -->
+                        <div v-else-if="props.rules?.length && filledSlots >= 2"
+                             class="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+                            <CheckCircle2 class="w-4 h-4 flex-shrink-0" />
+                            Semua komponen yang dipilih lolos pengecekan kompatibilitas.
                         </div>
                     </div>
                 </div>

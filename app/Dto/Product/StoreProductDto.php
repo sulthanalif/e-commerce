@@ -10,7 +10,7 @@ readonly class StoreProductDto
         public string $category_id,
         public string $description,
         public ?array $specifications,
-        public string $product_code,
+        public ?string $product_code,
         public ?string $short_description,
         public ?string $warranty,
         public ?array $tags,

@@ -7,6 +7,7 @@ use App\Helpers\ImageHandler;
 use App\Interfaces\PartnerBrandSectionRepositoryInterface;
 use App\Models\PartnerBrandSection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class PartnerBrandSectionService
 {
@@ -14,14 +15,46 @@ class PartnerBrandSectionService
         private PartnerBrandSectionRepositoryInterface $repository,
     ) {}
 
-    public function getLatest(): ?PartnerBrandSection
+    public function getAll()
     {
-        return $this->repository->getLatest();
+        return $this->repository->getAll();
     }
 
-    public function update(PartnerBrandSectionDto $dto): PartnerBrandSection
+    public function findById(string $id): ?PartnerBrandSection
     {
-        $old  = $this->repository->getLatest();
+        return $this->repository->findById($id);
+    }
+
+    public function store(PartnerBrandSectionDto $dto): PartnerBrandSection
+    {
+        if ($dto->is_active && $this->repository->hasOverlap($dto->start_date, $dto->end_date)) {
+            throw ValidationException::withMessages([
+                'start_date' => 'Jadwal bentrok dengan brand aktif lain pada rentang tanggal tersebut.',
+            ]);
+        }
+
+        $data = $dto->toArray();
+
+        if ($dto->banner_image instanceof UploadedFile) {
+            $data['banner_image'] = ImageHandler::upload(
+                file: $dto->banner_image,
+                directory: 'landing/partner-brand',
+                width: 1200,
+            );
+        }
+
+        return $this->repository->store($data);
+    }
+
+    public function update(string $id, PartnerBrandSectionDto $dto): PartnerBrandSection
+    {
+        if ($dto->is_active && $this->repository->hasOverlap($dto->start_date, $dto->end_date, $id)) {
+            throw ValidationException::withMessages([
+                'start_date' => 'Jadwal bentrok dengan brand aktif lain pada rentang tanggal tersebut.',
+            ]);
+        }
+
+        $old  = $this->repository->findById($id);
         $data = $dto->toArray();
 
         if ($dto->banner_image instanceof UploadedFile) {
@@ -35,6 +68,15 @@ class PartnerBrandSectionService
             unset($data['banner_image']);
         }
 
-        return $this->repository->update($data);
+        return $this->repository->update($id, $data);
+    }
+
+    public function delete(string $id): bool
+    {
+        $old = $this->repository->findById($id);
+        if ($old && $old->banner_image) {
+            ImageHandler::delete($old->banner_image);
+        }
+        return $this->repository->delete($id);
     }
 }

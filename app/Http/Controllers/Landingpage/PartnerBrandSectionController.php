@@ -19,25 +19,22 @@ class PartnerBrandSectionController extends Controller
 
     public function index()
     {
-        $setting = $this->service->getLatest();
+        return Inertia::render('landingpage/PartnerBrand/Index', [
+            'items' => $this->service->getAll()->map(fn ($item) => [
+                'id'              => $item->id,
+                'brand_name'      => $item->brand?->name,
+                'start_date'      => $item->start_date?->toDateString(),
+                'end_date'        => $item->end_date?->toDateString(),
+                'is_active'       => $item->is_active,
+                'banner_title'    => $item->banner_title,
+                'banner_image'    => $item->banner_image ? '/storage/' . $item->banner_image : null,
+            ]),
+        ]);
+    }
 
-        return Inertia::render('landingpage/PartnerBrand', [
-            'partnerBrand' => $setting ? [
-                'id'              => $setting->id,
-                'brand_id'        => $setting->brand_id,
-                'product_ids'     => $setting->product_ids ?? [],
-                'start_date'      => $setting->start_date?->toDateString(),
-                'end_date'        => $setting->end_date?->toDateString(),
-                'is_active'       => $setting->is_active,
-                'banner_badge'    => $setting->banner_badge,
-                'banner_title'    => $setting->banner_title,
-                'banner_subtitle' => $setting->banner_subtitle,
-                'banner_cta_text' => $setting->banner_cta_text,
-                'banner_cta_link' => $setting->banner_cta_link,
-                'banner_image'    => $setting->banner_image ? '/storage/' . $setting->banner_image : null,
-                'banner_bg_from'  => $setting->banner_bg_from ?? '#0a0a14',
-                'banner_bg_to'    => $setting->banner_bg_to   ?? '#0d1b3e',
-            ] : null,
+    public function create()
+    {
+        return Inertia::render('landingpage/PartnerBrand/Form', [
             'brands'    => Brand::where('is_active', true)
                             ->orderBy('order')
                             ->get(['id', 'name', 'slug']),
@@ -55,16 +52,76 @@ class PartnerBrandSectionController extends Controller
         ]);
     }
 
-    public function update(PartnerBrandSectionRequest $request)
+    public function store(PartnerBrandSectionRequest $request)
     {
         try {
-            $this->service->update($request->toDto());
+            $this->service->store($request->toDto());
+            return redirect()->route('landingpage.partner-brand.index')->with('success', 'Jadwal Partner Brand berhasil dibuat.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
 
-            return redirect()->back()->with('success', 'Pengaturan Partner Brand berhasil diperbarui.');
+    public function edit(string $id)
+    {
+        $item = $this->service->findById($id);
+        if (!$item) abort(404);
+
+        return Inertia::render('landingpage/PartnerBrand/Form', [
+            'item' => [
+                'id'              => $item->id,
+                'brand_id'        => $item->brand_id,
+                'product_ids'     => $item->product_ids ?? [],
+                'start_date'      => $item->start_date?->toDateString(),
+                'end_date'        => $item->end_date?->toDateString(),
+                'is_active'       => $item->is_active,
+                'banner_badge'    => $item->banner_badge,
+                'banner_title'    => $item->banner_title,
+                'banner_subtitle' => $item->banner_subtitle,
+                'banner_cta_text' => $item->banner_cta_text,
+                'banner_cta_link' => $item->banner_cta_link,
+                'banner_image'    => $item->banner_image ? '/storage/' . $item->banner_image : null,
+                'banner_bg_from'  => $item->banner_bg_from ?? '#0a0a14',
+                'banner_bg_to'    => $item->banner_bg_to   ?? '#0d1b3e',
+            ],
+            'brands'    => Brand::where('is_active', true)
+                            ->orderBy('order')
+                            ->get(['id', 'name', 'slug']),
+            'products'  => Product::where('is_active', true)
+                            ->with(['images', 'skus', 'brand'])
+                            ->get()
+                            ->map(fn ($p) => [
+                                'id'        => $p->id,
+                                'name'      => $p->name,
+                                'brand_id'  => $p->brand_id,
+                                'brand'     => $p->brand?->name,
+                                'image'     => ($pbi = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pbi : '/images/default.jpg',
+                                'min_price' => (float) $p->skus->min('price'),
+                            ]),
+        ]);
+    }
+
+    public function update(PartnerBrandSectionRequest $request, string $id)
+    {
+        try {
+            $this->service->update($id, $request->toDto());
+            return redirect()->route('landingpage.partner-brand.index')->with('success', 'Jadwal Partner Brand berhasil diperbarui.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroy(string $id)
+    {
+        try {
+            $this->service->delete($id);
+            return redirect()->back()->with('success', 'Jadwal Partner Brand berhasil dihapus.');
         } catch (\Throwable $e) {
-            Log::error('PartnerBrandSection update error: ' . $e->getMessage());
-
-            return redirect()->back()->with('error', 'Gagal memperbarui: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal menghapus: ' . $e->getMessage());
         }
     }
 }

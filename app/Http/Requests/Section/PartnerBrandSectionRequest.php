@@ -15,11 +15,11 @@ class PartnerBrandSectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'brand_id'        => 'nullable|string|exists:brands,id',
+            'brand_id'        => 'required|string|exists:brands,id',
             'product_ids'     => 'nullable|array',
             'product_ids.*'   => 'string|exists:products,id',
-            'start_date'      => 'nullable|date',
-            'end_date'        => 'nullable|date|after_or_equal:start_date',
+            'start_date'      => 'required|date',
+            'end_date'        => 'required|date|after_or_equal:start_date',
             'is_active'       => 'required|boolean',
             'banner_badge'    => 'nullable|string|max:100',
             'banner_title'    => 'nullable|string|max:255',

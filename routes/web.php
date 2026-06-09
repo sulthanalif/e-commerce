@@ -258,7 +258,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
             Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
             Route::resource('footer', FooterController::class)->only(['index', 'update']);
-            Route::resource('partner-brand', PartnerBrandSectionController::class)->only(['index', 'update']);
+            Route::resource('partner-brand', PartnerBrandSectionController::class);
             Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
             Route::resource('events', EventController::class)->except(['show']);
             Route::post('events/{id}/set-homepage', [EventController::class, 'setHomepage'])->name('events.set-homepage');

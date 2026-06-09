@@ -38,15 +38,16 @@ class LandingPageController extends Controller
 
     private function resolvePartnerBrands(): ?array
     {
-        $setting = PartnerBrandSection::with('brand')->first();
+        $today = today()->toDateString();
+        $setting = PartnerBrandSection::with('brand')
+            ->where('is_active', true)
+            ->where('start_date', '<=', $today)
+            ->where('end_date', '>=', $today)
+            ->first();
 
-        if (! $setting || ! $setting->is_active || ! $setting->brand_id || empty($setting->product_ids)) {
+        if (! $setting || ! $setting->brand_id || empty($setting->product_ids)) {
             return null;
         }
-
-        $today = today()->toDateString();
-        if ($setting->start_date && $setting->start_date->toDateString() > $today) return null;
-        if ($setting->end_date   && $setting->end_date->toDateString()   < $today) return null;
 
         $activeDiscount = fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
             ->where('is_active', true)

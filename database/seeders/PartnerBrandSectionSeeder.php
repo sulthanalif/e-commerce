@@ -25,12 +25,11 @@ class PartnerBrandSectionSeeder extends Seeder
             ->toArray();
 
         PartnerBrandSection::updateOrCreate(
-            ['id' => 1],
+            ['brand_id' => $brand->id],
             [
-                'brand_id'        => $brand->id,
                 'product_ids'     => $productIds,
-                'start_date'      => null,
-                'end_date'        => null,
+                'start_date'      => now()->subMonth()->toDateString(),
+                'end_date'        => now()->addYear()->toDateString(),
                 'is_active'       => true,
 
                 'banner_badge'    => 'Koleksi Terbaru 2025',

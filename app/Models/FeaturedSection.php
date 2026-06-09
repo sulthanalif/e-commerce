@@ -14,12 +14,14 @@ class FeaturedSection extends Model
         'button_text',
         'button_link',
         'category_ids',
+        'product_ids',
         'max_display',
         'is_active',
     ];
 
     protected $casts = [
-        'category_ids' => 'array', // Otomatis menjadi array saat dipanggil di Vue
+        'category_ids' => 'array',
+        'product_ids' => 'array',
         'is_active' => 'boolean',
         'max_display' => 'integer',
     ];

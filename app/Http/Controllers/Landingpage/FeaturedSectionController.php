@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Section\FeaturedSectionRequest;
+use App\Models\Product;
 use App\Services\CategoryService;
 use App\Services\FeaturedSectionService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
@@ -14,14 +14,22 @@ class FeaturedSectionController extends Controller
 {
     public function __construct(
         private FeaturedSectionService $service,
-        private CategoryService $categoryService,
-    ){}
+        private CategoryService $categoryService
+    ) {}
 
     public function index()
     {
+        $featuredSection = $this->service->getLatest();
+        
+        // Pastikan product_ids selalu sinkron dengan kolom is_featured di tabel products
+        if ($featuredSection) {
+            $featuredSection->product_ids = Product::where('is_featured', true)->pluck('id')->toArray();
+        }
+
         return Inertia::render('landingpage/FeaturedSection', [
-            'featuredSection' => $this->service->getLatest(),
-            'categories' => $this->categoryService->getCategoriesWithFeaturedProducts(),
+            'featuredSection' => $featuredSection,
+            'categories' => $this->categoryService->getCategoriesWithActiveProducts(),
+            'products' => Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'category_id']),
         ]);
     }
 

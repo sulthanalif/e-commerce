@@ -198,76 +198,87 @@ class LandingPageController extends Controller
 
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
-            'featured_products' => Product::where('is_featured', true)
-                                    ->where('is_active', true)
-                                    ->with([
-                                        'images', 'category',
-                                        'skus' => fn ($q) => $q->with([
-                                            'attributeValues.attribute',
-                                            'image',
-                                            'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
-                                                ->where('is_active', true)
-                                                ->whereDate('start_date', '<=', today())
-                                                ->whereDate('end_date', '>=', today())
-                                            ),
-                                        ]),
-                                    ])
-                                    ->get()
-                                    ->map(function ($p) use ($eventLabels) {
-                                        $minPrice      = (float) $p->skus->min('price');
-                                        $discItem      = null;
-                                        $discounted    = null;
-                                        $bestOriginal  = null;
-                                        $bestSkuId     = null;
-                                        $discountLabel = null;
-                                        foreach ($p->skus as $sku) {
-                                            $di = $sku->discountItems->first();
-                                            if (! $di) continue;
-                                            $raw = (float) $sku->price;
-                                            $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
-                                            if ($discounted === null || $fp < $discounted) {
-                                                $discounted    = $fp;
-                                                $bestOriginal  = $raw;
-                                                $discItem      = $di;
-                                                $bestSkuId     = $sku->id;
-                                                $discountLabel = $eventLabels[$di->discount_id] ?? null;
-                                            }
-                                        }
+            'featured_products' => function () {
+                $featured = $this->featuredService->getLatest();
+                
+                $query = Product::query();
+                if ($featured && ! empty($featured->product_ids)) {
+                    $query->whereIn('id', $featured->product_ids);
+                } else {
+                    $query->where('is_featured', true);
+                }
 
+                return $query->where('is_active', true)
+                            ->with([
+                                'images', 'category',
+                                'skus' => fn ($q) => $q->with([
+                                    'attributeValues.attribute',
+                                    'image',
+                                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
+                                        ->where('is_active', true)
+                                        ->whereDate('start_date', '<=', today())
+                                        ->whereDate('end_date', '>=', today())
+                                    ),
+                                ]),
+                            ])
+                            ->get()
+                            ->map(function ($p) {
+                                $eventLabels = $this->eventLabelMap();
+                                $minPrice      = (float) $p->skus->min('price');
+                                $discItem      = null;
+                                $discounted    = null;
+                                $bestOriginal  = null;
+                                $bestSkuId     = null;
+                                $discountLabel = null;
+                                foreach ($p->skus as $sku) {
+                                    $di = $sku->discountItems->first();
+                                    if (! $di) continue;
+                                    $raw = (float) $sku->price;
+                                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
+                                    if ($discounted === null || $fp < $discounted) {
+                                        $discounted    = $fp;
+                                        $bestOriginal  = $raw;
+                                        $discItem      = $di;
+                                        $bestSkuId     = $sku->id;
+                                        $discountLabel = $eventLabels[$di->discount_id] ?? null;
+                                    }
+                                }
+
+                                return [
+                                    'id'                  => $p->id,
+                                    'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
+                                    'name'                => $p->name,
+                                    'slug'                => $p->slug,
+                                    'category'            => $p->category->name ?? 'Uncategorized',
+                                    'category_id'         => $p->category?->id,
+                                    'image'               => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
+                                    'min_price'           => $minPrice,
+                                    'best_original_price' => $bestOriginal,
+                                    'discount_type'       => $discItem?->type,
+                                    'discount_value'      => $discItem ? (float) $discItem->value : null,
+                                    'discounted_price'    => $discounted,
+                                    'discount_label'      => $discountLabel,
+                                    'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
+                                        $raw  = (float) $sku->price;
+                                        $di   = $sku->discountItems->first();
+                                        $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
                                         return [
-                                            'id'                  => $p->id,
-                                            'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
-                                            'name'                => $p->name,
-                                            'slug'                => $p->slug,
-                                            'category'            => $p->category->name ?? 'Uncategorized',
-                                            'category_id'         => $p->category?->id,
-                                            'image'               => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
-                                            'min_price'           => $minPrice,
-                                            'best_original_price' => $bestOriginal,
-                                            'discount_type'       => $discItem?->type,
-                                            'discount_value'      => $discItem ? (float) $discItem->value : null,
-                                            'discounted_price'    => $discounted,
-                                            'discount_label'      => $discountLabel,
-                                            'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
-                                                $raw  = (float) $sku->price;
-                                                $di   = $sku->discountItems->first();
-                                                $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
-                                                return [
-                                                    'id'             => $sku->id,
-                                                    'sku_code'       => $sku->sku_code,
-                                                    'price'          => $disc ?? $raw,
-                                                    'original_price' => $disc ? $raw : null,
-                                                    'stock'          => (int) $sku->stock,
-                                                    'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
-                                                    'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
-                                                    'attributes'     => $sku->attributeValues->map(fn ($av) => [
-                                                        'name'  => $av->attribute?->name ?? '',
-                                                        'value' => $av->value,
-                                                    ])->values()->toArray(),
-                                                ];
-                                            })->values()->toArray(),
+                                            'id'             => $sku->id,
+                                            'sku_code'       => $sku->sku_code,
+                                            'price'          => $disc ?? $raw,
+                                            'original_price' => $disc ? $raw : null,
+                                            'stock'          => (int) $sku->stock,
+                                            'discount_label' => $di ? ($eventLabels[$di->discount_id] ?? null) : null,
+                                            'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
+                                            'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                                                'name'  => $av->attribute?->name ?? '',
+                                                'value' => $av->value,
+                                            ])->values()->toArray(),
                                         ];
-                                    }),
+                                    })->values()->toArray(),
+                                ];
+                            });
+            },
 
             // 3. Kategori untuk Tab Filter di Featured Section (dari pilihan admin)
             'tab_categories'    => function () {

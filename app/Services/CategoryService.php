@@ -27,9 +27,9 @@ class CategoryService
         return $this->repository->getCategoriesWhereNullParent();
     }
 
-    public function getCategoriesWithFeaturedProducts()
+    public function getCategoriesWithActiveProducts()
     {
-        return $this->repository->getCategoriesWithFeaturedProducts();
+        return $this->repository->getCategoriesWithActiveProducts();
     }
 
 

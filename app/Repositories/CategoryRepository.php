@@ -82,13 +82,12 @@ class CategoryRepository implements CategoryRepositoryInterface
         return Category::whereNull('parent_id')->where('is_active', true)->get();
     }
 
-    public function getCategoriesWithFeaturedProducts()
+    public function getCategoriesWithActiveProducts()
     {
-        $counts = Product::where('is_featured', true)
-            ->whereNotNull('category_id')
-            ->selectRaw('category_id, count(*) as products_count')
+        $counts = Product::where('is_active', true)
+            ->select('category_id', \Illuminate\Support\Facades\DB::raw('count(*) as total'))
             ->groupBy('category_id')
-            ->pluck('products_count', 'category_id');
+            ->pluck('total', 'category_id');
 
         return Category::whereIn('id', $counts->keys())
             ->where('is_active', true)

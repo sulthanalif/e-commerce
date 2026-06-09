@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
     Save, Layout, Settings, Eye, EyeOff,
-    ListFilter, MousePointer2,
+    ListFilter, MousePointer2, Package, Search, X as CloseIcon
 } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
@@ -18,6 +19,12 @@ interface Category {
     products_count: number;
 }
 
+interface Product {
+    id: string;
+    name: string;
+    category_id: string;
+}
+
 interface FeaturedSectionData {
     id: string;
     subtitle: string;
@@ -25,6 +32,7 @@ interface FeaturedSectionData {
     button_text: string;
     button_link: string;
     category_ids: string[];
+    product_ids: string[];
     max_display: number;
     is_active: boolean;
 }
@@ -32,7 +40,43 @@ interface FeaturedSectionData {
 const props = defineProps<{
     featuredSection: FeaturedSectionData;
     categories: Category[];
+    products: Product[];
 }>();
+
+const searchQuery = ref('');
+
+// Filter products based on search query AND selected categories in Filter Tab
+const filteredProducts = computed(() => {
+    let list = props.products;
+    
+    // Only show products from selected categories
+    if (form.category_ids.length > 0) {
+        list = list.filter(p => form.category_ids.includes(p.category_id));
+    } else {
+        // If no categories selected, maybe show nothing or all? 
+        // User said "tampilkan productnya sesuai dengan kategori yang di ceklis"
+        // so if none checked, show none for selection
+        return [];
+    }
+
+    if (searchQuery.value) {
+        list = list.filter(p =>
+            p.name.toLowerCase().includes(searchQuery.value.toLowerCase())
+        );
+    }
+    
+    return list;
+});
+
+// Group filtered products by category for better UI
+const groupedProducts = computed(() => {
+    const groups: Record<string, Product[]> = {};
+    filteredProducts.value.forEach(p => {
+        if (!groups[p.category_id]) groups[p.category_id] = [];
+        groups[p.category_id].push(p);
+    });
+    return groups;
+});
 
 const form = useForm({
     _method: 'PUT',
@@ -41,6 +85,7 @@ const form = useForm({
     button_text: props.featuredSection?.button_text ?? 'LIHAT SEMUA PRODUK',
     button_link: props.featuredSection?.button_link ?? '/products',
     category_ids: props.featuredSection?.category_ids ?? [],
+    product_ids: props.featuredSection?.product_ids ?? [],
     max_display: props.featuredSection?.max_display ?? 8,
     is_active: props.featuredSection?.is_active ?? true,
 });
@@ -48,9 +93,28 @@ const form = useForm({
 const toggleCategory = (id: string) => {
     const currentIds = [...form.category_ids];
     const index = currentIds.indexOf(id);
+    if (index === -1) {
+        currentIds.push(id);
+    } else {
+        currentIds.splice(index, 1);
+        // Otomatis hapus centang produk yang termasuk dalam kategori yang di-uncheck
+        form.product_ids = form.product_ids.filter(pid => {
+            const product = props.products.find(p => p.id === pid);
+            return product?.category_id !== id;
+        });
+    }
+    form.category_ids = currentIds;
+};
+
+const isOverLimit = computed(() => form.product_ids.length > form.max_display);
+const remainingLimit = computed(() => form.max_display - form.product_ids.length);
+
+const toggleProduct = (id: string) => {
+    const currentIds = [...form.product_ids];
+    const index = currentIds.indexOf(id);
     if (index === -1) currentIds.push(id);
     else currentIds.splice(index, 1);
-    form.category_ids = currentIds;
+    form.product_ids = currentIds;
 };
 
 const submit = () => {
@@ -108,11 +172,23 @@ const breadcrumbs = [
                             </div>
 
                             <div class="space-y-2">
-                                <Label class="flex items-center gap-2 font-bold">
-                                    Limit Produk
-                                </Label>
-                                <Input type="number" v-model="form.max_display" min="1" max="20" />
-                                <p class="text-[10px] text-muted-foreground italic">* Jumlah produk maksimal yang tampil di grid.</p>
+                                <div class="flex items-center justify-between">
+                                    <Label class="flex items-center gap-2 font-bold">
+                                        Limit Tampilan
+                                    </Label>
+                                    <span v-if="isOverLimit" class="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold animate-pulse">
+                                        OVER LIMIT!
+                                    </span>
+                                </div>
+                                <Input type="number" v-model="form.max_display" min="1" max="20" :class="isOverLimit ? 'border-amber-500 ring-amber-500/20' : ''" />
+                                <div class="flex flex-col gap-1">
+                                    <p class="text-[10px] text-muted-foreground italic">* Jumlah produk maksimal yang tampil di grid.</p>
+                                    <p v-if="isOverLimit" class="text-[10px] text-amber-600 font-medium">
+                                        ⚠️ Anda memilih {{ form.product_ids.length }} produk, tapi limit hanya {{ form.max_display }}.
+                                        Beberapa produk tidak akan muncul.
+                                        <button type="button" @click="form.max_display = form.product_ids.length" class="underline font-bold ml-1">Sesuaikan Limit?</button>
+                                    </p>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
@@ -206,6 +282,94 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
+                    <Card>
+                        <CardHeader class="border-b mb-4">
+                            <CardTitle class="text-lg flex items-center gap-2">
+                                <Package class="w-4 h-4 text-blue-600" /> Pilih Produk Unggulan
+                            </CardTitle>
+                            <CardDescription>Pilih produk yang akan ditampilkan secara khusus di seksi ini.</CardDescription>
+                        </CardHeader>
+                        <CardContent class="pt-2 space-y-4">
+                            <div class="flex items-center gap-3 bg-muted/20 border rounded-lg px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                                <Search class="w-4 h-4 text-muted-foreground" />
+                                <input
+                                    v-model="searchQuery"
+                                    type="text"
+                                    placeholder="Cari produk berdasarkan nama..."
+                                    class="flex-1 bg-transparent border-none focus:ring-0 text-sm h-8"
+                                />
+                                <button
+                                    v-if="searchQuery"
+                                    type="button"
+                                    @click="searchQuery = ''"
+                                    class="p-1 hover:bg-muted rounded-full transition-colors"
+                                >
+                                    <CloseIcon class="w-3.5 h-3.5 text-muted-foreground" />
+                                </button>
+                            </div>
+
+                            <div class="space-y-6 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar border rounded-lg p-4 bg-slate-50/30">
+                                <div v-if="form.category_ids.length === 0" class="py-12 text-center text-muted-foreground">
+                                    <ListFilter class="w-8 h-8 mx-auto opacity-20 mb-2" />
+                                    <p class="text-sm">Pilih kategori di samping terlebih dahulu.</p>
+                                </div>
+                                <div v-else-if="Object.keys(groupedProducts).length === 0" class="py-12 text-center text-muted-foreground">
+                                    <Search class="w-8 h-8 mx-auto opacity-20 mb-2" />
+                                    <p class="text-sm">Tidak ada produk ditemukan.</p>
+                                </div>
+                                
+                                <div v-for="(catProducts, catId) in groupedProducts" :key="catId" class="space-y-3">
+                                    <div class="flex items-center gap-2 border-b pb-1.5">
+                                        <span class="text-[10px] font-black uppercase tracking-widest text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                                            {{ categories.find(c => c.id === catId)?.name }}
+                                        </span>
+                                        <Separator class="flex-1" />
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        <div
+                                            v-for="product in catProducts"
+                                            :key="product.id"
+                                            @click="toggleProduct(product.id)"
+                                            class="flex items-center gap-3 p-3 rounded-lg border bg-white cursor-pointer transition-all hover:border-blue-500/50 hover:shadow-sm group"
+                                            :class="form.product_ids.includes(product.id) ? 'border-blue-600 ring-1 ring-blue-600/10' : 'border-slate-200'"
+                                        >
+                                            <div
+                                                class="w-4 h-4 rounded border-2 flex items-center justify-center transition-colors"
+                                                :class="form.product_ids.includes(product.id) ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'"
+                                            >
+                                                <svg v-if="form.product_ids.includes(product.id)" xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                                </svg>
+                                            </div>
+                                            <span class="text-xs font-semibold text-slate-700 group-hover:text-blue-700 transition-colors line-clamp-2">
+                                                {{ product.name }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between px-1 pt-2">
+                                <div class="flex flex-col gap-0.5">
+                                    <p class="text-xs text-muted-foreground">
+                                        <span class="font-bold" :class="isOverLimit ? 'text-amber-600' : 'text-blue-600'">{{ form.product_ids.length }}</span> produk dipilih
+                                    </p>
+                                    <p v-if="!isOverLimit && form.product_ids.length > 0" class="text-[10px] text-emerald-600 font-medium">
+                                        Sisa kuota tampilan: {{ remainingLimit }}
+                                    </p>
+                                </div>
+                                <button
+                                    v-if="form.product_ids.length > 0"
+                                    type="button"
+                                    @click="form.product_ids = []"
+                                    class="text-[10px] font-bold text-destructive hover:underline"
+                                >
+                                    Kosongkan Pilihan
+                                </button>
+                            </div>
+                        </CardContent>
+                    </Card>
+
                     <!-- Preview Publik -->
                     <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                         <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
@@ -237,26 +401,40 @@ const breadcrumbs = [
                             <!-- Tab Filter -->
                             <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.25rem;">
                                 <span style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:700;background:#1d4ed8;color:#fff;">Semua</span>
-                                <span v-for="id in form.category_ids.slice(0,5)" :key="id"
-                                      style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:600;border:1.5px solid #e2e8f0;color:#374151;">
-                                    {{ categories.find(c => c.id === id)?.name || '—' }}
-                                    <span style="font-size:.55rem;color:#9ca3af;margin-left:.2rem;">
-                                        ({{ categories.find(c => c.id === id)?.products_count ?? 0 }})
+                                <template v-for="id in form.category_ids" :key="id">
+                                    <span v-if="categories.find(c => c.id === id)"
+                                          style="padding:.28rem .8rem;border-radius:.35rem;font-size:.62rem;font-weight:600;border:1.5px solid #e2e8f0;color:#374151;">
+                                        {{ categories.find(c => c.id === id)?.name }}
+                                        <span style="font-size:.55rem;color:#9ca3af;margin-left:.2rem;">
+                                            ({{ form.product_ids.filter(pid => products.find(p => p.id === pid)?.category_id === id).length }})
+                                        </span>
                                     </span>
-                                </span>
+                                </template>
                             </div>
 
                             <!-- Product Cards -->
                             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;">
-                                <div v-for="n in 4" :key="n" style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;overflow:hidden;">
+                                <div v-for="pid in form.product_ids.slice(0, 4)" :key="pid" style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;overflow:hidden;">
                                     <div style="background:linear-gradient(135deg,#e0e7ff,#dbeafe);height:80px;display:flex;align-items:center;justify-content:center;">
                                         <svg style="width:2rem;height:2rem;color:#93c5fd;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke-width="1.5"/><path d="M8 21h8M12 17v4" stroke-width="1.5"/></svg>
                                     </div>
                                     <div style="padding:.5rem .6rem;">
-                                        <div style="font-size:.5rem;color:#6b7280;font-weight:600;margin-bottom:.1rem;">Brand</div>
-                                        <div style="font-size:.62rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.35rem;">Nama Produk {{ n }}</div>
-                                        <div style="font-size:.72rem;font-weight:900;color:#1d4ed8;">Rp 5.000.000</div>
+                                        <div style="font-size:.5rem;color:#6b7280;font-weight:600;margin-bottom:.1rem;">
+                                            {{ categories.find(c => c.id === products.find(p => p.id === pid)?.category_id)?.name }}
+                                        </div>
+                                        <div style="font-size:.62rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.35rem;height:1.6rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">
+                                            {{ products.find(p => p.id === pid)?.name }}
+                                        </div>
+                                        <div style="font-size:.72rem;font-weight:900;color:#1d4ed8;">Rp ...</div>
                                     </div>
+                                </div>
+                                <!-- Placeholder if empty -->
+                                <div v-if="form.product_ids.length === 0" v-for="n in 4" :key="'empty-'+n" style="background:#f1f5f9;border-radius:.65rem;border:1px dashed #cbd5e1;height:140px;display:flex;align-items:center;justify-content:center;">
+                                    <Package class="w-5 h-5 text-slate-300" />
+                                </div>
+                                <!-- Placeholder for the rest of 4 if less than 4 selected -->
+                                <div v-else-if="form.product_ids.length < 4" v-for="n in (4 - form.product_ids.length)" :key="'placeholder-'+n" style="background:#f1f5f9;border-radius:.65rem;border:1px dashed #cbd5e1;height:140px;display:flex;align-items:center;justify-content:center;">
+                                    <Package class="w-5 h-5 text-slate-300" />
                                 </div>
                             </div>
 

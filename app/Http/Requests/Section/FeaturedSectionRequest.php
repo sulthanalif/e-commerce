@@ -24,6 +24,10 @@ class FeaturedSectionRequest extends FormRequest
             'category_ids'   => 'nullable|array',
             'category_ids.*' => 'exists:categories,id',
 
+            // Validasi Produk Unggulan (Array ID dari tabel products)
+            'product_ids'    => 'nullable|array',
+            'product_ids.*'  => 'exists:products,id',
+
             'max_display'   => 'required|integer|min:1|max:20',
             'is_active'     => 'required|boolean',
         ];

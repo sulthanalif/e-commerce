@@ -45,7 +45,10 @@ const form = useForm({
     _method: 'PUT',
     subtitle: props.data?.subtitle ?? 'DARI PELANGGAN KAMI',
     title: props.data?.title ?? 'APA KATA MEREKA',
-    list: props.data?.list ?? [
+    list: props.data?.list?.map(item => ({
+        ...item,
+        color: item.color || 'bg-blue-600'
+    })) ?? [
         { stars: 5, content: '', name: '', role: '', initials: '', color: 'bg-blue-600' }
     ],
     rating_score: props.data?.rating_score ?? '4.9',
@@ -259,7 +262,7 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
                                     </p>
                                     <!-- Author -->
                                     <div style="display:flex;align-items:center;gap:.5rem;">
-                                        <div :style="`width:1.75rem;height:1.75rem;border-radius:50%;background:${testi.color || '#2563eb'};display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;`">
+                                        <div :class="[testi.color || 'bg-blue-600']" style="width:1.75rem;height:1.75rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;flex-shrink:0;">
                                             {{ testi.initials || '??' }}
                                         </div>
                                         <div>

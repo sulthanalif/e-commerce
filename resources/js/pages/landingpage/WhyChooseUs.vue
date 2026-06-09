@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import {
     Save, Trash2,
-    Plus, Image as ImageIcon, MessageSquare, Layout,
+    Plus, MessageSquare, Layout,
     Info
 } from 'lucide-vue-next';
 import { ref } from 'vue';
@@ -26,7 +26,6 @@ interface WhyChooseUsData {
     subtitle: string;
     title: string;
     description: string;
-    image: string;
     features: Feature[];
     consultation_title: string;
     consultation_description: string;
@@ -103,121 +102,95 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
                 </Button>
             </div>
 
-            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
-
-                <div class="space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="flex items-center gap-2 text-lg">
-                                <ImageIcon class="w-4 h-4 text-blue-600" /> Media & Gambar
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent class="space-y-4">
-                            <div class="relative aspect-video rounded-xl overflow-hidden border-2 border-dashed border-slate-200 bg-slate-50 flex items-center justify-center group">
-                                <img v-if="imagePreview" :src="imagePreview" class="w-full h-full object-cover" />
-                                <div v-else class="text-slate-400 text-center p-4">
-                                    <ImageIcon class="w-8 h-8 mx-auto mb-2 opacity-20" />
-                                    <p class="text-xs">Belum ada gambar terpilih</p>
-                                </div>
-                                <label class="absolute inset-0 cursor-pointer bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold uppercase tracking-widest">
-                                    Ganti Gambar
-                                    <input type="file" class="hidden" @change="handleImageChange" accept="image/*" />
-                                </label>
-                            </div>
-                            <p class="text-[10px] text-muted-foreground italic text-center">* Disarankan rasio 16:9 dengan kualitas tinggi.</p>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="flex items-center gap-2 text-lg">
-                                <MessageSquare class="w-4 h-4 text-blue-600" /> Bilah Konsultasi
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent class="space-y-4">
+            <div class="space-y-6 max-w-4xl mx-auto">
+                <Card>
+                    <CardHeader class="border-b">
+                        <CardTitle class="flex items-center gap-2 text-lg">
+                            <Layout class="w-4 h-4 text-blue-600" /> Konten Utama
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent class="pt-6 space-y-6">
+                        <div class="grid grid-cols-2 gap-6">
                             <div class="space-y-2">
-                                <Label>Judul Chat</Label>
-                                <Input v-model="form.consultation_title" placeholder="KONSULTASI GRATIS..." />
+                                <Label>Subtitle (Atas)</Label>
+                                <Input v-model="form.subtitle" />
                             </div>
                             <div class="space-y-2">
-                                <Label>Deskripsi Singkat</Label>
-                                <Input v-model="form.consultation_description" placeholder="Tim expert siap bantu..." />
+                                <Label>Title (Judul Besar)</Label>
+                                <Input v-model="form.title" />
                             </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="space-y-2">
-                                    <Label>Teks Tombol</Label>
-                                    <Input v-model="form.consultation_button_text" placeholder="CHAT" />
-                                </div>
-                                <div class="space-y-2">
-                                    <Label>Link (WhatsApp)</Label>
-                                    <Input v-model="form.consultation_button_link" placeholder="https://wa.me/..." />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
+                        </div>
+                        <div class="space-y-2">
+                            <Label>Deskripsi Paragraf</Label>
+                            <Textarea v-model="form.description" rows="3" placeholder="Partner teknologi terpercaya..." />
+                        </div>
 
-                <div class="xl:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader class="border-b">
-                            <CardTitle class="flex items-center gap-2 text-lg">
-                                <Layout class="w-4 h-4 text-blue-600" /> Konten Utama
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent class="pt-6 space-y-6">
-                            <div class="grid grid-cols-2 gap-6">
-                                <div class="space-y-2">
-                                    <Label>Subtitle (Atas)</Label>
-                                    <Input v-model="form.subtitle" />
-                                </div>
-                                <div class="space-y-2">
-                                    <Label>Title (Judul Besar)</Label>
-                                    <Input v-model="form.title" />
-                                </div>
-                            </div>
-                            <div class="space-y-2">
-                                <Label>Deskripsi Paragraf</Label>
-                                <Textarea v-model="form.description" rows="3" placeholder="Partner teknologi terpercaya..." />
+                        <Separator />
+
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <Label class="text-sm font-bold flex items-center gap-2">
+                                    <Info class="w-4 h-4 text-blue-600" /> Poin Keunggulan (Max 8)
+                                </Label>
+                                <Button type="button" variant="outline" size="sm" @click="addFeature">
+                                    <Plus class="w-3 h-3 mr-1" /> Tambah Poin
+                                </Button>
                             </div>
 
-                            <Separator />
+                            <div v-for="(feature, index) in form.features" :key="index" class="p-4 rounded-xl border bg-slate-50/50 space-y-4 relative group">
+                                <button @click="removeFeature(index)" type="button" class="absolute top-2 right-2 text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Trash2 class="w-4 h-4" />
+                                </button>
 
-                            <div class="space-y-4">
-                                <div class="flex justify-between items-center">
-                                    <Label class="text-sm font-bold flex items-center gap-2">
-                                        <Info class="w-4 h-4 text-blue-600" /> Poin Keunggulan (Max 8)
-                                    </Label>
-                                    <Button type="button" variant="outline" size="sm" @click="addFeature">
-                                        <Plus class="w-3 h-3 mr-1" /> Tambah Poin
-                                    </Button>
-                                </div>
-
-                                <div v-for="(feature, index) in form.features" :key="index" class="p-4 rounded-xl border bg-slate-50/50 space-y-4 relative group">
-                                    <button @click="removeFeature(index)" type="button" class="absolute top-2 right-2 text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <Trash2 class="w-4 h-4" />
-                                    </button>
-
-                                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                        <div class="space-y-2">
-                                            <Label>Ikon (FA Class)</Label>
-                                            <Input v-model="feature.icon" placeholder="fa-solid fa-shield-halved" />
-                                            <p class="text-[10px] text-muted-foreground">Contoh: <code>fa-solid fa-truck-fast</code></p>
-                                        </div>
-                                        <div class="md:col-span-3 space-y-2">
-                                            <Label>Judul Keunggulan</Label>
-                                            <Input v-model="feature.title" placeholder="Garansi Resmi Distributor" />
-                                        </div>
-                                    </div>
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                                     <div class="space-y-2">
-                                        <Label>Deskripsi Singkat</Label>
-                                        <Input v-model="feature.description" placeholder="Garansi resmi distributor..." />
+                                        <Label>Ikon (FA Class)</Label>
+                                        <Input v-model="feature.icon" placeholder="fa-solid fa-shield-halved" />
+                                        <p class="text-[10px] text-muted-foreground">Contoh: <code>fa-solid fa-truck-fast</code></p>
+                                    </div>
+                                    <div class="md:col-span-3 space-y-2">
+                                        <Label>Judul Keunggulan</Label>
+                                        <Input v-model="feature.title" placeholder="Garansi Resmi Distributor" />
                                     </div>
                                 </div>
+                                <div class="space-y-2">
+                                    <Label>Deskripsi Singkat</Label>
+                                    <Input v-model="feature.description" placeholder="Garansi resmi distributor..." />
+                                </div>
                             </div>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </CardContent>
+                </Card>
 
-                    <!-- Preview Publik -->
+                <Card>
+                    <CardHeader>
+                        <CardTitle class="flex items-center gap-2 text-lg">
+                            <MessageSquare class="w-4 h-4 text-blue-600" /> Bilah Konsultasi
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent class="space-y-4">
+                        <div class="space-y-2">
+                            <Label>Judul Chat</Label>
+                            <Input v-model="form.consultation_title" placeholder="KONSULTASI GRATIS..." />
+                        </div>
+                        <div class="space-y-2">
+                            <Label>Deskripsi Singkat</Label>
+                            <Input v-model="form.consultation_description" placeholder="Tim expert siap bantu..." />
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <Label>Teks Tombol</Label>
+                                <Input v-model="form.consultation_button_text" placeholder="CHAT" />
+                            </div>
+                            <div class="space-y-2">
+                                <Label>Link (WhatsApp)</Label>
+                                <Input v-model="form.consultation_button_link" placeholder="https://wa.me/..." />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <!-- Preview Publik -->
                     <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                         <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
                             <div class="flex gap-1.5">
@@ -242,15 +215,18 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
                                 </p>
                             </div>
 
-                            <!-- Feature Grid -->
-                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin-bottom:1.25rem;">
-                                <div v-for="(feat, i) in form.features.slice(0, 8)" :key="i"
-                                     style="background:#fff;border-radius:.65rem;border:1px solid #e2e8f0;padding:.85rem .7rem;text-align:center;">
-                                    <div style="width:2.25rem;height:2.25rem;background:#eff6ff;border-radius:.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto .5rem;color:#2563eb;font-size:.85rem;">
-                                        <i :class="feat.icon || 'fa-solid fa-check'"></i>
+                            <!-- Main Content Area (Features) -->
+                            <div style="margin-bottom:1.5rem;">
+                                <!-- Feature Grid -->
+                                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;">
+                                    <div v-for="(feat, i) in form.features.slice(0, 8)" :key="i"
+                                         style="background:#fff;border-radius:.65rem;border:1px solid #e2e8f0;padding:.85rem .7rem;text-align:center;">
+                                        <div style="width:2.25rem;height:2.25rem;background:#eff6ff;border-radius:.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto .5rem;color:#2563eb;font-size:.85rem;">
+                                            <i :class="feat.icon || 'fa-solid fa-check'"></i>
+                                        </div>
+                                        <div style="font-size:.6rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.2rem;">{{ feat.title || 'Judul Keunggulan' }}</div>
+                                        <p style="font-size:.55rem;color:#6b7280;line-height:1.4;margin:0;">{{ feat.description || 'Deskripsi singkat...' }}</p>
                                     </div>
-                                    <div style="font-size:.6rem;font-weight:700;color:#111827;line-height:1.3;margin-bottom:.2rem;">{{ feat.title || 'Judul Keunggulan' }}</div>
-                                    <p style="font-size:.55rem;color:#6b7280;line-height:1.4;">{{ feat.description || 'Deskripsi singkat...' }}</p>
                                 </div>
                             </div>
 
@@ -269,7 +245,6 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
                         </div>
                     </div>
                 </div>
-            </div>
         </form>
     </AppLayout>
 </template>

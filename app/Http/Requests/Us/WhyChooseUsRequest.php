@@ -20,13 +20,12 @@ class WhyChooseUsRequest extends FormRequest
             'description'               => 'required|string',
 
             // Validasi Array Features (Poin Keunggulan)
-            'features'                  => 'required|array|min:1|max:5',
+            'features'                  => 'required|array|min:1|max:8',
             'features.*.icon'           => 'required|string',
             'features.*.title'          => 'required|string|max:100',
             'features.*.description'    => 'required|string|max:255',
 
-            // Media & Konsultasi
-            'image'                     => 'nullable|image|mimes:webp,jpg,png|max:2048', // Jika ada upload baru
+            // Konsultasi
             'consultation_title'        => 'required|string|max:150',
             'consultation_description'  => 'required|string',
             'consultation_button_text'  => 'required|string|max:20',

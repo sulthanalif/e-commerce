@@ -14,9 +14,13 @@ class GamingPcRepository implements GamingPcRepositoryInterface
 
     public function update(array $data): GamingPc
     {
-        return GamingPc::updateOrCreate(
-            ['id' => 1], // Mengunci pada baris pertama
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return GamingPc::create($data);
     }
 }

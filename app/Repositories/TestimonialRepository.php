@@ -14,10 +14,13 @@ class TestimonialRepository implements TestimonialRepositoryInterface
 
     public function update(array $data): Testimonial
     {
-        // Mengunci pada ID 1 agar data tetap tunggal dan konsisten
-        return Testimonial::updateOrCreate(
-            ['id' => 1],
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return Testimonial::create($data);
     }
 }

@@ -16,9 +16,13 @@ class HeaderRepository implements HeaderRepositoryInterface
 
     public function update(array $data): Header
     {
-        return Header::updateOrCreate(
-            ['id' => 1], // Mengunci pada ID 1 agar data tidak beranak pinak
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return Header::create($data);
     }
 }

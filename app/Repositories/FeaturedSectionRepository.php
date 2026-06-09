@@ -14,10 +14,13 @@ class FeaturedSectionRepository implements FeaturedSectionRepositoryInterface
 
     public function update(array $data): FeaturedSection
     {
-        // Selalu update baris ID 1 agar data tetap tunggal
-        return FeaturedSection::updateOrCreate(
-            ['id' => 1],
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return FeaturedSection::create($data);
     }
 }

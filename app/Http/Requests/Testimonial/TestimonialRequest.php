@@ -25,7 +25,7 @@ class TestimonialRequest extends FormRequest
             'list.*.name'       => 'required|string|max:100',
             'list.*.role'       => 'required|string|max:100',
             'list.*.initials'   => 'required|string|max:3',
-            'list.*.color'      => 'required|string', // Contoh: bg-blue-600 atau #hex
+            'list.*.color'      => 'nullable|string', // Contoh: bg-blue-600 atau #hex
 
             // Statistik Kepercayaan (Bawah)
             'rating_score'      => 'required|string|max:10',

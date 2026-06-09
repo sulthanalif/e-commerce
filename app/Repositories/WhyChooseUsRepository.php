@@ -14,9 +14,13 @@ class WhyChooseUsRepository implements WhyChooseUsRepositoryInterface
 
     public function update(array $data): WhyChooseUs
     {
-        return WhyChooseUs::updateOrCreate(
-            ['id' => 1],
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return WhyChooseUs::create($data);
     }
 }

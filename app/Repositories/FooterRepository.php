@@ -14,9 +14,13 @@ class FooterRepository implements FooterRepositoryInterface
 
     public function update(array $data): Footer
     {
-        return Footer::updateOrCreate(
-            ['id' => 1],
-            $data
-        );
+        $record = $this->getLatest();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return Footer::create($data);
     }
 }

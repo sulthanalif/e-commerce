@@ -21,11 +21,14 @@ const props = defineProps<{
         children?: { id: string; name: string; slug: string; icon: string; description?: string; brand_names?: string | null }[]
     }[]
     whyChoose?: {
-        subtitle?: string; title?: string; description?: string
+        subtitle?: string; title?: string; description?: string; image?: string
         features?: { icon: string; title: string; description: string }[]
+        consultation_title?: string; consultation_description?: string
+        consultation_button_text?: string; consultation_button_link?: string
     }
     testimonial?: {
         subtitle?: string; title?: string
+        rating_score?: string; rating_count_text?: string
         list?: { stars: number; content: string; name: string; role: string; initials: string; color: string }[]
         stats?: { label: string; value: string }[]
     }
@@ -223,6 +226,14 @@ const whyFeatures = computed(() => {
 })
 
 // ─── Testimonials ─────────────────────────────────────────────
+const avatarColorMap: Record<string, string> = {
+    'bg-blue-600':   '#2563eb',
+    'bg-orange-600': '#ea580c',
+    'bg-green-600':  '#16a34a',
+    'bg-purple-600': '#9333ea',
+}
+const avatarBg = (cls: string) => avatarColorMap[cls] ?? '#2563eb'
+
 const testimonialList = computed(() => {
     if (props.testimonial?.list?.length) return props.testimonial.list
     return [
@@ -731,12 +742,23 @@ onUnmounted(() => {
                     <h2 class="jp-section-title" id="jpWhyTitle" v-html="whyChoose?.title ? whyChoose.title.replace(/\?/, '<span class=\'accent\'>?</span>') : 'Mengapa <span class=\'accent\'>Jaya PC?</span>'"></h2>
                     <p class="jp-section-desc mx-auto">{{ whyChoose?.description ?? 'Lebih dari 5 tahun melayani pelanggan gaming dan profesional di seluruh Indonesia.' }}</p>
                 </div>
-                <div class="jp-why-grid" role="list">
+
+                <div class="jp-why-grid mb-5" role="list">
                     <div v-for="f in whyFeatures" :key="f.title" class="jp-why-card" role="listitem">
                         <div class="jp-why-icon"><i :class="f.icon"></i></div>
                         <div class="jp-why-title">{{ f.title }}</div>
                         <p class="jp-why-desc">{{ f.desc }}</p>
                     </div>
+                </div>
+
+                <div v-if="whyChoose?.consultation_title" style="background: linear-gradient(135deg, var(--jp-primary) 0%, #1e40af 100%); border-radius: var(--jp-radius-xl); padding: 1.5rem 2rem; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.2);">
+                    <div>
+                        <h3 style="color: #fff; font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem;">{{ whyChoose.consultation_title }}</h3>
+                        <p style="color: #93c5fd; font-size: 0.9rem; margin: 0;">{{ whyChoose.consultation_description }}</p>
+                    </div>
+                    <a :href="whyChoose.consultation_button_link || '#'" class="jp-btn jp-btn-wa" target="_blank" rel="noopener" style="flex-shrink: 0; background-color: #25D366; color: #fff; border: none; font-weight: 700; padding: 0.75rem 1.5rem; border-radius: var(--jp-radius-md);">
+                        <i class="fa-brands fa-whatsapp"></i> {{ whyChoose.consultation_button_text || 'Chat Sekarang' }}
+                    </a>
                 </div>
             </div>
         </section>
@@ -760,13 +782,31 @@ onUnmounted(() => {
                         </div>
                         <p class="jp-testimonial-quote">"{{ t.content }}"</p>
                         <div class="jp-testimonial-author">
-                            <div class="jp-testimonial-avatar">{{ t.initials }}</div>
+                            <div class="jp-testimonial-avatar" :style="{ backgroundColor: avatarBg(t.color) }">{{ t.initials }}</div>
                             <div>
                                 <div class="jp-testimonial-name">{{ t.name }}</div>
                                 <div class="jp-testimonial-meta">{{ t.role }}</div>
                             </div>
                         </div>
                     </article>
+                </div>
+
+                <!-- Rating & Stats Bar -->
+                <div v-if="testimonial?.rating_score || testimonial?.stats?.length" class="jp-testimonial-stats-bar mt-5">
+                    <div v-if="testimonial?.rating_score" class="jp-testimonial-stats-rating">
+                        <span class="jp-testimonial-stats-score">{{ testimonial.rating_score }}</span>
+                        <div class="jp-rating-stars" style="font-size:.8rem;">
+                            <i v-for="n in 5" :key="n" class="fa-solid fa-star"></i>
+                        </div>
+                        <span v-if="testimonial?.rating_count_text" class="jp-testimonial-stats-count">{{ testimonial.rating_count_text }}</span>
+                    </div>
+                    <div v-if="testimonial?.rating_score && testimonial?.stats?.length" class="jp-testimonial-stats-divider"></div>
+                    <div v-if="testimonial?.stats?.length" class="jp-testimonial-stats-grid">
+                        <div v-for="(s, i) in testimonial.stats" :key="i" class="jp-testimonial-stats-item">
+                            <span class="jp-testimonial-stats-value">{{ s.value }}</span>
+                            <span class="jp-testimonial-stats-label">{{ s.label }}</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>

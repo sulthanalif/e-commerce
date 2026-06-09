@@ -5,6 +5,9 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/* Safelist warna avatar testimonial — nilai ini datang dari DB secara dinamis */
+@source inline("{bg-blue-600,bg-orange-600,bg-green-600,bg-purple-600}");
+
 /* Dark mode variant telah dihapus atas perintah Yang Mulia */
 
 @theme inline {

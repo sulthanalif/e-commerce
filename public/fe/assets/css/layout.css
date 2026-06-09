@@ -718,6 +718,65 @@
   margin    : 0;
 }
 
+/* ─── Testimonial Rating & Stats Bar ─── */
+.jp-testimonial-stats-bar {
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  flex-wrap      : wrap;
+  gap            : var(--jp-space-6);
+  padding        : var(--jp-space-5) var(--jp-space-6);
+  background     : var(--jp-gray-50);
+  border-radius  : var(--jp-radius-xl);
+  border         : var(--jp-border-width) solid var(--jp-border-color);
+}
+.jp-testimonial-stats-rating {
+  display    : flex;
+  align-items: center;
+  gap        : var(--jp-space-2);
+}
+.jp-testimonial-stats-score {
+  font-size  : 1.75rem;
+  font-weight: var(--jp-fw-black);
+  color      : var(--jp-gray-900);
+  line-height: 1;
+}
+.jp-testimonial-stats-count {
+  font-size : var(--jp-text-xs);
+  color     : var(--jp-gray-500);
+  max-width : 80px;
+  line-height: 1.3;
+}
+.jp-testimonial-stats-divider {
+  width     : 1px;
+  height    : 40px;
+  background: var(--jp-border-color);
+}
+.jp-testimonial-stats-grid {
+  display : flex;
+  flex-wrap: wrap;
+  gap     : var(--jp-space-6);
+}
+.jp-testimonial-stats-item {
+  display       : flex;
+  flex-direction: column;
+  align-items   : center;
+  gap           : var(--jp-space-1);
+}
+.jp-testimonial-stats-value {
+  font-size  : 1.35rem;
+  font-weight: var(--jp-fw-black);
+  color      : var(--jp-primary);
+  line-height: 1;
+}
+.jp-testimonial-stats-label {
+  font-size     : var(--jp-text-xs);
+  color         : var(--jp-gray-500);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight   : var(--jp-fw-semibold);
+}
+
 .jp-testimonial-product {
   font-size  : var(--jp-text-xs);
   color      : var(--jp-primary);

@@ -106,7 +106,7 @@ defineExpose({
 
 <template>
     <Sheet v-model:open="isSheetOpen">
-        <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0">
+        <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0" data-tour="users-form">
             
             <SheetHeader class="px-6 py-6 border-b">
                 <SheetTitle>{{ titleSheet }}</SheetTitle>

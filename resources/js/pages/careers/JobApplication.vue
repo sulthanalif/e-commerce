@@ -256,6 +256,7 @@ const breadcrumbs = [
             <div
                 v-if="selectedIds.size > 0"
                 class="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5"
+                data-tour="application-bulk"
             >
                 <CheckSquare class="h-4 w-4 text-primary shrink-0" />
                 <span class="text-sm font-medium text-primary">
@@ -339,7 +340,7 @@ const breadcrumbs = [
                     @search-change="handleSearchChange"
                 >
                     <template #toolbar>
-                        <div class="relative flex-1 max-w-xs">
+                        <div class="relative flex-1 max-w-xs" data-tour="application-filter">
                             <SearchIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                             <Input
                                 :model-value="searchInput"

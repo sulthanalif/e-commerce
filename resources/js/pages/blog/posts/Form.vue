@@ -191,7 +191,7 @@ const breadcrumbs = [
                 <div class="flex flex-col gap-6 lg:col-span-2">
 
                     <!-- Title & Slug -->
-                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-4">
+                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-4" data-tour="blog-form-title">
                         <div class="flex flex-col gap-1.5">
                             <Label for="post-title">Judul <span class="text-destructive">*</span></Label>
                             <Input id="post-title" v-model="form.title" placeholder="Judul artikel..." />
@@ -209,7 +209,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- Content Editor -->
-                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-2">
+                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-2" data-tour="blog-form-content">
                         <Label>Konten <span class="text-destructive">*</span></Label>
                         <TiptapEditor v-model="form.content" placeholder="Tulis konten artikel di sini..."
                             :upload-url="route('blogs.upload-image')" />
@@ -217,7 +217,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- SEO -->
-                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-5">
+                    <div class="rounded-xl border bg-card p-6 flex flex-col gap-5" data-tour="blog-form-seo">
                         <div class="flex items-center gap-2">
                             <svg class="w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
@@ -366,10 +366,10 @@ const breadcrumbs = [
                 </div>
 
                 <!-- Sidebar -->
-                <div class="flex flex-col gap-6">
+                <div class="flex flex-col gap-6" data-tour="blog-form-sidebar">
 
                     <!-- Publish Settings -->
-                    <div class="rounded-xl border bg-card p-5 flex flex-col gap-4">
+                    <div class="rounded-xl border bg-card p-5 flex flex-col gap-4" data-tour="blog-form-publish">
                         <h3 class="font-semibold text-sm">Publikasi</h3>
 
                         <div class="flex flex-col gap-1.5">

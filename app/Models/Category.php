@@ -23,6 +23,10 @@ class Category extends Model
         'image'
     ];
 
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

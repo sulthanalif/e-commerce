@@ -100,7 +100,7 @@ const breadcrumbs = [
             <form class="flex flex-col gap-6" @submit.prevent="submit">
 
                 <!-- Info Dasar -->
-                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4">
+                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4" data-tour="job-form-basic">
                     <h2 class="font-semibold text-base">Informasi Dasar</h2>
 
                     <div class="flex flex-col gap-1.5">
@@ -176,7 +176,7 @@ const breadcrumbs = [
                 </div>
 
                 <!-- Deskripsi -->
-                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4">
+                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4" data-tour="job-form-description">
                     <h2 class="font-semibold text-base">Deskripsi Lowongan</h2>
 
                     <div class="flex flex-col gap-1.5">
@@ -198,7 +198,7 @@ const breadcrumbs = [
                 </div>
 
                 <!-- Publikasi -->
-                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4">
+                <div class="rounded-xl border bg-card p-6 flex flex-col gap-4" data-tour="job-form-schedule">
                     <h2 class="font-semibold text-base">Pengaturan Publikasi</h2>
 
                     <div class="grid grid-cols-2 gap-4">

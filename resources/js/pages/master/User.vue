@@ -190,6 +190,7 @@ const breadcrumbs = [{ title: 'Users', href: '/users' }];
                     <div v-if="canCreate">
                         <Button
                             class="w-32"
+                            data-tour="users-add-btn"
                             @click="userFormRef?.openCreateModal()"
                         >
                             Tambah
@@ -198,7 +199,7 @@ const breadcrumbs = [{ title: 'Users', href: '/users' }];
                 </div>
             </div>
 
-            <Card class="w-full px-4">
+            <Card class="w-full px-4" data-tour="users-table">
                 <DataTable
                     :data="props.users.data" 
                     :columns="columns"

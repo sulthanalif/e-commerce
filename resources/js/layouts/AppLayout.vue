@@ -2,10 +2,11 @@
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItemType } from '@/types';
 import 'vue-sonner/style.css'
-import { Toaster } from '@/components/ui/sonner'  
+import { Toaster } from '@/components/ui/sonner'
+import PanduanModal from '@/components/PanduanModal.vue';
 import { watch, onMounted, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import { toast } from 'vue-sonner';  
+import { toast } from 'vue-sonner';
 
 
 interface Props {
@@ -46,5 +47,6 @@ watch(() => (page.props as any).flash, (flash) => {
     <AppLayout :breadcrumbs="breadcrumbs">
         <slot />
         <Toaster />
+        <PanduanModal />
     </AppLayout>
 </template>

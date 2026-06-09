@@ -199,6 +199,7 @@ class LandingPageController extends Controller
             // 2. Seksi Featured Products
             'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
             'featured_products' => Product::where('is_featured', true)
+                                    ->where('is_active', true)
                                     ->with([
                                         'images', 'category',
                                         'skus' => fn ($q) => $q->with([

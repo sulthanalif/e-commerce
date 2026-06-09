@@ -2,9 +2,7 @@
 import { watch, onBeforeUnmount, ref, nextTick } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
-import Underline from '@tiptap/extension-underline'
 import TextAlign from '@tiptap/extension-text-align'
-import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
 import Image from '@tiptap/extension-image'
 import Youtube from '@tiptap/extension-youtube'
@@ -71,10 +69,10 @@ const onModalKeydown = (e: KeyboardEvent) => {
 const editor = useEditor({
     content: props.modelValue,
     extensions: [
-        StarterKit,
-        Underline,
+        StarterKit.configure({
+            link: { openOnClick: false },
+        }),
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
-        Link.configure({ openOnClick: false }),
         Placeholder.configure({ placeholder: props.placeholder ?? 'Tulis konten di sini...' }),
         Image.configure({ inline: false, allowBase64: false }),
         Youtube.configure({ width: 640, height: 360, nocookie: true }),

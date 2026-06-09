@@ -135,12 +135,12 @@ const breadcrumbs = [{ title: 'Kategori', href: route('master.categories.index')
                     <h1 class="text-2xl font-bold tracking-tight">Kategori</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola kategori produk toko.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="categoryFormRef?.openCreateModal()">
+                <Button v-if="canCreate" class="gap-2" data-tour="category-add-btn" @click="categoryFormRef?.openCreateModal()">
                     <Plus class="h-4 w-4" /> Tambah Kategori
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="category-table">
                 <DataTable
                     :data="props.categories.data"
                     :columns="columns"

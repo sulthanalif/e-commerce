@@ -62,17 +62,17 @@ watch(
         >
           <SidebarMenuItem>
             <CollapsibleTrigger as-child>
-              <SidebarMenuButton :tooltip="item.title" :is-active="item.isActive">
+              <SidebarMenuButton :tooltip="item.title" :is-active="item.isActive" v-bind="item.dataTour ? { 'data-tour': item.dataTour } : {}">
                 <component :is="item.icon" v-if="item.icon" />
                 <span>{{ item.title }}</span>
                 <ChevronRight class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
               </SidebarMenuButton>
             </CollapsibleTrigger>
-            
+
             <CollapsibleContent>
               <SidebarMenuSub>
                 <SidebarMenuSubItem v-for="subItem in item.items" :key="subItem.title">
-                  <SidebarMenuSubButton as-child :is-active="subItem.isActive">
+                  <SidebarMenuSubButton as-child :is-active="subItem.isActive" v-bind="subItem.dataTour ? { 'data-tour': subItem.dataTour } : {}">
                     <Link :href="subItem.href">
                       <span>{{ subItem.title }}</span>
                     </Link>
@@ -84,7 +84,20 @@ watch(
         </Collapsible>
 
         <SidebarMenuItem v-else>
-          <SidebarMenuButton as-child :tooltip="item.title" :is-active="item.isActive">
+          <!-- action-type: button tanpa navigasi -->
+          <SidebarMenuButton
+            v-if="item.action"
+            :tooltip="item.title"
+            :is-active="item.isActive"
+            v-bind="item.dataTour ? { 'data-tour': item.dataTour } : {}"
+            @click="item.action()"
+          >
+            <component :is="item.icon" v-if="item.icon" />
+            <span>{{ item.title }}</span>
+          </SidebarMenuButton>
+
+          <!-- link-type normal -->
+          <SidebarMenuButton v-else as-child :tooltip="item.title" :is-active="item.isActive" v-bind="item.dataTour ? { 'data-tour': item.dataTour } : {}">
             <Link :href="item.href">
               <component :is="item.icon" v-if="item.icon" />
               <span>{{ item.title }}</span>

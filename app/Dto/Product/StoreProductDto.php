@@ -18,6 +18,7 @@ readonly class StoreProductDto
         public array $skus,
         public array $images,
         public array $existing_image_order,
+        public bool $is_active = true,
         public ?array $performance_data = null,
     ) {}
 }

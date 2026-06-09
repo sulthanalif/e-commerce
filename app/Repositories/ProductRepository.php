@@ -12,6 +12,8 @@ use App\Models\ProductAttribute;
 use App\Models\ProductSku;
 use App\Traits\GeneratesSkuCode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductRepository implements ProductRepositoryInterface
@@ -95,6 +97,8 @@ class ProductRepository implements ProductRepositoryInterface
         // Generate one base code per product — shared by all SKUs, also used as online_code
         $baseCode = $this->generateProductBaseCode($brand?->name, $category?->name ?? '');
 
+        $performanceData = $this->handleBase64PerformanceImages($dto->performance_data);
+
         $product = $this->model->create([
             'category_id'       => $dto->category_id,
             'product_code'      => $dto->product_code,
@@ -107,8 +111,8 @@ class ProductRepository implements ProductRepositoryInterface
             'short_description' => $dto->short_description,
             'warranty'          => $dto->warranty,
             'tags'              => $dto->tags,
-            'performance_data'  => $dto->performance_data,
-            'is_active'         => true,
+            'performance_data'  => $performanceData,
+            'is_active'         => $dto->is_active,
         ]);
 
         foreach ($uploadedImages as $order => $path) {
@@ -160,19 +164,22 @@ class ProductRepository implements ProductRepositoryInterface
     {
         $product = $this->model->findOrFail($id);
 
-        $product->update([
-            'category_id'       => $dto->category_id,
-            'product_code'      => $dto->product_code,
-            'name'              => $dto->name,
-            'slug'              => $slug,
-            'brand_id'          => $dto->brand_id,
-            'description'       => $dto->description,
-            'specifications'    => $dto->specifications,
-            'short_description' => $dto->short_description,
-            'warranty'          => $dto->warranty,
-            'tags'              => $dto->tags,
-            'performance_data'  => $dto->performance_data,
-        ]);
+        $performanceData = $this->handleBase64PerformanceImages($dto->performance_data);
+
+        $product->category_id       = $dto->category_id;
+        $product->product_code      = $dto->product_code;
+        $product->name              = $dto->name;
+        $product->slug              = $slug;
+        $product->brand_id          = $dto->brand_id;
+        $product->description       = $dto->description;
+        $product->specifications    = $dto->specifications;
+        $product->short_description = $dto->short_description;
+        $product->warranty          = $dto->warranty;
+        $product->tags              = $dto->tags;
+        $product->is_active         = $dto->is_active;
+        $product->performance_data  = $performanceData;
+
+        $product->save();
 
         // Reorder existing images based on user-defined order
         $existingOrder = $dto->existing_image_order;
@@ -263,6 +270,38 @@ class ProductRepository implements ProductRepositoryInterface
         $product = $this->model->findOrFail($id);
 
         return $product->delete();
+    }
+
+    private function handleBase64PerformanceImages(?array $data): ?array
+    {
+        if (!$data) return null;
+
+        foreach (['gaming', 'office', 'editing'] as $type) {
+            if (isset($data[$type]) && is_array($data[$type])) {
+                foreach ($data[$type] as $index => $item) {
+                    if (isset($item['image']) && str_starts_with($item['image'], 'data:image/')) {
+                        // Extract base64 content
+                        $parts = explode(',', $item['image']);
+                        if (count($parts) < 2) continue;
+
+                        $content = base64_decode($parts[1]);
+                        if (!$content) continue;
+
+                        // Get extension from mime type
+                        preg_match('/data:image\/(.*?);base64/', $item['image'], $matches);
+                        $ext = $matches[1] ?? 'png';
+                        if ($ext === 'jpeg') $ext = 'jpg';
+
+                        $path = "products/performance/" . Str::random(20) . ".{$ext}";
+                        Storage::disk('public')->put($path, $content);
+
+                        $data[$type][$index]['image'] = $path;
+                    }
+                }
+            }
+        }
+
+        return $data;
     }
 
     private function generateOnlineCode(): string

@@ -175,12 +175,12 @@ const breadcrumbs = [
                     <h1 class="text-2xl font-bold tracking-tight">Lowongan Kerja</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola dan publikasikan lowongan kerja.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="router.visit(route('careers.job-postings.create'))">
+                <Button v-if="canCreate" class="gap-2" data-tour="job-add-btn" @click="router.visit(route('careers.job-postings.create'))">
                     <Plus class="h-4 w-4" /> Tambah Lowongan
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="job-table">
                 <DataTable
                     :data="props.postings.data"
                     :columns="columns"

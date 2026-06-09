@@ -93,7 +93,7 @@ const submit = () => {
             <form @submit.prevent="submit" class="max-w-2xl space-y-8">
                 
                 <!-- Identitas Toko (StoreSetting) -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4 shadow-sm">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4 shadow-sm" data-tour="setelan-profil-form">
                     <h2 class="font-bold text-gray-800 flex items-center gap-2 mb-2">
                         <Store class="w-4 h-4" /> Informasi Dasar Toko
                     </h2>
@@ -128,7 +128,7 @@ const submit = () => {
                 </div>
 
                 <!-- Branding Aplikasi (Appearance) -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-6 shadow-sm">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-6 shadow-sm" data-tour="setelan-branding">
                     <h2 class="font-bold text-gray-800 flex items-center gap-2 mb-2">
                         <Monitor class="w-4 h-4" /> Tampilan & Branding Aplikasi
                     </h2>

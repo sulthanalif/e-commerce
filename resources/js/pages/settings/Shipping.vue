@@ -198,7 +198,7 @@ const activeTabSelectedCount = computed(() =>
             <form @submit.prevent="submit" class="max-w-3xl space-y-6">
 
                 <!-- Shipper API -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-shipping-couriers">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h2 class="font-semibold text-gray-800">Integrasi Shipper</h2>

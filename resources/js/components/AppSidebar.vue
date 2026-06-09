@@ -14,9 +14,12 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2 } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
+import { usePanduan } from '@/composables/usePanduan';
+
+const { openModal } = usePanduan();
 
 const page = usePage();
 
@@ -50,6 +53,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: ShoppingBag,
         isActive: route().current('master.*') || route().current('discounts.*'),
         permission: ['category-page', 'product-page', 'brand-page'],
+        dataTour: 'katalog-nav',
         items: [
             {
                 title: 'Kategori',
@@ -238,6 +242,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: BarChart2,
         isActive: route().current('reports.*'),
         permission: ['laporan-orders','laporan-products','laporan-vouchers','laporan-points','laporan-sales','laporan-stock','laporan-applications','laporan-reviews'],
+        dataTour: 'laporan-nav',
         items: [
             {
                 title: 'Pesanan',
@@ -295,6 +300,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: ShieldCheck,
         isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*'),
         permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page'],
+        dataTour: 'access-nav',
         items: [
             {
                 title: 'Pengguna',
@@ -307,18 +313,21 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('roles.index'),
                 isActive: route().current('roles.*'),
                 permission: 'role-page',
+                dataTour: 'access-nav-roles',
             },
             {
                 title: 'Izin',
                 href: route('permissions.index'),
                 isActive: route().current('permissions.*'),
                 permission: 'permission-page',
+                dataTour: 'access-nav-permissions',
             },
             {
                 title: 'Log Aktivitas',
                 href: route('activity-logs.index'),
                 isActive: route().current('activity-logs.*'),
                 permission: 'activity-log-page',
+                dataTour: 'access-nav-logs',
             },
         ],
     },
@@ -354,6 +363,13 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'career-setting-page',
             },
         ],
+    },
+    {
+        title: 'Panduan',
+        href: '#',
+        icon: MapPinned,
+        isActive: false,
+        action: () => openModal(),
     },
 ];
 

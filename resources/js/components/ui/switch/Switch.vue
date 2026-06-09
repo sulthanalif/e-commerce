@@ -8,26 +8,14 @@ import { cn } from "@/lib/utils"
 
 const props = defineProps<SwitchRootProps & {
     class?: HTMLAttributes["class"]
-    checked?: boolean
+    modelValue?: boolean
 }>()
 
-// Use consistent tuple syntax — cannot mix with SwitchRootEmits call-signature style
 const emits = defineEmits<{
     "update:modelValue": [value: boolean]
-    "update:checked": [value: boolean]
 }>()
 
-// Bridge: accept either `checked` (shadcn convention) or `modelValue` (reka-ui v2 convention)
-const modelValue = computed(() =>
-    props.checked ?? (props.modelValue as boolean | undefined) ?? false
-)
-
-const delegatedProps = reactiveOmit(props, "class", "checked")
-
-function handleUpdate(val: boolean) {
-    emits("update:modelValue", val)
-    emits("update:checked", val)
-}
+const delegatedProps = reactiveOmit(props, "class", "modelValue")
 </script>
 
 <template>
@@ -35,8 +23,8 @@ function handleUpdate(val: boolean) {
     v-slot="slotProps"
     data-slot="switch"
     v-bind="delegatedProps"
-    :model-value="modelValue"
-    @update:model-value="handleUpdate"
+    :checked="props.modelValue"
+    @update:checked="(val) => emits('update:modelValue', val)"
     :class="cn(
       'peer data-[state=checked]:bg-primary data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
       props.class,

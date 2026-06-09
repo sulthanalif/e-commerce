@@ -35,7 +35,7 @@ interface CategoryForm {
     name: string;
     parent_id: string | null;
     image: File | string | null;
-    icon: string;
+    icon: string | null;
     description: string;
     is_active: boolean;
     _method?: string; // Penting untuk Update File
@@ -58,7 +58,7 @@ const form = useForm<CategoryForm>({
     name: '',
     parent_id: null,
     image: null,
-    icon: '',
+    icon: null,
     description: '',
     is_active: true,
 });
@@ -139,9 +139,9 @@ const openEditModal = (category: Category) => {
     // Kecuali user memilih file baru di input.
     form.image = null;
     iconPreview.value = category.image;
-    form.icon = category.icon;
+    form.icon = category.icon || null;
     form.description = category.description;
-    form.is_active = category.is_active;
+    form.is_active = !!category.is_active;
 
     titleSheet.value = 'Edit Kategori';
     descriptionSheet.value = 'Perbarui informasi detail pada kategori ini.';
@@ -156,7 +156,7 @@ defineExpose({
 
 <template>
     <Sheet v-model:open="isSheetOpen">
-        <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0 border-l shadow-2xl">
+        <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0 border-l shadow-2xl" data-tour="category-form">
 
             <SheetHeader class="px-6 py-6 border-b bg-white">
                 <SheetTitle class="text-xl font-bold text-primary">{{ titleSheet }}</SheetTitle>
@@ -172,11 +172,13 @@ defineExpose({
                         <Input
                             id="icon"
                             type="text"
-                            required
                             placeholder="Contoh: fa-solid fa-camera"
                             v-model="form.icon"
                             class="bg-white"
                         />
+                        <p class="text-[10px] text-muted-foreground italic">
+                            Gunakan format Font Awesome. Contoh: <code class="bg-muted px-1 rounded">fa-solid fa-cpu</code>
+                        </p>
                         <InputError :message="form.errors.icon" />
                     </div>
 
@@ -250,9 +252,17 @@ defineExpose({
                         <InputError :message="form.errors.image" />
                     </div>
 
-                    <div class="grid gap-2 flex items-center" >
-                        <Label for="is_active" class="text-sm font-semibold">Aktif</Label>
-                        <Switch id="is_active" v-model="form.is_active" />
+                    <div class="flex items-center gap-3" data-tour="category-toggle-active">
+                        <div class="relative inline-flex h-5 w-9 items-center">
+                            <input
+                                id="is_active"
+                                type="checkbox"
+                                v-model="form.is_active"
+                                class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                            />
+                            <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                        </div>
+                        <Label for="is_active" class="text-sm font-semibold cursor-pointer">Aktifkan Kategori</Label>
                     </div>
 
                 </form>

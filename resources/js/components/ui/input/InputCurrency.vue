@@ -3,9 +3,9 @@ import { ref, watch, computed } from 'vue'
 import { cn } from '@/lib/utils'
 
 const props = defineProps<{
-    modelValue?: number | null
+    modelValue?: number | string | null
     placeholder?: string
-    min?: number
+    min?: number | string
     disabled?: boolean
     class?: string
 }>()
@@ -15,8 +15,8 @@ const emit = defineEmits<{
 }>()
 
 // Format number to Indonesian style: 22.500.000
-const format = (n: number | null | undefined): string => {
-    if (n === null || n === undefined || isNaN(Number(n))) return ''
+const format = (n: number | string | null | undefined): string => {
+    if (n === null || n === undefined || n === '' || isNaN(Number(n))) return ''
     return new Intl.NumberFormat('id-ID').format(Number(n))
 }
 
@@ -33,8 +33,8 @@ const inputRef = ref<HTMLInputElement | null>(null)
 
 const onFocus = () => {
     // Remove formatting when focused — show plain number
-    if (props.modelValue !== null && props.modelValue !== undefined) {
-        displayValue.value = String(props.modelValue)
+    if (props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '') {
+        displayValue.value = String(Number(props.modelValue))
     } else {
         displayValue.value = ''
     }

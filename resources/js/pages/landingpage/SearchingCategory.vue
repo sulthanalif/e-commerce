@@ -165,7 +165,11 @@ const iconMap: Record<string, string> = {
     FileCode: 'fa-solid fa-file-code', Database: 'fa-solid fa-database',
     Briefcase: 'fa-solid fa-briefcase',
 }
-const faIcon    = (icon: string) => iconMap[icon] ?? 'fa-solid fa-tag'
+const faIcon = (icon: string) => {
+    if (!icon) return 'fa-solid fa-tag'
+    if (icon.startsWith('fa-')) return icon
+    return iconMap[icon] ?? 'fa-solid fa-tag'
+}
 const catColors = ['#1d4ed8', '#2563eb']
 
 const submit = () => {

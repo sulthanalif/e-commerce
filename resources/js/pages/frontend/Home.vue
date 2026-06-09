@@ -161,7 +161,11 @@ const catIconMap: Record<string, string> = {
     FileCode: 'fa-solid fa-file-code', Database: 'fa-solid fa-database',
     Briefcase: 'fa-solid fa-briefcase',
 }
-const catIcon = (icon: string) => catIconMap[icon] ?? 'fa-solid fa-tag'
+const catIcon = (icon: string) => {
+    if (!icon) return 'fa-solid fa-tag'
+    if (icon.startsWith('fa-')) return icon
+    return catIconMap[icon] ?? 'fa-solid fa-tag'
+}
 
 const fallbackCategories = [
     { id: 0, name: 'Gaming & PC Components', slug: 'gaming-pc-components', icon: 'Cpu', children: [
@@ -537,8 +541,7 @@ onUnmounted(() => {
                     <!-- Row label -->
                     <div :style="gi > 0 ? 'margin-top:var(--jp-space-8);' : ''"
                          style="display:flex;align-items:center;gap:.5rem;margin-bottom:var(--jp-space-4);">
-                        <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;"
-                              :style="{ background: catColors[gi] ?? 'var(--jp-primary)' }"></span>
+                        <i :class="catIcon(group.icon)" style="font-size:0.8rem;" :style="{ color: catColors[gi] ?? 'var(--jp-primary)' }"></i>
                         <span style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-wider);color:var(--jp-gray-500);">{{ group.name }}</span>
                     </div>
 

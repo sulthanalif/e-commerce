@@ -74,7 +74,7 @@ function exportUrl(format: 'csv' | 'excel') {
                     <h2 class="text-2xl font-bold">Laporan Pesanan</h2>
                     <p class="text-sm text-muted-foreground">Rekap seluruh transaksi pesanan</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2" data-tour="laporan-export">
                     <a :href="exportUrl('csv')">
                         <Button variant="outline" size="sm"><Download class="mr-2 h-4 w-4" /> Export CSV</Button>
                     </a>
@@ -84,7 +84,7 @@ function exportUrl(format: 'csv' | 'excel') {
                 </div>
             </div>
 
-            <Card>
+            <Card data-tour="laporan-filter">
                 <CardContent class="pt-4">
                     <div class="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
                         <div class="flex flex-col gap-1">
@@ -137,14 +137,14 @@ function exportUrl(format: 'csv' | 'excel') {
                 </CardContent>
             </Card>
 
-            <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-tour="laporan-summary-cards">
                 <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Total Pesanan</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold">{{ summary.total_orders }}</div></CardContent></Card>
                 <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Total Revenue</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold text-primary">{{ formatRp(summary.total_revenue) }}</div></CardContent></Card>
                 <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Rata-rata Nilai Order</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold">{{ formatRp(summary.avg_order_value) }}</div></CardContent></Card>
                 <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Total Dibatalkan</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold text-destructive">{{ summary.total_cancelled }}</div></CardContent></Card>
             </div>
 
-            <Card>
+            <Card data-tour="laporan-table">
                 <CardContent class="p-0">
                     <Table>
                         <TableHeader>

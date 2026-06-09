@@ -6,7 +6,7 @@ use Illuminate\Http\UploadedFile;
 
 readonly class StoreCategoryDto
 {
-    public readonly ?int $parent_id;
+    public readonly ?string $parent_id;
     public readonly string $name;
     public readonly ?UploadedFile $image;
     public readonly string $description;

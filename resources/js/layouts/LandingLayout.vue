@@ -401,7 +401,10 @@ onUnmounted(() => {
                                         <div class="jp-mega-dropdown-grid" :class="{ 'cols-3': section.cols === 3 }">
                                             <Link v-for="item in section.items" :key="item.title"
                                                   :href="item.link" class="jp-mega-item" role="menuitem">
-                                                <div class="jp-mega-item-icon"><i :class="item.icon"></i></div>
+                                                <div class="jp-mega-item-icon">
+                                                    <i v-if="item.icon?.startsWith('fa-')" :class="item.icon"></i>
+                                                    <i v-else :class="item.icon"></i>
+                                                </div>
                                                 <div>
                                                     <div class="jp-mega-item-title">{{ item.title }}</div>
                                                     <div class="jp-mega-item-desc">{{ item.desc }}</div>

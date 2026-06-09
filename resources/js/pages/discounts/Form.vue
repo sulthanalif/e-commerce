@@ -75,10 +75,16 @@ const form = useForm({
     start_date:  props.discount?.start_date  ?? '',
     end_date:    props.discount?.end_date    ?? '',
     is_active:   props.discount?.is_active   ?? true,
-    items:       (props.discount?.items ?? []).map(i => ({
-        ...i,
-        nominal: nominalFromValue(i),
-    })) as DiscountItem[],
+    items:       (props.discount?.items ?? []).map(i => {
+        const price = parseFloat(i.price as any) || 0
+        const value = parseFloat(i.value as any) || 0
+        return {
+            ...i,
+            price,
+            value,
+            nominal: nominalFromValue({ ...i, price, value }),
+        }
+    }) as DiscountItem[],
 })
 
 // Sinkronkan value (diskon) dari nominal (harga akhir) yang diinput user
@@ -127,6 +133,7 @@ const filteredSkus = computed(() => {
 })
 
 const addSku = (sku: SkuOption) => {
+    const price = parseFloat(sku.price as any) || 0
     form.items = [
         ...form.items,
         {
@@ -134,10 +141,10 @@ const addSku = (sku: SkuOption) => {
             product_name:   sku.product_name,
             variant:        sku.variant,
             product_image:  sku.image,
-            price:          sku.price,
+            price:          price,
             type:           'fixed',
             value:          0,
-            nominal:        sku.price,
+            nominal:        price,
             max_qty:        null,
         },
     ]
@@ -149,17 +156,20 @@ const selectAll = () => {
     if (toAdd.length === 0) return
     form.items = [
         ...form.items,
-        ...toAdd.map(s => ({
-            product_sku_id: s.id,
-            product_name:   s.product_name,
-            variant:        s.variant,
-            product_image:  s.image,
-            price:          s.price,
-            type:           'fixed' as const,
-            value:          0,
-            nominal:        s.price,
-            max_qty:        null as number | null,
-        })),
+        ...toAdd.map(s => {
+            const price = parseFloat(s.price as any) || 0
+            return {
+                product_sku_id: s.id,
+                product_name:   s.product_name,
+                variant:        s.variant,
+                product_image:  s.image,
+                price:          price,
+                type:           'fixed' as const,
+                value:          0,
+                nominal:        price,
+                max_qty:        null as number | null,
+            }
+        }),
     ]
     productSearch.value = ''
 }
@@ -243,7 +253,7 @@ const breadcrumbs = [
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 <!-- Info Diskon -->
-                <Card class="lg:col-span-2">
+                <Card class="lg:col-span-2" data-tour="discount-form-info">
                     <CardHeader>
                         <CardTitle class="text-base flex items-center gap-2">
                             <Tag class="w-4 h-4 text-primary" /> Informasi Diskon
@@ -316,7 +326,7 @@ const breadcrumbs = [
             </div>
 
             <!-- ── Row 2: Pilih Produk + Daftar Diskon ── -->
-            <Card>
+            <Card data-tour="discount-form-products">
                 <CardHeader>
                     <CardTitle class="text-base flex items-center gap-2">
                         <Package class="w-4 h-4 text-primary" /> Produk & Setting Diskon
@@ -371,7 +381,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- Daftar varian yang dipilih -->
-                    <div v-if="form.items.length > 0" class="rounded-xl border overflow-hidden">
+                    <div v-if="form.items.length > 0" class="rounded-xl border overflow-hidden" data-tour="discount-form-sku-table">
                         <Table>
                             <TableHeader>
                                 <TableRow class="bg-muted/30">

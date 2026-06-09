@@ -447,7 +447,7 @@ const shippingStatus = computed(() => {
             </div>
 
             <!-- ── 3-Status Overview ──────────────────────────────────── -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-tour="order-detail-status">
                 <!-- 1. Status Order -->
                 <div :class="['rounded-xl border p-4 flex items-center gap-3', STATUS_COLORS[order.status] ?? 'bg-gray-100 text-gray-600 border-gray-200']">
                     <div class="w-9 h-9 rounded-full bg-white/60 flex items-center justify-center flex-shrink-0">
@@ -601,7 +601,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Shipping Info -->
-                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden" data-tour="order-detail-shipping">
                         <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                             <MapPin class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
@@ -927,7 +927,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Status Actions -->
-                    <div v-if="availableActions.length > 0 || hasHiddenManualActions" class="bg-white rounded-xl border border-gray-200 p-4">
+                    <div v-if="availableActions.length > 0 || hasHiddenManualActions" class="bg-white rounded-xl border border-gray-200 p-4" data-tour="order-detail-actions">
                         <h2 class="font-semibold text-gray-800 text-sm mb-3">Ubah Status</h2>
                         <div class="flex flex-col gap-2">
                             <button v-for="action in availableActions" :key="action.value"

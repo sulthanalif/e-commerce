@@ -24,6 +24,13 @@ class UpdateCategoryRequest extends FormRequest
         ];
     }
 
+    protected function prepareForValidation()
+    {
+        $this->merge([
+            'is_active' => filter_var($this->is_active, FILTER_VALIDATE_BOOLEAN),
+        ]);
+    }
+
     public function toDto(): UpdateCategoryDto
     {
         return new UpdateCategoryDto($this->validated());

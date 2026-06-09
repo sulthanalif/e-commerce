@@ -197,3 +197,27 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Driver.js dark mode overrides */
+.dark .driver-popover {
+    color: hsl(var(--card-foreground));
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+}
+.dark .driver-popover-title {
+    color: hsl(var(--foreground));
+}
+.dark .driver-popover-description {
+    color: hsl(var(--muted-foreground));
+}
+.dark .driver-popover-footer button {
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--muted));
+}
+.dark .driver-popover-footer button.driver-popover-next-btn,
+.dark .driver-popover-footer button.driver-popover-done-btn {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: hsl(var(--primary));
+}

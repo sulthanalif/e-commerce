@@ -123,7 +123,7 @@ const submit = () => {
             <form @submit.prevent="submit" class="max-w-2xl space-y-6">
 
                 <!-- Rekening Bank -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-bank-accounts">
                     <div class="flex items-center justify-between">
                         <h2 class="font-semibold text-gray-800">Rekening Manual Transfer</h2>
                         <Button type="button" variant="outline" size="sm" @click="addBank">
@@ -218,7 +218,7 @@ const submit = () => {
                 </div>
 
                 <!-- Midtrans Payment Gateway -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-5" data-tour="setelan-midtrans">
                     <div>
                         <h2 class="font-semibold text-gray-800">Payment Gateway (Midtrans)</h2>
                         <p class="text-sm text-gray-500 mt-1">
@@ -308,7 +308,7 @@ const submit = () => {
                     </div>
 
                     <!-- Enabled Payment Methods -->
-                    <div class="space-y-3">
+                    <div class="space-y-3" data-tour="setelan-payment-methods">
                         <div>
                             <Label>Metode Pembayaran yang Ditampilkan</Label>
                             <p class="text-xs text-gray-400 mt-0.5">Kosongkan semua untuk menampilkan semua metode yang tersedia di akun Midtrans kamu.</p>

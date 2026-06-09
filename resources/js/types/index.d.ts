@@ -18,11 +18,14 @@ export interface NavItem {
     icon?: LucideIcon;
     isActive?: boolean;
     permission?: string | string[];
+    action?: () => void;
+    dataTour?: string;
     items?: {
         title: string;
         href?: string;
         isActive?: boolean;
         permission?: string | string[];
+        dataTour?: string;
     }[];
 }
 

@@ -48,9 +48,30 @@ interface Product {
     short_description: string | null;
     warranty: string | null;
     tags: string[] | null;
+    is_active: boolean;
     images: { id: string; image_path: string }[];
     attributes: { name: string; values: string[] }[];
     skus: any[];
+}
+
+interface ProductForm {
+    id: string;
+    product_code: string;
+    name: string;
+    brand_id: string;
+    category_id: string;
+    description: string;
+    specifications: SpecSection[];
+    performance_data: PerformanceData;
+    short_description: string;
+    warranty: string;
+    tags: string[];
+    is_active: boolean;
+    images: File[];
+    existing_image_order: string[];
+    attributes: any[];
+    skus: any[];
+    _method: 'PUT' | 'POST';
 }
 
 const props = defineProps<{
@@ -64,8 +85,9 @@ const isEdit = computed(() => !!props.product);
 const STORAGE_KEY = 'product_draft_ecommerce';
 
 // --- FORM STATE ---
-const form = useForm({
+const form = useForm<ProductForm>({
     _method: isEdit.value ? 'PUT' : 'POST',
+    id: props.product?.id ?? '',
     product_code: props.product?.product_code ?? '',
     name: props.product?.name ?? '',
     brand_id: props.product?.brand_id?.toString() ?? '',
@@ -76,6 +98,7 @@ const form = useForm({
     short_description: props.product?.short_description ?? '',
     warranty: props.product?.warranty ?? '',
     tags: (props.product?.tags ?? []) as string[],
+    is_active: props.product ? !!props.product.is_active : true,
     images: [] as File[],
     existing_image_order: [] as string[],
     attributes: props.product?.attributes ?? [],
@@ -89,6 +112,7 @@ const form = useForm({
             warehouse_sku:  sku.warehouse_sku ?? '',
             name,
             variant_values,
+            price:  parseFloat(sku.price) || 0,
             weight: Math.round(sku.weight ?? 500),
             length: Math.round(sku.length ?? 1),
             width:  Math.round(sku.width  ?? 1),
@@ -151,6 +175,18 @@ const removeOfficeEntry = (i: number) => form.performance_data.office.splice(i, 
 
 const addEditingEntry = () => form.performance_data.editing.push({ app: '', image: '', level: 'Lancar' });
 const removeEditingEntry = (i: number) => form.performance_data.editing.splice(i, 1);
+
+const handlePerformanceImageUpload = (e: Event, type: 'gaming' | 'office' | 'editing', index: number) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const base64 = event.target?.result as string;
+        form.performance_data[type][index].image = base64;
+    };
+    reader.readAsDataURL(file);
+};
 
 const loadFromDraft = () => {
     if (isEdit.value) return;
@@ -216,7 +252,7 @@ const generateSkus = () => {
             name,
             variant_values: combo,
             warehouse_sku:  existing?.warehouse_sku ?? '',
-            price:          existing?.price ?? 0,
+            price:          parseFloat(existing?.price) || 0,
             stock:          existing?.stock ?? 0,
             weight:         Math.round(existing?.weight ?? 500),
             length:         Math.round(existing?.length ?? 1),
@@ -392,7 +428,7 @@ const breadcrumbs = [
                     <Button variant="outline" type="button" @click="router.get(route('master.products.index'))">
                         <ArrowLeft class="w-4 h-4 mr-2" /> Kembali
                     </Button>
-                    <Button type="submit" :disabled="form.processing" class="shadow-lg shadow-primary/20">
+                    <Button type="submit" :disabled="form.processing" class="shadow-lg shadow-primary/20" data-tour="product-form-submit">
                         <Save class="w-4 h-4 mr-2" /> {{ isEdit ? 'Simpan Perubahan' : 'Simpan Produk' }}
                     </Button>
                 </div>
@@ -402,7 +438,7 @@ const breadcrumbs = [
                 <div class="xl:col-span-2 space-y-6">
 
                     <!-- Galeri Produk (Foto & Video) -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                    <Card class="border-none shadow-sm ring-1 ring-muted" data-tour="product-form-gallery">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2">
                                 <ImageIcon class="w-5 h-5" /> Galeri Produk
@@ -470,11 +506,14 @@ const breadcrumbs = [
                             </div>
 
                             <InputError :message="form.errors.images" class="mt-2" />
+                            <div v-for="(error, key) in form.errors" :key="key">
+                                <InputError v-if="key.startsWith('images.')" :message="error" />
+                            </div>
                         </CardContent>
                     </Card>
 
                     <!-- Informasi Utama -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                    <Card class="border-none shadow-sm ring-1 ring-muted" data-tour="product-form-info">
                         <CardHeader><CardTitle>Informasi Utama</CardTitle></CardHeader>
                         <CardContent class="grid grid-cols-2 gap-6">
 
@@ -502,6 +541,7 @@ const breadcrumbs = [
                                     </span>
                                     <span v-else class="text-sm text-muted-foreground italic">Akan di-generate otomatis saat simpan</span>
                                 </div>
+                                <InputError :message="form.errors.online_code" />
                                 <p class="text-[10px] text-muted-foreground">Kode katalog online, di-generate otomatis oleh sistem.</p>
                             </div>
 
@@ -511,16 +551,34 @@ const breadcrumbs = [
                                 <ComboBox v-model="form.category_id" :options="categoryOptions" placeholder="Pilih Kategori..." />
                                 <InputError :message="form.errors.category_id" />
                             </div>
+<!-- Brand -->
+<div class="space-y-2">
+    <Label>Brand <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
+    <ComboBox v-model="form.brand_id" :options="brandOptions" placeholder="Pilih Brand..." />
+    <InputError :message="form.errors.brand_id" />
+</div>
 
-                            <!-- Brand -->
-                            <div class="space-y-2">
-                                <Label>Brand <span class="text-muted-foreground text-xs font-normal">(Opsional)</span></Label>
-                                <ComboBox v-model="form.brand_id" :options="brandOptions" placeholder="Pilih Brand..." />
-                                <InputError :message="form.errors.brand_id" />
-                            </div>
+<!-- Status Produk -->
+<div class="col-span-2 py-2 border-t mt-2">
+    <div class="flex items-center gap-3">
+        <div class="relative inline-flex h-5 w-9 items-center">
+            <input
+                id="is_active"
+                type="checkbox"
+                v-model="form.is_active"
+                class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+            />
+            <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+        </div>
+        <div>
+            <Label for="is_active" class="text-sm font-bold cursor-pointer">Status Aktif</Label>
+            <p class="text-[10px] text-muted-foreground">Jika dinonaktifkan, produk tidak akan tampil di website publik.</p>
+        </div>
+    </div>
+    <InputError :message="form.errors.is_active" />
+</div>
 
-                            <!-- Nama Produk -->
-                            <div class="space-y-2 col-span-2">
+<div class="space-y-2 col-span-2">
                                 <Label>Nama Produk <span class="text-red-500 font-bold">*</span></Label>
                                 <Input v-model="form.name" placeholder="Nama lengkap produk..." />
                                 <InputError :message="form.errors.name" />
@@ -534,7 +592,7 @@ const breadcrumbs = [
                             </div>
 
                             <!-- Deskripsi Lengkap -->
-                            <div class="space-y-2 col-span-2">
+                            <div class="space-y-2 col-span-2" data-tour="product-form-description">
                                 <Label>Deskripsi Lengkap <span class="text-red-500 font-bold">*</span></Label>
                                 <TiptapEditor v-model="form.description" placeholder="Tuliskan deskripsi lengkap produk..." />
                                 <InputError :message="form.errors.description" />
@@ -543,7 +601,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Spesifikasi Teknis -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                    <Card class="border-none shadow-sm ring-1 ring-muted" data-tour="product-form-specs">
                         <CardHeader class="flex flex-row items-center justify-between pb-3 border-b">
                             <div>
                                 <CardTitle>Spesifikasi Teknis</CardTitle>
@@ -562,7 +620,10 @@ const breadcrumbs = [
                             <div v-for="(section, si) in form.specifications" :key="si" class="rounded-xl border bg-muted/10 p-4 space-y-3">
                                 <!-- Section header -->
                                 <div class="flex items-center gap-2">
-                                    <Input v-model="section.section" placeholder="Nama seksi (contoh: 💾 Memory, ⚡ Power...)" class="bg-white font-semibold" />
+                                    <div class="flex-1">
+                                        <Input v-model="section.section" placeholder="Nama seksi (contoh: 💾 Memory, ⚡ Power...)" class="bg-white font-semibold" />
+                                        <InputError :message="getError(`specifications.${si}.section`)" />
+                                    </div>
                                     <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-destructive shrink-0" @click="removeSpecSection(si)">
                                         <Trash class="w-3.5 h-3.5" />
                                     </Button>
@@ -571,8 +632,14 @@ const breadcrumbs = [
                                 <!-- Rows -->
                                 <div class="space-y-2">
                                     <div v-for="(row, ri) in section.rows" :key="ri" class="flex items-center gap-2">
-                                        <Input v-model="row.label" placeholder="Label (contoh: VRAM)" class="bg-white flex-1" />
-                                        <Input v-model="row.value" placeholder="Nilai (contoh: 24GB GDDR6X)" class="bg-white flex-1" />
+                                        <div class="flex-1">
+                                            <Input v-model="row.label" placeholder="Label (contoh: VRAM)" class="bg-white" />
+                                            <InputError :message="getError(`specifications.${si}.rows.${ri}.label`)" />
+                                        </div>
+                                        <div class="flex-1">
+                                            <Input v-model="row.value" placeholder="Nilai (contoh: 24GB GDDR6X)" class="bg-white" />
+                                            <InputError :message="getError(`specifications.${si}.rows.${ri}.value`)" />
+                                        </div>
                                         <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-muted-foreground shrink-0"
                                                 :disabled="section.rows.length <= 1"
                                                 @click="removeSpecRow(si, ri)">
@@ -589,7 +656,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Performance Data -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                    <Card class="border-none shadow-sm ring-1 ring-muted" data-tour="product-form-performance">
                         <CardHeader class="border-b pb-3">
                             <div>
                                 <CardTitle>Performance Data</CardTitle>
@@ -617,10 +684,22 @@ const breadcrumbs = [
                                         <div class="flex-1 space-y-1">
                                             <Label class="text-xs text-muted-foreground">Nama Game</Label>
                                             <Input v-model="entry.game" placeholder="Contoh: GTA V" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.gaming.${i}.game`)" />
                                         </div>
                                         <div class="flex-1 space-y-1">
-                                            <Label class="text-xs text-muted-foreground">URL Gambar Cover</Label>
-                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                            <Label class="text-xs text-muted-foreground">URL/Upload Gambar Cover</Label>
+                                            <div class="flex gap-2">
+                                                <Input v-model="entry.image" placeholder="https://... atau upload ->" class="bg-white flex-1" />
+                                                <div class="relative">
+                                                    <Button type="button" variant="outline" size="icon" class="h-9 w-9" @click="($refs[`gameImg_${i}`] as any)[0].click()">
+                                                        <Upload class="w-4 h-4" />
+                                                    </Button>
+                                                    <input :ref="`gameImg_${i}`" type="file" class="hidden" accept="image/*" @change="handlePerformanceImageUpload($event, 'gaming', i)" />
+                                                </div>
+                                            </div>
+                                            <InputError :message="getError(`performance_data.gaming.${i}.image`)" />
+                                            <div v-if="entry.image && entry.image.startsWith('data:')" class="text-[10px] text-primary font-medium mt-1">✓ File siap diupload</div>
+                                            <div v-else-if="entry.image && !entry.image.startsWith('http')" class="text-[10px] text-muted-foreground mt-1 truncate max-w-[200px]">Path: {{ entry.image }}</div>
                                         </div>
                                         <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-destructive shrink-0 mt-5" @click="removeGameEntry(i)">
                                             <Trash class="w-3.5 h-3.5" />
@@ -630,14 +709,17 @@ const breadcrumbs = [
                                         <div class="space-y-1">
                                             <Label class="text-xs text-muted-foreground">FPS 1080p</Label>
                                             <Input type="number" v-model.number="entry.fps['1080p']" placeholder="153" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.gaming.${i}.fps.1080p`)" />
                                         </div>
                                         <div class="space-y-1">
                                             <Label class="text-xs text-muted-foreground">FPS 1440p</Label>
                                             <Input type="number" v-model.number="entry.fps['1440p']" placeholder="97" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.gaming.${i}.fps.1440p`)" />
                                         </div>
                                         <div class="space-y-1">
                                             <Label class="text-xs text-muted-foreground">FPS 4K</Label>
                                             <Input type="number" v-model.number="entry.fps['4k']" placeholder="45" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.gaming.${i}.fps.4k`)" />
                                         </div>
                                     </div>
                                 </div>
@@ -657,16 +739,29 @@ const breadcrumbs = [
                                         <div class="flex-1 space-y-1">
                                             <Label class="text-xs text-muted-foreground">Nama Aplikasi</Label>
                                             <Input v-model="entry.app" placeholder="Contoh: Microsoft Word" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.office.${i}.app`)" />
                                         </div>
                                         <div class="flex-1 space-y-1">
-                                            <Label class="text-xs text-muted-foreground">URL Gambar Logo</Label>
-                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                            <Label class="text-xs text-muted-foreground">URL/Upload Gambar Logo</Label>
+                                            <div class="flex gap-2">
+                                                <Input v-model="entry.image" placeholder="https://..." class="bg-white flex-1" />
+                                                <div class="relative">
+                                                    <Button type="button" variant="outline" size="icon" class="h-9 w-9" @click="($refs[`offImg_${i}`] as any)[0].click()">
+                                                        <Upload class="w-4 h-4" />
+                                                    </Button>
+                                                    <input :ref="`offImg_${i}`" type="file" class="hidden" accept="image/*" @change="handlePerformanceImageUpload($event, 'office', i)" />
+                                                </div>
+                                            </div>
+                                            <InputError :message="getError(`performance_data.office.${i}.image`)" />
+                                            <div v-if="entry.image && entry.image.startsWith('data:')" class="text-[10px] text-primary font-medium mt-1">✓ File siap diupload</div>
+                                            <div v-else-if="entry.image && !entry.image.startsWith('http')" class="text-[10px] text-muted-foreground mt-1 truncate max-w-[200px]">Path: {{ entry.image }}</div>
                                         </div>
                                         <div class="w-40 space-y-1">
                                             <Label class="text-xs text-muted-foreground">Level Performa</Label>
                                             <select v-model="entry.level" class="w-full h-9 rounded-md border bg-white px-3 text-sm">
                                                 <option v-for="lvl in PERFORMANCE_LEVELS" :key="lvl" :value="lvl">{{ lvl }}</option>
                                             </select>
+                                            <InputError :message="getError(`performance_data.office.${i}.level`)" />
                                         </div>
                                         <Button type="button" variant="ghost" size="icon" class="h-9 w-9 text-destructive shrink-0" @click="removeOfficeEntry(i)">
                                             <Trash class="w-3.5 h-3.5" />
@@ -689,16 +784,29 @@ const breadcrumbs = [
                                         <div class="flex-1 space-y-1">
                                             <Label class="text-xs text-muted-foreground">Nama Aplikasi</Label>
                                             <Input v-model="entry.app" placeholder="Contoh: Adobe Premiere Pro" class="bg-white" />
+                                            <InputError :message="getError(`performance_data.editing.${i}.app`)" />
                                         </div>
                                         <div class="flex-1 space-y-1">
-                                            <Label class="text-xs text-muted-foreground">URL Gambar Logo</Label>
-                                            <Input v-model="entry.image" placeholder="https://..." class="bg-white" />
+                                            <Label class="text-xs text-muted-foreground">URL/Upload Gambar Logo</Label>
+                                            <div class="flex gap-2">
+                                                <Input v-model="entry.image" placeholder="https://..." class="bg-white flex-1" />
+                                                <div class="relative">
+                                                    <Button type="button" variant="outline" size="icon" class="h-9 w-9" @click="($refs[`editImg_${i}`] as any)[0].click()">
+                                                        <Upload class="w-4 h-4" />
+                                                    </Button>
+                                                    <input :ref="`editImg_${i}`" type="file" class="hidden" accept="image/*" @change="handlePerformanceImageUpload($event, 'editing', i)" />
+                                                </div>
+                                            </div>
+                                            <InputError :message="getError(`performance_data.editing.${i}.image`)" />
+                                            <div v-if="entry.image && entry.image.startsWith('data:')" class="text-[10px] text-primary font-medium mt-1">✓ File siap diupload</div>
+                                            <div v-else-if="entry.image && !entry.image.startsWith('http')" class="text-[10px] text-muted-foreground mt-1 truncate max-w-[200px]">Path: {{ entry.image }}</div>
                                         </div>
                                         <div class="w-40 space-y-1">
                                             <Label class="text-xs text-muted-foreground">Level Performa</Label>
                                             <select v-model="entry.level" class="w-full h-9 rounded-md border bg-white px-3 text-sm">
                                                 <option v-for="lvl in PERFORMANCE_LEVELS" :key="lvl" :value="lvl">{{ lvl }}</option>
                                             </select>
+                                            <InputError :message="getError(`performance_data.editing.${i}.level`)" />
                                         </div>
                                         <Button type="button" variant="ghost" size="icon" class="h-9 w-9 text-destructive shrink-0" @click="removeEditingEntry(i)">
                                             <Trash class="w-3.5 h-3.5" />
@@ -713,7 +821,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Detail Tambahan -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted">
+                    <Card class="border-none shadow-sm ring-1 ring-muted" data-tour="product-form-tags">
                         <CardHeader><CardTitle>Detail Tambahan</CardTitle></CardHeader>
                         <CardContent class="grid grid-cols-2 gap-6">
                             <div class="space-y-2">
@@ -734,7 +842,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Tabel SKU -->
-                    <Card class="border-none shadow-sm ring-1 ring-muted overflow-hidden">
+                    <Card class="border-none shadow-sm ring-1 ring-muted overflow-hidden" data-tour="product-form-sku-table">
                         <CardHeader class="bg-muted/30 border-b flex flex-row items-center justify-between">
                             <CardTitle>
                                 {{ hasVariants ? 'Daftar Harga, Stok & Dimensi Varian' : 'Harga, Stok & Dimensi' }}
@@ -742,6 +850,9 @@ const breadcrumbs = [
                             <Badge variant="outline" class="font-bold">{{ form.skus.length }} SKU</Badge>
                         </CardHeader>
                         <CardContent class="p-0">
+                            <div class="px-4 py-2 border-b bg-red-50/50" v-if="form.errors.skus">
+                                <InputError :message="form.errors.skus" />
+                            </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-sm">
                                     <thead class="bg-muted/50 border-b">
@@ -790,6 +901,7 @@ const breadcrumbs = [
                                                     <span class="text-muted-foreground text-xs">×</span>
                                                     <Input type="number" v-model="sku.height" class="w-16 bg-white" placeholder="T" min="0" step="1" />
                                                 </div>
+                                                <InputError :message="getError(`skus.${idx}.length`) || getError(`skus.${idx}.width`) || getError(`skus.${idx}.height`)" />
                                             </td>
                                             <!-- Gambar per SKU (hanya jika produk punya varian) -->
                                             <td v-if="hasVariants" class="p-3">
@@ -862,7 +974,7 @@ const breadcrumbs = [
 
                 <!-- Sidebar: Konfigurasi Varian -->
                 <div class="space-y-6">
-                    <Card class="border-none shadow-sm ring-1 ring-muted sticky top-24">
+                    <Card class="border-none shadow-sm ring-1 ring-muted sticky top-24" data-tour="product-form-variants">
                         <CardHeader class="flex flex-row items-center justify-between pb-4 border-b">
                             <div>
                                 <CardTitle class="text-lg">Konfigurasi Varian</CardTitle>

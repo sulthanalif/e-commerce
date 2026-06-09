@@ -142,7 +142,7 @@ const statusColors: Record<string, string> = {
             <template v-if="isSuperadmin || isAdmin">
 
                 <!-- KPI Cards -->
-                <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-tour="dashboard-kpi">
                     <Card>
                         <CardHeader class="flex flex-row items-center justify-between pb-2">
                             <CardTitle class="text-sm font-medium">Pendapatan Hari Ini</CardTitle>
@@ -186,7 +186,7 @@ const statusColors: Record<string, string> = {
                 </div>
 
                 <!-- Status Summary -->
-                <Card>
+                <Card data-tour="dashboard-status-summary">
                     <CardHeader>
                         <CardTitle class="text-base">Ringkasan Status Pesanan</CardTitle>
                     </CardHeader>
@@ -202,7 +202,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Perlu Konfirmasi Pembayaran -->
-                <Card v-if="reviewingOrders && reviewingOrders.length">
+                <Card v-if="reviewingOrders && reviewingOrders.length" data-tour="dashboard-reviewing-orders">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base flex items-center gap-2">
@@ -389,7 +389,7 @@ const statusColors: Record<string, string> = {
                 <!-- Revenue Chart + Performa Sales (superadmin) -->
                 <div v-if="isSuperadmin" class="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
                     <!-- Monthly Revenue Chart -->
-                    <Card class="col-span-4">
+                    <Card class="col-span-4" data-tour="dashboard-revenue-chart">
                         <CardHeader>
                             <CardTitle class="text-base">Grafik Pendapatan {{ new Date().getFullYear() }}</CardTitle>
                             <CardDescription>Akumulasi pesanan selesai per bulan</CardDescription>
@@ -440,7 +440,7 @@ const statusColors: Record<string, string> = {
                 </div>
 
                 <!-- Transaksi Terbaru -->
-                <Card>
+                <Card data-tour="dashboard-recent-orders">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base">Transaksi Terbaru</CardTitle>

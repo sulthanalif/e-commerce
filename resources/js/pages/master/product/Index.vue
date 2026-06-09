@@ -310,6 +310,7 @@ const openBulkSku = async () => {
         })
         bulkSkuRows.value = res.data.skus.map((s: any) => ({
             ...s,
+            price:  parseFloat(s.price) || 0,
             weight: Math.round(s.weight ?? 0),
             length: s.length != null ? Math.round(s.length) : null,
             width:  s.width  != null ? Math.round(s.width)  : null,
@@ -358,10 +359,10 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                         Update SKU
                         <Badge class="ml-1 bg-orange-100 text-orange-700 border-orange-200">{{ selectedIds.size }}</Badge>
                     </Button>
-                    <Button variant="outline" class="gap-2" @click="isImportOpen = true">
+                    <Button variant="outline" class="gap-2" data-tour="product-import-export" @click="isImportOpen = true">
                         <Upload class="h-4 w-4" /> Import
                     </Button>
-                    <Button v-if="canCreate" class="gap-2" @click="router.get(route('master.products.create'))">
+                    <Button v-if="canCreate" class="gap-2" data-tour="product-add-btn" @click="router.get(route('master.products.create'))">
                         <Plus class="h-4 w-4" /> Tambah Produk
                     </Button>
                 </div>
@@ -378,7 +379,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                 {{ $page.props.flash.import_summary }}
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="product-table">
                 <DataTable
                     :data="props.products.data"
                     :columns="columns"

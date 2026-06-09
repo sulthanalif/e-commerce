@@ -385,7 +385,7 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                     <p class="text-sm text-muted-foreground mt-1">Kelola dan pantau semua pesanan pelanggan</p>
                 </div>
                 <Link :href="route('transactions.orders.create')">
-                    <Button class="gap-2"><Plus class="h-4 w-4" /> Buat Pesanan</Button>
+                    <Button class="gap-2" data-tour="orders-create-btn"><Plus class="h-4 w-4" /> Buat Pesanan</Button>
                 </Link>
             </div>
 
@@ -468,7 +468,7 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="orders-table">
                 <DataTable
                     :data="props.orders.data"
                     :columns="columns"
@@ -481,7 +481,7 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                     @per-page-change="handlePerPageChange"
                 >
                     <template #toolbar>
-                        <div class="relative flex-1 max-w-xs">
+                        <div class="relative flex-1 max-w-xs" data-tour="orders-search">
                             <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                             <Input
                                 v-model="localSearch"
@@ -490,7 +490,7 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                                 class="pl-9 h-9"
                             />
                         </div>
-                        <Select :model-value="statusFilter" @update:model-value="onStatusSelect">
+                        <Select :model-value="statusFilter" @update:model-value="onStatusSelect" data-tour="orders-filter-status">
                             <SelectTrigger class="h-9 w-44">
                                 <SelectValue placeholder="Semua Status" />
                             </SelectTrigger>

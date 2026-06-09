@@ -30,28 +30,31 @@ class StoreProductRequest extends FormRequest
             'tags'              => ['nullable', 'array'],
             'tags.*'            => ['string', 'max:50'],
 
+            'is_active'         => ['boolean'],
+
             // Specifications
             'specifications'              => ['nullable', 'array'],
             'specifications.*.section'    => ['required', 'string', 'max:100'],
-            'specifications.*.rows'       => ['required', 'array'],
-            'specifications.*.rows.*'     => ['array', 'size:2'],
+            'specifications.*.rows'       => ['required', 'array', 'min:1'],
+            'specifications.*.rows.*.label' => ['required', 'string', 'max:255'],
+            'specifications.*.rows.*.value' => ['required', 'string', 'max:255'],
 
             // Performance Data
             'performance_data'                          => ['nullable', 'array'],
             'performance_data.gaming'                   => ['nullable', 'array'],
             'performance_data.gaming.*.game'            => ['required', 'string', 'max:100'],
-            'performance_data.gaming.*.image'           => ['nullable', 'string', 'max:500'],
+            'performance_data.gaming.*.image'           => ['nullable', 'string'],
             'performance_data.gaming.*.fps'             => ['nullable', 'array'],
             'performance_data.gaming.*.fps.1080p'       => ['nullable', 'integer', 'min:0'],
             'performance_data.gaming.*.fps.1440p'       => ['nullable', 'integer', 'min:0'],
             'performance_data.gaming.*.fps.4k'          => ['nullable', 'integer', 'min:0'],
             'performance_data.office'                   => ['nullable', 'array'],
             'performance_data.office.*.app'             => ['required', 'string', 'max:100'],
-            'performance_data.office.*.image'           => ['nullable', 'string', 'max:500'],
+            'performance_data.office.*.image'           => ['nullable', 'string'],
             'performance_data.office.*.level'           => ['nullable', 'string', 'max:50'],
             'performance_data.editing'                  => ['nullable', 'array'],
             'performance_data.editing.*.app'            => ['required', 'string', 'max:100'],
-            'performance_data.editing.*.image'          => ['nullable', 'string', 'max:500'],
+            'performance_data.editing.*.image'          => ['nullable', 'string'],
             'performance_data.editing.*.level'          => ['nullable', 'string', 'max:50'],
 
             // Atribut (opsional — produk boleh tanpa varian)
@@ -106,6 +109,13 @@ class StoreProductRequest extends FormRequest
         ];
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'is_active' => filter_var($this->is_active ?? true, FILTER_VALIDATE_BOOLEAN),
+        ]);
+    }
+
     public function toDto(): StoreProductDto
     {
         $validated = $this->validated();
@@ -124,6 +134,7 @@ class StoreProductRequest extends FormRequest
             skus:                  $validated['skus'],
             images:                $validated['images'] ?? [],
             existing_image_order:  $validated['existing_image_order'] ?? [],
+            is_active:             $validated['is_active'] ?? true,
             performance_data:      $validated['performance_data'] ?? null,
         );
     }

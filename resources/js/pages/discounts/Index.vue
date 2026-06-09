@@ -139,13 +139,13 @@ const breadcrumbs = [{ title: 'Diskon', href: route('discounts.index') }];
                     <p class="text-sm text-muted-foreground mt-1">Buat dan kelola diskon untuk produk.</p>
                 </div>
                 <Link :href="route('discounts.create')">
-                    <Button class="gap-2">
+                    <Button class="gap-2" data-tour="discount-add-btn">
                         <Plus class="h-4 w-4" /> Buat Diskon
                     </Button>
                 </Link>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="discount-table">
                 <DataTable
                     :data="props.discounts.data"
                     :columns="columns"

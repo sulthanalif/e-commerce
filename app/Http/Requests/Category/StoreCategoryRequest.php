@@ -24,6 +24,13 @@ class StoreCategoryRequest extends FormRequest
         ];
     }
 
+    protected function prepareForValidation()
+    {
+        $this->merge([
+            'is_active' => filter_var($this->is_active, FILTER_VALIDATE_BOOLEAN),
+        ]);
+    }
+
     public function toDto(): StoreCategoryDto
     {
         return new StoreCategoryDto($this->validated());

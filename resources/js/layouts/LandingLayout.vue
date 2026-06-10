@@ -1172,7 +1172,7 @@ onUnmounted(() => {
 .jp-brand-track {
     display: flex;
     width: max-content;
-    animation: jp-brand-scroll 25s linear infinite;
+    animation: jp-brand-scroll 40s linear infinite;
     will-change: transform;
 }
 
@@ -1203,9 +1203,6 @@ onUnmounted(() => {
     font-size: 1rem;
 }
 
-.jp-brand-item:last-child::after {
-    display: none;
-}
 
 .jp-brand-item:hover {
     color: var(--jp-primary, #2563eb);

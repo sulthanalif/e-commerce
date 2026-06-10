@@ -314,6 +314,17 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                 };
             }
 
+            if (step._scrollIntoView) {
+                return {
+                    ...step,
+                    onHighlightStarted: (el: Element | undefined) => {
+                        if (el) {
+                            el.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center' });
+                        }
+                    },
+                };
+            }
+
             return step;
         }),
     });

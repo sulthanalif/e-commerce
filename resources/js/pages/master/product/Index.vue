@@ -353,8 +353,8 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <h1 class="text-2xl font-bold tracking-tight">Produk</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola katalog produk, varian harga, dan stok.</p>
                 </div>
-                <div class="flex items-center gap-2">
-                    <Button v-if="selectedIds.size > 0" variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" @click="openBulkSku">
+                <div class="flex items-center gap-2" data-tour="product-action-bar">
+                    <Button v-if="selectedIds.size > 0" variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" data-tour="product-bulk-sku-btn" @click="openBulkSku">
                         <PackageSearch class="h-4 w-4" />
                         Update SKU
                         <Badge class="ml-1 bg-orange-100 text-orange-700 border-orange-200">{{ selectedIds.size }}</Badge>

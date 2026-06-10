@@ -391,7 +391,8 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
 
             <!-- Bulk Action Bar -->
             <div
-                v-if="selectedIds.size > 0"
+                v-show="selectedIds.size > 0"
+                data-tour="orders-bulk"
                 class="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
             >
                 <div class="flex items-center gap-3">

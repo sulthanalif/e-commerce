@@ -76,6 +76,16 @@ const props = defineProps<{
         banner_image: string | null
         end_date: string | null
     } | null
+    latestPosts?: {
+        slug: string
+        title: string
+        excerpt: string | null
+        featured_image: string | null
+        published_at: string | null
+        reading_time: number
+        category: string | null
+        category_slug: string | null
+    }[]
 }>()
 
 const modalProduct = ref<ModalProduct | null>(null)
@@ -824,23 +834,27 @@ onUnmounted(() => {
                     <div class="jp-section-header-right"><Link href="/blog" class="jp-see-all">Semua Artikel <i class="fa-solid fa-arrow-right"></i></Link></div>
                 </div>
                 <div class="jp-blog-grid" role="list">
-                    <article v-for="post in [
-                        { slug:'review-rtx5090', img:'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=800&q=80&auto=format&fit=crop', cat:'Review GPU', catSlug:'review-gpu', title:'RTX 5090 Review: Monster GPU untuk Gaming 4K & AI Rendering di Indonesia', excerpt:'NVIDIA RTX 5090 hadir dengan 32GB GDDR7 dan arsitektur Blackwell. Apakah worthit untuk gamer Indonesia?', date:'16 Apr 2025', read:'8 mnt baca' },
-                        { slug:'ryzen9-vs-i9', img:'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=800&q=80&auto=format&fit=crop', cat:'Panduan Beli', catSlug:'panduan-beli', title:'Ryzen 9 9950X vs Core i9-14900K: Mana yang Lebih Baik untuk Gaming & Editing?', excerpt:'Perbandingan lengkap dua flagship CPU terbaik 2024/2025. Kami bandingkan gaming, rendering, dan value.', date:'8 Apr 2025', read:'12 mnt baca' },
-                        { slug:'panduan-ram-ddr5', img:'https://images.unsplash.com/photo-1562976540-1502c2145186?w=800&q=80&auto=format&fit=crop', cat:'Tips PC', catSlug:'tips-pc', title:'DDR4 vs DDR5: Panduan Lengkap Pilih RAM untuk PC Gaming 2025', excerpt:'Upgrade RAM tapi bingung antara DDR4 atau DDR5? Kami jelaskan perbedaan performa dan kompatibilitas.', date:'1 Apr 2025', read:'10 mnt baca' },
-                    ]" :key="post.slug" class="jp-blog-card" role="listitem">
-                        <div class="jp-blog-card-img"><Link :href="`/blog/${post.slug}`"><img :src="post.img" :alt="post.title" loading="lazy"></Link></div>
-                        <div class="jp-blog-card-body">
-                            <Link :href="`/blog?cat=${post.catSlug}`" class="jp-blog-cat">{{ post.cat }}</Link>
-                            <h3 class="jp-blog-title"><Link :href="`/blog/${post.slug}`">{{ post.title }}</Link></h3>
-                            <p class="jp-blog-excerpt">{{ post.excerpt }}</p>
-                            <div class="jp-blog-meta">
-                                <span><i class="fa-regular fa-calendar"></i> {{ post.date }}</span>
-                                <span><i class="fa-regular fa-clock"></i> {{ post.read }}</span>
-                                <Link :href="`/blog/${post.slug}`" class="jp-blog-read-more ms-auto">Baca <i class="fa-solid fa-arrow-right"></i></Link>
+                    <template v-if="latestPosts && latestPosts.length">
+                        <article v-for="post in latestPosts" :key="post.slug" class="jp-blog-card" role="listitem">
+                            <div class="jp-blog-card-img">
+                                <Link :href="`/blog/${post.slug}`">
+                                    <img :src="post.featured_image ?? '/images/default-blog.jpg'" :alt="post.title" loading="lazy">
+                                </Link>
                             </div>
-                        </div>
-                    </article>
+                            <div class="jp-blog-card-body">
+                                <Link v-if="post.category_slug" :href="`/blog?cat=${post.category_slug}`" class="jp-blog-cat">{{ post.category }}</Link>
+                                <span v-else class="jp-blog-cat">Umum</span>
+                                <h3 class="jp-blog-title"><Link :href="`/blog/${post.slug}`">{{ post.title }}</Link></h3>
+                                <p class="jp-blog-excerpt">{{ post.excerpt }}</p>
+                                <div class="jp-blog-meta">
+                                    <span><i class="fa-regular fa-calendar"></i> {{ post.published_at }}</span>
+                                    <span><i class="fa-regular fa-clock"></i> {{ post.reading_time }} mnt baca</span>
+                                    <Link :href="`/blog/${post.slug}`" class="jp-blog-read-more ms-auto">Baca <i class="fa-solid fa-arrow-right"></i></Link>
+                                </div>
+                            </div>
+                        </article>
+                    </template>
+                    <p v-else class="text-muted">Belum ada artikel yang dipublikasikan.</p>
                 </div>
             </div>
         </section>

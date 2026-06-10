@@ -13,7 +13,7 @@ export const lpWhyChooseUsTour: TourDefinition = {
             element: '[data-tour="lp-why-choose-us-header"]',
             popover: {
                 title: 'Judul & Deskripsi Section',
-                description: 'Isi <b>subjudul</b> (misal: "KEUNGGULAN KAMI"), <b>judul utama</b> section, dan <b>deskripsi</b> singkat yang menjelaskan nilai lebih toko Anda. Upload juga <b>gambar pendukung</b> yang tampil di samping daftar keunggulan.',
+                description: 'Isi <b>Subtitle</b> (misal: "KEUNGGULAN KAMI"), <b>Title (Judul Besar)</b>, dan <b>Deskripsi Paragraf</b> singkat yang menjelaskan nilai lebih toko Anda. Teks-teks ini tampil di bagian atas section sebelum daftar keunggulan.',
                 side: 'right',
             },
         },
@@ -21,7 +21,7 @@ export const lpWhyChooseUsTour: TourDefinition = {
             element: '[data-tour="lp-why-choose-us-features"]',
             popover: {
                 title: 'Daftar Fitur Keunggulan',
-                description: 'Tambah, edit, atau hapus item keunggulan. Setiap item berisi <b>ikon FontAwesome</b> (misal: fa-solid fa-shield-halved), <b>judul singkat</b>, dan <b>deskripsi</b>. Klik <b>"+ Tambah Fitur"</b> untuk menambah item baru.',
+                description: 'Tambah, edit, atau hapus poin keunggulan (maks. 8). Setiap item berisi <b>ikon FontAwesome</b> (misal: <code>fa-solid fa-shield-halved</code>), <b>Judul Keunggulan</b> singkat, dan <b>Deskripsi</b> penjelasan singkat. Klik <b>"+ Tambah Poin"</b> untuk menambah item baru.',
                 side: 'top',
             },
         },

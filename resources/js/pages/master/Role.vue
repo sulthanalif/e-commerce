@@ -112,12 +112,12 @@ const breadcrumbs = [{ title: 'Roles', href: '/roles' }];
                     <p class="text-sm text-gray-500">Kelola data roles</p>
                 </div>
                 <div v-if="canCreate">
-                    <Button class="w-32" @click="router.visit(route('roles.create'))">
+                    <Button class="w-32" data-tour="roles-add-btn" @click="router.visit(route('roles.create'))">
                         Tambah
                     </Button>
                 </div>
             </div>
-            <Card class="w-full px-4">
+            <Card class="w-full px-4" data-tour="roles-table">
                 <DataTable
                     :data="props.roles.data" 
                     :columns="columns"

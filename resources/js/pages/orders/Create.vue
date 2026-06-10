@@ -472,7 +472,7 @@ const submit = () => {
             <div v-if="flash?.error" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{{ flash.error }}</div>
 
             <!-- Step Indicator -->
-            <div class="flex items-center gap-0">
+            <div class="flex items-center gap-0" data-tour="manual-order-steps">
                 <template v-for="(step, idx) in STEPS" :key="step.num">
                     <button
                         type="button"
@@ -509,7 +509,7 @@ const submit = () => {
                     <template v-if="currentStep === 1">
 
                         <!-- Informasi Pemesan -->
-                        <div class="bg-white rounded-xl border border-gray-200">
+                        <div data-tour="manual-order-step1-pemesan" class="bg-white rounded-xl border border-gray-200">
                             <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 rounded-t-xl flex items-center gap-2">
                                 <User class="w-4 h-4 text-gray-500" />
                                 <h2 class="font-semibold text-gray-800 text-sm">Informasi Pemesan</h2>
@@ -613,7 +613,7 @@ const submit = () => {
                         </div>
 
                         <!-- Produk -->
-                        <div class="bg-white rounded-xl border border-gray-200">
+                        <div data-tour="manual-order-step1-produk" class="bg-white rounded-xl border border-gray-200">
                             <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 rounded-t-xl flex items-center gap-2">
                                 <ShoppingCart class="w-4 h-4 text-gray-500" />
                                 <h2 class="font-semibold text-gray-800 text-sm">Produk</h2>
@@ -1083,7 +1083,7 @@ const submit = () => {
                 </div>
 
                 <!-- ── Summary sidebar ─────────────────────────────────────── -->
-                <div class="sticky top-6">
+                <div class="sticky top-6" data-tour="manual-order-sidebar">
                     <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
                         <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
                             <h2 class="font-semibold text-gray-800 text-sm">Ringkasan Pesanan</h2>

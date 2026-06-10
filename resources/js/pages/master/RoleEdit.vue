@@ -166,7 +166,7 @@ function onSubmit() {
 
             <form @submit.prevent="onSubmit" class="space-y-6">
                 <!-- Role Name -->
-                <Card>
+                <Card data-tour="roles-form-name">
                     <CardHeader class="pb-3">
                         <CardTitle class="text-base">Informasi Dasar</CardTitle>
                     </CardHeader>
@@ -186,7 +186,7 @@ function onSubmit() {
                 </Card>
 
                 <!-- Permissions -->
-                <Card>
+                <Card data-tour="roles-form-permissions">
                     <CardHeader class="pb-3">
                         <div class="flex items-center justify-between">
                             <CardTitle class="text-base">Izin Akses</CardTitle>

@@ -147,7 +147,7 @@ const breadcrumbs = [
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
 
                 <div class="space-y-6">
-                    <Card :class="form.is_active ? 'border-blue-500/50' : 'border-destructive/50'">
+                    <Card data-tour="lp-featured-section-config" :class="form.is_active ? 'border-blue-500/50' : 'border-destructive/50'">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg">
                                 <Settings class="w-4 h-4 text-blue-600" /> Konfigurasi Seksi
@@ -246,7 +246,7 @@ const breadcrumbs = [
                 </div>
 
                 <div class="xl:col-span-2 space-y-6">
-                    <Card>
+                    <Card data-tour="lp-featured-section-text">
                         <CardHeader class="border-b mb-4">
                             <CardTitle class="text-lg flex items-center gap-2">
                                 <Layout class="w-4 h-4 text-blue-600" /> Konten Teks & Navigasi

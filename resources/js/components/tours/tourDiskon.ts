@@ -38,15 +38,23 @@ export const diskonTour: TourDefinition = {
             element: '[data-tour="discount-form-info"]',
             popover: {
                 title: 'Informasi Program Diskon',
-                description: 'Isi <b>judul diskon</b> (misal: "Flash Sale Akhir Tahun"), <b>deskripsi</b>, dan tentukan <b>tanggal mulai</b> serta <b>tanggal berakhir</b> program promo.',
+                description: 'Isi <b>judul diskon</b> (misal: "Flash Sale Akhir Tahun"), <b>deskripsi</b> opsional, lalu tentukan <b>tanggal mulai</b> dan <b>tanggal berakhir</b> program promo.',
                 side: 'right',
+            },
+        },
+        {
+            element: '[data-tour="discount-form-status"]',
+            popover: {
+                title: 'Status & Ringkasan',
+                description: 'Toggle <b>Status Diskon</b> untuk mengaktifkan atau menonaktifkan program ini. Diskon hanya berlaku jika <b>aktif DAN dalam rentang tanggal</b>. Kartu ini juga menampilkan jumlah produk yang sudah dipilih dan durasi program secara otomatis.',
+                side: 'left',
             },
         },
         {
             element: '[data-tour="discount-form-products"]',
             popover: {
                 title: 'Pilih Produk & SKU',
-                description: 'Cari produk di kotak pencarian, klik untuk menambahkan ke tabel diskon. Gunakan tombol <b>"Pilih Semua"</b> untuk menambah semua hasil pencarian sekaligus.',
+                description: 'Ketik nama produk di kolom pencarian — dropdown SKU akan muncul otomatis. Klik SKU untuk menambahkan ke daftar, atau tekan <b>"Pilih Semua"</b> untuk menambah seluruh hasil pencarian sekaligus.',
                 side: 'top',
             },
         },
@@ -54,7 +62,7 @@ export const diskonTour: TourDefinition = {
             element: '[data-tour="discount-form-sku-table"]',
             popover: {
                 title: 'Atur Besaran Diskon per SKU',
-                description: 'Untuk setiap SKU, pilih tipe: <b>persen (%)</b> atau <b>nominal (Rp)</b>, lalu masukkan nilai potongan. Kolom <b>"Estimasi Harga"</b> menampilkan preview harga coret secara real-time. Klik <b>"Simpan Diskon"</b> setelah selesai.',
+                description: 'Tiap baris SKU memiliki kolom: <b>Tipe</b> (% atau Rp), <b>Potongan</b> (masukkan nilai diskon), dan <b>Harga Akhir (Rp)</b> — kamu bisa mengisi salah satunya, keduanya akan sinkron otomatis. Kolom <b>Estimasi Harga</b> menampilkan preview harga coret real-time. Kolom <b>Maks. Qty</b> membatasi kuantitas pembelian dengan harga diskon ini (kosongkan untuk tidak dibatasi). Klik <b>"Simpan Diskon"</b> setelah selesai.',
                 side: 'top',
             },
         },

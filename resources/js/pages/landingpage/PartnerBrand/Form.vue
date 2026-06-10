@@ -189,7 +189,7 @@ const breadcrumbs = [
                 <div class="lg:col-span-2 space-y-4">
 
                     <!-- 1. Pilih Brand -->
-                    <Card>
+                    <Card data-tour="lp-partner-brand-form-brand">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Store class="w-4 h-4 text-primary" /> 1. Pilih Brand
@@ -211,7 +211,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- 2. Pilih Produk -->
-                    <Card>
+                    <Card data-tour="lp-partner-brand-form-products">
                         <CardHeader>
                             <div class="flex items-center justify-between">
                                 <CardTitle class="text-base flex items-center gap-2">
@@ -254,7 +254,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- 3. Banner -->
-                    <Card>
+                    <Card data-tour="lp-partner-brand-form-banner">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Megaphone class="w-4 h-4 text-primary" /> 3. Banner Brand
@@ -350,7 +350,7 @@ const breadcrumbs = [
                 <!-- ── Kanan: Status & Waktu ── -->
                 <div class="space-y-4">
 
-                    <Card>
+                    <Card data-tour="lp-partner-brand-form-status">
                         <CardHeader>
                             <CardTitle class="text-base">Status & Jadwal</CardTitle>
                         </CardHeader>

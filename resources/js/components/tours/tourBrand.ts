@@ -28,7 +28,7 @@ export const brandTour: TourDefinition = {
             _clickDelay: 450,
         },
         {
-            element: '[data-tour="brand-form-header"]',
+            element: '[data-tour="brand-form-body"]',
             popover: {
                 title: 'Form Brand',
                 description: 'Isi <b>nama brand</b>, upload <b>logo</b> (disarankan PNG transparan), atur <b>urutan tampil</b> (angka kecil tampil lebih depan), pilih <b>status aktif</b>, dan tambahkan <b>deskripsi</b> opsional. Tekan <b>"Selanjutnya"</b> — panel akan ditutup otomatis.',

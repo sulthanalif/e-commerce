@@ -31,7 +31,7 @@ const siteHeader = computed(() => (page.props as any).siteHeader as {
     }>
 } | null)
 
-const footerBrands = computed(() => (page.props as any).footerBrands as { name: string; slug: string }[] ?? [])
+const footerBrands = computed(() => (page.props as any).footerBrands as { name: string; slug: string; logo: string | null }[] ?? [])
 
 const siteFooter = computed(() => (page.props as any).siteFooter as {
     logo?: string
@@ -932,13 +932,15 @@ onUnmounted(() => {
          BRAND PARTNER MARQUEE
     ═══════════════════════════════════════ -->
     <div v-if="footerBrands.length" class="jp-brand-marquee" aria-label="Brand partner" role="complementary">
-        <div class="jp-brand-track" aria-hidden="true">
+        <div class="jp-brand-track">
             <a v-for="brand in footerBrands" :key="brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item">
-                <span>{{ brand.name }}</span>
+                <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="jp-brand-logo">
+                <span v-else>{{ brand.name }}</span>
             </a>
             <!-- Duplikat untuk infinite scroll -->
             <a v-for="brand in footerBrands" :key="'dup-' + brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item" aria-hidden="true">
-                <span>{{ brand.name }}</span>
+                <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="jp-brand-logo">
+                <span v-else>{{ brand.name }}</span>
             </a>
         </div>
     </div>
@@ -1158,6 +1160,80 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* ── Brand marquee ─────────────────────────────── */
+.jp-brand-marquee {
+    overflow: hidden;
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 0.6rem 0;
+}
+
+.jp-brand-track {
+    display: flex;
+    width: max-content;
+    animation: jp-brand-scroll 25s linear infinite;
+    will-change: transform;
+}
+
+.jp-brand-marquee:hover .jp-brand-track {
+    animation-play-state: paused;
+}
+
+.jp-brand-item {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 2rem;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #9ca3af;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .2s;
+    gap: .5rem;
+}
+
+.jp-brand-item::after {
+    content: '·';
+    margin-left: 2rem;
+    color: #d1d5db;
+    font-weight: 400;
+    font-size: 1rem;
+}
+
+.jp-brand-item:last-child::after {
+    display: none;
+}
+
+.jp-brand-item:hover {
+    color: var(--jp-primary, #2563eb);
+}
+
+.jp-brand-logo {
+    height: 28px;
+    width: auto;
+    max-width: 100px;
+    object-fit: contain;
+    filter: grayscale(1) opacity(.55);
+    transition: filter .2s;
+}
+
+.jp-brand-item:hover .jp-brand-logo {
+    filter: grayscale(0) opacity(1);
+}
+
+@keyframes jp-brand-scroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jp-brand-track { animation: none; }
+}
+
+/* ── Toast transitions ─────────────────────────── */
 .jp-toast-enter-active,
 .jp-toast-leave-active {
     transition: all .3s ease;

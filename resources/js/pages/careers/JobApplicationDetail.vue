@@ -114,7 +114,7 @@ const breadcrumbs = [
                 <!-- Kolom kiri: data pelamar -->
                 <div class="col-span-2 flex flex-col gap-4">
 
-                    <div class="rounded-xl border bg-card p-5 flex flex-col gap-3">
+                    <div data-tour="application-detail-info" class="rounded-xl border bg-card p-5 flex flex-col gap-3">
                         <h2 class="font-semibold">Data Pelamar</h2>
                         <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                             <dt class="text-muted-foreground">Nama</dt>
@@ -140,7 +140,7 @@ const breadcrumbs = [
                         </dl>
                     </div>
 
-                    <div class="rounded-xl border bg-card p-5 flex flex-col gap-3">
+                    <div data-tour="application-detail-cv" class="rounded-xl border bg-card p-5 flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <h2 class="font-semibold">Curriculum Vitae</h2>
                             <a :href="cv_url" target="_blank" download>
@@ -154,7 +154,7 @@ const breadcrumbs = [
                         </a>
                     </div>
 
-                    <div v-if="application.cover_letter" class="rounded-xl border bg-card p-5 flex flex-col gap-3">
+                    <div v-show="application.cover_letter" data-tour="application-detail-cover" class="rounded-xl border bg-card p-5 flex flex-col gap-3">
                         <h2 class="font-semibold">Cover Letter</h2>
                         <p class="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">{{ application.cover_letter }}</p>
                     </div>
@@ -162,7 +162,7 @@ const breadcrumbs = [
 
                 <!-- Kolom kanan: update status -->
                 <div class="flex flex-col gap-4">
-                    <div class="rounded-xl border bg-card p-5 flex flex-col gap-4">
+                    <div data-tour="application-detail-status" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
                         <h2 class="font-semibold">Update Status</h2>
 
                         <div class="flex flex-col gap-1.5">

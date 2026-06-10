@@ -264,7 +264,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <!-- ══════════════════════════════════════════
                  BARIS 3 — Brand Partner
             ══════════════════════════════════════════ -->
-            <Card>
+            <Card data-tour="lp-footer-brand-partner">
                 <CardHeader class="border-b pb-4">
                     <CardTitle class="flex items-center gap-2"><Briefcase class="w-4 h-4 text-blue-600" /> Brand Partner</CardTitle>
                     <p class="text-xs text-muted-foreground mt-1">Pilih brand yang ditampilkan di marquee atas footer.</p>
@@ -400,7 +400,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                 </Card>
 
                 <!-- Policy Links -->
-                <Card>
+                <Card data-tour="lp-footer-policy">
                     <CardHeader class="border-b pb-4">
                         <div class="flex items-center justify-between">
                             <div>
@@ -437,7 +437,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <!-- ══════════════════════════════════════════
                  BARIS 6 — Preview Footer
             ══════════════════════════════════════════ -->
-            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+            <div data-tour="lp-footer-preview" class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                 <div class="bg-slate-100 px-4 py-3 flex items-center gap-2 border-b border-slate-200">
                     <div class="flex gap-1.5">
                         <span class="w-3 h-3 rounded-full bg-red-400"></span>

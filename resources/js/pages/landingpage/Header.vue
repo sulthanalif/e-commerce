@@ -166,7 +166,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
 
                 <div class="space-y-6">
-                    <Card>
+                    <Card data-tour="lp-header-contact">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg"><Phone class="w-4 h-4 text-primary" /> Informasi Kontak</CardTitle>
                         </CardHeader>
@@ -457,7 +457,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-header-trustbar">
                         <CardHeader class="flex flex-row items-center justify-between border-b mb-4">
                             <div>
                                 <CardTitle class="flex items-center gap-2 text-lg"><Info class="w-4 h-4 text-primary" /> Trust Bar (USP)</CardTitle>
@@ -492,7 +492,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
             <!-- ═══════════════════════════════════════════
                  PREVIEW PUBLIK
             ════════════════════════════════════════════ -->
-            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm" data-tour="lp-header-preview">
                 <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
                     <div class="flex gap-1.5">
                         <span class="w-3 h-3 rounded-full bg-red-400"></span>

@@ -189,7 +189,15 @@ const breadcrumbs = [
                             <Label>Status Aktif</Label>
                             <p class="text-xs text-muted-foreground mt-0.5">Tampilkan kategori ini di website</p>
                         </div>
-                        <Switch v-model:checked="form.is_active" />
+                        <div class="relative inline-flex h-5 w-9 items-center">
+                            <input
+                                id="is_active"
+                                type="checkbox"
+                                v-model="form.is_active"
+                                class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                            />
+                            <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                        </div>
                     </div>
 
                     <DialogFooter>

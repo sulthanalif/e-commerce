@@ -28,15 +28,16 @@ export const kategoriTour: TourDefinition = {
             _clickDelay: 450,
         },
         {
-            element: '[data-tour="category-form-header"]',
+            element: '[data-tour="category-form-body"]',
             popover: {
-                title: 'Form Kategori',
-                description: 'Panel ini berisi semua kolom isian: <b>ikon FontAwesome</b> (misal: fa-solid fa-laptop), <b>nama kategori</b>, <b>deskripsi</b>, pilih <b>Kategori Induk</b> jika ini sub-kategori, dan upload <b>gambar kategori</b>.',
+                title: 'Form Isian Kategori',
+                description: 'Isi semua kolom yang tersedia: <b>ikon FontAwesome</b> (misal: fa-solid fa-laptop), <b>nama kategori</b>, <b>deskripsi</b>, pilih <b>Kategori Induk</b> jika ini sub-kategori, dan upload <b>gambar kategori</b>. Scroll ke bawah untuk melihat semua field.',
                 side: 'left',
             },
         },
         {
             element: '[data-tour="category-toggle-active"]',
+            _scrollIntoView: true,
             popover: {
                 title: 'Status Aktif / Nonaktif',
                 description: 'Toggle ini mengontrol apakah kategori <b>ditampilkan di toko</b>. Kategori yang dinonaktifkan tidak terlihat pelanggan, namun produk di dalamnya tetap tersimpan. Tekan <b>"Selanjutnya"</b> — panel akan ditutup otomatis.',

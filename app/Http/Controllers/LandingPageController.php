@@ -10,6 +10,7 @@ use App\Models\GamingPc;
 use App\Models\PartnerBrandSection;
 use App\Models\Product;
 use App\Models\SearchingCategory;
+use App\Services\BlogPostService;
 use App\Services\FeaturedSectionService;
 use App\Services\FooterService;
 use App\Services\HeaderService;
@@ -26,7 +27,8 @@ class LandingPageController extends Controller
         protected FeaturedSectionService $featuredService,
         protected WhyChooseUsService $whyChooseService,
         protected TestimonialService $testimonialService,
-        protected FooterService $footerService
+        protected FooterService $footerService,
+        protected BlogPostService $blogPostService,
     ) {}
 
     private function eventLabelMap(): array
@@ -302,7 +304,19 @@ class LandingPageController extends Controller
             // 6. Partner Brand Marquee
             'partnerBrand'      => $this->resolvePartnerBrands(),
 
-            // 7. Active Event Banner (shown as section, no redirect)
+            // 7. Artikel Terbaru
+            'latestPosts' => fn () => $this->blogPostService->latestPublished(3)->map(fn ($p) => [
+                'slug'           => $p->slug,
+                'title'          => $p->title,
+                'excerpt'        => $p->excerpt,
+                'featured_image' => $p->featured_image ? '/storage/' . $p->featured_image : null,
+                'published_at'   => $p->published_at?->translatedFormat('d M Y'),
+                'reading_time'   => $p->reading_time,
+                'category'       => $p->categories->first()?->name,
+                'category_slug'  => $p->categories->first()?->slug,
+            ]),
+
+            // 8. Active Event Banner (shown as section, no redirect)
             'activeEvent' => function () {
                 $e = Event::active()->where('is_homepage', true)->first();
                 if (! $e) return null;

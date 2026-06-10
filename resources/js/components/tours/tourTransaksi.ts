@@ -27,6 +27,14 @@ export const transaksiTour: TourDefinition = {
             },
         },
         {
+            element: '[data-tour="orders-bulk"]',
+            popover: {
+                title: 'Bulk Action Pesanan',
+                description: 'Centang beberapa pesanan via kolom checkbox kiri, lalu bar ini muncul dengan tombol aksi yang berubah sesuai status pesanan yang dipilih:<br>• <b>Reviewing</b> → <b>Konfirmasi Pembayaran</b> (tandai lunas)<br>• <b>Paid</b> → <b>Proses Pesanan</b> (mulai packing)<br>• <b>Processing</b> → <b>Request Jemput Paket</b> (dialog pilih timeslot Shipper)<br>• <b>Pending/Reviewing/Paid</b> → <b>Batalkan Pesanan</b><br>Jika pesanan yang dicentang memiliki status yang <b>berbeda-beda</b>, muncul peringatan merah — bulk action hanya bisa dilakukan pada pesanan dengan status yang sama.',
+                side: 'bottom',
+            },
+        },
+        {
             element: '[data-tour="orders-table"]',
             popover: {
                 title: 'Tabel Daftar Pesanan',

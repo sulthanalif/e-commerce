@@ -103,7 +103,7 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
 
                 <div class="space-y-6">
-                    <Card>
+                    <Card data-tour="lp-testimonial-rating">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg">
                                 <TrendingUp class="w-4 h-4 text-blue-600" /> Ringkasan Rating
@@ -123,7 +123,7 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-testimonial-stats">
                         <CardHeader class="flex flex-row items-center justify-between space-y-0">
                             <CardTitle class="flex items-center gap-2 text-lg">
                                 <BarChart3 class="w-4 h-4 text-blue-600" /> Statistik Kepercayaan
@@ -226,7 +226,7 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
                     </Card>
 
                     <!-- Preview Publik -->
-                    <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                    <div data-tour="lp-testimonial-preview" class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                         <div class="bg-slate-100 px-4 py-2.5 flex items-center gap-2 border-b border-slate-200">
                             <div class="flex gap-1.5">
                                 <span class="w-3 h-3 rounded-full bg-red-400"></span>

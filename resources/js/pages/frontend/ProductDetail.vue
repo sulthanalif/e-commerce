@@ -391,8 +391,52 @@ const submitReview = () => {
 
 const handleScroll = () => { showStickyBar.value = window.scrollY > 400 }
 
+// ─── Lightbox ─────────────────────────────────────────────────
+const lightboxOpen = ref(false)
+const lightboxIdx  = ref(0)
+const lightboxZoom = ref(1)
+const lightboxImages = computed(() => product.images)
+
+const openLightbox = () => {
+    lightboxIdx.value  = lightboxImages.value.findIndex(m => m.src === activeMedia.value.src)
+    if (lightboxIdx.value === -1) lightboxIdx.value = 0
+    lightboxZoom.value = 1
+    lightboxOpen.value = true
+    document.body.style.overflow = 'hidden'
+}
+
+const closeLightbox = () => {
+    lightboxOpen.value = false
+    lightboxZoom.value = 1
+    document.body.style.overflow = ''
+}
+
+const lightboxPrev = () => {
+    lightboxIdx.value = (lightboxIdx.value - 1 + lightboxImages.value.length) % lightboxImages.value.length
+    lightboxZoom.value = 1
+}
+
+const lightboxNext = () => {
+    lightboxIdx.value = (lightboxIdx.value + 1) % lightboxImages.value.length
+    lightboxZoom.value = 1
+}
+
+const lightboxWheel = (e: WheelEvent) => {
+    e.preventDefault()
+    const delta = e.deltaY < 0 ? 0.15 : -0.15
+    lightboxZoom.value = Math.min(4, Math.max(1, lightboxZoom.value + delta))
+}
+
+const lightboxKeydown = (e: KeyboardEvent) => {
+    if (!lightboxOpen.value) return
+    if (e.key === 'Escape') closeLightbox()
+    if (e.key === 'ArrowLeft') lightboxPrev()
+    if (e.key === 'ArrowRight') lightboxNext()
+}
+
 onMounted(() => {
     window.addEventListener('scroll', handleScroll)
+    window.addEventListener('keydown', lightboxKeydown)
     if (product.skus?.length) {
         saveProductSkus(product.id, product.skus)
         for (const attr of product.skus[0].attributes) {
@@ -400,7 +444,11 @@ onMounted(() => {
         }
     }
 })
-onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
+onUnmounted(() => {
+    window.removeEventListener('scroll', handleScroll)
+    window.removeEventListener('keydown', lightboxKeydown)
+    document.body.style.overflow = ''
+})
 </script>
 
 <template>
@@ -430,14 +478,17 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 
                         <!-- Gallery -->
                         <div class="jp-product-gallery">
-                            <div class="jp-gallery-main" :aria-label="`Media produk ${product.name}`">
-                                <!-- Video -->
+                            <div class="jp-gallery-main" :aria-label="`Media produk ${product.name}`" @click="openLightbox">
+                                <!-- Video preview (muted, no controls — klik buka lightbox) -->
                                 <video
                                     v-if="activeMedia.isVideo"
+                                    :key="`main-vid-${selectedImageIdx}`"
                                     :src="activeMedia.src"
-                                    controls
                                     playsinline
-                                    style="width:100%;height:100%;object-fit:contain;border-radius:inherit;"
+                                    muted
+                                    loop
+                                    :autoplay="selectedImageIdx === 0"
+                                    style="width:100%;height:100%;object-fit:contain;border-radius:inherit;pointer-events:none;"
                                 ></video>
                                 <!-- Image -->
                                 <img
@@ -466,6 +517,9 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                 <div v-if="!activeMedia.isVideo" class="jp-gallery-zoom-hint" aria-hidden="true">
                                     <i class="fa-solid fa-magnifying-glass-plus"></i> Klik untuk zoom
                                 </div>
+                                <div v-else class="jp-gallery-zoom-hint" aria-hidden="true">
+                                    <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Klik untuk perbesar
+                                </div>
                             </div>
                             <div class="jp-gallery-thumbs" role="list" aria-label="Pilihan media produk">
                                 <div
@@ -478,12 +532,15 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
                                     @click="selectImage(idx)"
                                     @keydown.enter="selectImage(idx)"
                                 >
-                                    <!-- Video thumbnail: show play icon overlay -->
-                                    <div v-if="thumb.isVideo" style="position:relative;width:100%;height:100%;">
-                                        <video :src="thumb.src" muted preload="metadata" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;"></video>
-                                        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);border-radius:inherit;">
-                                            <i class="fa-solid fa-play" style="color:#fff;font-size:1.1rem;"></i>
+                                    <!-- Video thumbnail -->
+                                    <div v-if="thumb.isVideo" class="jp-thumb-video-wrap">
+                                        <video :src="thumb.src" muted preload="metadata" class="jp-thumb-video-preview"></video>
+                                        <div class="jp-thumb-video-overlay">
+                                            <div class="jp-thumb-play-btn">
+                                                <i class="fa-solid fa-play"></i>
+                                            </div>
                                         </div>
+                                        <span class="jp-thumb-video-badge">VIDEO</span>
                                     </div>
                                     <img v-else :src="thumb.src" :alt="thumb.alt" loading="lazy" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
                                 </div>
@@ -1071,6 +1128,107 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
             </div>
         </div>
 
+        <!-- Lightbox -->
+        <Teleport to="body">
+            <Transition name="jp-lb">
+                <div
+                    v-if="lightboxOpen"
+                    class="jp-lightbox-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    :aria-label="`Galeri ${product.name}`"
+                    @click.self="closeLightbox"
+                >
+                    <!-- Close -->
+                    <button class="jp-lb-close" aria-label="Tutup galeri" @click="closeLightbox">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+
+                    <!-- Counter -->
+                    <div class="jp-lb-counter" aria-live="polite">
+                        {{ lightboxIdx + 1 }} / {{ lightboxImages.length }}
+                    </div>
+
+                    <!-- Prev -->
+                    <button
+                        v-if="lightboxImages.length > 1"
+                        class="jp-lb-nav jp-lb-prev"
+                        aria-label="Gambar sebelumnya"
+                        @click="lightboxPrev"
+                    >
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+
+                    <!-- Media -->
+                    <div class="jp-lb-img-wrap" @wheel.prevent="lightboxImages[lightboxIdx]?.isVideo ? null : lightboxWheel($event)">
+                        <video
+                            v-if="lightboxImages[lightboxIdx]?.isVideo"
+                            :key="`v-${lightboxIdx}`"
+                            :src="lightboxImages[lightboxIdx]?.src"
+                            controls
+                            autoplay
+                            playsinline
+                            class="jp-lb-video"
+                        ></video>
+                        <img
+                            v-else
+                            :key="`i-${lightboxIdx}`"
+                            :src="lightboxImages[lightboxIdx]?.src"
+                            :alt="lightboxImages[lightboxIdx]?.alt"
+                            class="jp-lb-img"
+                            :style="{ transform: `scale(${lightboxZoom})` }"
+                            draggable="false"
+                            @error="($event.target as HTMLImageElement).src = '/images/default.jpg'"
+                        >
+                    </div>
+
+                    <!-- Next -->
+                    <button
+                        v-if="lightboxImages.length > 1"
+                        class="jp-lb-nav jp-lb-next"
+                        aria-label="Gambar berikutnya"
+                        @click="lightboxNext"
+                    >
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+
+                    <!-- Zoom controls (gambar saja) -->
+                    <div v-if="!lightboxImages[lightboxIdx]?.isVideo" class="jp-lb-zoom-controls">
+                        <button aria-label="Zoom out" :disabled="lightboxZoom <= 1" @click="lightboxZoom = Math.max(1, lightboxZoom - 0.25)">
+                            <i class="fa-solid fa-magnifying-glass-minus"></i>
+                        </button>
+                        <span>{{ Math.round(lightboxZoom * 100) }}%</span>
+                        <button aria-label="Zoom in" :disabled="lightboxZoom >= 4" @click="lightboxZoom = Math.min(4, lightboxZoom + 0.25)">
+                            <i class="fa-solid fa-magnifying-glass-plus"></i>
+                        </button>
+                        <button aria-label="Reset zoom" @click="lightboxZoom = 1">
+                            <i class="fa-solid fa-arrows-to-circle"></i>
+                        </button>
+                    </div>
+
+                    <!-- Thumbnails strip -->
+                    <div v-if="lightboxImages.length > 1" class="jp-lb-thumbs">
+                        <button
+                            v-for="(media, i) in lightboxImages"
+                            :key="i"
+                            :class="['jp-lb-thumb', { active: i === lightboxIdx }]"
+                            :aria-label="`Media ${i + 1}`"
+                            :aria-current="i === lightboxIdx"
+                            @click="lightboxIdx = i; lightboxZoom = 1"
+                        >
+                            <template v-if="media.isVideo">
+                                <video :src="media.src" muted preload="metadata" style="width:100%;height:100%;object-fit:cover;pointer-events:none;display:block;"></video>
+                                <div class="jp-lb-thumb-play">
+                                    <div class="jp-lb-thumb-play-btn"><i class="fa-solid fa-play"></i></div>
+                                </div>
+                            </template>
+                            <img v-else :src="media.src" :alt="media.alt" draggable="false" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
+                        </button>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
+
     </LandingLayout>
 </template>
 
@@ -1175,6 +1333,274 @@ onUnmounted(() => { window.removeEventListener('scroll', handleScroll) })
 .jp-tab-empty-icon--star {
     background: rgba(245,158,11,.1);
     color: #d97706;
+}
+
+/* ── Video thumbnail (main gallery thumbs) ───────────── */
+.jp-thumb-video-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.jp-thumb-video-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    pointer-events: none;
+    display: block;
+}
+
+.jp-thumb-video-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+
+.jp-gallery-thumb:hover .jp-thumb-video-overlay {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.jp-thumb-play-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    color: #111;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    padding-left: 2px;
+    transition: transform 0.15s;
+}
+
+.jp-gallery-thumb:hover .jp-thumb-play-btn {
+    transform: scale(1.12);
+}
+
+.jp-thumb-video-badge {
+    position: absolute;
+    bottom: 4px;
+    left: 4px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.6;
+    pointer-events: none;
+}
+
+/* ── Lightbox ─────────────────────────────────────────── */
+.jp-lightbox-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.jp-lb-img-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 60px 80px 100px;
+}
+
+.jp-lb-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: transform 0.2s ease;
+    transform-origin: center center;
+    user-select: none;
+    border-radius: 4px;
+}
+
+.jp-lb-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10001;
+    transition: background 0.15s;
+}
+.jp-lb-close:hover { background: rgba(255, 255, 255, 0.25); }
+
+.jp-lb-counter {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.85rem;
+    z-index: 10001;
+    pointer-events: none;
+}
+
+.jp-lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10001;
+    transition: background 0.15s;
+}
+.jp-lb-nav:hover { background: rgba(255, 255, 255, 0.25); }
+.jp-lb-prev { left: 16px; }
+.jp-lb-next { right: 16px; }
+
+.jp-lb-zoom-controls {
+    position: absolute;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 30px;
+    padding: 6px 14px;
+    z-index: 10001;
+}
+.jp-lb-zoom-controls button {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 0.95rem;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+}
+.jp-lb-zoom-controls button:hover:not(:disabled) { background: rgba(255,255,255,0.15); }
+.jp-lb-zoom-controls button:disabled { opacity: 0.35; cursor: not-allowed; }
+.jp-lb-zoom-controls span {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.8rem;
+    min-width: 42px;
+    text-align: center;
+}
+
+.jp-lb-thumbs {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 10001;
+    max-width: calc(100vw - 32px);
+    overflow-x: auto;
+    padding: 4px;
+}
+.jp-lb-thumb {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 0;
+    transition: border-color 0.15s;
+}
+.jp-lb-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.jp-lb-thumb:hover { border-color: rgba(255, 255, 255, 0.5); }
+.jp-lb-thumb.active { border-color: #fff; }
+
+.jp-lb-thumb-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 4px;
+    transition: background 0.15s;
+}
+
+.jp-lb-thumb:hover .jp-lb-thumb-play {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.jp-lb-thumb-play-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    color: #111;
+    padding-left: 1px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+    transition: transform 0.15s;
+}
+
+.jp-lb-thumb:hover .jp-lb-thumb-play-btn {
+    transform: scale(1.15);
+}
+
+.jp-lb-video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 4px;
+    outline: none;
+}
+
+/* Lightbox transition */
+.jp-lb-enter-active,
+.jp-lb-leave-active {
+    transition: opacity 0.2s ease;
+}
+.jp-lb-enter-from,
+.jp-lb-leave-to {
+    opacity: 0;
 }
 
 .jp-tab-empty-title {

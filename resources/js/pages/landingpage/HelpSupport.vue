@@ -180,7 +180,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Kontak Lain -->
-                    <Card>
+                    <Card data-tour="lp-help-support-other-contact">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <Phone class="w-4 h-4 text-primary" /> Kontak Lain
@@ -244,7 +244,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Footer -->
-                    <Card>
+                    <Card data-tour="lp-help-support-footer">
                         <CardHeader>
                             <CardTitle class="text-base">Teks Footer Drawer</CardTitle>
                         </CardHeader>
@@ -254,7 +254,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Preview -->
-                    <Card class="overflow-hidden">
+                    <Card data-tour="lp-help-support-preview" class="overflow-hidden">
                         <CardHeader class="bg-muted/40 border-b py-2.5 px-4">
                             <div class="flex items-center gap-1.5">
                                 <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>

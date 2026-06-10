@@ -51,4 +51,9 @@ class BlogPostService
     {
         return $this->repository->paginatePublished($perPage, $filters);
     }
+
+    public function latestPublished(int $limit = 3): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->repository->latestPublished($limit);
+    }
 }

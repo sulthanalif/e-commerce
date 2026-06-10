@@ -244,7 +244,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Segera Dijemput Shipper -->
-                <Card v-if="processingOrders && processingOrders.length">
+                <Card v-if="processingOrders && processingOrders.length" data-tour="dashboard-processing-orders">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base flex items-center gap-2">
@@ -295,7 +295,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Dalam Pengiriman (superadmin only) -->
-                <Card v-if="isSuperadmin && shippingOrders && shippingOrders.length">
+                <Card v-if="isSuperadmin && shippingOrders && shippingOrders.length" data-tour="dashboard-shipping-orders">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base flex items-center gap-2">
@@ -343,7 +343,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Hampir Expired -->
-                <Card v-if="expiringOrders && expiringOrders.length">
+                <Card v-if="expiringOrders && expiringOrders.length" data-tour="dashboard-expiring-orders">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base flex items-center gap-2">
@@ -414,7 +414,7 @@ const statusColors: Record<string, string> = {
                     </Card>
 
                     <!-- Sales Performance -->
-                    <Card class="col-span-3">
+                    <Card class="col-span-3" data-tour="dashboard-sales-performance">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Users class="h-4 w-4" /> Performa Sales Bulan Ini
@@ -492,7 +492,7 @@ const statusColors: Record<string, string> = {
             <template v-if="isSales">
 
                 <!-- KPI Cards -->
-                <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-tour="dashboard-sales-kpi">
                     <Card>
                         <CardHeader class="flex flex-row items-center justify-between pb-2">
                             <CardTitle class="text-sm font-medium">Total Order Saya</CardTitle>
@@ -538,7 +538,7 @@ const statusColors: Record<string, string> = {
                 </div>
 
                 <!-- Status Breakdown -->
-                <Card>
+                <Card data-tour="dashboard-sales-status">
                     <CardHeader>
                         <CardTitle class="text-base">Status Order Saya</CardTitle>
                     </CardHeader>
@@ -554,7 +554,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Order saya yang perlu ditinjau -->
-                <Card v-if="myReviewingOrders && myReviewingOrders.length">
+                <Card v-if="myReviewingOrders && myReviewingOrders.length" data-tour="dashboard-sales-reviewing">
                     <CardHeader>
                         <CardTitle class="text-base flex items-center gap-2">
                             <AlertCircle class="h-4 w-4 text-yellow-500" />
@@ -590,7 +590,7 @@ const statusColors: Record<string, string> = {
                 </Card>
 
                 <!-- Order Terbaru Saya -->
-                <Card>
+                <Card data-tour="dashboard-sales-recent">
                     <CardHeader class="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle class="text-base">Order Saya Terbaru</CardTitle>

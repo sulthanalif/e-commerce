@@ -108,6 +108,15 @@ class BlogPostRepository implements BlogPostRepositoryInterface
         return $query->paginate($perPage);
     }
 
+    public function latestPublished(int $limit = 3): \Illuminate\Database\Eloquent\Collection
+    {
+        return BlogPost::with(['categories'])
+            ->published()
+            ->latest('published_at')
+            ->limit($limit)
+            ->get();
+    }
+
     private function uniqueSlug(string $value, ?string $exceptId = null): string
     {
         $base = Str::slug($value);

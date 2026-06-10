@@ -291,7 +291,7 @@ const breadcrumbs = [
                 </Card>
 
                 <!-- Status -->
-                <Card>
+                <Card data-tour="discount-form-status">
                     <CardHeader>
                         <CardTitle class="text-base">Status & Ringkasan</CardTitle>
                     </CardHeader>

@@ -268,7 +268,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
 
                 <div class="lg:col-span-2 space-y-6">
                     <!-- Pilih Kategori -->
-                    <Card>
+                    <Card data-tour="lp-searching-category-categories">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <Layers class="w-4 h-4 text-primary" /> Pilih Kategori yang Tampil
@@ -413,7 +413,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                     </Card>
 
                     <!-- Pilih Brand -->
-                    <Card>
+                    <Card data-tour="lp-searching-category-brands">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <Globe class="w-4 h-4 text-primary" /> Pilih Brand yang Tampil

@@ -98,7 +98,7 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
             </div>
 
             <!-- Filter Bar -->
-            <Card>
+            <Card data-tour="log-filter">
                 <CardContent class="pt-5">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         <div class="space-y-1">
@@ -180,7 +180,7 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
             </Card>
 
             <!-- Table -->
-            <Card>
+            <Card data-tour="log-table">
                 <div class="overflow-x-auto rounded-md">
                     <Table>
                         <colgroup>

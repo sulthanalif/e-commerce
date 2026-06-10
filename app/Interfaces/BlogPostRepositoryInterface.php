@@ -15,4 +15,5 @@ interface BlogPostRepositoryInterface
     public function update(BlogPost $post, array $data): BlogPost;
     public function delete(BlogPost $post): void;
     public function paginatePublished(int $perPage = 10, array $filters = []): LengthAwarePaginator;
+    public function latestPublished(int $limit = 3): \Illuminate\Database\Eloquent\Collection;
 }

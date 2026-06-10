@@ -103,7 +103,7 @@ const toggleHomepage = (e: EventItem) => {
                         <Sparkles class="h-6 w-6" /> Event & Promo
                     </h1>
                     <p class="text-sm text-muted-foreground mt-1">
-                        Kelola halaman event. Aktifkan satu sebagai homepage agar "/" redirect ke halaman event.
+                        Kelola halaman event.
                     </p>
                 </div>
                 <Link v-if="canCreate" :href="route('landingpage.events.create')">

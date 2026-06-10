@@ -115,6 +115,7 @@ const breadcrumbs = [{ title: 'Permissions', href: '/permissions' }];
                     <div v-if="canCreate">
                         <Button
                             class="w-32"
+                            data-tour="permissions-add-btn"
                             @click="permissionFormRef?.openCreateModal()"
                         >
                             Tambah
@@ -123,7 +124,7 @@ const breadcrumbs = [{ title: 'Permissions', href: '/permissions' }];
                 </div>
             </div>
 
-            <Card class="w-full px-4">
+            <Card class="w-full px-4" data-tour="permissions-table">
                 <DataTable
                     :data="props.permissions.data" 
                     :columns="columns"

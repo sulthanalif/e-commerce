@@ -254,7 +254,7 @@ const breadcrumbs = [
 
             <!-- Bulk action bar — muncul saat ada yang dipilih -->
             <div
-                v-if="selectedIds.size > 0"
+                v-show="selectedIds.size > 0"
                 class="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5"
                 data-tour="application-bulk"
             >
@@ -325,7 +325,7 @@ const breadcrumbs = [
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div data-tour="application-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
                 <DataTable
                     :data="props.applications.data"
                     :columns="columns"

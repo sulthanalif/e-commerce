@@ -26,6 +26,22 @@ export const produkIndexTour: TourDefinition = {
             },
         },
         {
+            element: '[data-tour="product-table"]',
+            popover: {
+                title: 'Pilih Produk untuk Aksi Massal',
+                description: 'Centang satu atau beberapa produk menggunakan <b>kotak centang di kolom paling kiri</b> tabel. Centang baris header untuk memilih semua produk di halaman sekaligus.',
+                side: 'top',
+            },
+        },
+        {
+            element: '[data-tour="product-action-bar"]',
+            popover: {
+                title: 'Bulk Update SKU',
+                description: 'Setelah memilih produk, tombol <b>Update SKU</b> (oranye) akan muncul di area ini. Klik untuk membuka dialog yang memungkinkan kamu mengedit <b>harga, stok, berat, dan dimensi</b> semua varian dari produk yang dipilih — tanpa perlu buka satu per satu.',
+                side: 'bottom',
+            },
+        },
+        {
             element: '[data-tour="product-import-export"]',
             popover: {
                 title: 'Import & Export Data',

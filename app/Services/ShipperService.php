@@ -316,7 +316,6 @@ class ShipperService
                 ])->toArray(),
             ],
             'courier' => ['cod' => false, 'use_insurance' => $insuranceEnabled],
-            'service_type' => 1,
         ];
 
         if ($order->shipper_rate_id && is_numeric($order->shipper_rate_id)) {

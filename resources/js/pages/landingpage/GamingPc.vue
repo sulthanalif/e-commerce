@@ -110,7 +110,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-gaming-pc-stats">
                         <CardHeader class="flex flex-row items-center justify-between">
                             <CardTitle class="flex items-center gap-2 text-lg"><BarChart3 class="w-4 h-4 text-primary" /> Statistik</CardTitle>
                             <Button type="button" variant="outline" size="sm" @click="addStat"><Plus class="w-4 h-4" /></Button>
@@ -176,7 +176,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                         </Card>
                     </div>
 
-                    <Card>
+                    <Card data-tour="lp-gaming-pc-media">
                         <CardHeader class="border-b mb-4">
                             <CardTitle class="text-lg flex items-center gap-2"><Upload class="w-4 h-4 text-primary" /> Media Visual</CardTitle>
                             <CardDescription>Gambar latar dan gambar PC untuk halaman PC Builder.</CardDescription>

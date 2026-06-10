@@ -63,8 +63,12 @@ class HandleInertiaRequests extends Middleware
                 ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)
                     ->where('is_active', true)
                     ->orderBy('order')
-                    ->get(['name', 'slug'])
-                    ->map(fn ($b) => ['name' => $b->name, 'slug' => $b->slug])
+                    ->get(['name', 'slug', 'logo'])
+                    ->map(fn ($b) => [
+                        'name' => $b->name,
+                        'slug' => $b->slug,
+                        'logo' => $b->logo ? \Illuminate\Support\Facades\Storage::url($b->logo) : null,
+                    ])
                     ->toArray()
                 : [],
             'name' => $appearance?->name_app ?? config('app.name'),

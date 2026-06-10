@@ -16,7 +16,11 @@ class Brand extends Model
         'logo',
         'description',
         'is_active',
-        'order'
+        'order',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     /**

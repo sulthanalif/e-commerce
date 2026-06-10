@@ -107,7 +107,7 @@ defineExpose({
 <template>
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md">
-            <SheetHeader class="border-b px-6 py-6">
+            <SheetHeader class="border-b px-6 py-6" data-tour="permissions-form-header">
                 <SheetTitle>{{ titleSheet }}</SheetTitle>
                 <SheetDescription>
                     {{ descriptionSheet }}
@@ -120,7 +120,7 @@ defineExpose({
                     @submit.prevent="onSubmit"
                     class="flex flex-col gap-6"
                 >
-                    <div class="grid gap-2">
+                    <div class="grid gap-2" data-tour="permissions-form-body">
                         <Label for="name" class="font-semibold">Nama Izin</Label>
                         <Input
                             id="name"
@@ -149,7 +149,7 @@ defineExpose({
                     <Spinner v-if="isLoading" class="animate-spin" />
                     Simpan
                 </Button>
-                <Button type="button" variant="ghost" @click="closeSheet">
+                <Button type="button" variant="ghost" data-tour="permissions-sheet-close" @click="closeSheet">
                     Batal
                 </Button>
             </SheetFooter>

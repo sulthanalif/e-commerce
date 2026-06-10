@@ -259,7 +259,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Config spesifik per type -->
-                    <Card v-if="configFields.length">
+                    <Card v-if="configFields.length" data-tour="lp-events-form-config">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Settings2 class="h-4 w-4" />
@@ -280,7 +280,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Custom Style Global -->
-                    <Card>
+                    <Card data-tour="lp-events-form-style">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Settings2 class="h-4 w-4" /> Custom Style (Opsional)
@@ -372,7 +372,7 @@ const breadcrumbs = [
                 <div class="flex flex-col gap-6">
 
                     <!-- Publish -->
-                    <Card>
+                    <Card data-tour="lp-events-form-schedule">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Calendar class="h-4 w-4" /> Jadwal & Status
@@ -403,7 +403,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Tema -->
-                    <Card>
+                    <Card data-tour="lp-events-form-banner">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Image class="h-4 w-4" /> Tema & Banner

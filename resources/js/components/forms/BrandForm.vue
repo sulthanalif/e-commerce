@@ -131,7 +131,7 @@ defineExpose({ openCreateModal, openEditModal });
                 <SheetDescription class="italic">{{ descriptionSheet }}</SheetDescription>
             </SheetHeader>
 
-            <div class="flex-1 overflow-y-auto px-6 py-6 bg-slate-50/30">
+            <div class="flex-1 overflow-y-auto px-6 py-6 bg-slate-50/30" data-tour="brand-form-body">
                 <form id="brandForm" @submit.prevent="onSubmit" class="flex flex-col gap-6">
 
                     <div class="grid gap-2">
@@ -160,12 +160,17 @@ defineExpose({ openCreateModal, openEditModal });
                             <Label for="order" class="text-xs font-bold uppercase tracking-wider">Urutan Tampilan</Label>
                             <Input id="order" type="number" v-model="form.order" class="bg-white" />
                         </div>
-                        <div class="grid gap-2">
-                            <Label class="text-xs font-bold uppercase tracking-wider">Status Aktif</Label>
-                            <div class="flex items-center h-10 gap-3">
-                                <Switch id="is_active" :checked="form.is_active" @update:checked="(val : boolean) => form.is_active = val" />
-                                <span class="text-xs font-medium text-slate-500">{{ form.is_active ? 'Tampilkan' : 'Sembunyikan' }}</span>
+                        <div class="flex items-center mt-4 gap-3">
+                            <div class="relative inline-flex h-5 w-9 items-center">
+                                <input
+                                    id="is_active"
+                                    type="checkbox"
+                                    v-model="form.is_active"
+                                    class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                />
+                                <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
                             </div>
+                            <Label for="is_active" class="text-sm font-semibold cursor-pointer">Aktifkan Brand</Label>
                         </div>
                     </div>
 

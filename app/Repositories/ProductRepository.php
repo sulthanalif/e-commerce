@@ -119,6 +119,9 @@ class ProductRepository implements ProductRepositoryInterface
             $product->images()->create(['image_path' => $path, 'order' => $order]);
         }
 
+        // Map image_index → actual DB ID (images saved in submission order)
+        $imageIds = $product->images->pluck('id')->values()->toArray();
+
         $attributeMap = [];
         foreach ($dto->attributes ?? [] as $attr) {
             $attribute = $this->attributeModel->firstOrCreate(['name' => $attr['name']]);
@@ -132,12 +135,17 @@ class ProductRepository implements ProductRepositoryInterface
                 $brand?->name,
                 $category?->name ?? '',
                 $variantValues,
-                $baseCode,  // Reuse base code so all SKUs share PRD-BRAND-CAT-NNNN
+                $baseCode,
             );
+
+            $imageId = $skuData['image_id'] ?? null ?: null;
+            if (! $imageId && isset($skuData['image_index'])) {
+                $imageId = $imageIds[$skuData['image_index']] ?? null;
+            }
 
             $sku = $product->skus()->create([
                 'sku_code'      => $skuCode,
-                'image_id'      => $skuData['image_id'] ?? null ?: null,
+                'image_id'      => $imageId,
                 'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                 'price'         => $skuData['price'],
                 'stock'         => $skuData['stock'],
@@ -190,10 +198,12 @@ class ProductRepository implements ProductRepositoryInterface
         }
 
         // Append new uploaded media after the last existing item
+        $newImageIds = [];
         if (!empty($uploadedImages)) {
             $nextOrder = count($existingOrder);
             foreach ($uploadedImages as $path) {
-                $product->images()->create(['image_path' => $path, 'order' => $nextOrder++]);
+                $img = $product->images()->create(['image_path' => $path, 'order' => $nextOrder++]);
+                $newImageIds[] = $img->id;
             }
         }
 
@@ -216,10 +226,15 @@ class ProductRepository implements ProductRepositoryInterface
         }
 
         foreach ($dto->skus as $skuData) {
+            $imageId = $skuData['image_id'] ?? null ?: null;
+            if (! $imageId && isset($skuData['image_index'])) {
+                $imageId = $newImageIds[$skuData['image_index']] ?? null;
+            }
+
             if (!empty($skuData['id'])) {
                 // Update existing SKU
                 $product->skus()->where('id', $skuData['id'])->update([
-                    'image_id'      => $skuData['image_id'] ?? null ?: null,
+                    'image_id'      => $imageId,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
                         'stock'         => $skuData['stock'],
@@ -236,12 +251,12 @@ class ProductRepository implements ProductRepositoryInterface
                     $brand?->name,
                     $category?->name ?? '',
                     $variantValues,
-                    $product->online_code, // reuse product's base code so all SKUs share same prefix
+                    $product->online_code,
                 );
 
                 $sku = $product->skus()->create([
                     'sku_code'      => $skuCode,
-                    'image_id'      => $skuData['image_id'] ?? null ?: null,
+                    'image_id'      => $imageId,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
                         'stock'         => $skuData['stock'],

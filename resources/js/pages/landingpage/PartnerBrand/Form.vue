@@ -133,10 +133,10 @@ const showBanner = computed(() =>
 const getProduct = (id: string) => props.products.find(p => p.id === id)
 
 const submit = () => {
-    const url = props.item?.id 
-        ? route('landingpage.partner-brand.update', props.item.id) 
+    const url = props.item?.id
+        ? route('landingpage.partner-brand.update', props.item.id)
         : route('landingpage.partner-brand.store')
-    
+
     form.post(url, {
         onSuccess: () => {
             toast.success('Pengaturan Partner Brand berhasil disimpan.')
@@ -159,7 +159,7 @@ const breadcrumbs = [
 <template>
     <Head :title="props.item?.id ? 'Edit Partner Brand' : 'Tambah Partner Brand'" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <form @submit.prevent="submit" class="p-6 space-y-6">
+        <form @submit.prevent="submit" class="p-6 space-y-6 max-w-7xl mx-auto">
 
             <!-- ── Header ── -->
             <div class="flex items-center justify-between">
@@ -319,26 +319,31 @@ const breadcrumbs = [
                             <!-- Gambar Banner -->
                             <div class="space-y-1.5">
                                 <Label class="text-xs text-muted-foreground">Gambar Banner</Label>
-                                <div class="rounded-lg border bg-muted/20 overflow-hidden">
+                                <div class="rounded-lg border overflow-hidden relative" style="min-height:128px;">
                                     <template v-if="bannerPreview">
-                                        <div class="relative">
+                                        <div class="relative h-40 w-full overflow-hidden">
                                             <img :src="bannerPreview" alt="Banner preview"
-                                                 class="w-full h-40 object-contain bg-muted" />
+                                                 class="absolute inset-0 w-full h-full object-cover" />
+                                            <div class="absolute inset-0" style="background:linear-gradient(to right,rgba(10,20,60,0.75) 0%,rgba(10,20,60,0.4) 60%,transparent 100%);"></div>
                                             <Button type="button" variant="secondary" size="sm"
-                                                    class="absolute top-2 right-2" @click="removeBannerImage">
+                                                    class="absolute top-2 right-2 z-10" @click="removeBannerImage">
                                                 Ganti
                                             </Button>
                                         </div>
                                     </template>
                                     <template v-else>
                                         <label for="banner-image-upload"
-                                               class="flex flex-col items-center justify-center h-32 cursor-pointer hover:bg-muted/40 transition-colors gap-2">
+                                               class="flex flex-col items-center justify-center h-32 cursor-pointer hover:bg-muted/40 transition-colors gap-2 bg-muted/20">
                                             <Image class="w-8 h-8 text-muted-foreground" />
                                             <span class="text-xs text-muted-foreground">Klik untuk upload gambar</span>
                                             <input id="banner-image-upload" type="file" class="hidden"
-                                                   @change="handleBannerImage" accept="image/*" />
+                                                   @change="handleBannerImage" accept="image/jpeg,image/png,image/webp" />
                                         </label>
                                     </template>
+                                </div>
+                                <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed">
+                                    <p><span class="font-semibold text-foreground">Format:</span> JPG, PNG, WEBP · Maks. <span class="font-semibold">5 MB</span></p>
+                                    <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">1200×400px</span> · min. <span class="font-semibold">800×260px</span></p>
                                 </div>
                                 <p v-if="form.errors.banner_image" class="text-xs text-destructive">{{ form.errors.banner_image }}</p>
                             </div>
@@ -437,13 +442,14 @@ const breadcrumbs = [
                 </div>
 
                 <div class="fe-preview" style="background:#ffffff; padding:48px 40px; font-family:'Inter',sans-serif;">
-                    <div v-if="!form.brand_id || form.product_ids.length === 0"
+                    <div v-if="!form.brand_id"
                          style="text-align:center; padding:48px 0; color:#64748B; font-size:14px;">
                         <div style="font-size:32px; margin-bottom:12px; opacity:.4;">🏪</div>
-                        Pilih brand dan produk untuk melihat preview.
+                        Pilih brand untuk melihat preview.
                     </div>
 
                     <template v-else>
+                        <!-- Section header -->
                         <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:40px;">
                             <div>
                                 <div style="display:inline-flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase; color:#1E3A8A; margin-bottom:12px;">
@@ -458,25 +464,31 @@ const breadcrumbs = [
                                     {{ form.banner_subtitle }}
                                 </p>
                             </div>
+                            <div style="font-size:13px; color:#1E3A8A; font-weight:600; white-space:nowrap;">
+                                Lihat Semua Produk {{ selectedBrandName }} →
+                            </div>
                         </div>
 
+                        <!-- Banner (gambar jika ada, fallback gradient) -->
                         <div v-if="showBanner"
-                             :style="{ background: bannerGradient, borderRadius: '24px', padding: '32px 40px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '32px', overflow: 'hidden', marginBottom: '32px' }">
-                            <div>
+                             :style="bannerPreview
+                                 ? { backgroundImage: `url('${bannerPreview}')`, backgroundSize: 'cover', backgroundPosition: 'center', borderRadius: '24px', padding: '32px 40px', display: 'flex', alignItems: 'center', overflow: 'hidden', marginBottom: '32px', minHeight: '300px', position: 'relative' }
+                                 : { background: bannerGradient, borderRadius: '24px', padding: '32px 40px', display: 'flex', alignItems: 'center', overflow: 'hidden', marginBottom: '32px', minHeight: '180px', position: 'relative' }">
+                            <div style="position:relative;z-index:1;">
                                 <div v-if="form.banner_badge" style="display:inline-flex; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#fff; background:#16A34A; margin-bottom:12px;">
                                     {{ form.banner_badge }}
                                 </div>
                                 <h3 v-if="form.banner_title" style="font-size:2.25rem; font-weight:800; color:#fff; text-transform:uppercase; line-height:1.2; margin:0 0 20px;">
                                     {{ form.banner_title }}
                                 </h3>
-                                <div v-if="form.banner_cta_text" style="display:inline-flex; background:#F97316; color:#fff; padding:10px 20px; border-radius:8px; font-size:14px; font-weight:600; text-transform:uppercase;">
+                                <div v-if="form.banner_cta_text" style="display:inline-flex; background:#F97316; color:#fff; padding:10px 20px; border-radius:8px; font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">
                                     {{ form.banner_cta_text }} →
                                 </div>
                             </div>
-                            <img v-if="bannerPreview" :src="bannerPreview" style="height:200px; object-fit:contain;" />
                         </div>
 
-                        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:20px;">
+                        <!-- Product grid -->
+                        <div v-if="form.product_ids.length > 0" style="display:grid; grid-template-columns:repeat(4,1fr); gap:20px;">
                             <div v-for="id in form.product_ids" :key="id">
                                 <div style="background:#fff; border:1px solid #E2E8F0; border-radius:12px; overflow:hidden;">
                                     <img :src="getProduct(id)?.image ?? '/images/default.jpg'" style="width:100%; aspect-ratio:4/3; object-fit:contain; padding:16px; background:#F8FAFC;" />
@@ -487,6 +499,9 @@ const breadcrumbs = [
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                        <div v-else style="text-align:center; padding:32px 0; color:#94A3B8; font-size:13px; border:2px dashed #E2E8F0; border-radius:12px;">
+                            Belum ada produk dipilih — grid produk akan tampil di sini
                         </div>
                     </template>
                 </div>

@@ -108,7 +108,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             {
                 title: 'Partner Brand',
                 href: route('landingpage.partner-brand.index'),
-                isActive: route().current('landingpage.partner-brand.index'),
+                isActive: route().current('landingpage.partner-brand.*'),
                 permission: 'landingpage-page',
             },
             {

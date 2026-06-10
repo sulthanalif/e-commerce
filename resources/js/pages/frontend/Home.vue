@@ -285,7 +285,7 @@ let eventCountdownTimer: ReturnType<typeof setInterval> | null = null
 
 const updateEventCountdown = () => {
     if (!props.activeEvent?.end_date) { eventCountdown.value = ''; return }
-    const diff = new Date(props.activeEvent.end_date + 'T23:59:59').getTime() - Date.now()
+    const diff = new Date(props.activeEvent.end_date).getTime() - Date.now()
     if (diff <= 0) { eventCountdown.value = 'Berakhir'; return }
     const d = Math.floor(diff / 86400000)
     const h = Math.floor((diff % 86400000) / 3600000)
@@ -457,18 +457,9 @@ onUnmounted(() => {
                 <!-- Banner brand -->
                 <div v-if="partnerBrand.banner_title || partnerBrand.banner_badge || partnerBrand.banner_image"
                      class="jp-brand-banner"
-                     :style="{
-                         background: `linear-gradient(135deg, ${partnerBrand.banner_bg_from ?? '#0a0a14'} 0%, ${partnerBrand.banner_bg_to ?? '#0d1b3e'} 100%)`,
-                         borderRadius: 'var(--jp-radius-2xl)',
-                         padding: 'var(--jp-space-8) var(--jp-space-10)',
-                         display: 'flex',
-                         alignItems: 'center',
-                         justifyContent: 'space-between',
-                         gap: 'var(--jp-space-8)',
-                         overflow: 'hidden',
-                         position: 'relative',
-                         marginBottom: 'var(--jp-space-8)',
-                     }">
+                     :style="partnerBrand.banner_image
+                         ? { backgroundImage: `url('${partnerBrand.banner_image}')`, backgroundSize: 'cover', backgroundPosition: 'center', borderRadius: 'var(--jp-radius-2xl)', padding: 'var(--jp-space-8) var(--jp-space-10)', display: 'flex', alignItems: 'center', overflow: 'hidden', position: 'relative', marginBottom: 'var(--jp-space-8)' }
+                         : { background: `linear-gradient(135deg, ${partnerBrand.banner_bg_from ?? '#0a0a14'} 0%, ${partnerBrand.banner_bg_to ?? '#0d1b3e'} 100%)`, borderRadius: 'var(--jp-radius-2xl)', padding: 'var(--jp-space-8) var(--jp-space-10)', display: 'flex', alignItems: 'center', overflow: 'hidden', position: 'relative', marginBottom: 'var(--jp-space-8)' }">
                     <div style="position:relative;z-index:2;">
                         <div v-if="partnerBrand.banner_badge"
                              class="jp-badge jp-badge-new"
@@ -484,10 +475,6 @@ onUnmounted(() => {
                               class="jp-btn jp-btn-accent">
                             {{ partnerBrand.banner_cta_text }} <i class="fa-solid fa-arrow-right"></i>
                         </Link>
-                    </div>
-                    <div v-if="partnerBrand.banner_image" style="position:relative;z-index:2;flex-shrink:0;">
-                        <img :src="partnerBrand.banner_image" :alt="partnerBrand.brand_name"
-                             style="height:200px;width:auto;object-fit:contain;" loading="lazy" />
                     </div>
                 </div>
 

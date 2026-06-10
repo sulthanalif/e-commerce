@@ -69,7 +69,8 @@
 
 /* Banner brand hover effect */
 .jp-brand-banner {
-  transition : box-shadow var(--jp-transition-base);
+  min-height  : 360px;
+  transition  : box-shadow var(--jp-transition-base);
 }
 
 .jp-brand-banner:hover {
@@ -526,7 +527,7 @@
     position       : relative;
     border-radius  : var(--jp-radius-2xl);
     overflow       : hidden;
-    min-height     : 120px;
+    height         : 160px;
     text-decoration: none;
     cursor         : pointer;
     transition     : transform .2s, box-shadow .2s;

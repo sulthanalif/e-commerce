@@ -10,8 +10,8 @@ interface CategoryRepositoryInterface
     public function getCategories(?string $search, int $perPage);
     public function getParents();
     public function findById(string $id);
-    public function storeCategory(StoreCategoryDto $dto, string $slug, ?string $imagePath);
-    public function updateCategory(UpdateCategoryDto $dto, string $id, string $slug, ?string $imagePath);
+    public function storeCategory(StoreCategoryDto $dto, string $slug);
+    public function updateCategory(UpdateCategoryDto $dto, string $id, string $slug);
     public function deleteCategory(string $id);
 
     public function getAllCategories();

@@ -328,7 +328,7 @@ class LandingPageController extends Controller
                     'subheadline'  => $e->subheadline,
                     'theme_color'  => $e->theme_color,
                     'banner_image' => $e->banner_image ? '/storage/' . $e->banner_image : null,
-                    'end_date'     => $e->end_date?->toDateString(),
+                    'end_date'     => $e->end_date?->format('Y-m-d\TH:i:s'),
                 ];
             },
         ]);

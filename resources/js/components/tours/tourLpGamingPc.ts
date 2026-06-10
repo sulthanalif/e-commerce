@@ -3,7 +3,7 @@ import type { TourDefinition } from './index';
 export const lpGamingPcTour: TourDefinition = {
     id: 'lpGamingPc',
     title: 'LP — Gaming PC Configurator',
-    description: 'Mengatur konten section Gaming PC: teks hero, statistik angka, opsi budget & kebutuhan untuk configurator, serta media visual latar dan gambar PC.',
+    description: 'Mengatur konten section Gaming PC: teks hero, statistik angka, dan opsi budget & kebutuhan untuk configurator.',
     icon: 'Gamepad2',
     routeName: 'landingpage.gaming-pc.index',
     category: 'landingpage',
@@ -30,14 +30,6 @@ export const lpGamingPcTour: TourDefinition = {
             popover: {
                 title: 'Opsi Budget & Kebutuhan',
                 description: 'Dua panel ini mengisi tombol-tombol di PC Configurator. <b>Pilihan Budget</b>: tiap item punya <b>ID</b> (dipakai di URL query, misal: <code>5-10jt</code>) dan <b>Label tampil</b> (misal: Rp 5–10 Juta). <b>Kebutuhan</b>: tiap item punya <b>ID</b>, <b>ikon FontAwesome</b> (misal: <code>fa-solid fa-gamepad</code>), dan <b>Label</b> (misal: Gaming).',
-                side: 'left',
-            },
-        },
-        {
-            element: '[data-tour="lp-gaming-pc-media"]',
-            popover: {
-                title: 'Media Visual',
-                description: 'Upload dua gambar untuk halaman PC Builder: <b>Main Background Image</b> (gambar latar belakang penuh — disarankan landscape gelap agar teks tetap terbaca) dan <b>Configurator PC Image</b> (foto rakitan PC yang tampil di sisi kanan hero). Klik area upload atau tombol <b>"Ganti"</b> untuk memilih file baru.',
                 side: 'left',
             },
         },

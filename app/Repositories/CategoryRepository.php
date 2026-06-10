@@ -33,14 +33,13 @@ class CategoryRepository implements CategoryRepositoryInterface
         return Category::findOrFail($id);
     }
 
-    public function storeCategory(StoreCategoryDto $dto, string $slug, ?string $imagePath)
+    public function storeCategory(StoreCategoryDto $dto, string $slug)
     {
-        return DB::transaction(function () use ($dto, $slug, $imagePath) {
-            $category = Category::create([
+        return DB::transaction(function () use ($dto, $slug) {
+            Category::create([
                 'slug' => $slug,
                 'parent_id' => $dto->parent_id,
                 'name' => $dto->name,
-                'image' => $imagePath,
                 'description' => $dto->description,
                 'is_active' => $dto->is_active,
                 'icon' => $dto->icon,
@@ -48,16 +47,15 @@ class CategoryRepository implements CategoryRepositoryInterface
         });
     }
 
-    public function updateCategory(UpdateCategoryDto $dto, string $id, string $slug, ?string $imagePath)
+    public function updateCategory(UpdateCategoryDto $dto, string $id, string $slug)
     {
-        return DB::transaction(function () use ($dto, $id, $slug, $imagePath) {
+        return DB::transaction(function () use ($dto, $id, $slug) {
             $category = $this->findById($id);
 
             $category->update([
                 'slug' => $slug,
                 'parent_id' => $dto->parent_id,
                 'name' => $dto->name,
-                'image' => $imagePath,
                 'description' => $dto->description,
                 'is_active' => $dto->is_active,
                 'icon' => $dto->icon,

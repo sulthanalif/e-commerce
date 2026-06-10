@@ -26,18 +26,15 @@ class GamingPcRequest extends FormRequest
 
             // Validasi Budget (Array)
             'budgets'            => 'required|array|min:1',
+            'budgets.*.id'       => 'required|string|max:50',
             'budgets.*.label'    => 'required|string|max:50',
-            'budgets.*.min'      => 'required|numeric|min:0',
-            'budgets.*.max'      => 'required|numeric|min:0',
 
             // Validasi Usages/Kebutuhan (Array)
             'usages'             => 'required|array|min:1',
-            'usages.*.name'      => 'required|string|max:50',
+            'usages.*.id'        => 'required|string|max:50',
             'usages.*.icon'      => 'required|string|max:50',
+            'usages.*.label'     => 'required|string|max:50',
 
-            // Validasi Media (Bisa berupa File atau String path lama)
-            'background_image'   => 'nullable',
-            'pc_image'           => 'nullable',
         ];
     }
 

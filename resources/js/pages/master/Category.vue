@@ -4,7 +4,7 @@ import { Head, usePage, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Image as ImageIcon } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2 } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import ConfirmDialog from '@/components/AlertDialog.vue';
@@ -16,8 +16,8 @@ interface Category {
     id: string;
     name: string;
     slug: string;
+    icon: string | null;
     parent: { id: string; name: string } | null;
-    image: string | null;
     is_active: boolean;
 }
 
@@ -62,15 +62,15 @@ const onDelete = () => {
 
 const columns: ColumnDef<Category>[] = [
     {
-        accessorKey: 'image',
-        header: 'Gambar',
+        accessorKey: 'icon',
+        header: 'Icon',
         cell: ({ row }) => {
-            const img = row.original.image;
-            return img
-                ? h('img', { src: `/storage/${img}`, alt: row.original.name, class: 'h-10 w-10 rounded-lg border object-cover' })
-                : h('div', { class: 'flex h-10 w-10 items-center justify-center rounded-lg border border-dashed bg-muted/50' }, [
-                    h(ImageIcon, { class: 'h-4 w-4 text-muted-foreground opacity-40' }),
-                  ]);
+            const icon = row.original.icon;
+            return h('div', { class: 'flex h-9 w-9 items-center justify-center rounded-md border bg-white text-base text-primary' }, [
+                icon
+                    ? h('i', { class: icon })
+                    : h('span', { class: 'text-[10px] text-muted-foreground' }, '—'),
+            ]);
         },
     },
     {
@@ -126,6 +126,9 @@ const breadcrumbs = [{ title: 'Kategori', href: route('master.categories.index')
 </script>
 
 <template>
+    <Teleport to="head">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </Teleport>
     <Head title="Kategori" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-6 p-6">

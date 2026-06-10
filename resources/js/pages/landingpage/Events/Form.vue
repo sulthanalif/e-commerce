@@ -5,14 +5,13 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { DatePicker } from '@/components/ui/date-picker'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import {
     Save, ArrowLeft, Sparkles, Calendar, Image, Settings2,
-    Tag, X, ChevronDown,
+    Tag, X, ChevronDown, Eye,
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
@@ -64,7 +63,8 @@ const form = useForm({
     theme_color:  props.event?.theme_color ?? '#ef4444',
     config:       {} as Record<string, any>,
     discount_id:  props.event?.discount_id ?? null as string | null,
-    banner_image: null as File | null,
+    banner_image:        null as File | null,
+    remove_banner_image: false,
 })
 
 const bannerPreview = ref<string | null>(props.event?.banner_image ?? null)
@@ -103,6 +103,7 @@ const handleBannerImage = (e: Event) => {
 const removeBanner = () => {
     form.banner_image = null
     bannerPreview.value = null
+    form.remove_banner_image = true
 }
 
 // Type options
@@ -118,8 +119,7 @@ const configFields = computed(() => {
     switch (form.type) {
         case 'flash_sale':
             return [
-                { key: 'countdown_end', label: 'Countdown Berakhir', type: 'datetime-local', placeholder: 'Tanggal & waktu countdown habis' },
-                { key: 'sale_badge',    label: 'Badge Teks',         type: 'text',           placeholder: 'Contoh: FLASH SALE' },
+                { key: 'sale_badge', label: 'Badge Teks', type: 'text', placeholder: 'Contoh: FLASH SALE' },
             ]
         case 'harbolnas':
             return [
@@ -180,7 +180,7 @@ const breadcrumbs = [
 <template>
     <Head :title="isEdit ? 'Edit Event' : 'Buat Event'" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-6 max-w-5xl">
+        <div class="flex flex-1 flex-col gap-6 p-6">
 
             <div class="flex items-center gap-4">
                 <Link :href="route('landingpage.events.index')">
@@ -382,20 +382,28 @@ const breadcrumbs = [
 
                             <div class="flex items-center justify-between">
                                 <Label>Aktifkan Event</Label>
-                                <Switch v-model:checked="form.is_active" />
+                                <div class="relative inline-flex h-5 w-9 items-center">
+                                    <input
+                                        id="is_active"
+                                        type="checkbox"
+                                        v-model="form.is_active"
+                                        class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                    />
+                                    <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                                </div>
                             </div>
 
                             <Separator />
 
                             <div class="flex flex-col gap-1.5">
-                                <Label>Tanggal Mulai</Label>
-                                <DatePicker v-model="form.start_date" placeholder="Pilih tanggal" />
+                                <Label>Tanggal & Waktu Mulai</Label>
+                                <Input type="datetime-local" v-model="form.start_date" />
                                 <p v-if="form.errors.start_date" class="text-xs text-destructive">{{ form.errors.start_date }}</p>
                             </div>
 
                             <div class="flex flex-col gap-1.5">
-                                <Label>Tanggal Berakhir</Label>
-                                <DatePicker v-model="form.end_date" placeholder="Pilih tanggal" />
+                                <Label>Tanggal & Waktu Berakhir</Label>
+                                <Input type="datetime-local" v-model="form.end_date" />
                                 <p v-if="form.errors.end_date" class="text-xs text-destructive">{{ form.errors.end_date }}</p>
                             </div>
 
@@ -441,9 +449,12 @@ const breadcrumbs = [
                                 <label v-else class="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 cursor-pointer hover:bg-muted/50 transition-colors aspect-video">
                                     <Image class="h-8 w-8 text-muted-foreground" />
                                     <span class="text-sm text-muted-foreground">Klik untuk upload gambar</span>
-                                    <span class="text-xs text-muted-foreground">JPG, PNG, WebP — maks 3MB</span>
-                                    <input type="file" accept="image/*" class="hidden" @change="handleBannerImage" />
+                                    <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="handleBannerImage" />
                                 </label>
+                                <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed">
+                                    <p><span class="font-semibold text-foreground">Format:</span> JPG, PNG, WEBP · Maks. <span class="font-semibold">3 MB</span></p>
+                                    <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">1200×160px</span></p>
+                                </div>
                             </div>
 
                         </CardContent>
@@ -458,6 +469,43 @@ const breadcrumbs = [
                 </div>
 
             </form>
+
+            <!-- ── Preview Realtime ── -->
+            <div class="rounded-2xl border overflow-hidden">
+                <div class="flex items-center gap-2 px-4 py-3 border-b bg-muted/30">
+                    <Eye class="w-4 h-4 text-primary" />
+                    <span class="text-sm font-semibold">Preview Tampilan Banner</span>
+                </div>
+                <div style="background:#f8fafc; padding:32px 40px; font-family:'Inter',sans-serif;">
+                    <div
+                        :style="bannerPreview
+                            ? `background-image:url('${bannerPreview}');background-size:cover;background-position:center;`
+                            : `background:linear-gradient(135deg,${form.theme_color}dd 0%,${form.theme_color}88 100%);`"
+                        style="position:relative;border-radius:16px;overflow:hidden;height:160px;display:flex;align-items:stretch;"
+                    >
+                        <div v-if="bannerPreview" style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.65) 0%,rgba(0,0,0,.25) 60%,rgba(0,0,0,.1) 100%);z-index:1;"></div>
+                        <div style="position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 32px;width:100%;">
+                            <div style="display:flex;flex-direction:column;gap:6px;">
+                                <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:3px 12px;font-size:11px;font-weight:700;color:#fff;width:fit-content;">
+                                    {{ { flash_sale:'⚡', harbolnas:'🎁', on_sale:'🏷️', new_arrival:'✨' }[form.type] ?? '⚡' }}
+                                    {{ { flash_sale:'Flash Sale', harbolnas:'Harbolnas', on_sale:'On Sale', new_arrival:'New Arrival' }[form.type] ?? form.type }}
+                                </div>
+                                <div style="font-size:1.5rem;font-weight:800;color:#fff;line-height:1.2;">
+                                    {{ form.headline || form.name || 'Judul Event' }}
+                                </div>
+                                <div v-if="form.subheadline" style="font-size:.85rem;color:rgba(255,255,255,.85);">
+                                    {{ form.subheadline }}
+                                </div>
+                            </div>
+                            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex-shrink:0;">
+                                <div style="display:inline-flex;background:#f97316;color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;letter-spacing:.04em;">
+                                    Lihat Event →
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </AppLayout>
 </template>

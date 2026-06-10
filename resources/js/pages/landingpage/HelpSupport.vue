@@ -122,10 +122,15 @@ const breadcrumbs = [
                             </div>
                             <div class="rounded-lg border p-3 space-y-3">
                                 <div class="flex items-center gap-3">
-                                    <Switch
-                                        :checked="form.is_team_online"
-                                        @update:checked="(val: boolean) => form.is_team_online = val"
-                                    />
+                                    <div class="relative inline-flex h-5 w-9 items-center">
+                                        <input
+                                            id="is_active"
+                                            type="checkbox"
+                                            v-model="form.is_team_online"
+                                            class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                        />
+                                        <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                                    </div>
                                     <div>
                                         <p class="text-sm font-medium">Status Tim Online</p>
                                         <p class="text-xs text-muted-foreground">Tampilkan indikator online di drawer</p>

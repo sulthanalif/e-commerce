@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { Image as ImageIcon, Loader2 } from 'lucide-vue-next';
+import { Loader2 } from 'lucide-vue-next';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Sheet,
@@ -24,7 +24,6 @@ interface Category {
     name: string;
     slug: string;
     parent?: { id: string; name: string } | null;
-    image: string | null;
     icon: string;
     description: string;
     is_active: boolean;
@@ -34,11 +33,9 @@ interface CategoryForm {
     id: string;
     name: string;
     parent_id: string | null;
-    image: File | string | null;
     icon: string | null;
     description: string;
     is_active: boolean;
-    _method?: string; // Penting untuk Update File
 }
 
 // --- Props ---
@@ -51,13 +48,11 @@ const isSheetOpen = ref(false);
 const titleSheet = ref('');
 const descriptionSheet = ref('');
 const isLoading = ref(false);
-const iconPreview = ref<string | null>(null);
 
 const form = useForm<CategoryForm>({
     id: '',
     name: '',
     parent_id: null,
-    image: null,
     icon: null,
     description: '',
     is_active: true,
@@ -73,30 +68,12 @@ const filteredParentOptions = computed(() => {
     return props.parentOptions.filter(option => option.value !== form.id);
 });
 
-const handleIconChange = (e: Event) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) {
-        form.image = file;
-        // Membuat preview instan untuk memanjakan mata Yang Mulia
-        iconPreview.value = URL.createObjectURL(file);
-    }
-};
-
 const onSubmit = () => {
     isLoading.value = true;
     const url = form.id ? route('master.categories.update', form.id) : route('master.categories.store');
 
-    /**
-     * TRICK SAKTI: Laravel tidak bisa membaca data multipart/form-data
-     * pada method PUT secara native. Kita gunakan POST namun
-     * mengirimkan _method: 'put' sebagai instruksi spoofing.
-     */
     if (form.id) {
-        form.transform((data) => ({
-            ...data,
-            _method: 'put',
-        })).post(url, {
-            forceFormData: true,
+        form.put(url, {
             preserveScroll: true,
             onSuccess: () => closeSheet(),
             onFinish: () => isLoading.value = false,
@@ -115,7 +92,6 @@ const closeSheet = () => {
     setTimeout(() => {
         form.reset();
         form.clearErrors();
-        iconPreview.value = null;
     }, 300);
 }
 
@@ -123,7 +99,6 @@ const openCreateModal = () => {
     form.reset();
     form.clearErrors();
     form.id = '';
-    iconPreview.value = null;
     titleSheet.value = 'Buat Kategori Baru';
     descriptionSheet.value = 'Tambahkan kategori baru untuk mengorganisir produk kerajaan.';
     isSheetOpen.value = true;
@@ -134,11 +109,6 @@ const openEditModal = (category: Category) => {
     form.id = category.id;
     form.name = category.name;
     form.parent_id = category.parent?.id || null;
-
-    // Tampilkan gambar lama di preview, tapi biarkan form.image kosong
-    // Kecuali user memilih file baru di input.
-    form.image = null;
-    iconPreview.value = category.image;
     form.icon = category.icon || null;
     form.description = category.description;
     form.is_active = !!category.is_active;
@@ -155,6 +125,9 @@ defineExpose({
 </script>
 
 <template>
+    <Teleport to="head">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </Teleport>
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0 border-l shadow-2xl" data-tour="category-form">
 
@@ -169,13 +142,19 @@ defineExpose({
                 <form id="categoryForm" @submit.prevent="onSubmit" class="flex flex-col gap-6">
                     <div class="grid gap-2">
                         <Label for="icon" class="text-sm font-semibold">Icon Kategori</Label>
-                        <Input
-                            id="icon"
-                            type="text"
-                            placeholder="Contoh: fa-solid fa-camera"
-                            v-model="form.icon"
-                            class="bg-white"
-                        />
+                        <div class="flex items-center gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-white text-base text-primary">
+                                <i v-if="form.icon" :class="form.icon"></i>
+                                <span v-else class="text-[10px] text-muted-foreground">FA</span>
+                            </div>
+                            <Input
+                                id="icon"
+                                type="text"
+                                placeholder="Contoh: fa-solid fa-camera"
+                                v-model="form.icon"
+                                class="bg-white flex-1"
+                            />
+                        </div>
                         <p class="text-[10px] text-muted-foreground italic">
                             Gunakan format Font Awesome. Contoh: <code class="bg-muted px-1 rounded">fa-solid fa-cpu</code>
                         </p>
@@ -219,37 +198,6 @@ defineExpose({
                             class="bg-white"
                         />
                         <InputError :message="form.errors.parent_id" />
-                    </div>
-
-                    <div class="grid gap-4">
-                        <Label class="text-sm font-semibold">Gambar Kategori</Label>
-                        <div class="flex items-center gap-5 p-4 rounded-xl border bg-white border-dashed border-slate-300">
-                            <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border bg-slate-100 shadow-inner">
-                                <img
-                                    v-if="iconPreview"
-                                    :src="iconPreview.startsWith('blob:') ? iconPreview : '/storage/' + iconPreview"
-                                    class="h-full w-full object-cover"
-                                    alt="Preview"
-                                />
-                                <div v-else class="flex h-full w-full items-center justify-center text-slate-400">
-                                    <ImageIcon class="h-8 w-8 opacity-20" />
-                                </div>
-                            </div>
-
-                            <div class="flex-1 space-y-2">
-                                <Input
-                                    id="image"
-                                    type="file"
-                                    accept="image/png, image/jpeg, image/jpg"
-                                    @change="handleIconChange"
-                                    class="text-xs cursor-pointer h-9 file:text-primary file:font-bold"
-                                />
-                                <p class="text-[10px] text-muted-foreground italic">
-                                    Format: JPG, PNG. Rekomendasi 1:1.
-                                </p>
-                            </div>
-                        </div>
-                        <InputError :message="form.errors.image" />
                     </div>
 
                     <div class="flex items-center gap-3" data-tour="category-toggle-active">

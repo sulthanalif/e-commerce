@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash, Save, BarChart3, Wallet, Monitor, Upload, Layout } from 'lucide-vue-next';
+import { Plus, Trash, Save, BarChart3, Wallet, Monitor, Layout } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
 interface GamingPcData {
@@ -17,10 +17,6 @@ interface GamingPcData {
     configurator_title: string;
     budgets: Array<{ id: string; label: string }>;
     usages: Array<{ id: string; icon: string; label: string }>;
-    background_image: any;
-    pc_image: any;
-    bg_preview?: string | null;
-    pc_preview?: string | null;
 }
 
 const props = defineProps<{
@@ -35,10 +31,6 @@ const form = useForm({
     stats: props.gamingPc?.stats ?? [{ label: '', value: '' }],
     budgets: props.gamingPc?.budgets ?? [{ id: '', label: '' }],
     usages: props.gamingPc?.usages ?? [{ id: '', icon: '', label: '' }],
-    background_image: null as any,
-    pc_image: null as any,
-    bg_preview: props.gamingPc?.background_image ? `/storage/${props.gamingPc.background_image}` : null,
-    pc_preview: props.gamingPc?.pc_image ? `/storage/${props.gamingPc.pc_image}` : null,
 });
 
 const addStat = () => form.stats.push({ label: '', value: '' });
@@ -49,19 +41,6 @@ const removeBudget = (index: number) => form.budgets.splice(index, 1);
 
 const addUsage = () => form.usages.push({ id: '', icon: '', label: '' });
 const removeUsage = (index: number) => form.usages.splice(index, 1);
-
-const handleImageUpload = (event: Event, key: 'background_image' | 'pc_image') => {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) {
-        form[key] = file;
-        form[key === 'background_image' ? 'bg_preview' : 'pc_preview'] = URL.createObjectURL(file);
-    }
-};
-
-const removePreview = (key: 'background_image' | 'pc_image') => {
-    form[key] = null;
-    form[key === 'background_image' ? 'bg_preview' : 'pc_preview'] = null;
-};
 
 const submit = () => {
     form.post(route('landingpage.gaming-pc.update', props.gamingPc.id), {
@@ -175,51 +154,6 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                             </CardContent>
                         </Card>
                     </div>
-
-                    <Card data-tour="lp-gaming-pc-media">
-                        <CardHeader class="border-b mb-4">
-                            <CardTitle class="text-lg flex items-center gap-2"><Upload class="w-4 h-4 text-primary" /> Media Visual</CardTitle>
-                            <CardDescription>Gambar latar dan gambar PC untuk halaman PC Builder.</CardDescription>
-                        </CardHeader>
-                        <CardContent class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                            <div class="space-y-3">
-                                <Label class="font-bold">Main Background Image</Label>
-                                <div class="relative group aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden bg-muted/5">
-                                    <template v-if="form.bg_preview">
-                                        <img :src="form.bg_preview" class="w-full h-full object-cover" />
-                                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <Button type="button" variant="secondary" size="sm" @click="removePreview('background_image')">Ganti</Button>
-                                        </div>
-                                    </template>
-                                    <template v-else>
-                                        <label for="bg-upload" class="flex flex-col items-center cursor-pointer">
-                                            <Upload class="w-8 h-8 text-muted-foreground mb-2" />
-                                            <span class="text-xs font-medium uppercase tracking-tighter">Upload Background</span>
-                                            <input id="bg-upload" type="file" class="hidden" @change="handleImageUpload($event, 'background_image')" accept="image/*" />
-                                        </label>
-                                    </template>
-                                </div>
-                            </div>
-                            <div class="space-y-3">
-                                <Label class="font-bold">Configurator PC Image</Label>
-                                <div class="relative group aspect-video rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden bg-muted/5">
-                                    <template v-if="form.pc_preview">
-                                        <img :src="form.pc_preview" class="w-full h-full object-cover" />
-                                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <Button type="button" variant="secondary" size="sm" @click="removePreview('pc_image')">Ganti</Button>
-                                        </div>
-                                    </template>
-                                    <template v-else>
-                                        <label for="pc-upload" class="flex flex-col items-center cursor-pointer">
-                                            <Upload class="w-8 h-8 text-muted-foreground mb-2" />
-                                            <span class="text-xs font-medium uppercase tracking-tighter">Upload PC Image</span>
-                                            <input id="pc-upload" type="file" class="hidden" @change="handleImageUpload($event, 'pc_image')" accept="image/*" />
-                                        </label>
-                                    </template>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
 
                 </div>
             </div>

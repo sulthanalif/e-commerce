@@ -11,7 +11,6 @@ class GamingPc extends Model
     protected $fillable = [
         'hero_title', 'hero_description', 'stats',
         'configurator_title', 'budgets', 'usages',
-        'background_image', 'pc_image'
     ];
 
     protected $casts = [

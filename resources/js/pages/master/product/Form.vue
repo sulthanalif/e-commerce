@@ -131,6 +131,9 @@ interface MediaItem {
     objectUrl?: string;
 }
 
+// image_key = MediaItem.key (berlaku untuk new & existing), dipakai di UI saja
+// Saat submit: existing → image_id, new → image_index
+
 const mediaList   = ref<MediaItem[]>([]);
 const dragIndex   = ref<number | null>(null);
 const isDragging  = ref(false);
@@ -205,6 +208,7 @@ const defaultSku = () => ({
     name:          '',
     variant_values: {},
     image_id:      null as string | null,
+    image_key:     null as string | null, // key MediaItem, dipakai UI saja
     warehouse_sku: '',
     price:         0,
     stock:         0,
@@ -248,9 +252,11 @@ const generateSkus = () => {
             JSON.stringify(s.variant_values) === JSON.stringify(combo)
         );
         return {
-            id:             existing?.id ?? undefined, // preserve existing ID
+            id:             existing?.id ?? undefined,
             name,
             variant_values: combo,
+            image_id:       existing?.image_id ?? null,
+            image_key:      existing?.image_key ?? null,
             warehouse_sku:  existing?.warehouse_sku ?? '',
             price:          parseFloat(existing?.price) || 0,
             stock:          existing?.stock ?? 0,
@@ -314,8 +320,20 @@ const onDragEnd = () => {
 
 // Sync mediaList → form fields before submit
 const syncMediaToForm = () => {
-    form.images = mediaList.value.filter(m => !m.isExisting).map(m => m.file!);
+    const newImages = mediaList.value.filter(m => !m.isExisting);
+    form.images = newImages.map(m => m.file!);
     form.existing_image_order = mediaList.value.filter(m => m.isExisting).map(m => m.id!);
+
+    // Resolve image_key → image_id (existing) atau image_index (new)
+    const keyToNewIndex = new Map(newImages.map((m, i) => [m.key, i]));
+    form.skus = form.skus.map((sku: any) => {
+        const key = sku.image_key;
+        if (!key) return { ...sku, image_id: null, image_index: null };
+        const media = mediaList.value.find(m => m.key === key);
+        if (!media) return { ...sku, image_id: null, image_index: null };
+        if (media.isExisting) return { ...sku, image_id: media.id, image_index: null };
+        return { ...sku, image_id: null, image_index: keyToNewIndex.get(key) ?? null };
+    });
 };
 
 onUnmounted(() => mediaList.value.forEach(m => { if (m.objectUrl) URL.revokeObjectURL(m.objectUrl); }));
@@ -336,6 +354,15 @@ const initMediaList = () => {
         id: img.id,
         src: `/storage/${img.image_path}`,
     }));
+
+    // Set image_key di setiap SKU berdasarkan image_id yang sudah ada
+    if (props.product) {
+        const idToKey = new Map(mediaList.value.map(m => [m.id, m.key]));
+        form.skus = form.skus.map((sku: any) => ({
+            ...sku,
+            image_key: sku.image_id ? (idToKey.get(sku.image_id) ?? null) : null,
+        }));
+    }
 };
 
 const resetForm = () => {
@@ -503,6 +530,27 @@ const breadcrumbs = [
                                     <input type="file" multiple class="hidden" @change="handleImageUpload"
                                         accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime,video/x-msvideo" />
                                 </label>
+                            </div>
+
+                            <div class="mt-3 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground">
+                                <div class="flex items-start gap-1.5 p-2 rounded-lg bg-muted/30 border">
+                                    <ImageIcon class="w-3 h-3 mt-0.5 shrink-0 text-primary" />
+                                    <div>
+                                        <span class="font-semibold text-foreground">Foto:</span> JPG, PNG, GIF, WEBP<br>
+                                        Maks. <span class="font-semibold">100 MB</span> per file<br>
+                                        Tampil di galeri dengan rasio <span class="font-semibold">1:1</span> (<code>object-fit: contain</code>)<br>
+                                        Rekomendasi terbaik: <span class="font-semibold">1200×1200 px</span>, min. <span class="font-semibold">800×800 px</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-1.5 p-2 rounded-lg bg-muted/30 border">
+                                    <Play class="w-3 h-3 mt-0.5 shrink-0 text-primary" />
+                                    <div>
+                                        <span class="font-semibold text-foreground">Video:</span> MP4, MOV, WEBM, AVI<br>
+                                        Maks. <span class="font-semibold">100 MB</span> per file<br>
+                                        Tampil di galeri dengan rasio <span class="font-semibold">1:1</span> (<code>object-fit: contain</code>)<br>
+                                        Rekomendasi terbaik: <span class="font-semibold">1080×1080 px</span> (square)
+                                    </div>
+                                </div>
                             </div>
 
                             <InputError :message="form.errors.images" class="mt-2" />
@@ -911,14 +959,14 @@ const breadcrumbs = [
                                                             type="button"
                                                             class="flex items-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 bg-muted/30 hover:bg-muted/60 hover:border-primary/50 transition-all px-2 py-1.5 min-w-[96px] group"
                                                         >
-                                                            <template v-if="sku.image_id && mediaList.find(m => m.id === sku.image_id)">
+                                                            <template v-if="sku.image_key && mediaList.find(m => m.key === sku.image_key)">
                                                                 <img
-                                                                    :src="mediaList.find(m => m.id === sku.image_id)?.src"
+                                                                    :src="mediaList.find(m => m.key === sku.image_key)?.src"
                                                                     class="w-8 h-8 object-cover rounded flex-shrink-0 ring-1 ring-primary/30"
                                                                     alt="preview"
                                                                 >
                                                                 <span class="text-[11px] text-muted-foreground leading-tight">
-                                                                    Gambar {{ mediaList.filter(x => x.isExisting && x.type === 'image').findIndex(x => x.id === sku.image_id) + 1 }}
+                                                                    Gambar {{ mediaList.filter(x => x.type === 'image').findIndex(x => x.key === sku.image_key) + 1 }}
                                                                 </span>
                                                             </template>
                                                             <template v-else>
@@ -936,28 +984,30 @@ const breadcrumbs = [
                                                             <button
                                                                 type="button"
                                                                 class="relative aspect-square rounded-md border-2 flex items-center justify-center bg-muted/40 hover:bg-muted transition-colors"
-                                                                :class="!sku.image_id ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
-                                                                @click="sku.image_id = null"
+                                                                :class="!sku.image_key ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
+                                                                @click="sku.image_key = null"
                                                             >
                                                                 <svg class="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                                             </button>
-                                                            <!-- Thumbnail setiap gambar -->
+                                                            <!-- Thumbnail semua gambar (new & existing) -->
                                                             <button
-                                                                v-for="(m, mi) in mediaList.filter(x => x.isExisting && x.type === 'image')"
-                                                                :key="m.id"
+                                                                v-for="(m, mi) in mediaList.filter(x => x.type === 'image')"
+                                                                :key="m.key"
                                                                 type="button"
                                                                 class="relative aspect-square rounded-md border-2 overflow-hidden hover:opacity-90 transition-all"
-                                                                :class="sku.image_id === m.id ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
-                                                                :title="`Gambar ${mi + 1}`"
-                                                                @click="sku.image_id = m.id ?? null"
+                                                                :class="sku.image_key === m.key ? 'border-primary ring-1 ring-primary/30' : 'border-transparent'"
+                                                                :title="`Gambar ${mi + 1}${!m.isExisting ? ' (belum disimpan)' : ''}`"
+                                                                @click="sku.image_key = m.key"
                                                             >
                                                                 <img :src="m.src" :alt="`Gambar ${mi + 1}`" class="w-full h-full object-cover">
-                                                                <div v-if="sku.image_id === m.id" class="absolute inset-0 bg-primary/10 flex items-center justify-center">
+                                                                <!-- Badge biru untuk gambar baru -->
+                                                                <div v-if="!m.isExisting" class="absolute top-0.5 left-0.5 bg-blue-500 text-white text-[7px] font-bold rounded px-0.5 leading-tight">NEW</div>
+                                                                <div v-if="sku.image_key === m.key" class="absolute inset-0 bg-primary/10 flex items-center justify-center">
                                                                     <svg class="w-4 h-4 text-primary drop-shadow" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
                                                                 </div>
                                                             </button>
                                                         </div>
-                                                        <p v-if="mediaList.filter(x => x.isExisting && x.type === 'image').length === 0" class="text-[11px] text-muted-foreground text-center py-3">
+                                                        <p v-if="mediaList.filter(x => x.type === 'image').length === 0" class="text-[11px] text-muted-foreground text-center py-3">
                                                             Belum ada gambar di galeri produk.
                                                         </p>
                                                     </PopoverContent>

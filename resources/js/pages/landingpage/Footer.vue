@@ -163,7 +163,10 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                                     <input type="file" class="hidden" accept="image/png,image/webp,image/jpeg" @change="handleLogoChange" />
                                 </Label>
                             </div>
-                            <p class="text-xs text-muted-foreground mt-1.5">Format: PNG, WebP, JPG. Maks. 2 MB.</p>
+                            <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed mt-1.5">
+                                <p><span class="font-semibold text-foreground">Format:</span> PNG, WEBP, JPG · Maks. <span class="font-semibold">2 MB</span></p>
+                                <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">180×36px</span></p>
+                            </div>
                         </div>
                         <!-- Deskripsi -->
                         <div>

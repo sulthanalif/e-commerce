@@ -148,8 +148,11 @@ defineExpose({ openCreateModal, openEditModal });
                                 <ImageIcon v-else class="h-8 w-8 text-slate-300 opacity-20" />
                             </div>
                             <div class="flex-1 space-y-2">
-                                <Input id="logo" type="file" accept="image/*" @change="handleLogoChange" class="text-[10px] cursor-pointer h-9 file:text-blue-600 file:font-bold" />
-                                <p class="text-[9px] text-muted-foreground">Format: WEBP, PNG, SVG. Maks 2MB.</p>
+                                <Input id="logo" type="file" accept="image/webp,image/png,image/jpeg,image/svg+xml" @change="handleLogoChange" class="text-[10px] cursor-pointer h-9 file:text-blue-600 file:font-bold" />
+                                <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed">
+                                    <p><span class="font-semibold text-foreground">Format:</span> SVG, WEBP, PNG, JPG &nbsp;·&nbsp; Maks. <span class="font-semibold">2 MB</span></p>
+                                    <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">200×80px & transparan</span></p>
+                                </div>
                             </div>
                         </div>
                         <InputError :message="form.errors.logo" />

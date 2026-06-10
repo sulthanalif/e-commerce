@@ -85,6 +85,7 @@ class StoreProductRequest extends FormRequest
             'skus.*.height'         => ['nullable', 'numeric', 'min:0'],
             'skus.*.variant_values' => ['nullable', 'array'],
             'skus.*.image_id'       => ['nullable', 'string', 'exists:product_images,id'],
+            'skus.*.image_index'    => ['nullable', 'integer', 'min:0'],
         ];
     }
 

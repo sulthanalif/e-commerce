@@ -14,7 +14,7 @@ class GamingPcRepository implements GamingPcRepositoryInterface
 
     public function update(array $data): GamingPc
     {
-        $record = $this->getLatest();
+        $record = $this->getGamingPcData();
 
         if ($record) {
             $record->update($data);

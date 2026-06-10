@@ -76,8 +76,8 @@ class EventController extends Controller implements HasMiddleware
                 'name'         => $event->name,
                 'slug'         => $event->slug,
                 'type'         => $event->type,
-                'start_date'   => $event->start_date?->toDateString(),
-                'end_date'     => $event->end_date?->toDateString(),
+                'start_date'   => $event->start_date?->format('Y-m-d\TH:i'),
+                'end_date'     => $event->end_date?->format('Y-m-d\TH:i'),
                 'is_active'    => $event->is_active,
                 'is_homepage'  => $event->is_homepage,
                 'headline'     => $event->headline,
@@ -101,6 +101,9 @@ class EventController extends Controller implements HasMiddleware
         if ($request->hasFile('banner_image')) {
             $path = ImageHandler::upload($request->file('banner_image'), 'events', $event->getRawOriginal('banner_image'));
             $event->update(['banner_image' => $path]);
+        } elseif ($request->boolean('remove_banner_image') && $event->getRawOriginal('banner_image')) {
+            ImageHandler::delete($event->getRawOriginal('banner_image'));
+            $event->update(['banner_image' => null]);
         }
 
         return redirect()->route('landingpage.events.index')
@@ -144,6 +147,7 @@ class EventController extends Controller implements HasMiddleware
             'type'         => 'required|in:flash_sale,harbolnas,on_sale,new_arrival',
             'start_date'   => 'nullable|date',
             'end_date'     => 'nullable|date|after_or_equal:start_date',
+            'remove_banner_image' => 'nullable|boolean',
             'is_active'    => 'boolean',
             'headline'     => 'nullable|string|max:255',
             'subheadline'  => 'nullable|string|max:255',

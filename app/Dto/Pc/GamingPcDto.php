@@ -12,8 +12,6 @@ readonly class GamingPcDto
     public Collection $stats;
     public Collection $budgets;
     public Collection $usages;
-    public mixed $background_image;
-    public mixed $pc_image;
 
     public function __construct(array $data)
     {
@@ -25,10 +23,6 @@ readonly class GamingPcDto
         $this->stats   = collect($data['stats']);
         $this->budgets = collect($data['budgets']);
         $this->usages  = collect($data['usages']);
-
-        // Media bisa berisi UploadedFile atau String (path lama)
-        $this->background_image = $data['background_image'] ?? null;
-        $this->pc_image         = $data['pc_image'] ?? null;
     }
 
     /**
@@ -43,8 +37,6 @@ readonly class GamingPcDto
             'stats'              => $this->stats->toArray(),
             'budgets'            => $this->budgets->toArray(),
             'usages'             => $this->usages->toArray(),
-            'background_image'   => $this->background_image,
-            'pc_image'           => $this->pc_image,
         ];
     }
 }

@@ -370,9 +370,13 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                 <label :for="'slider-upload-' + index" class="flex flex-col items-center justify-center cursor-pointer w-full h-full hover:bg-muted/50 transition-colors">
                                                     <Upload class="h-8 w-8 text-muted-foreground mb-2" />
                                                     <span class="text-xs font-medium text-muted-foreground">Upload Image</span>
-                                                    <input :id="'slider-upload-' + index" type="file" class="hidden" @change="handleImageUpload($event, index)" accept="image/*" />
+                                                    <input :id="'slider-upload-' + index" type="file" class="hidden" @change="handleImageUpload($event, index)" accept="image/jpeg,image/png,image/webp" />
                                                 </label>
                                             </template>
+                                        </div>
+                                        <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed">
+                                            <p><span class="font-semibold text-foreground">Format:</span> JPG, PNG, WEBP</p>
+                                            <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">1920×600px</span></p>
                                         </div>
                                     </div>
                                     <div class="md:col-span-2 space-y-4">

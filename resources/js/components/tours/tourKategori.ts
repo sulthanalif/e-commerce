@@ -31,7 +31,7 @@ export const kategoriTour: TourDefinition = {
             element: '[data-tour="category-form-body"]',
             popover: {
                 title: 'Form Isian Kategori',
-                description: 'Isi semua kolom yang tersedia: <b>ikon FontAwesome</b> (misal: fa-solid fa-laptop), <b>nama kategori</b>, <b>deskripsi</b>, pilih <b>Kategori Induk</b> jika ini sub-kategori, dan upload <b>gambar kategori</b>. Scroll ke bawah untuk melihat semua field.',
+                description: 'Isi semua kolom yang tersedia: <b>ikon FontAwesome</b> (misal: fa-solid fa-laptop) — preview langsung muncul di sebelah kiri input, <b>nama kategori</b>, <b>deskripsi</b>, dan pilih <b>Kategori Induk</b> jika ini sub-kategori.',
                 side: 'left',
             },
         },

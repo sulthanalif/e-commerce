@@ -20,7 +20,6 @@ class Category extends Model
         'name',
         'description',
         'is_active',
-        'image'
     ];
 
     protected $casts = [

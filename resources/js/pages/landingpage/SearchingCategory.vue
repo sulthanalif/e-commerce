@@ -201,7 +201,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
             <!-- Row 1: Settings + Teks -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                <Card :class="form.is_active ? 'border-primary/50' : 'border-destructive/50'">
+                <Card data-tour="lp-searching-category-form" :class="form.is_active ? 'border-primary/50' : 'border-destructive/50'">
                     <CardHeader>
                         <CardTitle class="flex items-center gap-2 text-base">
                             <Settings class="w-4 h-4 text-primary" /> Konfigurasi Umum
@@ -229,7 +229,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                     </CardContent>
                 </Card>
 
-                <Card class="lg:col-span-2">
+                <Card data-tour="lp-searching-category-items" class="lg:col-span-2">
                     <CardHeader>
                         <CardTitle class="flex items-center gap-2 text-base">
                             <Layout class="w-4 h-4 text-primary" /> Konten Teks & Navigasi

@@ -151,12 +151,12 @@ const breadcrumbs = [{ title: 'Paket PC Builder', href: route('master.pc-package
                     <h1 class="text-2xl font-bold tracking-tight">Paket PC Builder</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola paket rekomendasi komponen PC berdasarkan budget dan kebutuhan.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="router.get(route('master.pc-packages.create'))">
+                <Button v-if="canCreate" data-tour="pc-package-add-btn" class="gap-2" @click="router.get(route('master.pc-packages.create'))">
                     <Plus class="h-4 w-4" /> Tambah Paket
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div data-tour="pc-package-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
                 <DataTable
                     :data="props.packages.data"
                     :columns="columns"

@@ -141,7 +141,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <!-- ══════════════════════════════════════════
                  BARIS 1 — Logo & Deskripsi | Informasi Kontak
             ══════════════════════════════════════════ -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div data-tour="lp-footer-info" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
                 <!-- Logo & Deskripsi -->
                 <Card>
@@ -213,7 +213,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <!-- ══════════════════════════════════════════
                  BARIS 2 — Media Sosial
             ══════════════════════════════════════════ -->
-            <Card>
+            <Card data-tour="lp-footer-social">
                 <CardHeader class="border-b pb-4">
                     <div class="flex items-center justify-between">
                         <div>
@@ -300,7 +300,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <!-- ══════════════════════════════════════════
                  BARIS 4 — Kolom Navigasi Footer
             ══════════════════════════════════════════ -->
-            <Card>
+            <Card data-tour="lp-footer-columns">
                 <CardHeader class="border-b pb-4">
                     <div class="flex items-center justify-between">
                         <div>
@@ -379,7 +379,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
                 <!-- Copyright -->
-                <Card>
+                <Card data-tour="lp-footer-copyright">
                     <CardHeader class="border-b pb-4">
                         <CardTitle class="flex items-center gap-2"><Copyright class="w-4 h-4 text-blue-600" /> Teks Copyright</CardTitle>
                         <p class="text-xs text-muted-foreground mt-1">Muncul di pojok kiri bawah footer.</p>

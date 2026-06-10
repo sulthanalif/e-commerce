@@ -364,6 +364,55 @@ class CheckoutController extends Controller
         return response()->json($skuMap);
     }
 
+    public function syncCartStock(Request $request): JsonResponse
+    {
+        $request->validate(['sku_ids' => ['required', 'array', 'max:100'], 'sku_ids.*' => ['string']]);
+
+        $activeDiscount = fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
+            ->where('is_active', true)
+            ->whereDate('start_date', '<=', today())
+            ->whereDate('end_date', '>=', today())
+        );
+
+        $skus = ProductSku::whereIn('id', $request->sku_ids)
+            ->with(['image', 'attributeValues.attribute', 'discountItems' => $activeDiscount])
+            ->get();
+
+        $result = $skus->map(function ($sku) {
+            $raw  = (float) $sku->price;
+            $di   = $sku->discountItems->first();
+            $price = $raw;
+            $original = null;
+            $label = null;
+
+            if ($di) {
+                $price    = $di->type === 'percentage'
+                    ? round($raw * (1 - $di->value / 100))
+                    : max(0, $raw - (float) $di->value);
+                $original = $raw;
+                $label    = $di->type === 'percentage'
+                    ? '-' . (int) $di->value . '%'
+                    : 'Disc ' . number_format($di->value, 0, ',', '.');
+            }
+
+            return [
+                'id'             => $sku->id,
+                'sku_code'       => $sku->sku_code,
+                'stock'          => (int) $sku->stock,
+                'price'          => $price,
+                'original_price' => $original,
+                'discount_label' => $label,
+                'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
+                'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                    'name'  => $av->attribute?->name ?? '',
+                    'value' => $av->value,
+                ])->values()->toArray(),
+            ];
+        })->keyBy('id');
+
+        return response()->json($result);
+    }
+
     public function uploadPaymentProof(UploadPaymentProofRequest $request, string $orderNumber): JsonResponse
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);

@@ -1,4 +1,5 @@
 import '../css/app.css';
+import 'driver.js/dist/driver.css';
 
 import axios from 'axios';
 import { createInertiaApp } from '@inertiajs/vue3';

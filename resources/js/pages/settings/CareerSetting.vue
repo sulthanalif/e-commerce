@@ -47,7 +47,7 @@ const breadcrumbs = [
                 {{ flash.error }}
             </div>
 
-            <div class="rounded-xl border bg-card p-6 flex flex-col gap-5">
+            <div data-tour="career-setting-card" class="rounded-xl border bg-card p-6 flex flex-col gap-5">
                 <div class="flex items-center gap-3 pb-2 border-b">
                     <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                         <Mail class="h-5 w-5 text-primary" />
@@ -59,7 +59,7 @@ const breadcrumbs = [
                 </div>
 
                 <form class="flex flex-col gap-4" @submit.prevent="submit">
-                    <div class="flex flex-col gap-1.5">
+                    <div data-tour="career-setting-email" class="flex flex-col gap-1.5">
                         <Label for="hrd-email">Alamat Email HRD</Label>
                         <Input
                             id="hrd-email"
@@ -71,7 +71,7 @@ const breadcrumbs = [
                         <p v-if="form.errors.career_hrd_email" class="text-xs text-destructive">{{ form.errors.career_hrd_email }}</p>
                     </div>
 
-                    <div class="flex justify-end">
+                    <div data-tour="career-setting-save" class="flex justify-end">
                         <Button type="submit" :disabled="form.processing">
                             {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
                         </Button>

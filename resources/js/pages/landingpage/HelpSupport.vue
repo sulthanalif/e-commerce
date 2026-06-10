@@ -103,7 +103,7 @@ const breadcrumbs = [
                 <div class="space-y-6">
 
                     <!-- Hero -->
-                    <Card>
+                    <Card data-tour="lp-help-support-header">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <Settings class="w-4 h-4 text-primary" /> Hero Card
@@ -150,7 +150,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- WhatsApp -->
-                    <Card>
+                    <Card data-tour="lp-help-support-contact">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <MessageCircle class="w-4 h-4 text-green-600" /> WhatsApp
@@ -206,7 +206,7 @@ const breadcrumbs = [
                 <div class="space-y-6">
 
                     <!-- FAQ -->
-                    <Card>
+                    <Card data-tour="lp-help-support-faq">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-base">
                                 <HelpCircle class="w-4 h-4 text-primary" /> FAQ Populer

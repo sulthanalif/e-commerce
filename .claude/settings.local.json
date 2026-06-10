@@ -106,7 +106,9 @@
       "Bash(grep -v \"//\\\\|style\\\\|wishlist\\\\|originalPrice\\\\|discount\\\\|badge\\\\|width\\\\|height\\\\|error\\\\|lazy\")",
       "Bash(grep -v \"//\\\\|style\\\\|logo\\\\|icon\\\\|fa-\\\\|badge\\\\|map\\\\|wa\\\\|whatsapp\\\\|svg\")",
       "Bash(grep -v \"//\\\\|style\\\\|discount_value\\\\|discount_type\\\\|shipping\\\\|voucher\\\\|payment\\\\|total\\\\|admin\\\\|service\\\\|cod\\\\|label\\\\|insurance\")",
-      "Bash(grep -v \"^$\")"
+      "Bash(grep -v \"^$\")",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_snapshot"
     ]
   }
 }

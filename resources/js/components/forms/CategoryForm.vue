@@ -158,7 +158,7 @@ defineExpose({
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0 border-l shadow-2xl" data-tour="category-form">
 
-            <SheetHeader class="px-6 py-6 border-b bg-white">
+            <SheetHeader class="px-6 py-6 border-b bg-white" data-tour="category-form-header">
                 <SheetTitle class="text-xl font-bold text-primary">{{ titleSheet }}</SheetTitle>
                 <SheetDescription>
                     {{ descriptionSheet }}
@@ -278,7 +278,7 @@ defineExpose({
                     <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
                     Simpan
                 </Button>
-                <Button type="button" variant="ghost" @click="closeSheet" class="text-muted-foreground hover:text-foreground">
+                <Button type="button" variant="ghost" data-tour="category-sheet-close" @click="closeSheet" class="text-muted-foreground hover:text-foreground">
                     Batal
                 </Button>
             </SheetFooter>

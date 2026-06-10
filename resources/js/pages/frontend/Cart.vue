@@ -6,7 +6,53 @@ import { useCart, type CartItem } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 import { useVoucher } from '@/composables/useVoucher'
 
-const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem, getProductSkus, changeVariant } = useCart()
+const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem, getProductSkus, changeVariant, saveProductSkus, refreshSkuPrices } = useCart()
+
+// ─── Real-time stock sync ─────────────────────────────────────
+const stockSyncing = ref(false)
+
+async function syncStock() {
+    const skuIds = items.value.map(i => i.sku_id).filter(Boolean) as string[]
+    if (skuIds.length === 0) return
+
+    stockSyncing.value = true
+    try {
+        const res = await fetch('/cart/sync-stock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '' },
+            body: JSON.stringify({ sku_ids: skuIds }),
+        })
+        if (!res.ok) return
+        const freshSkus: Record<string, any> = await res.json()
+
+        // Group fresh SKU data by product_id using current cart state
+        const byProduct: Record<string, any[]> = {}
+        for (const item of items.value) {
+            if (!item.sku_id || !freshSkus[item.sku_id]) continue
+            if (!byProduct[item.id]) byProduct[item.id] = []
+            byProduct[item.id].push(freshSkus[item.sku_id])
+        }
+
+        // Merge fresh stock/price into cached SKU lists
+        for (const [productId, freshList] of Object.entries(byProduct)) {
+            const cached = getProductSkus(productId)
+            const merged = cached.map(s => {
+                const fresh = freshSkus[s.id]
+                return fresh ? { ...s, stock: fresh.stock, price: fresh.price, original_price: fresh.original_price, discount_label: fresh.discount_label } : s
+            })
+            // Add any SKUs not yet in cache (edge case)
+            for (const f of freshList) {
+                if (!merged.find(s => s.id === f.id)) merged.push(f)
+            }
+            saveProductSkus(productId, merged)
+        }
+
+        // Sync price on cart items themselves
+        refreshSkuPrices(freshSkus)
+    } finally {
+        stockSyncing.value = false
+    }
+}
 
 const skuLabel = (productId: string, skuId: string): string => {
     const sku = getProductSkus(productId).find(s => s.id === skuId)
@@ -60,6 +106,7 @@ const closeDropdown = (e: MouseEvent) => {
 onMounted(() => {
     document.addEventListener('click', closeDropdown)
     window.addEventListener('scroll', () => { openDropdown.value = null }, { passive: true })
+    syncStock()
 })
 onUnmounted(() => {
     document.removeEventListener('click', closeDropdown)
@@ -124,7 +171,12 @@ const stars = (rating: number) => {
                                 <i class="fa-solid fa-bag-shopping" aria-hidden="true" style="color:var(--jp-primary);margin-right:.5rem;"></i>
                                 Keranjang Belanja
                             </h1>
-                            <p class="jp-shop-page-desc">{{ totalItems }} item dalam keranjangmu</p>
+                            <p class="jp-shop-page-desc">
+                                {{ totalItems }} item dalam keranjangmu
+                                <span v-if="stockSyncing" style="font-size:.75rem;color:var(--jp-gray-400);margin-left:.5rem;">
+                                    <i class="fa-solid fa-rotate fa-spin"></i> memeriksa stok...
+                                </span>
+                            </p>
                         </div>
                         <Link href="/shop" class="jp-btn jp-btn-outline-primary jp-btn-sm">
                             <i class="fa-solid fa-arrow-left"></i> Lanjut Belanja

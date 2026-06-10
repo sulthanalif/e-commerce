@@ -151,19 +151,19 @@ const breadcrumbs = [{ title: 'Testimonial Settings', href: '#' }];
                 </div>
 
                 <div class="xl:col-span-2 space-y-6">
-                    <Card>
+                    <Card data-tour="lp-testimonial-list">
                         <CardHeader class="border-b">
                             <div class="flex justify-between items-center">
                                 <CardTitle class="flex items-center gap-2 text-lg">
                                     <MessageSquare class="w-4 h-4 text-blue-600" /> Daftar Testimoni
                                 </CardTitle>
-                                <Button type="button" variant="outline" size="sm" @click="addTestimonial">
+                                <Button data-tour="lp-testimonial-add-btn" type="button" variant="outline" size="sm" @click="addTestimonial">
                                     <Plus class="w-3 h-3 mr-1" /> Tambah Testimoni
                                 </Button>
                             </div>
                         </CardHeader>
                         <CardContent class="pt-6 space-y-6">
-                            <div class="grid grid-cols-2 gap-6 mb-4">
+                            <div data-tour="lp-testimonial-header" class="grid grid-cols-2 gap-6 mb-4">
                                 <div class="space-y-2">
                                     <Label>Subtitle Section</Label>
                                     <Input v-model="form.subtitle" />

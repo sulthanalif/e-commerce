@@ -6,6 +6,7 @@ export const dashboardTour: TourDefinition = {
     description: 'Pelajari cara membaca ringkasan bisnis, memantau KPI, dan mengakses pesanan aktif dengan cepat.',
     icon: 'LayoutGrid',
     routeName: 'dashboard',
+    category: 'dashboard',
     permission: 'dashboard',
     steps: [
         {
@@ -26,11 +27,9 @@ export const dashboardTour: TourDefinition = {
             },
         },
         {
-            element: '[data-tour="dashboard-reviewing-orders"]',
             popover: {
                 title: 'Pesanan Perlu Konfirmasi',
-                description: 'Daftar pesanan dengan bukti transfer manual yang menunggu verifikasi admin. Klik <b>"Tinjau"</b> untuk membuka detail dan mengkonfirmasi pembayaran.',
-                side: 'top',
+                description: 'Jika ada pesanan dengan bukti transfer manual, kartu <b>Perlu Konfirmasi Pembayaran</b> akan muncul di sini. Klik <b>"Tinjau"</b> pada baris pesanan untuk membuka detail dan mengkonfirmasi pembayaran.',
             },
         },
         {

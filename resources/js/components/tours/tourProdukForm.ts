@@ -6,6 +6,7 @@ export const produkFormTour: TourDefinition = {
     description: 'Panduan lengkap mengisi form produk: galeri foto, informasi utama, spesifikasi, varian SKU, harga, dan stok.',
     icon: 'PackagePlus',
     routeName: 'master.products.create',
+    category: 'katalog',
     permission: 'product-page',
     steps: [
         {

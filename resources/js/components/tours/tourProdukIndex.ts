@@ -6,6 +6,7 @@ export const produkIndexTour: TourDefinition = {
     description: 'Cara melihat, mencari, memfilter, dan mengekspor daftar produk. Lanjut ke tur form untuk belajar menambah produk.',
     icon: 'ShoppingBag',
     routeName: 'master.products.index',
+    category: 'katalog',
     permission: 'product-page',
     steps: [
         {

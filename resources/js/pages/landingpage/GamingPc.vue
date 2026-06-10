@@ -86,7 +86,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                     <h2 class="text-3xl font-bold tracking-tight">Pengaturan Tampilan Gaming PC</h2>
                     <p class="text-muted-foreground">Sesuaikan teks hero, statistik, dan logika budget configurator.</p>
                 </div>
-                <Button type="submit" :disabled="form.processing" class="px-8 shadow-lg shadow-primary/20">
+                <Button data-tour="lp-gaming-pc-save" type="submit" :disabled="form.processing" class="px-8 shadow-lg shadow-primary/20">
                     <Save class="w-4 h-4 mr-2" /> Simpan Perubahan
                 </Button>
             </div>
@@ -94,7 +94,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
 
                 <div class="space-y-6">
-                    <Card>
+                    <Card data-tour="lp-gaming-pc-form">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg"><Layout class="w-4 h-4 text-primary" /> Konten Hero</CardTitle>
                         </CardHeader>
@@ -137,7 +137,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
 
                 <div class="xl:col-span-2 space-y-6">
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div data-tour="lp-gaming-pc-items" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Card>
                             <CardHeader class="flex flex-row items-center justify-between border-b mb-4">
                                 <div>

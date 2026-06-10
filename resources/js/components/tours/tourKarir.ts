@@ -6,6 +6,7 @@ export const karirTour: TourDefinition = {
     description: 'Cara membuat lowongan kerja, mengatur persyaratan, dan mengelola lamaran masuk termasuk update status bulk.',
     icon: 'Briefcase',
     routeName: 'careers.job-postings.index',
+    category: 'karir',
     permission: ['job-posting-page', 'job-application-page'],
     steps: [
         {
@@ -45,9 +46,10 @@ export const karirTour: TourDefinition = {
             element: '[data-tour="job-form-schedule"]',
             popover: {
                 title: 'Jadwal & Status Tampilan',
-                description: 'Atur <b>tanggal terbit</b> (kapan mulai tampil di website) dan <b>deadline lamaran</b>. Toggle <b>"Tampilkan di Website"</b> untuk mengaktifkan atau menonaktifkan visibilitas lowongan.',
+                description: 'Atur <b>tanggal terbit</b> (kapan mulai tampil di website) dan <b>deadline lamaran</b>. Toggle <b>"Tampilkan di Website"</b> untuk mengaktifkan atau menonaktifkan visibilitas lowongan. Klik <b>Selanjutnya</b> untuk melihat halaman kelola lamaran.',
                 side: 'top',
             },
+            _navigateTo: 'careers.job-applications.index',
         },
         {
             element: '[data-tour="application-filter"]',

@@ -94,7 +94,7 @@ const breadcrumbs = [{ title: 'Kompatibilitas PC', href: route('master.pc-compat
                     </p>
                 </div>
                 <Link :href="route('master.pc-compatibility.create')">
-                    <Button class="gap-2">
+                    <Button data-tour="pc-compatibility-add-btn" class="gap-2">
                         <Plus class="h-4 w-4" />
                         Tambah Aturan
                     </Button>
@@ -109,7 +109,7 @@ const breadcrumbs = [{ title: 'Kompatibilitas PC', href: route('master.pc-compat
             </div>
 
             <!-- Table card -->
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div data-tour="pc-compatibility-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
 
                 <!-- Empty state -->
                 <div v-if="rules.length === 0" class="flex flex-col items-center justify-center py-16 text-center">

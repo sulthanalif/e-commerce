@@ -6,6 +6,7 @@ export const laporanTour: TourDefinition = {
     description: 'Cara membaca laporan penjualan, memfilter berdasarkan periode/sales, dan mengekspor data ke Excel.',
     icon: 'BarChart2',
     routeName: 'reports.orders',
+    category: 'laporan',
     permission: ['laporan-orders', 'laporan-products', 'laporan-vouchers', 'laporan-points', 'laporan-sales', 'laporan-stock', 'laporan-applications', 'laporan-reviews'],
     steps: [
         {

@@ -108,7 +108,7 @@ defineExpose({
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0" data-tour="users-form">
             
-            <SheetHeader class="px-6 py-6 border-b">
+            <SheetHeader class="px-6 py-6 border-b" data-tour="users-form-header">
                 <SheetTitle>{{ titleSheet }}</SheetTitle>
                 <SheetDescription>
                     {{ descriptionSheet }}
@@ -180,7 +180,7 @@ defineExpose({
                     <Spinner v-if="isLoading" class="animate-spin" />
                     Simpan
                 </Button>
-                <Button type="button" variant="ghost" @click="closeSheet">
+                <Button type="button" variant="ghost" data-tour="users-sheet-close" @click="closeSheet">
                     Batal
                 </Button>
             </SheetFooter>

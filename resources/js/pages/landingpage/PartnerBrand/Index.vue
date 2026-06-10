@@ -79,13 +79,13 @@ const breadcrumbs = [
                     </p>
                 </div>
                 <Link :href="route('landingpage.partner-brand.create')">
-                    <Button class="gap-2">
+                    <Button data-tour="lp-partner-brand-add-btn" class="gap-2">
                         <Plus class="w-4 h-4" /> Tambah Jadwal
                     </Button>
                 </Link>
             </div>
 
-            <Card>
+            <Card data-tour="lp-partner-brand-table">
                 <CardHeader>
                     <CardTitle class="text-base flex items-center gap-2">
                         <Calendar class="w-4 h-4 text-primary" /> Daftar Jadwal

@@ -103,7 +103,7 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
             </div>
 
             <div class="space-y-6 max-w-4xl mx-auto">
-                <Card>
+                <Card data-tour="lp-why-choose-us-header">
                     <CardHeader class="border-b">
                         <CardTitle class="flex items-center gap-2 text-lg">
                             <Layout class="w-4 h-4 text-blue-600" /> Konten Utama
@@ -127,7 +127,7 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
 
                         <Separator />
 
-                        <div class="space-y-4">
+                        <div data-tour="lp-why-choose-us-features" class="space-y-4">
                             <div class="flex justify-between items-center">
                                 <Label class="text-sm font-bold flex items-center gap-2">
                                     <Info class="w-4 h-4 text-blue-600" /> Poin Keunggulan (Max 8)
@@ -162,7 +162,7 @@ const breadcrumbs = [{ title: 'Why Choose Us Settings', href: '#' }];
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card data-tour="lp-why-choose-us-consultation">
                     <CardHeader>
                         <CardTitle class="flex items-center gap-2 text-lg">
                             <MessageSquare class="w-4 h-4 text-blue-600" /> Bilah Konsultasi

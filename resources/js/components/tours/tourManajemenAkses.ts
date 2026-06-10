@@ -6,6 +6,7 @@ export const manajemenAksesTour: TourDefinition = {
     description: 'Cara mengelola akun admin, menetapkan role, mengatur izin akses fitur, dan memantau log aktivitas.',
     icon: 'ShieldCheck',
     routeName: 'users.index',
+    category: 'akses',
     permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page'],
     steps: [
         {
@@ -20,16 +21,28 @@ export const manajemenAksesTour: TourDefinition = {
             element: '[data-tour="users-add-btn"]',
             popover: {
                 title: 'Tambah Pengguna Baru',
-                description: 'Klik untuk membuka form di panel kanan. Isi <b>nama lengkap, alamat email</b>, pilih <b>peran (role)</b>, dan buat <b>password</b>. Role menentukan menu dan fitur apa yang bisa diakses.',
+                description: 'Klik untuk membuka panel form pengguna baru. Tekan <b>"Selanjutnya"</b> — panel akan terbuka otomatis.',
                 side: 'left',
             },
+            _clickBeforeNext: '[data-tour="users-add-btn"]',
+            _clickDelay: 450,
         },
         {
-            element: '[data-tour="users-form"]',
+            element: '[data-tour="users-form-header"]',
             popover: {
-                title: 'Form Edit Pengguna',
-                description: 'Panel sheet muncul dari kanan untuk tambah atau edit pengguna. Saat <b>mode edit</b>: biarkan field password kosong jika tidak ingin mengubah password lama.',
+                title: 'Form Pengguna',
+                description: 'Isi <b>nama lengkap, alamat email</b>, pilih <b>peran (role)</b> dari dropdown, dan buat <b>password</b>. Role menentukan menu dan fitur apa yang bisa diakses pengguna ini. Tekan <b>"Selanjutnya"</b> — panel akan ditutup otomatis.',
                 side: 'left',
+            },
+            _clickBeforeNext: '[data-tour="users-sheet-close"]',
+            _clickDelay: 400,
+        },
+        {
+            element: '[data-tour="users-table"]',
+            popover: {
+                title: 'Edit & Nonaktifkan Pengguna',
+                description: 'Klik ikon <b>tiga titik (⋮)</b> untuk membuka menu: <b>Edit Pengguna</b> atau <b>Hapus</b>. Saat <b>mode edit</b>: biarkan field password kosong jika tidak ingin mengubah password lama.',
+                side: 'top',
             },
         },
         {

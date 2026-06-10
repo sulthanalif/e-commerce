@@ -126,7 +126,7 @@ defineExpose({ openCreateModal, openEditModal });
 <template>
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 border-l shadow-2xl">
-            <SheetHeader class="px-6 py-6 border-b bg-white">
+            <SheetHeader class="px-6 py-6 border-b bg-white" data-tour="brand-form-header">
                 <SheetTitle class="text-xl font-bold text-primary">{{ titleSheet }}</SheetTitle>
                 <SheetDescription class="italic">{{ descriptionSheet }}</SheetDescription>
             </SheetHeader>
@@ -183,7 +183,7 @@ defineExpose({ openCreateModal, openEditModal });
                 <Button type="submit" form="brandForm" :disabled="isLoading" class="bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-600/20 font-bold uppercase tracking-widest text-xs px-8">
                     <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" /> Simpan Brand
                 </Button>
-                <Button type="button" variant="ghost" @click="closeSheet" class="text-muted-foreground">Batal</Button>
+                <Button type="button" variant="ghost" data-tour="brand-sheet-close" @click="closeSheet" class="text-muted-foreground">Batal</Button>
             </SheetFooter>
         </SheetContent>
     </Sheet>

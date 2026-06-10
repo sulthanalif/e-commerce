@@ -319,7 +319,7 @@ const onSubmit = () => {
                 <!-- Left: Metadata -->
                 <div class="lg:col-span-1 flex flex-col gap-4">
 
-                    <div class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
+                    <div data-tour="pc-package-form-info" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
                         <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Informasi Paket</p>
 
                         <div class="grid gap-1.5">
@@ -416,7 +416,7 @@ const onSubmit = () => {
 
                 <!-- Right: Component Slots -->
                 <div class="lg:col-span-2 flex flex-col gap-3">
-                    <div class="rounded-xl border bg-white shadow-sm p-5">
+                    <div data-tour="pc-package-form-components" class="rounded-xl border bg-white shadow-sm p-5">
                         <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">
                             Pilih Komponen — klik slot untuk membuka pencarian produk
                         </p>

@@ -61,6 +61,7 @@ Route::post('/checkout/voucher', [CheckoutController::class, 'applyVoucher'])->n
 Route::post('/checkout/shipping-rates', [CheckoutController::class, 'getShippingRates'])->name('checkout.shipping-rates');
 Route::get('/checkout/shipper-area', [CheckoutController::class, 'searchShipperArea'])->name('checkout.shipper-area');
 Route::post('/checkout/resolve-skus', [CheckoutController::class, 'resolveSkus'])->name('checkout.resolve-skus');
+Route::post('/cart/sync-stock', [CheckoutController::class, 'syncCartStock'])->name('cart.sync-stock');
 Route::get('/order/{orderNumber}', [CheckoutController::class, 'showUserOrder'])->name('orders.show-user');
 Route::get('/order/{orderNumber}/invoice', [CheckoutController::class, 'invoiceUser'])->name('orders.invoice-user');
 Route::post('/order/{orderNumber}/payment-proof', [CheckoutController::class, 'uploadPaymentProof'])->name('orders.upload-proof');

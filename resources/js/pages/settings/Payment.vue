@@ -161,7 +161,7 @@ const submit = () => {
                 </div>
 
                 <!-- PPN / Pajak -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-ppn">
                     <h2 class="font-semibold text-gray-800">Pajak (PPN)</h2>
                     <p class="text-sm text-gray-500">Atur apakah harga produk sudah termasuk PPN dan berapa persentasenya.</p>
 
@@ -195,7 +195,7 @@ const submit = () => {
                 </div>
 
                 <!-- Biaya Layanan -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-service-fee">
                     <h2 class="font-semibold text-gray-800">Biaya Layanan</h2>
                     <p class="text-sm text-gray-500">Biaya layanan yang dikenakan pada setiap transaksi (akan ditambahkan ke total belanja).</p>
 

@@ -107,7 +107,7 @@ const toggleHomepage = (e: EventItem) => {
                     </p>
                 </div>
                 <Link v-if="canCreate" :href="route('landingpage.events.create')">
-                    <Button class="gap-2">
+                    <Button data-tour="lp-events-add-btn" class="gap-2">
                         <Plus class="h-4 w-4" /> Buat Event
                     </Button>
                 </Link>
@@ -119,7 +119,7 @@ const toggleHomepage = (e: EventItem) => {
                 <p class="text-sm mt-1">Buat event pertama untuk mulai.</p>
             </div>
 
-            <div v-else class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div v-else data-tour="lp-events-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
                 <table class="w-full text-sm">
                     <thead class="border-b bg-muted/40">
                         <tr>

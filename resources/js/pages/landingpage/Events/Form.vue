@@ -202,7 +202,7 @@ const breadcrumbs = [
                 <div class="lg:col-span-2 flex flex-col gap-6">
 
                     <!-- Informasi Dasar -->
-                    <Card>
+                    <Card data-tour="lp-events-form-info">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Sparkles class="h-4 w-4" /> Informasi Event
@@ -322,7 +322,7 @@ const breadcrumbs = [
                     </Card>
 
                     <!-- Pilih Diskon -->
-                    <Card>
+                    <Card data-tour="lp-events-form-products">
                         <CardHeader>
                             <CardTitle class="text-base flex items-center gap-2">
                                 <Tag class="h-4 w-4" /> Diskon Event

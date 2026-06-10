@@ -107,7 +107,7 @@ const breadcrumbs = [
             <form @submit.prevent="onSubmit" class="flex flex-col gap-5">
 
                 <!-- Card: Nama & Status -->
-                <div class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
+                <div data-tour="pc-compatibility-form" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
                     <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Informasi Aturan</p>
 
                     <div class="grid gap-1.5">

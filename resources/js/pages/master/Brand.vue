@@ -121,12 +121,12 @@ const breadcrumbs = [{ title: 'Brand', href: route('master.brands.index') }];
                     <h1 class="text-2xl font-bold tracking-tight">Brand</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola brand produk yang tersedia di toko.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="brandFormRef?.openCreateModal()">
+                <Button v-if="canCreate" class="gap-2" data-tour="brand-add-btn" @click="brandFormRef?.openCreateModal()">
                     <Plus class="h-4 w-4" /> Tambah Brand
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="brand-table">
                 <DataTable
                     :data="props.brands.data"
                     :columns="columns"

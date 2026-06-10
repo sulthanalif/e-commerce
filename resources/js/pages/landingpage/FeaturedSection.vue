@@ -193,7 +193,7 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-featured-section-tabs">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg">
                                 <ListFilter class="w-4 h-4 text-blue-600" /> Filter Tab (Kategori)
@@ -201,7 +201,7 @@ const breadcrumbs = [
                             <CardDescription>Pilih kategori yang akan muncul sebagai tab filter.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div class="grid grid-cols-1 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                            <div data-tour="lp-featured-section-add-tab" class="grid grid-cols-1 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                                 <div
                                     v-for="cat in categories"
                                     :key="cat.id"
@@ -282,7 +282,7 @@ const breadcrumbs = [
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-featured-section-products">
                         <CardHeader class="border-b mb-4">
                             <CardTitle class="text-lg flex items-center gap-2">
                                 <Package class="w-4 h-4 text-blue-600" /> Pilih Produk Unggulan

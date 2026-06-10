@@ -198,7 +198,7 @@ const activeTabSelectedCount = computed(() =>
             <form @submit.prevent="submit" class="max-w-3xl space-y-6">
 
                 <!-- Shipper API -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-shipping-couriers">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-shipping-api">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h2 class="font-semibold text-gray-800">Integrasi Shipper</h2>
@@ -312,7 +312,7 @@ const activeTabSelectedCount = computed(() =>
                 </div>
 
                 <!-- Biaya & Proteksi -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-6 shadow-sm">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-6 shadow-sm" data-tour="setelan-shipping-costs">
                     <h2 class="font-semibold text-gray-800">Biaya & Proteksi</h2>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -342,7 +342,7 @@ const activeTabSelectedCount = computed(() =>
                 </div>
 
                 <!-- Kurir Tersedia -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4" data-tour="setelan-shipping-couriers">
                     <div>
                         <h2 class="font-semibold text-gray-800">Kurir Tersedia</h2>
                         <p class="text-sm text-gray-500 mt-0.5">

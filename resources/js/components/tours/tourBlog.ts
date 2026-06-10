@@ -6,6 +6,7 @@ export const blogTour: TourDefinition = {
     description: 'Cara menulis artikel blog: editor konten kaya, pengaturan SEO, jadwal terbit, kategori, dan gambar utama.',
     icon: 'FileText',
     routeName: 'blogs.posts.index',
+    category: 'blog',
     permission: 'blog-page',
     steps: [
         {

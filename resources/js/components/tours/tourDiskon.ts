@@ -6,6 +6,7 @@ export const diskonTour: TourDefinition = {
     description: 'Cara membuat, mengaktifkan, dan mengelola program diskon untuk produk atau varian SKU tertentu.',
     icon: 'Tag',
     routeName: 'discounts.index',
+    category: 'katalog',
     permission: ['product-page'],
     steps: [
         {

@@ -139,12 +139,12 @@ const breadcrumbs = [
                     <h1 class="text-2xl font-bold tracking-tight">Tag Blog</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola tag untuk artikel blog.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="openCreate">
+                <Button v-if="canCreate" class="gap-2" data-tour="blog-tag-add-btn" @click="openCreate">
                     <Plus class="h-4 w-4" /> Tambah Tag
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="blog-tag-table">
                 <DataTable
                     :data="props.tags.data"
                     :columns="columns"
@@ -169,7 +169,7 @@ const breadcrumbs = [
                     <DialogTitle>{{ editingId ? 'Edit Tag' : 'Tambah Tag' }}</DialogTitle>
                 </DialogHeader>
 
-                <form class="flex flex-col gap-4" @submit.prevent="submitForm">
+                <form class="flex flex-col gap-4" data-tour="blog-tag-dialog-form" @submit.prevent="submitForm">
                     <div class="flex flex-col gap-1.5">
                         <Label for="tag-name">Nama <span class="text-destructive">*</span></Label>
                         <Input id="tag-name" v-model="form.name" placeholder="Nama tag" />
@@ -188,7 +188,7 @@ const breadcrumbs = [
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" @click="isModalOpen = false">Batal</Button>
+                        <Button type="button" variant="outline" data-tour="blog-tag-dialog-close" @click="isModalOpen = false">Batal</Button>
                         <Button type="submit" :disabled="form.processing">
                             {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
                         </Button>

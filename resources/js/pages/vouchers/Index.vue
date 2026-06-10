@@ -183,11 +183,11 @@ const breadcrumbs = [{ title: 'Voucher', href: route('transactions.vouchers.inde
                     <p class="text-sm text-muted-foreground mt-1">Kelola kode voucher diskon untuk pelanggan</p>
                 </div>
                 <Link v-if="canCreate" :href="route('transactions.vouchers.create')">
-                    <Button class="gap-2"><Plus class="h-4 w-4" /> Buat Voucher</Button>
+                    <Button data-tour="voucher-add-btn" class="gap-2"><Plus class="h-4 w-4" /> Buat Voucher</Button>
                 </Link>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div data-tour="voucher-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
                 <DataTable
                     :data="props.vouchers.data"
                     :columns="columns"

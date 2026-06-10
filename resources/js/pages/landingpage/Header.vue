@@ -186,7 +186,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-header-hotsale">
                         <CardHeader class="flex flex-row items-center justify-between border-b mb-2">
                             <CardTitle class="flex items-center gap-2 text-lg"><Megaphone class="w-4 h-4 text-primary" /> Pengumuman (Hot Sale)</CardTitle>
                             <Button type="button" variant="outline" size="sm" @click="addHotSale">
@@ -230,7 +230,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
 
                 <div class="xl:col-span-2 space-y-6">
 
-                    <Card>
+                    <Card data-tour="lp-header-nav">
                         <CardHeader class="flex flex-row items-center justify-between border-b mb-2">
                             <div>
                                 <CardTitle class="flex items-center gap-2 text-lg"><Globe class="w-4 h-4 text-primary" /> Menu Navigasi</CardTitle>
@@ -341,7 +341,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card data-tour="lp-header-jumbotron">
                         <CardHeader class="flex flex-row items-center justify-between border-b mb-4">
                             <div>
                                 <CardTitle class="flex items-center gap-2 text-lg"><Layout class="w-4 h-4 text-primary" /> Banner Jumbotron (Slider)</CardTitle>

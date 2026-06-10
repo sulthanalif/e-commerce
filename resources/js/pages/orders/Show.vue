@@ -399,7 +399,7 @@ const shippingStatus = computed(() => {
                     <span :class="['inline-block w-2 h-2 rounded-full mr-1.5', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
                     {{ order.status_label }}
                 </div>
-                <div class="flex gap-2">
+                <div class="flex gap-2" data-tour="order-detail-print">
                     <a :href="route('transactions.orders.invoice', order.id)" target="_blank">
                         <Button variant="outline" size="sm" class="gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
                             <FileDown class="w-4 h-4" /> Invoice
@@ -495,7 +495,7 @@ const shippingStatus = computed(() => {
             </div>
 
             <!-- Progress Steps (only for non-cancelled) -->
-            <div v-if="order.status !== 'cancelled'" class="bg-white rounded-xl border border-gray-200 p-4">
+            <div v-if="order.status !== 'cancelled'" data-tour="order-detail-progress" class="bg-white rounded-xl border border-gray-200 p-4">
                 <div class="flex items-center">
                     <template v-for="(step, i) in PROGRESS_STEPS" :key="step.key">
                         <div class="flex flex-col items-center flex-1 min-w-0">
@@ -533,7 +533,7 @@ const shippingStatus = computed(() => {
                 <div class="lg:col-span-2 space-y-4">
 
                     <!-- Items & Totals -->
-                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div data-tour="order-detail-items" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
                         <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                             <Package class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Item Pesanan</h2>
@@ -759,7 +759,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Payment Proof / Midtrans Info -->
-                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div data-tour="order-detail-payment-proof" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
                         <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                             <component :is="order.payment_method?.toLowerCase().startsWith('midtrans') ? CreditCard : FileImage" class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">
@@ -871,7 +871,7 @@ const shippingStatus = computed(() => {
                 <div class="space-y-4">
 
                     <!-- Customer Info -->
-                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                    <div data-tour="order-detail-customer" class="bg-white rounded-xl border border-gray-200 p-4">
                         <h2 class="font-semibold text-gray-800 text-sm mb-3 flex items-center gap-2">
                             <User class="w-4 h-4 text-gray-500" /> Informasi Pelanggan
                         </h2>
@@ -899,7 +899,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Payment Info -->
-                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                    <div data-tour="order-detail-payment-info" class="bg-white rounded-xl border border-gray-200 p-4">
                         <h2 class="font-semibold text-gray-800 text-sm mb-3 flex items-center gap-2">
                             <CreditCard class="w-4 h-4 text-gray-500" /> Pembayaran
                         </h2>
@@ -953,7 +953,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Status Timeline -->
-                    <div class="bg-white rounded-xl border border-gray-200 p-4">
+                    <div data-tour="order-detail-history" class="bg-white rounded-xl border border-gray-200 p-4">
                         <h2 class="font-semibold text-gray-800 text-sm mb-4 flex items-center gap-2">
                             <Clock class="w-4 h-4 text-gray-500" /> Riwayat Status
                         </h2>

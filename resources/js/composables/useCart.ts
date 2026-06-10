@@ -116,9 +116,24 @@ export function useCart() {
         }
     }
 
+    // Update harga item di cart berdasarkan data SKU terbaru dari server
+    const refreshSkuPrices = (freshSkus: Record<string, { price: number }>) => {
+        let changed = false
+        for (const item of items.value) {
+            if (item.sku_id && freshSkus[item.sku_id] !== undefined) {
+                const newPrice = freshSkus[item.sku_id].price
+                if (item.price !== newPrice) {
+                    item.price = newPrice
+                    changed = true
+                }
+            }
+        }
+        if (changed) save()
+    }
+
     return {
         items, totalItems, totalPrice,
         addItem, removeItem, updateQty, clearCart, syncFromStorage,
-        changeVariant, saveProductSkus, getProductSkus, updateSkuId,
+        changeVariant, saveProductSkus, getProductSkus, updateSkuId, refreshSkuPrices,
     }
 }

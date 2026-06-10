@@ -148,12 +148,12 @@ const breadcrumbs = [
                     <h1 class="text-2xl font-bold tracking-tight">Kategori Blog</h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola kategori untuk artikel blog.</p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="openCreate">
+                <Button v-if="canCreate" class="gap-2" data-tour="blog-category-add-btn" @click="openCreate">
                     <Plus class="h-4 w-4" /> Tambah Kategori
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="blog-category-table">
                 <DataTable
                     :data="props.categories.data"
                     :columns="columns"
@@ -178,7 +178,7 @@ const breadcrumbs = [
                     <DialogTitle>{{ editingId ? 'Edit Kategori' : 'Tambah Kategori' }}</DialogTitle>
                 </DialogHeader>
 
-                <form class="flex flex-col gap-4" @submit.prevent="submitForm">
+                <form class="flex flex-col gap-4" data-tour="blog-category-dialog-form" @submit.prevent="submitForm">
                     <div class="flex flex-col gap-1.5">
                         <Label for="cat-name">Nama <span class="text-destructive">*</span></Label>
                         <Input id="cat-name" v-model="form.name" placeholder="Nama kategori" />
@@ -202,7 +202,7 @@ const breadcrumbs = [
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" @click="isModalOpen = false">Batal</Button>
+                        <Button type="button" variant="outline" data-tour="blog-category-dialog-close" @click="isModalOpen = false">Batal</Button>
                         <Button type="submit" :disabled="form.processing">
                             {{ form.processing ? 'Menyimpan...' : 'Simpan' }}
                         </Button>

@@ -147,7 +147,7 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
         <form v-if="mode === 'single' || isEdit" @submit.prevent="submitSingle" class="max-w-2xl space-y-6">
 
             <!-- Kode & Nama -->
-            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+            <div data-tour="voucher-form-basic" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                 <h2 class="font-semibold text-gray-800">Informasi Dasar</h2>
 
                 <div class="grid grid-cols-2 gap-4">
@@ -192,7 +192,7 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
             </div>
 
             <!-- Tipe Diskon -->
-            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+            <div data-tour="voucher-form-discount" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                 <h2 class="font-semibold text-gray-800">Tipe Diskon</h2>
 
                 <div class="space-y-1.5">
@@ -287,7 +287,7 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
             </div>
 
             <!-- Aturan Penggunaan -->
-            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+            <div data-tour="voucher-form-quota" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                 <h2 class="font-semibold text-gray-800">Aturan Penggunaan</h2>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-1.5">
@@ -323,7 +323,7 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
             </div>
 
             <!-- Produk Tertentu (only for product_discount) -->
-            <div v-if="singleForm.type === 'product_discount'" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+            <div v-if="singleForm.type === 'product_discount'" data-tour="voucher-form-products" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                 <div>
                     <h2 class="font-semibold text-gray-800">Batasi ke Produk Tertentu</h2>
                     <p class="text-xs text-gray-500 mt-0.5">Opsional — kosongkan jika voucher berlaku untuk semua produk</p>
@@ -359,7 +359,7 @@ const toggleProduct = (form: typeof singleForm | typeof bulkForm, id: string) =>
             </div>
 
             <!-- Pengguna Baru -->
-            <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
+            <div data-tour="voucher-form-new-user" class="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
                 <div>
                     <h2 class="font-semibold text-gray-800">Syarat Pengguna Baru</h2>
                     <p class="text-xs text-gray-500 mt-0.5">Opsional — biarkan kosong jika voucher berlaku untuk semua pengguna</p>

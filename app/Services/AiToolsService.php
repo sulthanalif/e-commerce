@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
@@ -29,9 +30,11 @@ class AiToolsService
         'analyze_stock'        => ['category' => 'analyze', 'permission' => 'laporan-stock'],
         'create_product'         => ['category' => 'create',  'permission' => 'product-create'],
         'create_voucher'         => ['category' => 'create',  'permission' => 'voucher-create'],
+        'query_activity_logs'    => ['category' => 'read',    'permission' => 'activity-log-page'],
         'get_blog_metadata'      => ['category' => 'read',    'permission' => 'blog-page'],
         'analyze_blog_seo'       => ['category' => 'analyze', 'permission' => 'blog-page'],
         'create_blog_post'       => ['category' => 'create',  'permission' => 'blog-post-create'],
+        'update_blog_post'       => ['category' => 'edit',    'permission' => 'blog-post-edit'],
         'update_blog_post_status'=> ['category' => 'edit',    'permission' => 'blog-post-edit'],
         'update_order_status'    => ['category' => 'edit',    'permission' => 'order-page'],
         'update_product'         => ['category' => 'edit',    'permission' => 'product-edit'],
@@ -183,6 +186,7 @@ class AiToolsService
             'query_products'       => $this->queryProducts($args),
             'query_users'          => $this->queryUsers($args),
             'query_vouchers'       => $this->queryVouchers($args),
+            'query_activity_logs'  => $this->queryActivityLogs($args),
             'analyze_orders'       => $this->analyzeOrders($args),
             'analyze_products'     => $this->analyzeProducts($args),
             'analyze_sales'        => $this->analyzeSales($args),
@@ -192,6 +196,7 @@ class AiToolsService
             'get_blog_metadata'       => $this->getBlogMetadata(),
             'analyze_blog_seo'        => $this->analyzeBlogSeo($args),
             'create_blog_post'        => $this->createBlogPost($args),
+            'update_blog_post'        => $this->updateBlogPost($args),
             'update_blog_post_status' => $this->updateBlogPostStatus($args),
             'update_order_status'    => $this->updateOrderStatus($args),
             'update_product'         => $this->updateProduct($args),
@@ -427,6 +432,41 @@ class AiToolsService
             'value'       => $v->value,
             'is_active'   => $v->is_active,
             'usage_count' => $v->usages_count ?? 0,
+        ])->toArray();
+    }
+
+    private function queryActivityLogs(array $args): array
+    {
+        $query = ActivityLog::with('user')->latest();
+
+        if (!empty($args['module'])) {
+            $query->where('module', $args['module']);
+        }
+        if (!empty($args['action'])) {
+            $query->where('action', $args['action']);
+        }
+        if (!empty($args['search'])) {
+            $query->where(function ($q) use ($args) {
+                $q->where('description', 'like', "%{$args['search']}%")
+                  ->orWhere('actor_label', 'like', "%{$args['search']}%")
+                  ->orWhere('subject_label', 'like', "%{$args['search']}%");
+            });
+        }
+        if (!empty($args['date_from'])) {
+            $query->whereDate('created_at', '>=', $args['date_from']);
+        }
+        if (!empty($args['date_to'])) {
+            $query->whereDate('created_at', '<=', $args['date_to']);
+        }
+
+        return $query->limit($args['limit'] ?? 15)->get()->map(fn($log) => [
+            'id'            => $log->id,
+            'actor'         => $log->actor_label,
+            'module'        => $log->module,
+            'action'        => $log->action,
+            'description'   => $log->description,
+            'subject'       => $log->subject_label,
+            'created_at'    => $log->created_at->format('d/m/Y H:i'),
         ])->toArray();
     }
 
@@ -816,7 +856,7 @@ class AiToolsService
         }
 
         $user   = $args['_user'];
-        $status = in_array($args['status'] ?? 'draft', ['draft', 'published']) ? ($args['status'] ?? 'draft') : 'draft';
+        $status = 'draft';
         $slug   = \Illuminate\Support\Str::slug($args['title']);
 
         // Pastikan slug unik
@@ -855,6 +895,49 @@ class AiToolsService
             'slug'    => $slug,
             'status'  => $status,
             'message' => "Blog post **\"{$post->title}\"** berhasil disimpan sebagai {$status}. Slug: `{$slug}`",
+        ];
+    }
+
+    private function updateBlogPost(array $args): array
+    {
+        $post = \App\Models\BlogPost::find($args['post_id'] ?? '');
+        if (!$post) return ['error' => 'Blog post tidak ditemukan.'];
+
+        $updatable = ['title', 'content', 'excerpt', 'meta_title', 'meta_description', 'is_featured'];
+        $data = array_intersect_key($args, array_flip($updatable));
+
+        if (empty($data)) {
+            return ['error' => 'Tidak ada field yang diupdate.'];
+        }
+
+        // Jika judul berubah dan slug belum di-override, regenerasi slug
+        if (isset($data['title'])) {
+            $newSlug = \Illuminate\Support\Str::slug($data['title']);
+            if ($newSlug !== $post->slug) {
+                $originalSlug = $newSlug;
+                $counter      = 1;
+                while (\App\Models\BlogPost::where('slug', $newSlug)->where('id', '!=', $post->id)->exists()) {
+                    $newSlug = $originalSlug . '-' . $counter++;
+                }
+                $data['slug'] = $newSlug;
+            }
+        }
+
+        $post->update($data);
+
+        // Update categories/tags jika dikirim
+        if (!empty($args['category_ids'])) {
+            $post->categories()->sync((array) $args['category_ids']);
+        }
+        if (!empty($args['tag_ids'])) {
+            $post->tags()->sync((array) $args['tag_ids']);
+        }
+
+        $updated = array_keys($data);
+        return [
+            'success' => true,
+            'post_id' => $post->id,
+            'message' => "Blog post \"{$post->title}\" berhasil diupdate. Field: " . implode(', ', $updated) . ".",
         ];
     }
 
@@ -971,10 +1054,25 @@ class AiToolsService
             'delete_voucher'        => "⚠️ Hapus voucher ID **{$val('voucher_id')}** secara permanen?",
             'create_voucher'         => "Buat voucher **{$val('code')}** ({$val('type')} {$val('value')}" . ($args['type'] ?? '' === 'percentage' ? '%' : ' rupiah') . ")?",
             'create_product'         => "Buka form tambah produk dengan nama **{$val('name')}**?",
-            'create_blog_post'       => "Simpan blog post **\"{$val('title')}\"** sebagai {$val('status', 'draft')}?",
+            'create_blog_post'       => $this->buildBlogCreateConfirmMessage(array_merge($args, ['status' => 'draft'])),
+            'update_blog_post'       => "Update blog post ID **{$val('post_id')}**?",
             'update_blog_post_status'=> "Ubah status blog post ID **{$val('post_id')}** menjadi **{$val('status')}**?",
             default                 => "Konfirmasi aksi **{$toolName}**?",
         };
+    }
+
+    private function buildBlogCreateConfirmMessage(array $args): string
+    {
+        $title  = $args['title']  ?? '-';
+        $status = $args['status'] ?? 'draft';
+
+        $seo     = $this->analyzeBlogSeo($args);
+        $grade   = $seo['grade']   ?? '-';
+        $percent = $seo['percent'] ?? 0;
+        $bar     = str_repeat('█', (int)($percent / 10)) . str_repeat('░', 10 - (int)($percent / 10));
+        $emoji   = match ($grade) { 'A' => '🟢', 'B' => '🔵', 'C' => '🟡', default => '🔴' };
+
+        return "Simpan blog post **\"{$title}\"** sebagai {$status}?\n\nSEO: {$emoji} Grade **{$grade}** `{$bar}` {$percent}%";
     }
 
     /**
@@ -1066,6 +1164,22 @@ class AiToolsService
                 ],
             ],
             [
+                'name'        => 'query_activity_logs',
+                'description' => 'Lihat log aktivitas admin: siapa melakukan apa dan kapan. Bisa filter per modul, aksi, atau kata kunci.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'module'    => ['type' => 'string',  'description' => 'Filter modul: products, orders, users, vouchers, blog, dll'],
+                        'action'    => ['type' => 'string',  'description' => 'Filter aksi: create, update, delete, dll'],
+                        'search'    => ['type' => 'string',  'description' => 'Cari di deskripsi, nama aktor, atau label subjek'],
+                        'date_from' => ['type' => 'string',  'description' => 'Tanggal mulai (YYYY-MM-DD)'],
+                        'date_to'   => ['type' => 'string',  'description' => 'Tanggal akhir (YYYY-MM-DD)'],
+                        'limit'     => ['type' => 'integer', 'description' => 'Jumlah hasil (default 15)'],
+                    ],
+                    'required' => [],
+                ],
+            ],
+            [
                 'name'        => 'analyze_orders',
                 'description' => 'Analisis data order per periode.',
                 'parameters'  => [
@@ -1118,7 +1232,7 @@ class AiToolsService
             ],
             [
                 'name'        => 'create_blog_post',
-                'description' => 'Buat blog post baru. AI generate kontennya dalam HTML. SELALU panggil get_blog_metadata dulu untuk tahu category_ids dan tag_ids yang tersedia. SELALU butuh konfirmasi sebelum simpan.',
+                'description' => 'Buat blog post baru dengan konten HTML berkualitas SEO tinggi. WAJIB ikuti urutan ini: (1) Panggil get_blog_metadata untuk tahu category_ids dan tag_ids. (2) Generate draft konten HTML lengkap (min 600 kata, gunakan <h2>, <p>, <ul>, <strong>). (3) Panggil analyze_blog_seo dengan draft title+content+meta_description. (4) Jika grade < B (skor < 75%), PERBAIKI konten dan analisis ulang — jangan berhenti di grade C atau bawah. (5) Baru panggil create_blog_post SETELAH grade ≥ B. Tool ini SELALU butuh konfirmasi sebelum simpan.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
@@ -1127,12 +1241,31 @@ class AiToolsService
                         'excerpt'          => ['type' => 'string',  'description' => 'Ringkasan singkat (max 160 karakter, opsional)'],
                         'category_ids'     => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID kategori blog'],
                         'tag_ids'          => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID tag blog (opsional)'],
-                        'status'           => ['type' => 'string',  'description' => 'draft (default) atau published'],
+                        'status'           => ['type' => 'string',  'description' => 'Selalu gunakan "draft". Untuk publish gunakan update_blog_post_status setelah post tersimpan.'],
                         'is_featured'      => ['type' => 'boolean', 'description' => 'Tampilkan di featured (default false)'],
                         'meta_title'       => ['type' => 'string',  'description' => 'SEO title (opsional, default = title)'],
                         'meta_description' => ['type' => 'string',  'description' => 'SEO description (opsional)'],
                     ],
                     'required' => ['title', 'content'],
+                ],
+            ],
+            [
+                'name'        => 'update_blog_post',
+                'description' => 'Edit konten blog post yang sudah ada: judul, konten HTML, excerpt, meta SEO, atau is_featured. SELALU butuh konfirmasi. Panggil get_blog_metadata jika perlu update kategori/tag.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'post_id'          => ['type' => 'string',  'description' => 'ID blog post yang akan diedit'],
+                        'title'            => ['type' => 'string',  'description' => 'Judul baru (opsional)'],
+                        'content'          => ['type' => 'string',  'description' => 'Konten HTML baru (opsional)'],
+                        'excerpt'          => ['type' => 'string',  'description' => 'Ringkasan baru (opsional)'],
+                        'meta_title'       => ['type' => 'string',  'description' => 'SEO title baru (opsional)'],
+                        'meta_description' => ['type' => 'string',  'description' => 'SEO description baru (opsional)'],
+                        'is_featured'      => ['type' => 'boolean', 'description' => 'Ubah status featured (opsional)'],
+                        'category_ids'     => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Ganti kategori (opsional)'],
+                        'tag_ids'          => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Ganti tag (opsional)'],
+                    ],
+                    'required' => ['post_id'],
                 ],
             ],
             [

@@ -34,6 +34,11 @@ class CreateShipperShipment implements ShouldQueue
             return;
         }
 
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+            Log::info('Skipping Shipper: order uses internal delivery', ['order' => $order->order_number]);
+            return;
+        }
+
         $order->load('items', 'address');
         
         Log::info('Background job: Creating Shipper shipment', ['order' => $order->order_number]);

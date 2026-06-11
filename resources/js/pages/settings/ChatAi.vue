@@ -177,7 +177,7 @@ const providerLabels: Record<string, string> = {
             </div>
 
             <!-- ── Section 1: Konfigurasi Provider ── -->
-            <div class="rounded-xl border bg-card p-6 flex flex-col gap-5">
+            <div class="rounded-xl border bg-card p-6 flex flex-col gap-5" data-tour="chat-ai-provider">
                 <div class="flex items-center gap-3 pb-2 border-b">
                     <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                         <Bot class="h-5 w-5 text-primary" />
@@ -303,7 +303,7 @@ const providerLabels: Record<string, string> = {
             </div>
 
             <!-- ── Section 2: Permission per Role ── -->
-            <div class="rounded-xl border bg-card p-6 flex flex-col gap-4">
+            <div class="rounded-xl border bg-card p-6 flex flex-col gap-4" data-tour="chat-ai-permissions">
                 <div class="flex items-center gap-3 pb-2 border-b">
                     <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                         <ShieldCheck class="h-5 w-5 text-primary" />

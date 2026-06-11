@@ -41,6 +41,7 @@ class RolePermissionSeeder extends Seeder
             'setting-shipping',
             'setting-payment',
             'career-setting-page',
+            'career-setting-edit',
 
             'category-page',
             'category-create',
@@ -56,6 +57,11 @@ class RolePermissionSeeder extends Seeder
             'brand-delete',
 
             'order-page',
+            'order-create',
+            'order-update-status',
+            'order-update-shipping',
+            'order-shipper',
+            'order-export',
             'voucher-page',
             'voucher-create',
             'voucher-edit',
@@ -89,6 +95,11 @@ class RolePermissionSeeder extends Seeder
             'blog-tag-delete',
 
             'activity-log-page',
+            'ip-blacklist-page',
+            'ip-blacklist-create',
+            'ip-blacklist-edit',
+            'ip-blacklist-toggle',
+            'ip-blacklist-delete',
 
             'chat-ai-setting',
 

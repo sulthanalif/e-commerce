@@ -29,11 +29,18 @@ class ShippingController extends Controller implements HasMiddleware
         $raw = StoreSetting::allAsArray();
 
         $settings = [
-            'shipper_api_key'        => $raw['shipper_api_key'] ?? '',
-            'shipper_origin_area_id' => $raw['shipper_origin_area_id'] ?? '',
-            'active_couriers'        => json_decode($raw['active_couriers'] ?? '[]', true) ?? [],
-            'shipping_insurance'     => filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'handling_fee'           => (float) ($raw['handling_fee'] ?? 0),
+            'shipper_api_key'             => $raw['shipper_api_key'] ?? '',
+            'shipper_origin_area_id'      => $raw['shipper_origin_area_id'] ?? '',
+            'active_couriers'             => json_decode($raw['active_couriers'] ?? '[]', true) ?? [],
+            'shipping_insurance'          => filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'handling_fee'                => (float) ($raw['handling_fee'] ?? 0),
+            'internal_delivery_enabled'   => filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'internal_delivery_name'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
+            'internal_delivery_cost'      => (float) ($raw['internal_delivery_cost'] ?? 0),
+            'internal_delivery_etd'       => $raw['internal_delivery_etd'] ?? '',
+            'internal_delivery_description' => $raw['internal_delivery_description'] ?? '',
+            'internal_delivery_area'      => $raw['internal_delivery_area'] ?? 'all',
+            'internal_delivery_cities'    => json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [],
         ];
 
         $shipperBaseUrl = config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
@@ -55,17 +62,28 @@ class ShippingController extends Controller implements HasMiddleware
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'shipper_api_key'        => ['nullable', 'string', 'max:200'],
-            'shipper_origin_area_id' => ['nullable', 'string', 'max:50'],
-            'active_couriers'        => ['nullable', 'array'],
-            'shipping_insurance'     => ['nullable', 'boolean'],
-            'handling_fee'           => ['nullable', 'numeric', 'min:0'],
+            'shipper_api_key'               => ['nullable', 'string', 'max:200'],
+            'shipper_origin_area_id'        => ['nullable', 'string', 'max:50'],
+            'active_couriers'               => ['nullable', 'array'],
+            'shipping_insurance'            => ['nullable', 'boolean'],
+            'handling_fee'                  => ['nullable', 'numeric', 'min:0'],
+            'internal_delivery_enabled'     => ['nullable', 'boolean'],
+            'internal_delivery_name'        => ['nullable', 'string', 'max:100'],
+            'internal_delivery_cost'        => ['nullable', 'numeric', 'min:0'],
+            'internal_delivery_etd'         => ['nullable', 'string', 'max:50'],
+            'internal_delivery_description' => ['nullable', 'string', 'max:255'],
+            'internal_delivery_area'        => ['nullable', 'string', 'in:all,jabodetabek,manual'],
+            'internal_delivery_cities'      => ['nullable', 'array'],
+            'internal_delivery_cities.*'    => ['string', 'max:100'],
         ]);
 
+        $booleanKeys = ['shipping_insurance', 'internal_delivery_enabled'];
+        $jsonKeys    = ['active_couriers', 'internal_delivery_cities'];
+
         foreach ($validated as $key => $value) {
-            if ($key === 'active_couriers') {
+            if (in_array($key, $jsonKeys)) {
                 StoreSetting::set($key, json_encode($value ?? []));
-            } elseif ($key === 'shipping_insurance') {
+            } elseif (in_array($key, $booleanKeys)) {
                 StoreSetting::set($key, $value ? '1' : '0');
             } else {
                 StoreSetting::set($key, $value ?? '');

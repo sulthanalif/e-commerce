@@ -55,6 +55,7 @@ import { setelanProfilTour } from './tourSetelanProfil';
 import { setelanPembayaranTour } from './tourSetelanPembayaran';
 import { setelanPengirimanTour } from './tourSetelanPengiriman';
 import { careerSettingTour } from './tourCareerSetting';
+import { setelanChatAiTour } from './tourSetelanChatAi';
 
 export const tours: Record<string, TourDefinition> = {
     dashboard: dashboardTour,
@@ -91,6 +92,7 @@ export const tours: Record<string, TourDefinition> = {
     setelanProfil: setelanProfilTour,
     setelanPengiriman: setelanPengirimanTour,
     setelanPembayaran: setelanPembayaranTour,
+    setelanChatAi: setelanChatAiTour,
     careerSetting: careerSettingTour,
 };
 

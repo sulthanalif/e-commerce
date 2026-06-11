@@ -44,7 +44,7 @@ export const pesananManualTour: TourDefinition = {
         {
             popover: {
                 title: 'Tahap 2 — Alamat & Pengiriman',
-                description: 'Isi alamat tujuan secara bertahap: <b>Provinsi → Kota/Kabupaten → Kecamatan</b> (wajib) → Kelurahan (opsional) → Kode Pos (opsional) → <b>Alamat Lengkap</b> (nama jalan, nomor, RT/RW).<br>Segera setelah kecamatan dipilih, ongkir otomatis di-fetch dari <b>Shipper</b>. Pilih kurir via tab <b>Regular / Express / Same Day / Cargo</b> lalu klik salah satu layanan. Jika akun pelanggan dipilih di tahap 1 dan ia punya alamat tersimpan, form ini akan terisi otomatis.',
+                description: 'Isi alamat tujuan secara bertahap: <b>Provinsi → Kota/Kabupaten → Kecamatan</b> (wajib) → Kelurahan (opsional) → Kode Pos (opsional) → <b>Alamat Lengkap</b> (nama jalan, nomor, RT/RW).<br><br>Setelah kecamatan dipilih, daftar ongkir otomatis di-fetch. Pilih kurir via tab:<br>• <b>Regular / Express / Same Day / Cargo / Instant</b> — kurir pihak ketiga via Shipper<br>• <b>Internal</b> — pengiriman langsung oleh toko (tab ini muncul hanya jika <i>Pengiriman Internal</i> diaktifkan di Setelan → Pengiriman dan area tujuan sesuai cakupan yang dikonfigurasi)<br><br>Jika akun pelanggan dipilih di tahap 1 dan ia punya alamat tersimpan, form ini akan terisi otomatis.',
                 side: 'over',
             },
         },

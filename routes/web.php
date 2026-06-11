@@ -80,6 +80,7 @@ Route::prefix('api/region')->name('region.')->group(function () {
     Route::get('regencies/{provinceCode}', [RegionController::class, 'regencies'])->name('regencies');
     Route::get('districts/{regencyCode}', [RegionController::class, 'districts'])->name('districts');
     Route::get('villages/{districtCode}', [RegionController::class, 'villages'])->name('villages');
+    Route::get('search-regencies', [RegionController::class, 'searchRegencies'])->name('search-regencies');
 });
 Route::get('/blog', [BlogController::class, 'index'])->name('blog');
 Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail');
@@ -130,6 +131,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('activity-logs', [ActivityLogController::class, 'index'])
                 ->name('activity-logs.index')
                 ->middleware('can:activity-log-page');
+            Route::resource('ip-blacklists', \App\Http\Controllers\IpBlacklistController::class)
+                ->only(['index', 'store', 'update', 'destroy']);
+            Route::patch('ip-blacklists/{ip_blacklist}/toggle-active', [\App\Http\Controllers\IpBlacklistController::class, 'toggleActive'])
+                ->name('ip-blacklists.toggle-active')
+                ->middleware('can:ip-blacklist-toggle');
         });
 
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
@@ -162,23 +168,39 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::middleware('can:order-page')->prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('index');
-                Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
-                Route::post('/', [ManualOrderController::class, 'store'])->name('store');
-                Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
-                Route::get('/search-customers', [ManualOrderController::class, 'searchCustomers'])->name('search-customers');
-                Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
+
+                Route::middleware('can:order-create')->group(function () {
+                    Route::get('/create', [ManualOrderController::class, 'create'])->name('create');
+                    Route::post('/', [ManualOrderController::class, 'store'])->name('store');
+                    Route::get('/search-products', [ManualOrderController::class, 'searchProducts'])->name('search-products');
+                    Route::get('/search-customers', [ManualOrderController::class, 'searchCustomers'])->name('search-customers');
+                    Route::post('/apply-voucher', [ManualOrderController::class, 'applyVoucher'])->name('apply-voucher');
+                });
+
+                Route::middleware('can:order-update-status')->group(function () {
+                    Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
+                    Route::post('/bulk-status', [OrderController::class, 'bulkUpdateStatus'])->name('bulk-status');
+                });
+
+                Route::middleware('can:order-update-shipping')->group(function () {
+                    Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
+                });
+
+                Route::middleware('can:order-shipper')->group(function () {
+                    Route::post('/{id}/create-shipper', [OrderController::class, 'createShipperOrder'])->name('create-shipper');
+                    Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
+                    Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
+                    Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
+                    Route::post('/bulk-pickup', [OrderController::class, 'bulkPickup'])->name('bulk-pickup');
+                });
+
+                Route::middleware('can:order-export')->group(function () {
+                    Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
+                    Route::get('/{id}/receipt', [OrderController::class, 'receipt'])->name('receipt');
+                    Route::get('/{id}/shipper-label', [OrderController::class, 'shipperLabel'])->name('shipper-label');
+                });
+
                 Route::get('/{id}', [OrderController::class, 'show'])->name('show');
-                Route::get('/{id}/invoice', [OrderController::class, 'invoice'])->name('invoice');
-                Route::get('/{id}/receipt', [OrderController::class, 'receipt'])->name('receipt');
-                Route::get('/{id}/shipper-label', [OrderController::class, 'shipperLabel'])->name('shipper-label');
-                Route::post('/{id}/create-shipper', [OrderController::class, 'createShipperOrder'])->name('create-shipper');
-                Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
-                Route::patch('/{id}/shipping', [OrderController::class, 'updateShipping'])->name('update-shipping');
-                Route::post('/{id}/sync-shipper', [OrderController::class, 'syncShipper'])->name('sync-shipper');
-                Route::get('/{id}/pickup-timeslots', [OrderController::class, 'pickupTimeslots'])->name('pickup-timeslots');
-                Route::post('/{id}/request-pickup', [OrderController::class, 'requestPickup'])->name('request-pickup');
-                Route::post('/bulk-status', [OrderController::class, 'bulkUpdateStatus'])->name('bulk-status');
-                Route::post('/bulk-pickup', [OrderController::class, 'bulkPickup'])->name('bulk-pickup');
             });
         });
 

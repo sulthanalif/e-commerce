@@ -14,6 +14,13 @@ interface Settings {
     active_couriers: string[]
     shipping_insurance: boolean
     handling_fee: number
+    internal_delivery_enabled: boolean
+    internal_delivery_name: string
+    internal_delivery_cost: number
+    internal_delivery_etd: string
+    internal_delivery_description: string
+    internal_delivery_area: string
+    internal_delivery_cities: string[]
 }
 
 interface ServiceEntry {
@@ -42,6 +49,13 @@ const form = useForm({
     active_couriers: props.settings.active_couriers ?? [],
     shipping_insurance: props.settings.shipping_insurance ?? false,
     handling_fee: props.settings.handling_fee ?? 0,
+    internal_delivery_enabled: props.settings.internal_delivery_enabled ?? false,
+    internal_delivery_name: props.settings.internal_delivery_name ?? 'Antar Toko',
+    internal_delivery_cost: props.settings.internal_delivery_cost ?? 0,
+    internal_delivery_etd: props.settings.internal_delivery_etd ?? '',
+    internal_delivery_description: props.settings.internal_delivery_description ?? '',
+    internal_delivery_area: props.settings.internal_delivery_area ?? 'all',
+    internal_delivery_cities: props.settings.internal_delivery_cities ?? [],
 })
 
 const submit = () => {
@@ -174,6 +188,44 @@ const deselectAllInTab = () => {
 const activeTabSelectedCount = computed(() =>
     activeTabRates.value.filter(e => form.active_couriers.includes(e.rate_id)).length
 )
+
+// ─── Manual Cities search-select ─────────────────────────────────────────────
+interface RegencyResult { code: string; name: string; province: string }
+
+const cityQuery      = ref('')
+const cityResults    = ref<RegencyResult[]>([])
+const cityLoading    = ref(false)
+const showCityDrop   = ref(false)
+let   cityDebounce   = 0
+
+const onCityInput = () => {
+    clearTimeout(cityDebounce)
+    if (cityQuery.value.trim().length < 2) { cityResults.value = []; showCityDrop.value = false; return }
+    cityDebounce = window.setTimeout(async () => {
+        cityLoading.value = true
+        try {
+            const res = await axios.get('/api/region/search-regencies', { params: { q: cityQuery.value.trim() } })
+            cityResults.value  = res.data
+            showCityDrop.value = res.data.length > 0
+        } catch { cityResults.value = [] }
+        finally { cityLoading.value = false }
+    }, 350)
+}
+
+const pickCity = (r: RegencyResult) => {
+    if (!form.internal_delivery_cities.includes(r.name)) {
+        form.internal_delivery_cities.push(r.name)
+    }
+    cityQuery.value    = ''
+    cityResults.value  = []
+    showCityDrop.value = false
+}
+
+const removeCity = (index: number) => {
+    form.internal_delivery_cities.splice(index, 1)
+}
+
+const closeCityDrop = () => { showCityDrop.value = false }
 </script>
 
 <template>
@@ -442,6 +494,236 @@ const activeTabSelectedCount = computed(() =>
                             </label>
                         </div>
                     </template>
+                </div>
+
+                <!-- Pengiriman Internal -->
+                <div class="bg-white rounded-xl border border-gray-200 p-6 space-y-5" data-tour="setelan-shipping-internal">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="font-semibold text-gray-800">Pengiriman Internal</h2>
+                            <p class="text-sm text-gray-500 mt-0.5">
+                                Kirim sendiri oleh toko tanpa menggunakan jasa kurir pihak ketiga.
+                            </p>
+                        </div>
+                        <label class="flex items-center gap-2 shrink-0 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                v-model="form.internal_delivery_enabled"
+                                class="w-4 h-4 rounded border-gray-300 text-primary cursor-pointer"
+                            />
+                            <span class="text-sm font-medium text-gray-700">Aktifkan</span>
+                        </label>
+                    </div>
+
+                    <div
+                        class="grid grid-cols-1 md:grid-cols-2 gap-4 transition-opacity"
+                        :class="form.internal_delivery_enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'"
+                    >
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_name">Nama Layanan</Label>
+                            <Input
+                                id="internal_delivery_name"
+                                v-model="form.internal_delivery_name"
+                                placeholder="Antar Toko"
+                                :disabled="!form.internal_delivery_enabled"
+                            />
+                            <p v-if="form.errors.internal_delivery_name" class="text-xs text-red-500">{{ form.errors.internal_delivery_name }}</p>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_etd">Estimasi Pengiriman</Label>
+                            <Input
+                                id="internal_delivery_etd"
+                                v-model="form.internal_delivery_etd"
+                                placeholder="1-2 hari"
+                                :disabled="!form.internal_delivery_enabled"
+                            />
+                            <p v-if="form.errors.internal_delivery_etd" class="text-xs text-red-500">{{ form.errors.internal_delivery_etd }}</p>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_cost">Ongkos Kirim</Label>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-gray-500">Rp</span>
+                                <Input
+                                    id="internal_delivery_cost"
+                                    v-model.number="form.internal_delivery_cost"
+                                    type="number"
+                                    min="0"
+                                    placeholder="0"
+                                    :disabled="!form.internal_delivery_enabled"
+                                />
+                            </div>
+                            <p class="text-xs text-gray-400">Isi 0 untuk pengiriman gratis.</p>
+                            <p v-if="form.errors.internal_delivery_cost" class="text-xs text-red-500">{{ form.errors.internal_delivery_cost }}</p>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_description">Catatan <span class="text-gray-400 font-normal">(opsional)</span></Label>
+                            <Input
+                                id="internal_delivery_description"
+                                v-model="form.internal_delivery_description"
+                                placeholder="Contoh: Hubungi kami untuk konfirmasi jadwal"
+                                :disabled="!form.internal_delivery_enabled"
+                            />
+                            <p v-if="form.errors.internal_delivery_description" class="text-xs text-red-500">{{ form.errors.internal_delivery_description }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Area Cakupan -->
+                    <div
+                        class="pt-2 space-y-2 transition-opacity"
+                        :class="form.internal_delivery_enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'"
+                    >
+                        <Label class="text-sm font-semibold">Area Pengiriman</Label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label
+                                :class="[
+                                    'flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition-colors flex-1',
+                                    form.internal_delivery_area === 'all'
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                ]"
+                            >
+                                <input
+                                    type="radio"
+                                    name="internal_delivery_area"
+                                    value="all"
+                                    v-model="form.internal_delivery_area"
+                                    :disabled="!form.internal_delivery_enabled"
+                                    class="w-4 h-4 text-primary border-gray-300 shrink-0"
+                                />
+                                <div>
+                                    <p class="text-sm font-semibold text-gray-800">Seluruh Indonesia</p>
+                                    <p class="text-xs text-gray-400 mt-0.5">Opsi ini tampil untuk semua alamat pengiriman</p>
+                                </div>
+                            </label>
+
+                            <label
+                                :class="[
+                                    'flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition-colors flex-1',
+                                    form.internal_delivery_area === 'jabodetabek'
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                ]"
+                            >
+                                <input
+                                    type="radio"
+                                    name="internal_delivery_area"
+                                    value="jabodetabek"
+                                    v-model="form.internal_delivery_area"
+                                    :disabled="!form.internal_delivery_enabled"
+                                    class="w-4 h-4 text-primary border-gray-300 shrink-0"
+                                />
+                                <div>
+                                    <p class="text-sm font-semibold text-gray-800">Jabodetabek</p>
+                                    <p class="text-xs text-gray-400 mt-0.5">Hanya tampil jika kota tujuan termasuk Jakarta, Bogor, Depok, Tangerang, atau Bekasi</p>
+                                </div>
+                            </label>
+
+                            <label
+                                :class="[
+                                    'flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition-colors flex-1',
+                                    form.internal_delivery_area === 'manual'
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-gray-200 bg-white hover:border-gray-300'
+                                ]"
+                            >
+                                <input
+                                    type="radio"
+                                    name="internal_delivery_area"
+                                    value="manual"
+                                    v-model="form.internal_delivery_area"
+                                    :disabled="!form.internal_delivery_enabled"
+                                    class="w-4 h-4 text-primary border-gray-300 shrink-0"
+                                />
+                                <div>
+                                    <p class="text-sm font-semibold text-gray-800">Pilih Kota Manual</p>
+                                    <p class="text-xs text-gray-400 mt-0.5">Hanya tampil untuk kota-kota yang ditambahkan secara manual</p>
+                                </div>
+                            </label>
+                        </div>
+                        <p v-if="form.errors.internal_delivery_area" class="text-xs text-red-500">{{ form.errors.internal_delivery_area }}</p>
+
+                        <!-- Manual city list -->
+                        <div
+                            v-if="form.internal_delivery_area === 'manual'"
+                            class="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50"
+                            :class="form.internal_delivery_enabled ? '' : 'opacity-40 pointer-events-none'"
+                        >
+                            <p class="text-xs font-semibold text-gray-600">Daftar Kota / Kabupaten yang Dilayani</p>
+
+                            <!-- Search input -->
+                            <div class="relative">
+                                <div class="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-2 focus-within:border-primary transition-colors">
+                                    <Search class="w-4 h-4 text-gray-400 shrink-0" />
+                                    <input
+                                        type="text"
+                                        v-model="cityQuery"
+                                        @input="onCityInput"
+                                        @blur="closeCityDrop"
+                                        placeholder="Cari kota / kabupaten..."
+                                        class="flex-1 text-sm bg-transparent outline-none placeholder-gray-400"
+                                        autocomplete="off"
+                                    />
+                                    <span v-if="cityLoading" class="text-xs text-gray-400">Mencari...</span>
+                                </div>
+
+                                <!-- Dropdown results -->
+                                <div
+                                    v-if="showCityDrop && cityResults.length"
+                                    class="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-56 overflow-y-auto"
+                                >
+                                    <button
+                                        v-for="r in cityResults"
+                                        :key="r.code"
+                                        type="button"
+                                        :class="[
+                                            'w-full text-left px-4 py-2.5 transition-colors flex items-center justify-between gap-2',
+                                            form.internal_delivery_cities.includes(r.name)
+                                                ? 'bg-primary/5'
+                                                : 'hover:bg-gray-50'
+                                        ]"
+                                        @mousedown.prevent="pickCity(r)"
+                                    >
+                                        <div>
+                                            <span class="text-sm font-medium text-gray-800">{{ r.name }}</span>
+                                            <span class="text-xs text-gray-400 ml-2">{{ r.province }}</span>
+                                        </div>
+                                        <CheckCircle
+                                            v-if="form.internal_delivery_cities.includes(r.name)"
+                                            class="w-4 h-4 text-primary shrink-0"
+                                        />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Kosong -->
+                            <p v-if="form.internal_delivery_cities.length === 0" class="text-xs text-gray-400 text-center py-2">
+                                Belum ada kota. Cari dan pilih kota di atas.
+                            </p>
+
+                            <!-- Chips -->
+                            <div v-else class="flex flex-wrap gap-2">
+                                <span
+                                    v-for="(city, i) in form.internal_delivery_cities"
+                                    :key="i"
+                                    class="inline-flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 text-sm text-gray-700"
+                                >
+                                    {{ city }}
+                                    <button
+                                        type="button"
+                                        @click="removeCity(i)"
+                                        class="text-gray-400 hover:text-red-500 transition-colors leading-none text-base"
+                                    >
+                                        ×
+                                    </button>
+                                </span>
+                            </div>
+
+
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Save -->

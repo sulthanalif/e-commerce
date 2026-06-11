@@ -18,7 +18,7 @@ interface SalesUser     { id: string; name: string; email: string }
 interface Region        { code: string; name: string }
 interface ProductResult { sku_id: string; sku_code: string; name: string; price: number; original_price: number | null; discount_label: string | null; stock: number; image: string | null; attributes: Record<string, string> }
 interface SelectedItem  { sku_id: string; sku_code: string; name: string; price: number; original_price: number | null; discount_label: string | null; stock: number; image: string | null; qty: number; attributes: Record<string, string> }
-interface ShippingRate  { courier: string; courier_code: string; service: string; service_code: string; rate_type: string; price: number; etd: string }
+interface ShippingRate  { courier: string; courier_code: string; service: string; service_code: string; rate_type: string; price: number; etd: string; area_label?: string; rate_id?: string }
 interface AppliedVoucher { code: string; name: string; type: string; discount: number }
 interface BankAccount   { bank: string; account_number: string; account_name: string }
 interface MidtransMethod { value: string; label: string; code: string }
@@ -263,6 +263,7 @@ const fetchRates = async () => {
     try {
         const res   = await axios.post(route('checkout.shipping-rates'), {
             destination_area_id: destAreaId.value,
+            destination_city:    selCity.value?.name ?? null,
             weight,
             item_value: subtotal.value || 100000,
         })
@@ -277,10 +278,11 @@ watch([() => selectedItems.value.length, () => selectedItems.value.map(i => i.qt
     if (selDistrict.value) fetchRates()
 })
 
-const RATE_TYPE_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant']
+const RATE_TYPE_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant', 'Internal']
 
 const normalizeRateType = (type: string) => {
     const t = (type ?? '').toLowerCase()
+    if (t === 'internal')                             return 'Internal'
     if (t.includes('same') || t.includes('sameday')) return 'Same Day'
     if (t.includes('express'))                        return 'Express'
     if (t.includes('cargo') || t.includes('trucking')) return 'Cargo'
@@ -850,8 +852,13 @@ const submit = () => {
                                                :class="selectedRate?.service_code === rate.service_code ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'">
                                             <input type="radio" :value="rate" v-model="selectedRate" class="accent-primary" />
                                             <div class="flex-1 min-w-0">
-                                                <div class="text-sm font-medium text-gray-800">{{ rate.courier }} — {{ rate.service }}</div>
-                                                <div class="text-xs text-gray-400">Estimasi {{ rate.etd }}</div>
+                                                <div class="text-sm font-medium text-gray-800">
+                                                    {{ rate.courier }} — {{ rate.service }}
+                                                </div>
+                                                <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                                    <span v-if="rate.etd" class="text-xs text-gray-400">Estimasi {{ rate.etd }}</span>
+                                                    <span v-if="rate.area_label" class="text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded px-1.5 py-0.5">📍 {{ rate.area_label }}</span>
+                                                </div>
                                             </div>
                                             <div class="text-sm font-semibold text-gray-800 whitespace-nowrap">{{ fmt(rate.price) }}</div>
                                         </label>

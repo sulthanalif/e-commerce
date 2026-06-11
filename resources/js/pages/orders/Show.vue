@@ -163,6 +163,10 @@ const ACTION_STYLE: Record<string, string> = {
     red:    'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100',
 }
 
+const isInternalDelivery = computed(() =>
+    (props.order.courier ?? '').toUpperCase() === 'INTERNAL'
+)
+
 const availableActions = computed(() => {
     const actions = NEXT_STATUSES[props.order.status] ?? []
     // Hide manual-only status buttons when Shipper is handling fulfillment
@@ -358,16 +362,28 @@ const paymentStatus = computed(() => {
 
 const shippingStatus = computed(() => {
     if (!props.order.courier) return null
+
+    // Internal delivery: derive from order status directly
+    if (isInternalDelivery.value) {
+        if (props.order.status === 'processing')
+            return { label: 'Sedang Disiapkan', icon: Package,      class: 'bg-purple-50 text-purple-700 border-purple-200', sub: null }
+        if (props.order.status === 'shipping')
+            return { label: 'Dalam Pengiriman', icon: Truck,        class: 'bg-blue-100 text-blue-700 border-blue-200',      sub: null }
+        if (props.order.status === 'completed')
+            return { label: 'Sudah Terkirim',   icon: PackageCheck, class: 'bg-green-100 text-green-700 border-green-200',   sub: null }
+        return { label: 'Pending', icon: Package, class: 'bg-yellow-50 text-yellow-700 border-yellow-200', sub: null }
+    }
+
     if (!props.order.shipper_order_id)
-        return { label: 'Pending',          icon: Package, class: 'bg-yellow-50 text-yellow-700 border-yellow-200' }
+        return { label: 'Pending',          icon: Package, class: 'bg-yellow-50 text-yellow-700 border-yellow-200', sub: null }
 
     const events     = props.order.tracking_events ?? []
     const latestCode = (events[0]?.status_code ?? 0) as number
 
     if (events.length === 0 || latestCode < 2000) {
         if (props.order.pickup_requested_at)
-            return { label: 'Pickup Diminta',   icon: PackageSearch, class: 'bg-blue-50 text-blue-600 border-blue-200',  sub: props.order.pickup_requested_at }
-        return     { label: 'Menunggu Jemput',  icon: Clock,         class: 'bg-orange-50 text-orange-600 border-orange-200', sub: null }
+            return { label: 'Pickup Diminta',   icon: PackageSearch, class: 'bg-blue-50 text-blue-600 border-blue-200',       sub: props.order.pickup_requested_at }
+        return     { label: 'Menunggu Jemput',  icon: Clock,         class: 'bg-orange-50 text-orange-600 border-orange-200',  sub: null }
     }
 
     if (latestCode >= 4000)
@@ -412,8 +428,8 @@ const shippingStatus = computed(() => {
                             </Button>
                         </a>
                     </template>
-                    <!-- Tampil saat ada shipper_order_id (label Shipper) ATAU tracking_number manual (PDF web) -->
-                    <template v-if="order.shipper_order_id || order.shipper_awb || order.tracking_number">
+                    <!-- Tampil saat ada shipper_order_id (label Shipper) ATAU tracking_number manual (PDF web), tapi tidak untuk internal -->
+                    <template v-if="!isInternalDelivery && (order.shipper_order_id || order.shipper_awb || order.tracking_number)">
                         <a :href="route('transactions.orders.shipper-label', order.id)" target="_blank">
                             <Button variant="outline" size="sm" class="gap-1.5 text-orange-600 border-orange-200 hover:bg-orange-50">
                                 <Printer class="w-4 h-4" /> Label Pengiriman
@@ -424,7 +440,7 @@ const shippingStatus = computed(() => {
             </div>
 
             <!-- Background Processing Notification -->
-            <div v-if="order.status === 'processing' && !order.shipper_order_id" 
+            <div v-if="!isInternalDelivery && order.status === 'processing' && !order.shipper_order_id"
                 class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3 shadow-sm animate-pulse">
                 <div class="bg-blue-100 p-2 rounded-lg">
                     <RefreshCw class="w-5 h-5 text-blue-600 animate-spin" />
@@ -606,7 +622,7 @@ const shippingStatus = computed(() => {
                             <MapPin class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
                             <div class="ml-auto flex gap-2">
-                                <Button v-if="!order.shipper_order_id && order.status === 'processing'"
+                                <Button v-if="!isInternalDelivery && !order.shipper_order_id && order.status === 'processing'"
                                     variant="outline" size="sm" @click="createShipperOrder" :disabled="creatingShipper"
                                     class="gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50">
                                     <Package class="w-3.5 h-3.5" />
@@ -672,6 +688,13 @@ const shippingStatus = computed(() => {
                                 </p>
                                 <p class="text-gray-500">Order ID: <span class="font-mono text-gray-700">{{ order.shipper_order_id }}</span></p>
                                 <p v-if="order.shipper_awb" class="text-gray-500">AWB: <span class="font-mono text-gray-700">{{ order.shipper_awb }}</span></p>
+                            </div>
+                            <div v-else-if="isInternalDelivery"
+                                 class="bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-xs space-y-1">
+                                <p class="font-semibold text-green-700 flex items-center gap-1.5">
+                                    <Truck class="w-3.5 h-3.5" /> Pengiriman Internal
+                                </p>
+                                <p class="text-green-600">Pesanan ini dikirim langsung oleh toko, tidak menggunakan Shipper.</p>
                             </div>
                             <div v-else-if="order.status === 'processing'"
                                  class="bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs text-orange-700">

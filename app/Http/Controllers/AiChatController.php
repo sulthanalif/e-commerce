@@ -140,6 +140,7 @@ PROMPT;
             'query_products'       => $this->formatProductList($data),
             'query_users'          => $this->formatUserList($data),
             'query_vouchers'       => $this->formatVoucherList($data),
+            'query_activity_logs'  => $this->formatActivityLogs($data),
             'analyze_orders',
             'analyze_sales'        => $this->formatSalesAnalysis($data),
             'analyze_products'     => $this->formatProductAnalysis($data),
@@ -284,6 +285,17 @@ PROMPT;
         foreach ($vouchers as $v) {
             $status = $v['is_active'] ? 'aktif' : 'nonaktif';
             $lines[] = "- **{$v['code']}** — {$v['type']} {$v['value']} — {$status}";
+        }
+        return implode("\n", $lines);
+    }
+
+    private function formatActivityLogs(array $logs): string
+    {
+        if (empty($logs)) return 'Tidak ada log aktivitas yang ditemukan.';
+        $count = count($logs);
+        $lines = ["**Log Aktivitas ({$count} hasil):**"];
+        foreach ($logs as $log) {
+            $lines[] = "- [{$log['created_at']}] **{$log['actor']}** — {$log['module']}/{$log['action']}: {$log['description']}";
         }
         return implode("\n", $lines);
     }

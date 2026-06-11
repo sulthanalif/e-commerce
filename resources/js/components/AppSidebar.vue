@@ -298,8 +298,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
-        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*'),
-        permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page'],
+        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*') || route().current('ip-blacklists.*'),
+        permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page', 'ip-blacklist-page'],
         dataTour: 'access-nav',
         items: [
             {
@@ -328,6 +328,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('activity-logs.*'),
                 permission: 'activity-log-page',
                 dataTour: 'access-nav-logs',
+            },
+            {
+                title: 'IP Blacklist',
+                href: route('ip-blacklists.index'),
+                isActive: route().current('ip-blacklists.*'),
+                permission: 'ip-blacklist-page',
             },
         ],
     },

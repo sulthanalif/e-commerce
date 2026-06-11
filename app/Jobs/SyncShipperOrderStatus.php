@@ -23,6 +23,8 @@ class SyncShipperOrderStatus implements ShouldQueue
 
         if (! $order || ! $order->shipper_order_id) return;
 
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') return;
+
         // Skip already terminal statuses
         if (in_array($order->status, ['completed', 'cancelled'])) return;
 

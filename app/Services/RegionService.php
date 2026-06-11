@@ -51,6 +51,44 @@ class RegionService
         });
     }
 
+    public function getAllRegencies(): array
+    {
+        return Cache::remember('region.all_regencies', now()->addDay(), function () {
+            $provinces = $this->getProvinces();
+
+            $responses = Http::pool(fn ($pool) => array_map(
+                fn ($p) => $pool->withoutVerifying()->timeout(10)
+                    ->get("{$this->baseUrl}/regencies/{$p['code']}.json"),
+                $provinces
+            ));
+
+            $all = [];
+            foreach ($provinces as $i => $province) {
+                $response = $responses[$i] ?? null;
+                if ($response && $response->successful()) {
+                    foreach ($response->json('data', []) as $r) {
+                        $all[] = [
+                            'code'     => $r['code'],
+                            'name'     => $r['name'],
+                            'province' => $province['name'],
+                        ];
+                    }
+                }
+            }
+
+            return $all;
+        });
+    }
+
+    public function searchRegencies(string $query): array
+    {
+        $all = $this->getAllRegencies();
+        $q   = strtolower($query);
+        return array_values(
+            array_filter($all, fn ($r) => str_contains(strtolower($r['name']), $q))
+        );
+    }
+
     public function getDistricts(string $regencyCode): array
     {
         return Cache::remember("region.districts.{$regencyCode}", now()->addDay(), function () use ($regencyCode) {

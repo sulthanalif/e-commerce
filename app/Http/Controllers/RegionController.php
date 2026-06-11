@@ -29,4 +29,11 @@ class RegionController extends Controller
     {
         return response()->json($this->service->getVillages($districtCode));
     }
+
+    public function searchRegencies(Request $request): JsonResponse
+    {
+        $request->validate(['q' => ['required', 'string', 'min:2', 'max:100']]);
+        $results = $this->service->searchRegencies($request->q);
+        return response()->json(array_slice($results, 0, 30));
+    }
 }

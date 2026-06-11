@@ -152,6 +152,12 @@ class OrderController extends Controller
         $errors = [];
 
         foreach ($orders as $order) {
+            if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+                $failCount++;
+                $errors[] = "Order #{$order->order_number} menggunakan pengiriman internal.";
+                continue;
+            }
+
             if (! $order->shipper_order_id) {
                 $failCount++;
                 $errors[] = "Order #{$order->order_number} belum memiliki ID Shipper.";
@@ -191,37 +197,19 @@ class OrderController extends Controller
         $oldStatus = $order->status;
         if ($oldStatus === $status) return true;
 
-        // If transitioning to processing, try to create Shipper shipment FIRST
-        if ($status === 'processing' && ! $order->shipper_order_id) {
-            $order->load('items', 'address');
-            $result = $this->shipper->createOrderForOrder($order);
-
-            if (! $result['success']) {
-                // If Shipper fails, do NOT update the order status
-                Log::warning('Aborting status update to processing: Shipper creation failed', [
-                    'order' => $order->order_number,
-                    'reason' => $result['message']
-                ]);
-                
-                // Set a temporary flash error so the caller can report it
-                session()->flash('error', "Gagal memproses pesanan ke Shipper: {$result['message']}");
-                return false;
-            }
-
-            // If Shipper success, update order with Shipper info
-            $order->update([
-                'shipper_order_id' => $result['order_id'],
-                'shipper_awb'      => $result['awb'] ?? null,
-                'tracking_number'  => $result['awb'] ?? $order->tracking_number,
-            ]);
-        }
-
-        // Proceed with standard status update
+        // Proceed with status update immediately (non-blocking)
         $this->service->updateStatus($order, $status, $note, auth()->id());
-
-        // Dispatch Shipper sync job to auto-update status (processing & shipping)
         $order->refresh();
-        if (in_array($status, ['processing', 'shipping']) && $order->shipper_order_id) {
+
+        // Dispatch background jobs after status update
+        if ($status === 'processing') {
+            if (! $order->shipper_order_id) {
+                // Create Shipper shipment in background — skips automatically for internal delivery
+                CreateShipperShipment::dispatch($order->id);
+            } else {
+                SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
+            }
+        } elseif ($status === 'shipping' && $order->shipper_order_id) {
             SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
         }
 
@@ -265,6 +253,10 @@ class OrderController extends Controller
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
 
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+            return back()->with('error', 'Pesanan ini menggunakan pengiriman internal.');
+        }
+
         if (! $order->shipper_order_id) {
             return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
         }
@@ -278,6 +270,10 @@ class OrderController extends Controller
     {
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
+
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+            return response()->json(['slots' => []]);
+        }
 
         $slots = $this->shipper->getPickupTimeslots();
 
@@ -293,6 +289,10 @@ class OrderController extends Controller
 
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
+
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+            return back()->with('error', 'Pesanan ini menggunakan pengiriman internal.');
+        }
 
         if (! $order->shipper_order_id) {
             return back()->with('error', 'Order ini belum memiliki Shipper Order ID.');
@@ -320,6 +320,10 @@ class OrderController extends Controller
     {
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
+
+        if ($order->shipper_rate_id === 'internal' || strtolower($order->courier ?? '') === 'internal') {
+            return back()->with('error', 'Pesanan ini menggunakan pengiriman internal, tidak perlu terhubung ke Shipper.');
+        }
 
         if ($order->shipper_order_id) {
             return back()->with('error', 'Pesanan ini sudah terhubung dengan Shipper.');
@@ -504,14 +508,24 @@ class OrderController extends Controller
         ];
     }
 
-    // pending | sedang_dijemput | sudah_dijemput | terkirim
+    // pending | disiapkan | menunggu_jemput | pickup_requested | sudah_dijemput | terkirim
     private function computeShippingStatus(Order $order): string
     {
-        if (! $order->courier || ! $order->shipper_order_id) {
-            return 'pending';
+        if (! $order->courier) return 'pending';
+
+        // Internal delivery: derive status from order status, not Shipper API
+        if (strtolower($order->courier) === 'internal' || $order->shipper_rate_id === 'internal') {
+            return match ($order->status) {
+                'processing' => 'disiapkan',
+                'shipping'   => 'sudah_dijemput',
+                'completed'  => 'terkirim',
+                default      => 'pending',
+            };
         }
 
-        $events = $order->shipper_tracking_events ?? [];
+        if (! $order->shipper_order_id) return 'pending';
+
+        $events     = $order->shipper_tracking_events ?? [];
         $latestCode = (int) ($events[0]['status_code'] ?? 0);
 
         if (empty($events) || $latestCode < 2000) {

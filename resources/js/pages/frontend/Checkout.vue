@@ -38,6 +38,8 @@ interface ShippingRate {
     rate_type: string
     price: number
     etd: string
+    area_label?: string
+    rate_id?: string
 }
 
 const props = defineProps<{
@@ -209,10 +211,11 @@ const loadingRates    = ref(false)
 const rateError       = ref<string | null>(null)
 const lastWeight      = ref(0)
 
-const RATE_TYPE_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant']
+const RATE_TYPE_ORDER = ['Regular', 'Express', 'Same Day', 'Cargo', 'Instant', 'Internal']
 
 const normalizeRateType = (type: string): string => {
     const t = (type ?? '').toLowerCase()
+    if (t === 'internal')                             return 'Internal'
     if (t.includes('same') || t.includes('sameday')) return 'Same Day'
     if (t.includes('express'))                        return 'Express'
     if (t.includes('cargo') || t.includes('trucking')) return 'Cargo'
@@ -254,9 +257,14 @@ const fetchRates = async () => {
     const value  = isFinite(totalPrice.value) && totalPrice.value > 0 ? totalPrice.value : 1
     lastWeight.value = weight
 
+    const destinationCity = hasAddresses.value
+        ? (selectedAddress.value?.city ?? '')
+        : (manualAddress.value.city ?? '')
+
     try {
         const res = await axios.post(route('checkout.shipping-rates'), {
             destination_area_id: areaId || null,
+            destination_city: destinationCity || null,
             weight,
             item_value: value,
         })
@@ -632,12 +640,15 @@ const submitOrder = async () => {
                                                         </div>
                                                         <div class="jp-payment-option-info">
                                                             <div class="jp-payment-option-name" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
-                                                                {{ rate.courier }} {{ rate.service }}
-                                                                <span v-if="idx === 0" style="font-size:10px;background:#fef9c3;color:#854d0e;padding:1px 6px;border-radius:999px;font-weight:700;">
+                                                                {{ rate.courier_code === 'internal' ? '' : rate.courier }} {{ rate.service }}
+                                                                <span v-if="idx === 0 && rate.courier_code !== 'internal'" style="font-size:10px;background:#fef9c3;color:#854d0e;padding:1px 6px;border-radius:999px;font-weight:700;">
                                                                     ⭐ Termurah
                                                                 </span>
-                                                                <span v-if="insuranceActive" style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:999px;font-weight:700;">
+                                                                <span v-if="insuranceActive && rate.courier_code !== 'internal'" style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:999px;font-weight:700;">
                                                                     + Asuransi
+                                                                </span>
+                                                                <span v-if="rate.area_label" style="font-size:10px;background:#eff6ff;color:#1d4ed8;padding:1px 6px;border-radius:999px;font-weight:700;">
+                                                                    📍 {{ rate.area_label }}
                                                                 </span>
                                                             </div>
                                                             <div class="jp-payment-option-desc">Estimasi {{ rate.etd }}</div>

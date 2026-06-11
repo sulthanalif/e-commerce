@@ -118,27 +118,56 @@ class CheckoutController extends Controller
     {
         $request->validate([
             'destination_area_id' => ['nullable', 'string'],
+            'destination_city'    => ['nullable', 'string', 'max:100'],
             'weight'              => ['required', 'numeric', 'min:0.01'],
             'item_value'          => ['required', 'numeric', 'min:0'],
         ]);
 
         $originAreaId      = $this->shipperService->getOriginAreaId();
         $destinationAreaId = $request->destination_area_id;
-        $insuranceEnabled  = filter_var(\App\Models\StoreSetting::get('shipping_insurance', false), FILTER_VALIDATE_BOOLEAN);
+        $raw               = \App\Models\StoreSetting::allAsArray();
+        $insuranceEnabled  = filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        if (! $originAreaId || ! $destinationAreaId) {
-            return response()->json([
-                'rates'     => $this->shipperService->fallbackRates(),
-                'insurance' => $insuranceEnabled,
+        $rates = (! $originAreaId || ! $destinationAreaId)
+            ? $this->shipperService->fallbackRates()
+            : $this->shipperService->getRates([
+                'origin_area_id'      => $originAreaId,
+                'destination_area_id' => $destinationAreaId,
+                'weight'              => $request->weight,
+                'item_value'          => $request->item_value,
             ]);
-        }
 
-        $rates = $this->shipperService->getRates([
-            'origin_area_id'      => $originAreaId,
-            'destination_area_id' => $destinationAreaId,
-            'weight'              => $request->weight,
-            'item_value'          => $request->item_value,
-        ]);
+        if (filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $area = $raw['internal_delivery_area'] ?? 'all';
+            $showInternal = true;
+
+            if ($area === 'jabodetabek' && $request->destination_city) {
+                $showInternal = $this->isJabodetabek($request->destination_city);
+            } elseif ($area === 'manual' && $request->destination_city) {
+                $cities = json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [];
+                $showInternal = $this->matchesCity($request->destination_city, $cities);
+            }
+
+            if ($showInternal) {
+                $areaLabel = match ($area) {
+                    'jabodetabek' => 'Jabodetabek',
+                    'manual'      => 'Kota Tertentu',
+                    default       => 'Seluruh Indonesia',
+                };
+                $rates[] = [
+                    'courier'      => 'INTERNAL',
+                    'courier_code' => 'internal',
+                    'service'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
+                    'service_code' => 'internal',
+                    'rate_type'    => 'Internal',
+                    'price'        => (float) ($raw['internal_delivery_cost'] ?? 0),
+                    'etd'          => $raw['internal_delivery_etd'] ?? '',
+                    'logo_url'     => null,
+                    'rate_id'      => 'internal',
+                    'area_label'   => $areaLabel,
+                ];
+            }
+        }
 
         return response()->json([
             'rates'     => $rates,
@@ -848,6 +877,25 @@ class CheckoutController extends Controller
                 'created_at' => $h->created_at->translatedFormat('d F Y, H:i'),
             ])->toArray(),
         ];
+    }
+
+    private function isJabodetabek(string $city): bool
+    {
+        $keywords = ['jakarta', 'bogor', 'depok', 'tangerang', 'bekasi'];
+        $lower = strtolower($city);
+        foreach ($keywords as $kw) {
+            if (str_contains($lower, $kw)) return true;
+        }
+        return false;
+    }
+
+    private function matchesCity(string $city, array $cities): bool
+    {
+        $lower = strtolower($city);
+        foreach ($cities as $c) {
+            if (str_contains($lower, strtolower(trim($c)))) return true;
+        }
+        return false;
     }
 
     private function bankAccounts(): array

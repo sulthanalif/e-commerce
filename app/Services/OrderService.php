@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Interfaces\OrderRepositoryInterface;
 use App\Models\Order;
 use App\Models\ProductSku;
+use App\Models\StoreSetting;
 use App\Models\VoucherUsage;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
@@ -53,7 +54,11 @@ class OrderService
             $shippingCost = (float) ($payload['shipping_cost'] ?? 0);
 
             // ─── Server-side Shipping Verification ─────────────────────────────
-            if ($payload['courier'] && $payload['shipper_rate_id'] && $payload['destination_area_id']) {
+            $isInternalDelivery = ($payload['shipper_rate_id'] ?? null) === 'internal';
+
+            if ($isInternalDelivery) {
+                $shippingCost = (float) StoreSetting::get('internal_delivery_cost', 0);
+            } elseif ($payload['courier'] && $payload['shipper_rate_id'] && $payload['destination_area_id']) {
                 $totalWeight = 0;
                 foreach ($validated['items'] as $item) {
                     $totalWeight += $item['qty'] * 500; // Default 500g
@@ -80,7 +85,7 @@ class OrderService
             // and no free shipping voucher was submitted, shipping_cost must be > 0 to
             // prevent manipulation via crafted requests.
             $hasFreeShippingVoucher = ! empty($payload['shipping_voucher_code']);
-            if (! empty($payload['courier']) && ! $hasFreeShippingVoucher && $shippingCost <= 0) {
+            if (! empty($payload['courier']) && ! $hasFreeShippingVoucher && ! $isInternalDelivery && $shippingCost <= 0) {
                 // Fallback to minimum rate from fallback list to prevent 0-cost shipping
                 $fallback = collect($this->shipperService->fallbackRates())
                     ->first(fn ($r) => strtolower($r['courier_code']) === strtolower($payload['courier']));

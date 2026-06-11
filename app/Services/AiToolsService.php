@@ -1,0 +1,1299 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Models\Product;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Models\Voucher;
+use Illuminate\Support\Facades\DB;
+
+class AiToolsService
+{
+    /**
+     * Semua tool dengan metadata: kategori + required Spatie permission.
+     */
+    private array $toolRegistry = [
+        'get_dashboard_stats'  => ['category' => 'read',    'permission' => 'dashboard'],
+        'get_database_schema'  => ['category' => 'read',    'permission' => 'dashboard'],
+        'run_select_query'     => ['category' => 'read',    'permission' => 'dashboard'],
+        'query_orders'         => ['category' => 'read',    'permission' => 'order-page'],
+        'query_products'       => ['category' => 'read',    'permission' => 'product-page'],
+        'query_users'          => ['category' => 'read',    'permission' => 'user-page'],
+        'query_vouchers'       => ['category' => 'read',    'permission' => 'voucher-page'],
+        'analyze_orders'       => ['category' => 'analyze', 'permission' => 'laporan-orders'],
+        'analyze_products'     => ['category' => 'analyze', 'permission' => 'laporan-products'],
+        'analyze_sales'        => ['category' => 'analyze', 'permission' => 'laporan-sales'],
+        'analyze_stock'        => ['category' => 'analyze', 'permission' => 'laporan-stock'],
+        'create_product'         => ['category' => 'create',  'permission' => 'product-create'],
+        'create_voucher'         => ['category' => 'create',  'permission' => 'voucher-create'],
+        'get_blog_metadata'      => ['category' => 'read',    'permission' => 'blog-page'],
+        'analyze_blog_seo'       => ['category' => 'analyze', 'permission' => 'blog-page'],
+        'create_blog_post'       => ['category' => 'create',  'permission' => 'blog-post-create'],
+        'update_blog_post_status'=> ['category' => 'edit',    'permission' => 'blog-post-edit'],
+        'update_order_status'    => ['category' => 'edit',    'permission' => 'order-page'],
+        'update_product'         => ['category' => 'edit',    'permission' => 'product-edit'],
+        'update_product_stock'   => ['category' => 'edit',    'permission' => 'product-edit'],
+        'update_product_price'   => ['category' => 'edit',    'permission' => 'product-edit'],
+        'update_user_role'       => ['category' => 'edit',    'permission' => 'user-edit'],
+        'toggle_user_active'     => ['category' => 'edit',    'permission' => 'user-toggle-active'],
+        'toggle_voucher_active'  => ['category' => 'edit',    'permission' => 'voucher-edit'],
+        'delete_product'         => ['category' => 'delete',  'permission' => 'product-delete'],
+        'delete_user'            => ['category' => 'delete',  'permission' => 'user-delete'],
+        'delete_voucher'         => ['category' => 'delete',  'permission' => 'voucher-delete'],
+    ];
+
+    /**
+     * Tabel yang bisa diakses AI → permission Spatie yang dibutuhkan.
+     */
+    private array $tableAccessMap = [
+        'orders'                   => 'order-page',
+        'order_items'              => 'order-page',
+        'order_status_histories'   => 'order-page',
+        'products'                 => 'product-page',
+        'product_skus'             => 'product-page',
+        'product_images'           => 'product-page',
+        'product_attributes'       => 'product-page',
+        'product_attribute_values' => 'product-page',
+        'product_reviews'          => 'product-page',
+        'discounts'                => 'product-page',
+        'discount_items'           => 'product-page',
+        'gaming_pcs'               => 'product-page',
+        'pc_packages'              => 'product-page',
+        'pc_package_items'         => 'product-page',
+        'categories'               => 'category-page',
+        'searching_categories'     => 'category-page',
+        'brands'                   => 'brand-page',
+        'users'                    => 'user-page',
+        'addresses'                => 'user-page',
+        'user_points'              => 'user-page',
+        'vouchers'                 => 'voucher-page',
+        'voucher_usages'           => 'voucher-page',
+        'voucher_products'         => 'voucher-page',
+        'blog_posts'               => 'blog-page',
+        'blog_categories'          => 'blog-page',
+        'blog_tags'                => 'blog-page',
+        'blog_post_category'       => 'blog-page',
+        'blog_post_tag'            => 'blog-page',
+        'job_postings'             => 'job-posting-page',
+        'job_applications'         => 'job-application-page',
+        'job_categories'           => 'job-category-page',
+        'events'                   => 'landingpage-page',
+        'event_products'           => 'landingpage-page',
+        'testimonials'             => 'landingpage-page',
+        'why_choose_us'            => 'landingpage-page',
+        'partner_brand_sections'   => 'landingpage-page',
+        'featured_sections'        => 'landingpage-page',
+        'footers'                  => 'landingpage-page',
+        'headers'                  => 'landingpage-page',
+        'help_supports'            => 'landingpage-page',
+        'appearances'              => 'appearance-edit',
+        'activity_logs'            => 'activity-log-page',
+    ];
+
+    /**
+     * Peta kategori ke field permission di chat_ai_role_permissions.
+     */
+    private array $categoryMap = [
+        'read'    => 'can_read',
+        'analyze' => 'can_analyze',
+        'create'  => 'can_create',
+        'edit'    => 'can_edit',
+        'delete'  => 'can_delete',
+    ];
+
+    /**
+     * Kembalikan tool declarations yang boleh dipakai user ini.
+     * Layer 1: chat_ai_role_permissions, Layer 2: $user->can(permission).
+     */
+    public function getAvailableTools(User $user): array
+    {
+        $settings    = StoreSetting::allAsArray();
+        $rolePerms   = json_decode($settings['chat_ai_role_permissions'] ?? '{}', true) ?? [];
+        $roleName    = $user->getRoleNames()->first() ?? 'user';
+        $roleConfig  = $rolePerms[$roleName] ?? ['enabled' => false];
+
+        if (empty($roleConfig['enabled'])) {
+            return [];
+        }
+
+        $allowed = [];
+        foreach ($this->toolRegistry as $toolName => $meta) {
+            $categoryField = $this->categoryMap[$meta['category']] ?? null;
+            if (!$categoryField) continue;
+
+            // Layer 1: category permission dari Chat AI settings
+            if (empty($roleConfig[$categoryField])) continue;
+
+            // Layer 2: Spatie permission
+            if (!$user->can($meta['permission'])) continue;
+
+            $allowed[] = $toolName;
+        }
+
+        return $this->buildDeclarations($allowed);
+    }
+
+    /**
+     * Eksekusi satu tool. Cek ulang permission sebelum eksekusi.
+     * Return: ['result' => mixed, 'requires_confirmation' => bool, 'confirmation_message' => string]
+     */
+    public function execute(string $toolName, array $args, User $user): array
+    {
+        // Security double-check
+        if (!isset($this->toolRegistry[$toolName])) {
+            return ['result' => 'Tool tidak ditemukan.', 'requires_confirmation' => false, 'confirmation_message' => ''];
+        }
+
+        $meta = $this->toolRegistry[$toolName];
+        $rolePerms  = json_decode(StoreSetting::get('chat_ai_role_permissions', '{}'), true) ?? [];
+        $roleName   = $user->getRoleNames()->first() ?? 'user';
+        $roleConfig = $rolePerms[$roleName] ?? ['enabled' => false];
+        $catField   = $this->categoryMap[$meta['category']] ?? null;
+
+        if (empty($roleConfig['enabled']) || empty($roleConfig[$catField]) || !$user->can($meta['permission'])) {
+            return ['result' => 'Akses ditolak.', 'requires_confirmation' => false, 'confirmation_message' => ''];
+        }
+
+        $needsConfirm = in_array($meta['category'], ['edit', 'delete', 'create']);
+
+        if ($needsConfirm && empty($args['_confirmed'])) {
+            $msg = $this->buildConfirmationMessage($toolName, $args);
+            return ['result' => null, 'requires_confirmation' => true, 'confirmation_message' => $msg];
+        }
+
+        // Hapus flag internal, inject user untuk tools yang butuh
+        unset($args['_confirmed']);
+        $args['_user'] = $user;
+
+        return ['result' => $this->runTool($toolName, $args), 'requires_confirmation' => false, 'confirmation_message' => ''];
+    }
+
+    // ─── Tool Runners ─────────────────────────────────────────────────────────
+
+    private function runTool(string $toolName, array $args): mixed
+    {
+        return match ($toolName) {
+            'get_dashboard_stats'  => $this->getDashboardStats(),
+            'get_database_schema'  => $this->getDatabaseSchema($args['_user']),
+            'run_select_query'     => $this->runSelectQuery($args['query'] ?? '', $args['_user']),
+            'query_orders'         => $this->queryOrders($args),
+            'query_products'       => $this->queryProducts($args),
+            'query_users'          => $this->queryUsers($args),
+            'query_vouchers'       => $this->queryVouchers($args),
+            'analyze_orders'       => $this->analyzeOrders($args),
+            'analyze_products'     => $this->analyzeProducts($args),
+            'analyze_sales'        => $this->analyzeSales($args),
+            'analyze_stock'        => $this->analyzeStock($args),
+            'create_product'         => $this->createProduct($args),
+            'create_voucher'         => $this->createVoucher($args),
+            'get_blog_metadata'       => $this->getBlogMetadata(),
+            'analyze_blog_seo'        => $this->analyzeBlogSeo($args),
+            'create_blog_post'        => $this->createBlogPost($args),
+            'update_blog_post_status' => $this->updateBlogPostStatus($args),
+            'update_order_status'    => $this->updateOrderStatus($args),
+            'update_product'         => $this->updateProduct($args),
+            'update_product_stock'   => $this->updateProductStock($args),
+            'update_product_price'   => $this->updateProductPrice($args),
+            'update_user_role'       => $this->updateUserRole($args),
+            'toggle_user_active'     => $this->toggleUserActive($args),
+            'toggle_voucher_active'  => $this->toggleVoucherActive($args),
+            'delete_product'         => $this->deleteProduct($args),
+            'delete_user'            => $this->deleteUser($args),
+            'delete_voucher'         => $this->deleteVoucher($args),
+            default                => 'Tool tidak dikenal.',
+        };
+    }
+
+    // ─── Dynamic Query Tools ──────────────────────────────────────────────────
+
+    private function getAccessibleTables(User $user): array
+    {
+        $accessible = [];
+        foreach ($this->tableAccessMap as $table => $permission) {
+            if ($user->can($permission)) {
+                $accessible[] = $table;
+            }
+        }
+        return $accessible;
+    }
+
+    private function getDatabaseSchema(User $user): array
+    {
+        $tables = $this->getAccessibleTables($user);
+        $schema = [];
+
+        foreach ($tables as $table) {
+            try {
+                $columns = DB::select("SHOW COLUMNS FROM `{$table}`");
+                $schema[] = [
+                    'table'   => $table,
+                    'columns' => array_map(fn($c) => [
+                        'name' => $c->Field,
+                        'type' => $c->Type,
+                        'null' => $c->Null,
+                    ], $columns),
+                ];
+            } catch (\Exception) {
+                // skip tabel yang tidak ada
+            }
+        }
+
+        return ['tables' => $schema, 'accessible_table_names' => $tables];
+    }
+
+    private function runSelectQuery(string $sql, User $user): array
+    {
+        $sql = trim($sql);
+
+        if (empty($sql)) {
+            return ['error' => 'Query kosong.'];
+        }
+
+        // Hanya izinkan SELECT
+        if (!preg_match('/^select\s/i', $sql)) {
+            return ['error' => 'Hanya SELECT query yang diizinkan.'];
+        }
+
+        // Blokir keyword berbahaya
+        $blocked = ['insert', 'update', 'delete', 'drop', 'truncate', 'alter', 'create', 'exec', 'execute', 'replace', 'grant', 'revoke', 'load_file', 'into outfile', 'into dumpfile'];
+        foreach ($blocked as $word) {
+            if (preg_match('/\b' . preg_quote($word, '/') . '\b/i', $sql)) {
+                return ['error' => "Keyword berbahaya ditemukan: '{$word}'."];
+            }
+        }
+
+        // Blokir komentar SQL (potensi bypass)
+        if (str_contains($sql, '--') || str_contains($sql, '/*')) {
+            return ['error' => 'Komentar SQL tidak diizinkan.'];
+        }
+
+        // Cek akses tabel: ekstrak nama tabel dari query dan validasi
+        $accessibleTables = $this->getAccessibleTables($user);
+        $usedTables = $this->extractTableNames($sql);
+        $denied = array_diff($usedTables, $accessibleTables);
+        if (!empty($denied)) {
+            return ['error' => 'Akses ditolak ke tabel: ' . implode(', ', $denied)];
+        }
+
+        // Paksa LIMIT maksimal 100 jika tidak ada
+        if (!preg_match('/\blimit\s+\d+/i', $sql)) {
+            $sql .= ' LIMIT 100';
+        } else {
+            // Pastikan LIMIT tidak melebihi 100
+            $sql = preg_replace_callback('/\blimit\s+(\d+)/i', function ($m) {
+                return 'LIMIT ' . min((int) $m[1], 100);
+            }, $sql);
+        }
+
+        try {
+            $results = DB::select($sql);
+            $rows    = array_map(fn($r) => (array) $r, $results);
+
+            return [
+                'row_count' => count($rows),
+                'rows'      => $rows,
+            ];
+        } catch (\Exception $e) {
+            return ['error' => 'Query gagal: ' . $e->getMessage()];
+        }
+    }
+
+    private function extractTableNames(string $sql): array
+    {
+        $tables = [];
+
+        // FROM table, FROM `table`
+        preg_match_all('/\bfrom\s+`?(\w+)`?/i', $sql, $m1);
+        // JOIN table, JOIN `table`
+        preg_match_all('/\bjoin\s+`?(\w+)`?/i', $sql, $m2);
+
+        foreach (array_merge($m1[1] ?? [], $m2[1] ?? []) as $t) {
+            $tables[] = strtolower($t);
+        }
+
+        return array_unique($tables);
+    }
+
+    // ─── Dashboard & Structured Queries ──────────────────────────────────────
+
+    private function getDashboardStats(): array
+    {
+        return [
+            'total_orders'         => Order::count(),
+            'orders_today'         => Order::whereDate('created_at', today())->count(),
+            'orders_pending'       => Order::where('status', 'pending')->count(),
+            'total_revenue'        => Order::where('status', 'completed')->sum('grand_total'),
+            'revenue_today'        => Order::where('status', 'completed')->whereDate('created_at', today())->sum('grand_total'),
+            'total_products'       => Product::count(),
+            'low_stock_products'   => Product::whereHas('skus', fn($q) => $q->where('stock', '<=', 5))->count(),
+            'total_users'          => User::role('user')->count(),
+        ];
+    }
+
+    private function queryOrders(array $args): array
+    {
+        $query = Order::with(['user', 'items'])->latest();
+
+        if (!empty($args['status'])) {
+            $query->where('status', $args['status']);
+        }
+        if (!empty($args['date_from'])) {
+            $query->whereDate('created_at', '>=', $args['date_from']);
+        }
+        if (!empty($args['date_to'])) {
+            $query->whereDate('created_at', '<=', $args['date_to']);
+        }
+        if (!empty($args['search'])) {
+            $query->where('order_number', 'like', "%{$args['search']}%");
+        }
+
+        $orders = $query->limit($args['limit'] ?? 10)->get();
+
+        return $orders->map(fn($o) => [
+            'id'           => $o->id,
+            'order_number' => $o->order_number,
+            'status'       => $o->status,
+            'grand_total' => $o->grand_total,
+            'created_at'   => $o->created_at->format('d/m/Y H:i'),
+            'user_name'    => $o->user?->name ?? 'Guest',
+        ])->toArray();
+    }
+
+    private function queryProducts(array $args): array
+    {
+        $query = Product::with(['skus', 'category', 'brand'])->latest();
+
+        if (!empty($args['search'])) {
+            $query->where('name', 'like', "%{$args['search']}%");
+        }
+        if (!empty($args['category_id'])) {
+            $query->where('category_id', $args['category_id']);
+        }
+        if (!empty($args['low_stock'])) {
+            $query->whereHas('skus', fn($q) => $q->where('stock', '<=', $args['low_stock']));
+        }
+
+        $products = $query->limit($args['limit'] ?? 10)->get();
+
+        return $products->map(fn($p) => [
+            'id'           => $p->id,
+            'name'         => $p->name,
+            'category'     => $p->category?->name,
+            'brand'        => $p->brand?->name,
+            'total_stock'  => $p->skus->sum('stock'),
+            'min_price'    => $p->skus->min('price'),
+        ])->toArray();
+    }
+
+    private function queryUsers(array $args): array
+    {
+        $query = User::latest();
+
+        if (!empty($args['search'])) {
+            $query->where(function ($q) use ($args) {
+                $q->where('name', 'like', "%{$args['search']}%")
+                  ->orWhere('email', 'like', "%{$args['search']}%");
+            });
+        }
+        if (!empty($args['role'])) {
+            $query->role($args['role']);
+        }
+
+        $users = $query->limit($args['limit'] ?? 10)->get();
+
+        return $users->map(fn($u) => [
+            'id'         => $u->id,
+            'name'       => $u->name,
+            'email'      => $u->email,
+            'roles'      => $u->getRoleNames(),
+            'created_at' => $u->created_at->format('d/m/Y'),
+        ])->toArray();
+    }
+
+    private function queryVouchers(array $args): array
+    {
+        $query = Voucher::latest();
+        if (!empty($args['search'])) {
+            $query->where('code', 'like', "%{$args['search']}%");
+        }
+
+        return $query->limit($args['limit'] ?? 10)->get()->map(fn($v) => [
+            'id'          => $v->id,
+            'code'        => $v->code,
+            'type'        => $v->type,
+            'value'       => $v->value,
+            'is_active'   => $v->is_active,
+            'usage_count' => $v->usages_count ?? 0,
+        ])->toArray();
+    }
+
+    private function analyzeOrders(array $args): array
+    {
+        $period = $args['period'] ?? 'month';
+        $query  = Order::where('status', 'completed');
+
+        $this->applyPeriodFilter($query, $period);
+
+        return [
+            'period'         => $period,
+            'total_orders'   => (clone $query)->count(),
+            'total_revenue'  => (clone $query)->sum('grand_total'),
+            'average_order'  => (clone $query)->avg('grand_total'),
+            'by_status'      => Order::select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')->get()->toArray(),
+        ];
+    }
+
+    private function analyzeProducts(array $args): array
+    {
+        return [
+            'total_products'     => Product::count(),
+            'out_of_stock'       => Product::whereHas('skus', fn($q) => $q->where('stock', 0))->count(),
+            'low_stock'          => Product::whereHas('skus', fn($q) => $q->where('stock', '>', 0)->where('stock', '<=', 5))->count(),
+            'top_selling'        => DB::table('order_items')
+                ->join('product_skus', 'order_items.product_sku_id', '=', 'product_skus.id')
+                ->join('products', 'product_skus.product_id', '=', 'products.id')
+                ->select('products.name', DB::raw('sum(order_items.quantity) as total_sold'))
+                ->groupBy('products.id', 'products.name')
+                ->orderByDesc('total_sold')
+                ->limit(5)
+                ->get()->toArray(),
+        ];
+    }
+
+    private function analyzeSales(array $args): array
+    {
+        $period = $args['period'] ?? 'month';
+        $query  = Order::where('status', 'completed');
+        $this->applyPeriodFilter($query, $period);
+
+        return [
+            'period'        => $period,
+            'total_revenue' => (clone $query)->sum('grand_total'),
+            'total_orders'  => (clone $query)->count(),
+            'avg_per_order' => (clone $query)->avg('grand_total'),
+        ];
+    }
+
+    private function analyzeStock(array $args): array
+    {
+        return [
+            'products_out_of_stock' => Product::whereHas('skus', fn($q) => $q->where('stock', 0))->count(),
+            'products_low_stock'    => Product::whereHas('skus', fn($q) => $q->where('stock', '>', 0)->where('stock', '<=', 5))->count(),
+            'low_stock_list'        => Product::whereHas('skus', fn($q) => $q->where('stock', '<=', 5))
+                ->with('skus')->get()->map(fn($p) => [
+                    'name'  => $p->name,
+                    'stock' => $p->skus->sum('stock'),
+                ])->sortBy('stock')->values()->take(10)->toArray(),
+        ];
+    }
+
+    private function createProduct(array $args): array
+    {
+        $params = http_build_query(array_filter([
+            'name'     => $args['name']     ?? null,
+            'category' => $args['category'] ?? null,
+        ]));
+        return [
+            'message'  => "Produk kompleks perlu dibuat melalui form. Buka halaman Produk → Tambah Produk.",
+            'redirect' => '/admin/products/create' . ($params ? '?' . $params : ''),
+            'prefill'  => array_filter([
+                'Nama'      => $args['name']        ?? null,
+                'Kategori'  => $args['category']    ?? null,
+                'Harga'     => $args['price']        ?? null,
+                'Deskripsi' => $args['description'] ?? null,
+            ]),
+        ];
+    }
+
+    private function createVoucher(array $args): array
+    {
+        $required = ['code', 'type', 'value'];
+        foreach ($required as $f) {
+            if (empty($args[$f])) {
+                return ['error' => "Field '{$f}' wajib diisi untuk membuat voucher."];
+            }
+        }
+
+        if (!in_array($args['type'], ['percentage', 'fixed'])) {
+            return ['error' => "Tipe voucher harus 'percentage' atau 'fixed'."];
+        }
+
+        if ($args['type'] === 'percentage' && (float)$args['value'] > 100) {
+            return ['error' => 'Diskon persentase tidak boleh lebih dari 100%.'];
+        }
+
+        if (\App\Models\Voucher::where('code', strtoupper($args['code']))->exists()) {
+            return ['error' => "Kode voucher '{$args['code']}' sudah digunakan."];
+        }
+
+        $voucher = \App\Models\Voucher::create([
+            'code'           => strtoupper($args['code']),
+            'discount_type'  => $args['type'],
+            'discount_value' => (float) $args['value'],
+            'min_order'      => (float) ($args['min_purchase'] ?? 0),
+            'max_discount'   => isset($args['max_discount']) ? (float) $args['max_discount'] : null,
+            'quota'          => isset($args['usage_limit']) ? (int) $args['usage_limit'] : null,
+            'start_date'     => $args['valid_from'] ?? now()->toDateString(),
+            'end_date'       => $args['valid_until'] ?? null,
+            'is_active'      => true,
+        ]);
+
+        return [
+            'success' => true,
+            'message' => "Voucher **{$voucher->code}** berhasil dibuat. Diskon {$args['type']} sebesar {$args['value']}" . ($args['type'] === 'percentage' ? '%' : ' rupiah') . ".",
+        ];
+    }
+
+    private function updateProductStock(array $args): array
+    {
+        $sku = \App\Models\ProductSku::find($args['sku_id'] ?? '');
+        if (!$sku) {
+            // Coba cari berdasarkan sku_code
+            $sku = \App\Models\ProductSku::where('sku_code', $args['sku_code'] ?? '')->first();
+        }
+        if (!$sku) return ['error' => 'SKU produk tidak ditemukan.'];
+
+        $old = $sku->stock;
+        $sku->update(['stock' => max(0, (int) $args['new_stock'])]);
+
+        return [
+            'success'    => true,
+            'sku_code'   => $sku->sku_code,
+            'old_stock'  => $old,
+            'new_stock'  => $sku->stock,
+            'message'    => "Stok SKU {$sku->sku_code} diubah dari {$old} → {$sku->stock}.",
+        ];
+    }
+
+    private function updateProductPrice(array $args): array
+    {
+        $sku = \App\Models\ProductSku::find($args['sku_id'] ?? '');
+        if (!$sku) {
+            $sku = \App\Models\ProductSku::where('sku_code', $args['sku_code'] ?? '')->first();
+        }
+        if (!$sku) return ['error' => 'SKU produk tidak ditemukan.'];
+
+        $old = $sku->price;
+        $sku->update(['price' => max(0, (float) $args['new_price'])]);
+        $formatted = number_format($sku->price, 0, ',', '.');
+
+        return [
+            'success'   => true,
+            'sku_code'  => $sku->sku_code,
+            'old_price' => $old,
+            'new_price' => $sku->price,
+            'message'   => "Harga SKU {$sku->sku_code} diubah dari Rp " . number_format($old, 0, ',', '.') . " → Rp {$formatted}.",
+        ];
+    }
+
+    private function updateUserRole(array $args): array
+    {
+        $user = User::find($args['user_id'] ?? '');
+        if (!$user) return ['error' => 'User tidak ditemukan.'];
+
+        $validRoles = ['admin', 'sales', 'user'];
+        $newRole    = $args['new_role'] ?? '';
+        if (!in_array($newRole, $validRoles)) {
+            return ['error' => "Role tidak valid. Pilihan: " . implode(', ', $validRoles)];
+        }
+
+        $oldRoles = $user->getRoleNames()->implode(', ');
+        $user->syncRoles([$newRole]);
+
+        return [
+            'success'  => true,
+            'message'  => "Role {$user->name} diubah dari [{$oldRoles}] → {$newRole}.",
+        ];
+    }
+
+    private function toggleUserActive(array $args): array
+    {
+        $user = User::find($args['user_id'] ?? '');
+        if (!$user) return ['error' => 'User tidak ditemukan.'];
+
+        $newStatus = $args['is_active'] ?? !$user->is_active;
+        $user->update(['is_active' => (bool) $newStatus]);
+        $label = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return ['success' => true, 'message' => "Akun {$user->name} berhasil {$label}."];
+    }
+
+    private function toggleVoucherActive(array $args): array
+    {
+        $voucher = \App\Models\Voucher::find($args['voucher_id'] ?? '');
+        if (!$voucher) return ['error' => 'Voucher tidak ditemukan.'];
+
+        $newStatus = $args['is_active'] ?? !$voucher->is_active;
+        $voucher->update(['is_active' => (bool) $newStatus]);
+        $label = $voucher->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return ['success' => true, 'message' => "Voucher {$voucher->code} berhasil {$label}."];
+    }
+
+    // ─── Blog Tools ───────────────────────────────────────────────────────────
+
+    private function analyzeBlogSeo(array $args): array
+    {
+        // Bisa analisis dari post_id atau langsung dari konten draft
+        if (!empty($args['post_id'])) {
+            $post = \App\Models\BlogPost::find($args['post_id']);
+            if (!$post) return ['error' => 'Blog post tidak ditemukan.'];
+            $title   = $post->title;
+            $content = $post->content;
+            $meta    = $post->meta_description ?? '';
+            $slug    = $post->slug;
+        } else {
+            $title   = $args['title']            ?? '';
+            $content = $args['content']          ?? '';
+            $meta    = $args['meta_description'] ?? '';
+            $slug    = \Illuminate\Support\Str::slug($title);
+        }
+
+        $checks  = [];
+        $score   = 0;
+        $maxScore = 0;
+
+        // ── 1. Title ──────────────────────────────────────────────────────
+        $titleLen = mb_strlen($title);
+        $maxScore += 15;
+        if ($titleLen >= 50 && $titleLen <= 60) {
+            $checks['title_length'] = ['status' => 'ok', 'score' => 15, 'info' => "Panjang title: {$titleLen} karakter (ideal 50–60)"];
+            $score += 15;
+        } elseif ($titleLen >= 40 && $titleLen <= 70) {
+            $checks['title_length'] = ['status' => 'warn', 'score' => 8, 'info' => "Panjang title: {$titleLen} karakter (ideal 50–60, masih bisa)"];
+            $score += 8;
+        } else {
+            $checks['title_length'] = ['status' => 'fail', 'score' => 0, 'info' => "Panjang title: {$titleLen} karakter (terlalu " . ($titleLen < 40 ? 'pendek' : 'panjang') . ", ideal 50–60)"];
+        }
+
+        // ── 2. Meta description ──────────────────────────────────────────
+        $metaLen = mb_strlen($meta);
+        $maxScore += 15;
+        if ($metaLen >= 150 && $metaLen <= 160) {
+            $checks['meta_description'] = ['status' => 'ok', 'score' => 15, 'info' => "Meta description: {$metaLen} karakter (ideal 150–160)"];
+            $score += 15;
+        } elseif ($metaLen >= 120 && $metaLen <= 170) {
+            $checks['meta_description'] = ['status' => 'warn', 'score' => 8, 'info' => "Meta description: {$metaLen} karakter (ideal 150–160)"];
+            $score += 8;
+        } elseif ($metaLen === 0) {
+            $checks['meta_description'] = ['status' => 'fail', 'score' => 0, 'info' => 'Meta description kosong — wajib diisi untuk SEO'];
+        } else {
+            $checks['meta_description'] = ['status' => 'fail', 'score' => 0, 'info' => "Meta description: {$metaLen} karakter (terlalu " . ($metaLen < 120 ? 'pendek' : 'panjang') . ")"];
+        }
+
+        // ── 3. Word count ─────────────────────────────────────────────────
+        $plainText = strip_tags($content);
+        $wordCount = str_word_count($plainText);
+        $maxScore += 20;
+        if ($wordCount >= 600) {
+            $checks['word_count'] = ['status' => 'ok', 'score' => 20, 'info' => "Jumlah kata: {$wordCount} (ideal ≥600)"];
+            $score += 20;
+        } elseif ($wordCount >= 300) {
+            $checks['word_count'] = ['status' => 'warn', 'score' => 10, 'info' => "Jumlah kata: {$wordCount} (minimal 300, ideal ≥600)"];
+            $score += 10;
+        } else {
+            $checks['word_count'] = ['status' => 'fail', 'score' => 0, 'info' => "Jumlah kata: {$wordCount} (terlalu sedikit, minimal 300)"];
+        }
+
+        // ── 4. Heading structure ──────────────────────────────────────────
+        $h2Count = preg_match_all('/<h2[\s>]/i', $content);
+        $h3Count = preg_match_all('/<h3[\s>]/i', $content);
+        $maxScore += 15;
+        if ($h2Count >= 2) {
+            $checks['headings'] = ['status' => 'ok', 'score' => 15, 'info' => "Heading: {$h2Count}× H2, {$h3Count}× H3 — struktur baik"];
+            $score += 15;
+        } elseif ($h2Count === 1) {
+            $checks['headings'] = ['status' => 'warn', 'score' => 8, 'info' => "Heading: {$h2Count}× H2, {$h3Count}× H3 — tambahkan lebih banyak H2"];
+            $score += 8;
+        } else {
+            $checks['headings'] = ['status' => 'fail', 'score' => 0, 'info' => 'Tidak ada heading H2 — tambahkan sub-judul dengan <h2>'];
+        }
+
+        // ── 5. Images & alt text ──────────────────────────────────────────
+        $imgCount    = preg_match_all('/<img[\s]/i', $content);
+        $imgWithAlt  = preg_match_all('/<img[^>]+alt=["\'][^"\']+["\']/i', $content);
+        $maxScore += 10;
+        if ($imgCount === 0) {
+            $checks['images'] = ['status' => 'warn', 'score' => 5, 'info' => 'Tidak ada gambar — tambahkan minimal 1 gambar dengan alt text'];
+            $score += 5;
+        } elseif ($imgCount === $imgWithAlt) {
+            $checks['images'] = ['status' => 'ok', 'score' => 10, 'info' => "Gambar: {$imgCount} gambar, semua memiliki alt text"];
+            $score += 10;
+        } else {
+            $missing = $imgCount - $imgWithAlt;
+            $checks['images'] = ['status' => 'fail', 'score' => 3, 'info' => "{$missing} dari {$imgCount} gambar tidak memiliki alt text"];
+            $score += 3;
+        }
+
+        // ── 6. Internal links ─────────────────────────────────────────────
+        $linkCount = preg_match_all('/<a\s/i', $content);
+        $maxScore += 10;
+        if ($linkCount >= 2) {
+            $checks['links'] = ['status' => 'ok', 'score' => 10, 'info' => "Link: {$linkCount} link ditemukan"];
+            $score += 10;
+        } elseif ($linkCount === 1) {
+            $checks['links'] = ['status' => 'warn', 'score' => 5, 'info' => 'Hanya 1 link — tambahkan internal link ke produk/halaman lain'];
+            $score += 5;
+        } else {
+            $checks['links'] = ['status' => 'fail', 'score' => 0, 'info' => 'Tidak ada link — tambahkan internal link'];
+        }
+
+        // ── 7. Slug ───────────────────────────────────────────────────────
+        $slugLen = strlen($slug);
+        $maxScore += 10;
+        if ($slugLen >= 20 && $slugLen <= 75 && !preg_match('/[^a-z0-9-]/', $slug)) {
+            $checks['slug'] = ['status' => 'ok', 'score' => 10, 'info' => "Slug: `{$slug}` — baik"];
+            $score += 10;
+        } elseif ($slugLen < 20) {
+            $checks['slug'] = ['status' => 'warn', 'score' => 5, 'info' => "Slug: `{$slug}` — terlalu pendek, buat lebih deskriptif"];
+            $score += 5;
+        } else {
+            $checks['slug'] = ['status' => 'warn', 'score' => 7, 'info' => "Slug: `{$slug}` — terlalu panjang (>75 karakter)"];
+            $score += 7;
+        }
+
+        // ── 8. Paragraf pendek ────────────────────────────────────────────
+        preg_match_all('/<p[^>]*>(.*?)<\/p>/is', $content, $pMatches);
+        $longParas = 0;
+        foreach ($pMatches[1] as $p) {
+            if (str_word_count(strip_tags($p)) > 150) $longParas++;
+        }
+        $maxScore += 5;
+        if ($longParas === 0) {
+            $checks['readability'] = ['status' => 'ok', 'score' => 5, 'info' => 'Paragraf tidak terlalu panjang — keterbacaan baik'];
+            $score += 5;
+        } else {
+            $checks['readability'] = ['status' => 'warn', 'score' => 2, 'info' => "{$longParas} paragraf terlalu panjang (>150 kata) — pecah menjadi lebih pendek"];
+            $score += 2;
+        }
+
+        $percent   = $maxScore > 0 ? round(($score / $maxScore) * 100) : 0;
+        $grade     = match (true) {
+            $percent >= 90 => 'A',
+            $percent >= 75 => 'B',
+            $percent >= 60 => 'C',
+            $percent >= 40 => 'D',
+            default        => 'F',
+        };
+
+        $suggestions = [];
+        foreach ($checks as $check) {
+            if ($check['status'] !== 'ok') {
+                $suggestions[] = ($check['status'] === 'fail' ? '❌' : '⚠️') . ' ' . $check['info'];
+            }
+        }
+
+        return [
+            'score'       => $score,
+            'max_score'   => $maxScore,
+            'percent'     => $percent,
+            'grade'       => $grade,
+            'checks'      => $checks,
+            'suggestions' => $suggestions,
+            'summary'     => "SEO Score: {$score}/{$maxScore} ({$percent}%) — Grade {$grade}",
+        ];
+    }
+
+    private function getBlogMetadata(): array
+    {
+        return [
+            'categories' => \App\Models\BlogCategory::select('id', 'name', 'slug')->orderBy('name')->get()->toArray(),
+            'tags'       => \App\Models\BlogTag::select('id', 'name', 'slug')->orderBy('name')->get()->toArray(),
+        ];
+    }
+
+    private function createBlogPost(array $args): array
+    {
+        if (empty($args['title'])) {
+            return ['error' => 'Judul blog post wajib diisi.'];
+        }
+        if (empty($args['content'])) {
+            return ['error' => 'Konten blog post wajib diisi.'];
+        }
+
+        $user   = $args['_user'];
+        $status = in_array($args['status'] ?? 'draft', ['draft', 'published']) ? ($args['status'] ?? 'draft') : 'draft';
+        $slug   = \Illuminate\Support\Str::slug($args['title']);
+
+        // Pastikan slug unik
+        $originalSlug = $slug;
+        $counter      = 1;
+        while (\App\Models\BlogPost::where('slug', $slug)->exists()) {
+            $slug = $originalSlug . '-' . $counter++;
+        }
+
+        $post = \App\Models\BlogPost::create([
+            'user_id'          => $user->id,
+            'title'            => $args['title'],
+            'slug'             => $slug,
+            'excerpt'          => $args['excerpt'] ?? \Illuminate\Support\Str::limit(strip_tags($args['content']), 160),
+            'content'          => $args['content'],
+            'is_featured'      => (bool) ($args['is_featured'] ?? false),
+            'meta_title'       => $args['meta_title'] ?? $args['title'],
+            'meta_description' => $args['meta_description'] ?? ($args['excerpt'] ?? ''),
+            'status'           => $status,
+            'published_at'     => $status === 'published' ? now() : null,
+        ]);
+
+        // Attach categories
+        if (!empty($args['category_ids'])) {
+            $post->categories()->sync((array) $args['category_ids']);
+        }
+
+        // Attach tags (bisa ID atau nama baru)
+        if (!empty($args['tag_ids'])) {
+            $post->tags()->sync((array) $args['tag_ids']);
+        }
+
+        return [
+            'success' => true,
+            'post_id' => $post->id,
+            'slug'    => $slug,
+            'status'  => $status,
+            'message' => "Blog post **\"{$post->title}\"** berhasil disimpan sebagai {$status}. Slug: `{$slug}`",
+        ];
+    }
+
+    private function updateBlogPostStatus(array $args): array
+    {
+        $post = \App\Models\BlogPost::find($args['post_id'] ?? '');
+        if (!$post) return ['error' => 'Blog post tidak ditemukan.'];
+
+        $status = $args['status'] ?? 'draft';
+        if (!in_array($status, ['draft', 'published'])) {
+            return ['error' => "Status tidak valid. Pilihan: draft atau published."];
+        }
+
+        $post->update([
+            'status'       => $status,
+            'published_at' => $status === 'published' ? ($post->published_at ?? now()) : null,
+        ]);
+
+        $label = $status === 'published' ? 'dipublikasikan' : 'dikembalikan ke draft';
+        return ['success' => true, 'message' => "Blog post \"{$post->title}\" berhasil {$label}."];
+    }
+
+    private function updateOrderStatus(array $args): array
+    {
+        $order = Order::find($args['order_id'] ?? '');
+        if (!$order) return ['error' => 'Order tidak ditemukan.'];
+
+        $oldStatus = $order->status;
+        $order->update(['status' => $args['new_status']]);
+
+        OrderStatusHistory::create([
+            'order_id'    => $order->id,
+            'status'      => $args['new_status'],
+            'description' => 'Diubah oleh AI Chat',
+            'created_by'  => auth()->id(),
+        ]);
+
+        return [
+            'success'    => true,
+            'order'      => $order->order_number,
+            'old_status' => $oldStatus,
+            'new_status' => $args['new_status'],
+        ];
+    }
+
+    private function updateProduct(array $args): array
+    {
+        $product = Product::find($args['product_id'] ?? '');
+        if (!$product) return ['error' => 'Produk tidak ditemukan.'];
+
+        $updateData = array_intersect_key($args, array_flip(['name', 'description', 'is_active']));
+        $product->update($updateData);
+
+        return ['success' => true, 'product' => $product->name, 'updated' => array_keys($updateData)];
+    }
+
+    private function deleteProduct(array $args): array
+    {
+        $product = Product::find($args['product_id'] ?? '');
+        if (!$product) return ['error' => 'Produk tidak ditemukan.'];
+
+        $name = $product->name;
+        $product->delete();
+        return ['success' => true, 'message' => "Produk \"{$name}\" berhasil dihapus."];
+    }
+
+    private function deleteUser(array $args): array
+    {
+        $user = User::find($args['user_id'] ?? '');
+        if (!$user) return ['error' => 'User tidak ditemukan.'];
+
+        $name = $user->name;
+        $user->delete();
+        return ['success' => true, 'message' => "User \"{$name}\" berhasil dihapus."];
+    }
+
+    private function deleteVoucher(array $args): array
+    {
+        $voucher = Voucher::find($args['voucher_id'] ?? '');
+        if (!$voucher) return ['error' => 'Voucher tidak ditemukan.'];
+
+        $code = $voucher->code;
+        $voucher->delete();
+        return ['success' => true, 'message' => "Voucher \"{$code}\" berhasil dihapus."];
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    private function applyPeriodFilter($query, string $period): void
+    {
+        match ($period) {
+            'today'  => $query->whereDate('created_at', today()),
+            'week'   => $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]),
+            'year'   => $query->whereYear('created_at', now()->year),
+            default  => $query->whereMonth('created_at', now()->month)->whereYear('created_at', now()->year),
+        };
+    }
+
+    private function buildConfirmationMessage(string $toolName, array $args): string
+    {
+        $val  = fn(string $k, string $fallback = '-') => $args[$k] ?? $fallback;
+        $price = fn(string $k) => 'Rp ' . number_format((float)($args[$k] ?? 0), 0, ',', '.');
+
+        return match ($toolName) {
+            'update_order_status'   => "Ubah status order **#{$val('order_id')}** menjadi **{$val('new_status')}**?",
+            'update_product'        => "Update data produk ID **{$val('product_id')}**?",
+            'update_product_stock'  => "Ubah stok SKU **{$val('sku_code', $val('sku_id'))}** menjadi **{$val('new_stock')}** unit?",
+            'update_product_price'  => "Ubah harga SKU **{$val('sku_code', $val('sku_id'))}** menjadi **{$price('new_price')}**?",
+            'update_user_role'      => "Ubah role user ID **{$val('user_id')}** menjadi **{$val('new_role')}**?",
+            'toggle_user_active'    => ($args['is_active'] ?? true) ? "Aktifkan akun user ID **{$val('user_id')}**?" : "Nonaktifkan akun user ID **{$val('user_id')}**?",
+            'toggle_voucher_active' => ($args['is_active'] ?? true) ? "Aktifkan voucher ID **{$val('voucher_id')}**?" : "Nonaktifkan voucher ID **{$val('voucher_id')}**?",
+            'delete_product'        => "⚠️ Hapus produk ID **{$val('product_id')}** secara permanen?",
+            'delete_user'           => "⚠️ Hapus user ID **{$val('user_id')}** secara permanen?",
+            'delete_voucher'        => "⚠️ Hapus voucher ID **{$val('voucher_id')}** secara permanen?",
+            'create_voucher'         => "Buat voucher **{$val('code')}** ({$val('type')} {$val('value')}" . ($args['type'] ?? '' === 'percentage' ? '%' : ' rupiah') . ")?",
+            'create_product'         => "Buka form tambah produk dengan nama **{$val('name')}**?",
+            'create_blog_post'       => "Simpan blog post **\"{$val('title')}\"** sebagai {$val('status', 'draft')}?",
+            'update_blog_post_status'=> "Ubah status blog post ID **{$val('post_id')}** menjadi **{$val('status')}**?",
+            default                 => "Konfirmasi aksi **{$toolName}**?",
+        };
+    }
+
+    /**
+     * Bangun tool declarations (format universal) dari daftar nama tool yang diizinkan.
+     */
+    private function buildDeclarations(array $allowedTools): array
+    {
+        $all = $this->getAllDeclarations();
+        return array_values(array_filter($all, fn($d) => in_array($d['name'], $allowedTools)));
+    }
+
+    private function getAllDeclarations(): array
+    {
+        return [
+            [
+                'name'        => 'get_database_schema',
+                'description' => 'Ambil struktur database (nama tabel dan kolom) yang boleh diakses. Panggil ini SEBELUM run_select_query agar tahu tabel dan kolom yang tersedia.',
+                'parameters'  => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'run_select_query',
+                'description' => 'Jalankan query SQL SELECT kustom ke database. Gunakan setelah get_database_schema. Hanya SELECT yang diizinkan. Hasil maksimal 100 baris.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'query'       => ['type' => 'string', 'description' => 'Query SQL SELECT yang akan dijalankan. Contoh: SELECT id, name FROM products LIMIT 10'],
+                        'description' => ['type' => 'string', 'description' => 'Penjelasan singkat tujuan query ini'],
+                    ],
+                    'required' => ['query'],
+                ],
+            ],
+            [
+                'name'        => 'get_dashboard_stats',
+                'description' => 'Ambil statistik dashboard: jumlah order, revenue, produk, user.',
+                'parameters'  => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'query_orders',
+                'description' => 'Cari dan filter daftar order.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'status'    => ['type' => 'string', 'description' => 'Filter status order: pending, processing, shipped, completed, cancelled'],
+                        'date_from' => ['type' => 'string', 'description' => 'Tanggal mulai (YYYY-MM-DD)'],
+                        'date_to'   => ['type' => 'string', 'description' => 'Tanggal akhir (YYYY-MM-DD)'],
+                        'search'    => ['type' => 'string', 'description' => 'Nomor order'],
+                        'limit'     => ['type' => 'integer', 'description' => 'Jumlah hasil (default 10)'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'query_products',
+                'description' => 'Cari produk berdasarkan nama, kategori, atau stok rendah.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'search'      => ['type' => 'string', 'description' => 'Nama produk'],
+                        'category_id' => ['type' => 'string', 'description' => 'ID kategori'],
+                        'low_stock'   => ['type' => 'integer', 'description' => 'Ambang batas stok rendah'],
+                        'limit'       => ['type' => 'integer'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'query_users',
+                'description' => 'Cari data user berdasarkan nama, email, atau role.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'search' => ['type' => 'string'],
+                        'role'   => ['type' => 'string', 'description' => 'superadmin, admin, sales, user'],
+                        'limit'  => ['type' => 'integer'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'query_vouchers',
+                'description' => 'Cari daftar voucher.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'search' => ['type' => 'string'],
+                        'limit'  => ['type' => 'integer'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'analyze_orders',
+                'description' => 'Analisis data order per periode.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'period' => ['type' => 'string', 'description' => 'today, week, month, year'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'analyze_products',
+                'description' => 'Analisis data produk: stok, penjualan terbaik.',
+                'parameters'  => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'analyze_sales',
+                'description' => 'Analisis penjualan dan revenue per periode.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'period' => ['type' => 'string', 'description' => 'today, week, month, year'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'analyze_stock',
+                'description' => 'Analisis stok produk: habis dan menipis.',
+                'parameters'  => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'analyze_blog_seo',
+                'description' => 'Analisis SEO sebuah blog post. Kembalikan skor, grade, dan saran perbaikan. Bisa dari post_id (post yang sudah ada) atau dari konten draft sebelum disimpan.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'post_id'          => ['type' => 'string', 'description' => 'ID blog post yang sudah ada (opsional)'],
+                        'title'            => ['type' => 'string', 'description' => 'Judul (untuk analisis draft, jika tidak pakai post_id)'],
+                        'content'          => ['type' => 'string', 'description' => 'Konten HTML (untuk analisis draft)'],
+                        'meta_description' => ['type' => 'string', 'description' => 'Meta description (untuk analisis draft)'],
+                    ],
+                    'required' => [],
+                ],
+            ],
+            [
+                'name'        => 'get_blog_metadata',
+                'description' => 'Ambil daftar kategori dan tag blog yang tersedia. Panggil ini SEBELUM create_blog_post.',
+                'parameters'  => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'create_blog_post',
+                'description' => 'Buat blog post baru. AI generate kontennya dalam HTML. SELALU panggil get_blog_metadata dulu untuk tahu category_ids dan tag_ids yang tersedia. SELALU butuh konfirmasi sebelum simpan.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'title'            => ['type' => 'string',  'description' => 'Judul blog post'],
+                        'content'          => ['type' => 'string',  'description' => 'Konten HTML lengkap. Gunakan tag <h2>, <p>, <ul>, <li>, <strong>, <em>. Minimal 3 paragraf.'],
+                        'excerpt'          => ['type' => 'string',  'description' => 'Ringkasan singkat (max 160 karakter, opsional)'],
+                        'category_ids'     => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID kategori blog'],
+                        'tag_ids'          => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID tag blog (opsional)'],
+                        'status'           => ['type' => 'string',  'description' => 'draft (default) atau published'],
+                        'is_featured'      => ['type' => 'boolean', 'description' => 'Tampilkan di featured (default false)'],
+                        'meta_title'       => ['type' => 'string',  'description' => 'SEO title (opsional, default = title)'],
+                        'meta_description' => ['type' => 'string',  'description' => 'SEO description (opsional)'],
+                    ],
+                    'required' => ['title', 'content'],
+                ],
+            ],
+            [
+                'name'        => 'update_blog_post_status',
+                'description' => 'Publish atau kembalikan ke draft sebuah blog post. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'post_id' => ['type' => 'string', 'description' => 'ID blog post'],
+                        'status'  => ['type' => 'string', 'description' => 'published atau draft'],
+                    ],
+                    'required' => ['post_id', 'status'],
+                ],
+            ],
+            [
+                'name'        => 'create_product',
+                'description' => 'Arahkan user ke form tambah produk dengan data pre-fill. Gunakan ini karena produk butuh SKU dan gambar yang tidak bisa diinput lewat chat.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'name'        => ['type' => 'string', 'description' => 'Nama produk'],
+                        'category'    => ['type' => 'string', 'description' => 'Nama kategori'],
+                        'price'       => ['type' => 'number', 'description' => 'Harga awal'],
+                        'description' => ['type' => 'string', 'description' => 'Deskripsi produk'],
+                    ],
+                    'required' => ['name'],
+                ],
+            ],
+            [
+                'name'        => 'create_voucher',
+                'description' => 'Buat voucher diskon baru. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'code'          => ['type' => 'string',  'description' => 'Kode voucher (huruf kapital)'],
+                        'type'          => ['type' => 'string',  'description' => 'Tipe: percentage atau fixed'],
+                        'value'         => ['type' => 'number',  'description' => 'Nilai diskon (persen atau rupiah)'],
+                        'min_purchase'  => ['type' => 'number',  'description' => 'Minimal pembelian (opsional)'],
+                        'max_discount'  => ['type' => 'number',  'description' => 'Maksimal potongan rupiah (opsional, untuk percentage)'],
+                        'usage_limit'   => ['type' => 'integer', 'description' => 'Batas penggunaan total (opsional)'],
+                        'valid_from'    => ['type' => 'string',  'description' => 'Tanggal mulai YYYY-MM-DD (default hari ini)'],
+                        'valid_until'   => ['type' => 'string',  'description' => 'Tanggal berakhir YYYY-MM-DD (opsional)'],
+                    ],
+                    'required' => ['code', 'type', 'value'],
+                ],
+            ],
+            [
+                'name'        => 'update_order_status',
+                'description' => 'Ubah status order. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'order_id'   => ['type' => 'string', 'description' => 'ID order'],
+                        'new_status' => ['type' => 'string', 'description' => 'Status baru: pending, processing, shipped, completed, cancelled'],
+                    ],
+                    'required' => ['order_id', 'new_status'],
+                ],
+            ],
+            [
+                'name'        => 'update_product',
+                'description' => 'Update nama/deskripsi/status aktif produk. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'product_id'  => ['type' => 'string'],
+                        'name'        => ['type' => 'string'],
+                        'description' => ['type' => 'string'],
+                        'is_active'   => ['type' => 'boolean'],
+                    ],
+                    'required' => ['product_id'],
+                ],
+            ],
+            [
+                'name'        => 'update_product_stock',
+                'description' => 'Update stok SKU produk. SELALU butuh konfirmasi. Gunakan run_select_query untuk cari sku_id atau sku_code dulu.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'sku_id'    => ['type' => 'string',  'description' => 'ID SKU (dari tabel product_skus)'],
+                        'sku_code'  => ['type' => 'string',  'description' => 'Kode SKU (alternatif sku_id)'],
+                        'new_stock' => ['type' => 'integer', 'description' => 'Jumlah stok baru'],
+                    ],
+                    'required' => ['new_stock'],
+                ],
+            ],
+            [
+                'name'        => 'update_product_price',
+                'description' => 'Update harga SKU produk. SELALU butuh konfirmasi. Gunakan run_select_query untuk cari sku_id atau sku_code dulu.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'sku_id'    => ['type' => 'string', 'description' => 'ID SKU'],
+                        'sku_code'  => ['type' => 'string', 'description' => 'Kode SKU (alternatif sku_id)'],
+                        'new_price' => ['type' => 'number', 'description' => 'Harga baru dalam rupiah'],
+                    ],
+                    'required' => ['new_price'],
+                ],
+            ],
+            [
+                'name'        => 'update_user_role',
+                'description' => 'Ubah role user. SELALU butuh konfirmasi. Role yang tersedia: admin, sales, user.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'user_id'  => ['type' => 'string', 'description' => 'ID user'],
+                        'new_role' => ['type' => 'string', 'description' => 'Role baru: admin, sales, atau user'],
+                    ],
+                    'required' => ['user_id', 'new_role'],
+                ],
+            ],
+            [
+                'name'        => 'toggle_user_active',
+                'description' => 'Aktifkan atau nonaktifkan akun user. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'user_id'   => ['type' => 'string',  'description' => 'ID user'],
+                        'is_active' => ['type' => 'boolean', 'description' => 'true untuk aktifkan, false untuk nonaktifkan'],
+                    ],
+                    'required' => ['user_id', 'is_active'],
+                ],
+            ],
+            [
+                'name'        => 'toggle_voucher_active',
+                'description' => 'Aktifkan atau nonaktifkan voucher. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'voucher_id' => ['type' => 'string',  'description' => 'ID voucher'],
+                        'is_active'  => ['type' => 'boolean', 'description' => 'true untuk aktifkan, false untuk nonaktifkan'],
+                    ],
+                    'required' => ['voucher_id', 'is_active'],
+                ],
+            ],
+            [
+                'name'        => 'delete_product',
+                'description' => 'Hapus produk permanen. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['product_id' => ['type' => 'string']],
+                    'required'   => ['product_id'],
+                ],
+            ],
+            [
+                'name'        => 'delete_user',
+                'description' => 'Hapus user permanen. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['user_id' => ['type' => 'string']],
+                    'required'   => ['user_id'],
+                ],
+            ],
+            [
+                'name'        => 'delete_voucher',
+                'description' => 'Hapus voucher permanen. SELALU butuh konfirmasi.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => ['voucher_id' => ['type' => 'string']],
+                    'required'   => ['voucher_id'],
+                ],
+            ],
+        ];
+    }
+}

@@ -89,6 +89,21 @@ class HandleInertiaRequests extends Middleware
                 'enabled'    => filter_var(\App\Models\StoreSetting::get('tax_enabled', '0'), FILTER_VALIDATE_BOOLEAN),
                 'percentage' => (float) \App\Models\StoreSetting::get('tax_percentage', 11),
             ],
+            'aiChatEnabled' => fn () => $this->isAiChatEnabledForUser($request),
         ];
+    }
+
+    private function isAiChatEnabledForUser(Request $request): bool
+    {
+        $user = $request->user();
+        if (!$user) return false;
+
+        $globalEnabled = filter_var(\App\Models\StoreSetting::get('chat_ai_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
+        if (!$globalEnabled) return false;
+
+        $rolePerms = json_decode(\App\Models\StoreSetting::get('chat_ai_role_permissions', '{}'), true) ?? [];
+        $roleName  = $user->roles->first()?->name ?? 'user';
+
+        return !empty($rolePerms[$roleName]['enabled']);
     }
 }

@@ -115,6 +115,11 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+        Route::prefix('ai')->name('ai.')->middleware('throttle:30,1')->group(function () {
+            Route::post('/chat', [\App\Http\Controllers\AiChatController::class, 'chat'])->name('chat');
+            Route::post('/chat/execute', [\App\Http\Controllers\AiChatController::class, 'execute'])->name('chat.execute');
+        });
+
         Route::middleware(['throttle:30,1'])->group(function () {
             Route::resource('users', UserController::class);
             Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])
@@ -234,6 +239,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::middleware('can:career-setting-page')->group(function () {
                 Route::get('/career', [CareerSettingController::class, 'index'])->name('career.index');
                 Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
+            });
+
+            Route::middleware('can:chat-ai-setting')->group(function () {
+                Route::get('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'index'])->name('chat-ai.index');
+                Route::put('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'update'])->name('chat-ai.update');
+                Route::post('/chat-ai/test', [\App\Http\Controllers\Settings\ChatAiController::class, 'testConnection'])->name('chat-ai.test');
             });
         });
 

@@ -336,7 +336,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: Settings,
         isActive: route().current('admin-settings.*'),
-        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page'],
+        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page', 'chat-ai-setting'],
         items: [
             {
                 title: 'Profil Toko',
@@ -361,6 +361,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('admin-settings.career.index'),
                 isActive: route().current('admin-settings.career.*'),
                 permission: 'career-setting-page',
+            },
+            {
+                title: 'Chat AI',
+                href: route('admin-settings.chat-ai.index'),
+                isActive: route().current('admin-settings.chat-ai.*'),
+                permission: 'chat-ai-setting',
             },
         ],
     },

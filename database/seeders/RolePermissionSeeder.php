@@ -90,6 +90,8 @@ class RolePermissionSeeder extends Seeder
 
             'activity-log-page',
 
+            'chat-ai-setting',
+
             //carrier
             'job-category-page',
             'job-posting-page',

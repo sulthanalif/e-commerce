@@ -4,6 +4,7 @@ import type { BreadcrumbItemType } from '@/types';
 import 'vue-sonner/style.css'
 import { Toaster } from '@/components/ui/sonner'
 import PanduanModal from '@/components/PanduanModal.vue';
+import AiChatButton from '@/components/AiChatButton.vue';
 import { watch, onMounted, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
@@ -48,5 +49,6 @@ watch(() => (page.props as any).flash, (flash) => {
         <slot />
         <Toaster />
         <PanduanModal />
+        <AiChatButton />
     </AppLayout>
 </template>

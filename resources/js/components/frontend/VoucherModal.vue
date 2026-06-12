@@ -67,7 +67,10 @@ const bestProductCode = computed(() => {
     return eligible[0]?.code ?? null
 })
 
+const shippingIsFree = computed(() => typeof props.shippingCost === 'number' && props.shippingCost <= 0)
+
 const bestShippingCode = computed(() => {
+    if (shippingIsFree.value) return null
     const estShipping = props.shippingCost ?? 25000
     const eligible = availableVouchers.value
         .filter(v => v.type === 'shipping_discount' && estimateValue(v, props.subtotal, estShipping) > 0)
@@ -109,6 +112,7 @@ const filteredVouchers = computed(() => {
 
 const handleApplyManual = async () => {
     if (!couponCode.value.trim()) return
+    // Untuk input manual, kirim shipping_cost apa adanya; backend akan tolak voucher ongkir jika sudah gratis
     await applyVoucher(couponCode.value, props.subtotal, props.cartItems, props.shippingCost)
     if (voucherMsg.value?.type === 'success') {
         couponCode.value = ''
@@ -116,6 +120,7 @@ const handleApplyManual = async () => {
 }
 
 const selectVoucher = (v: AvailableVoucher) => {
+    if (v.type === 'shipping_discount' && shippingIsFree.value) return
     const sc = v.type === 'shipping_discount' ? props.shippingCost : undefined
     applyVoucher(v.code, props.subtotal, props.cartItems, sc)
 }
@@ -264,7 +269,7 @@ const isApplied = (code: string) => {
                                     class="jp-v-card"
                                     :class="{
                                         'applied': isApplied(v.code),
-                                        'disabled': v.min_order && subtotal < v.min_order
+                                        'disabled': (v.min_order && subtotal < v.min_order) || (v.type === 'shipping_discount' && shippingIsFree),
                                     }"
                                 >
                                     <!-- Card Content -->
@@ -311,11 +316,18 @@ const isApplied = (code: string) => {
                                             >
                                                 <i class="fa-solid fa-circle-check"></i>
                                             </button>
+                                            <div
+                                                v-else-if="v.type === 'shipping_discount' && shippingIsFree"
+                                                style="font-size:10px;color:#9ca3af;text-align:center;line-height:1.3;max-width:60px;"
+                                            >
+                                                <i class="fa-solid fa-ban" style="display:block;font-size:16px;margin-bottom:2px;"></i>
+                                                Ongkir sudah gratis
+                                            </div>
                                             <button
                                                 v-else
                                                 type="button"
                                                 class="jp-btn-v-apply"
-                                                :disabled="voucherLoading || (v.min_order && subtotal < v.min_order)"
+                                                :disabled="voucherLoading || !!(v.min_order && subtotal < v.min_order)"
                                                 @click="selectVoucher(v)"
                                             >
                                                 Pakai

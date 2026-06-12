@@ -204,8 +204,13 @@ class CheckoutController extends Controller
         $discount = $result['discount'];
 
         // Untuk voucher ongkir, hitung diskon aktual menggunakan shipping_cost yang dikirim frontend
-        if ($voucher->type === 'shipping_discount' && $request->filled('shipping_cost')) {
-            $discount = $voucher->calculateDiscount((float) $request->subtotal, (float) $request->shipping_cost);
+        // Gunakan has() + not-null karena filled() menganggap "0" sebagai kosong di PHP
+        if ($voucher->type === 'shipping_discount' && $request->has('shipping_cost') && !is_null($request->input('shipping_cost'))) {
+            $shippingCost = (float) $request->shipping_cost;
+            if ($shippingCost <= 0) {
+                return response()->json(['valid' => false, 'message' => 'Voucher ongkir tidak dapat digunakan karena ongkos kirim sudah gratis.'], 422);
+            }
+            $discount = $voucher->calculateDiscount((float) $request->subtotal, $shippingCost);
         }
 
         return response()->json([

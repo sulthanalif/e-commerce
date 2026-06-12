@@ -152,7 +152,8 @@ export function useVoucher() {
     // Terapkan voucher terbaik secara otomatis (silent — tanpa pesan ke user)
     const autoApplyBest = async (subtotal: number, cartItems: CartItem[], shippingCost?: number) => {
         const needProduct  = !vouchers.value.product
-        const needShipping = !vouchers.value.shipping && shippingCost !== undefined
+        // Skip shipping slot jika cost tidak diketahui atau sudah 0 (tidak ada yang bisa dihemat)
+        const needShipping = !vouchers.value.shipping && typeof shippingCost === 'number' && shippingCost > 0
         if (!needProduct && !needShipping) return
 
         try {

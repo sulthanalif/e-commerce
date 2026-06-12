@@ -1166,7 +1166,7 @@ onUnmounted(() => {
     background: #fff;
     border-top: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
-    padding: 0.6rem 0;
+    padding: 1.2rem 0;
 }
 
 .jp-brand-track {
@@ -1183,8 +1183,8 @@ onUnmounted(() => {
 .jp-brand-item {
     display: inline-flex;
     align-items: center;
-    padding: 0 2rem;
-    font-size: .75rem;
+    padding: 0 3rem;
+    font-size: .9rem;
     font-weight: 700;
     letter-spacing: .1em;
     text-transform: uppercase;
@@ -1192,7 +1192,7 @@ onUnmounted(() => {
     text-decoration: none;
     white-space: nowrap;
     transition: color .2s;
-    gap: .5rem;
+    gap: .75rem;
 }
 
 .jp-brand-item::after {
@@ -1209,9 +1209,9 @@ onUnmounted(() => {
 }
 
 .jp-brand-logo {
-    height: 28px;
+    height: 44px;
     width: auto;
-    max-width: 100px;
+    max-width: 140px;
     object-fit: contain;
     filter: grayscale(1) opacity(.55);
     transition: filter .2s;

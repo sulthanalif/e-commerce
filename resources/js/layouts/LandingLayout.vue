@@ -1183,7 +1183,7 @@ onUnmounted(() => {
 .jp-brand-item {
     display: inline-flex;
     align-items: center;
-    padding: 0 3rem;
+    padding: 0 1.5rem;
     font-size: .9rem;
     font-weight: 700;
     letter-spacing: .1em;

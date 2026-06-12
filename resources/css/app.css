@@ -209,3 +209,8 @@
 .driver-overlay {
     opacity: 1 !important;
 }
+.driver-popover-next-btn,
+.driver-popover-prev-btn,
+.driver-popover-close-btn {
+    text-shadow: none !important;
+}

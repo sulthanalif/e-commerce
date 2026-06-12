@@ -334,6 +334,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('ip-blacklists.index'),
                 isActive: route().current('ip-blacklists.*'),
                 permission: 'ip-blacklist-page',
+                dataTour: 'access-nav-ip-blacklist',
             },
         ],
     },

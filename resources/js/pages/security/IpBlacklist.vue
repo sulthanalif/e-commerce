@@ -15,9 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue
-} from '@/components/ui/select'
+import { DatePicker } from '@/components/ui/date-picker'
 import ConfirmDialog from '@/components/AlertDialog.vue'
 import { useDataTable } from '@/composables/useDataTable'
 import { type PaginatedResponse } from '@/types'
@@ -59,8 +57,7 @@ const editingId   = ref<string | null>(null)
 const form = useForm({
     ip_address: '',
     reason: '',
-    type: 'temporary' as 'permanent' | 'temporary',
-    blocked_until: '',
+    blocked_until: '' as string | null,
 })
 
 const openCreateDialog = () => {
@@ -74,9 +71,8 @@ const openCreateDialog = () => {
 const openEditDialog = (entry: IpEntry) => {
     form.ip_address    = entry.ip_address
     form.reason        = entry.reason ?? ''
-    form.type          = entry.type
     form.blocked_until = entry.blocked_until
-        ? new Date(entry.blocked_until).toISOString().slice(0, 16)
+        ? entry.blocked_until.slice(0, 16).replace('T', ' ')
         : ''
     isEditMode.value  = true
     editingId.value   = entry.id
@@ -241,14 +237,14 @@ const breadcrumbs = [
                         Kelola daftar IP yang diblokir dari mengakses sistem.
                     </p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="openCreateDialog">
+                <Button v-if="canCreate" class="gap-2" data-tour="ip-blacklist-add-btn" @click="openCreateDialog">
                     <Plus class="h-4 w-4" />
                     Blokir IP
                 </Button>
             </div>
 
             <!-- Stats -->
-            <div class="grid grid-cols-3 gap-4">
+            <div class="grid grid-cols-3 gap-4" data-tour="ip-blacklist-stats">
                 <div class="rounded-xl border bg-card p-4 flex items-center gap-3">
                     <div class="p-2 rounded-lg bg-red-100">
                         <ShieldOff class="h-5 w-5 text-red-600" />
@@ -283,7 +279,7 @@ const breadcrumbs = [
             </div>
 
             <!-- Table -->
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="ip-blacklist-table">
                 <DataTable
                     :data="blacklists.data"
                     :columns="columns"
@@ -310,7 +306,7 @@ const breadcrumbs = [
                     </DialogTitle>
                 </DialogHeader>
 
-                <form class="space-y-4" @submit.prevent="submitForm">
+                <form class="space-y-4" data-tour="ip-blacklist-form" @submit.prevent="submitForm">
                     <div class="space-y-1.5">
                         <Label for="ip_address">IP Address <span class="text-destructive">*</span></Label>
                         <Input
@@ -325,35 +321,16 @@ const breadcrumbs = [
                     </div>
 
                     <div class="space-y-1.5">
-                        <Label for="type">Tipe Blokir <span class="text-destructive">*</span></Label>
-                        <Select v-model="form.type">
-                            <SelectTrigger>
-                                <SelectValue placeholder="Pilih tipe" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="temporary">
-                                    <div class="flex items-center gap-2">
-                                        <Clock class="h-4 w-4" /> Sementara
-                                    </div>
-                                </SelectItem>
-                                <SelectItem value="permanent">
-                                    <div class="flex items-center gap-2">
-                                        <Infinity class="h-4 w-4" /> Permanen
-                                    </div>
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    <div v-if="form.type === 'temporary'" class="space-y-1.5">
-                        <Label for="blocked_until">Berlaku Hingga <span class="text-destructive">*</span></Label>
-                        <Input
-                            id="blocked_until"
+                        <Label>Berlaku Hingga</Label>
+                        <DatePicker
                             v-model="form.blocked_until"
-                            type="datetime-local"
-                            :min="new Date().toISOString().slice(0, 16)"
+                            :include-time="true"
+                            placeholder="Kosongkan untuk blokir permanen"
                             :class="{ 'border-destructive': form.errors.blocked_until }"
                         />
+                        <p class="text-xs text-muted-foreground">
+                            Kosongkan jika ingin memblokir secara permanen.
+                        </p>
                         <p v-if="form.errors.blocked_until" class="text-xs text-destructive">
                             {{ form.errors.blocked_until }}
                         </p>
@@ -373,7 +350,7 @@ const breadcrumbs = [
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" @click="isFormOpen = false">
+                        <Button type="button" variant="outline" data-tour="ip-blacklist-form-cancel" @click="isFormOpen = false">
                             Batal
                         </Button>
                         <Button

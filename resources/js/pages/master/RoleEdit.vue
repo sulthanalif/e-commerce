@@ -56,7 +56,6 @@ const permissionLabels: Record<string, string> = {
     'ip-blacklist-page': 'Lihat IP Blacklist', 'ip-blacklist-create': 'Blokir IP', 'ip-blacklist-edit': 'Edit IP Blacklist', 'ip-blacklist-toggle': 'Aktif/Non-aktif IP', 'ip-blacklist-delete': 'Hapus IP Blacklist',
     'setting-store': 'Profil Toko', 'setting-shipping': 'Pengiriman', 'setting-payment': 'Pembayaran',
     'career-setting-page': 'Lihat Setelan Karir', 'career-setting-edit': 'Edit Setelan Karir', 'chat-ai-setting': 'Setelan Chat AI', 'appearance-edit': 'Edit Tampilan',
-    'laporan-page': 'Akses Laporan',
     'category-page': 'Lihat Kategori', 'category-create': 'Tambah Kategori', 'category-edit': 'Edit Kategori', 'category-delete': 'Hapus Kategori',
     'product-page': 'Lihat Produk', 'product-create': 'Tambah Produk', 'product-edit': 'Edit Produk', 'product-delete': 'Hapus Produk',
     'brand-page': 'Lihat Brand', 'brand-create': 'Tambah Brand', 'brand-edit': 'Edit Brand', 'brand-delete': 'Hapus Brand',

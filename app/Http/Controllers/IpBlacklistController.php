@@ -65,12 +65,17 @@ class IpBlacklistController extends Controller implements HasMiddleware
 
     public function store(Request $request)
     {
+        if (empty($request->blocked_until)) {
+            $request->merge(['blocked_until' => null]);
+        }
+
         $validated = $request->validate([
             'ip_address'    => ['required', 'ip', 'max:45'],
             'reason'        => ['nullable', 'string', 'max:255'],
-            'type'          => ['required', 'in:permanent,temporary'],
-            'blocked_until' => ['required_if:type,temporary', 'nullable', 'date', 'after:now'],
+            'blocked_until' => ['nullable', 'date', 'after:now'],
         ]);
+
+        $validated['type'] = $validated['blocked_until'] ? 'temporary' : 'permanent';
 
         try {
             $existing = IpBlacklist::where('ip_address', $validated['ip_address'])
@@ -98,12 +103,17 @@ class IpBlacklistController extends Controller implements HasMiddleware
 
     public function update(Request $request, string $id)
     {
+        if (empty($request->blocked_until)) {
+            $request->merge(['blocked_until' => null]);
+        }
+
         $validated = $request->validate([
             'ip_address'    => ['required', 'ip', 'max:45'],
             'reason'        => ['nullable', 'string', 'max:255'],
-            'type'          => ['required', 'in:permanent,temporary'],
-            'blocked_until' => ['required_if:type,temporary', 'nullable', 'date', 'after:now'],
+            'blocked_until' => ['nullable', 'date', 'after:now'],
         ]);
+
+        $validated['type'] = $validated['blocked_until'] ? 'temporary' : 'permanent';
 
         try {
             $entry = IpBlacklist::findOrFail($id);

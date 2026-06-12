@@ -51,6 +51,7 @@ import { usersTour } from './tourUsers';
 import { rolesTour } from './tourRoles';
 import { permissionsTour } from './tourPermissions';
 import { activityLogTour } from './tourActivityLog';
+import { ipBlacklistTour } from './tourIpBlacklist';
 import { setelanProfilTour } from './tourSetelanProfil';
 import { setelanPembayaranTour } from './tourSetelanPembayaran';
 import { setelanPengirimanTour } from './tourSetelanPengiriman';
@@ -89,6 +90,7 @@ export const tours: Record<string, TourDefinition> = {
     roles: rolesTour,
     permissions: permissionsTour,
     activityLog: activityLogTour,
+    ipBlacklist: ipBlacklistTour,
     setelanProfil: setelanProfilTour,
     setelanPengiriman: setelanPengirimanTour,
     setelanPembayaran: setelanPembayaranTour,

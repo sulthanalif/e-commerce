@@ -39,6 +39,9 @@ const props = defineProps<{
             best_original_price?: number | null
             discount_type?: string | null; discount_value?: number | null; discounted_price?: number | null
             discount_label?: string | null
+            rating: number
+            reviews: number
+            sold: number
             skus?: import('@/composables/useCart').ProductSkuData[]
         }[]
         banner_badge?: string | null
@@ -60,6 +63,9 @@ const props = defineProps<{
         discount_value?: number | null
         discounted_price?: number | null
         discount_label?: string | null
+        rating: number
+        reviews: number
+        sold: number
         skus?: import('@/composables/useCart').ProductSkuData[]
     }[]
     tab_categories?: { id: string; name: string }[]
@@ -295,6 +301,7 @@ const updateEventCountdown = () => {
 
 // ─── Helpers ─────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
+const fmtSold = (n: number) => n > 100 ? `${Math.floor(n / 50) * 50}+` : String(n)
 
 onMounted(() => {
     activateSlide(0)
@@ -502,10 +509,10 @@ onUnmounted(() => {
                                 </h3>
                                 <div style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0;">
                                     <span style="display:inline-flex;align-items:center;gap:.2rem;font-size:.7rem;font-weight:700;color:#f59e0b;">
-                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> 4.9
+                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> {{ p.rating }}
                                     </span>
                                     <span style="color:#d1d5db;font-size:.65rem;">|</span>
-                                    <span style="font-size:.7rem;color:#6b7280;">120+ Terjual</span>
+                                    <span style="font-size:.7rem;color:#6b7280;">{{ fmtSold(p.sold) }} Terjual</span>
                                 </div>
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">
@@ -657,10 +664,10 @@ onUnmounted(() => {
                                 </h3>
                                 <div style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0;">
                                     <span style="display:inline-flex;align-items:center;gap:.2rem;font-size:.7rem;font-weight:700;color:#f59e0b;">
-                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> 4.9
+                                        <i class="fa-solid fa-star" style="font-size:.6rem;"></i> {{ p.rating }}
                                     </span>
                                     <span style="color:#d1d5db;font-size:.65rem;">|</span>
-                                    <span style="font-size:.7rem;color:#6b7280;">120+ Terjual</span>
+                                    <span style="font-size:.7rem;color:#6b7280;">{{ fmtSold(p.sold) }} Terjual</span>
                                 </div>
                                 <div class="jp-product-card-price">
                                     <template v-if="p.discounted_price != null">

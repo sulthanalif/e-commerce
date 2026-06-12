@@ -279,8 +279,15 @@ class CheckoutController extends Controller
                 }
             }
 
-            $redirect = route('orders.show-user', $order->order_number)
-                . ($snapToken ? '?pay=1' : '');
+            // Untuk guest order, sertakan token di URL redirect agar halaman bisa diakses
+            $isGuest = $order->user_id === null;
+            if ($isGuest && $order->access_token) {
+                $queryParams = $snapToken ? 'pay=1&token=' . $order->access_token : 'token=' . $order->access_token;
+                $redirect = route('orders.show-user', $order->order_number) . '?' . $queryParams;
+            } else {
+                $redirect = route('orders.show-user', $order->order_number)
+                    . ($snapToken ? '?pay=1' : '');
+            }
 
             return response()->json([
                 'success'      => true,
@@ -300,12 +307,9 @@ class CheckoutController extends Controller
 
         abort_if(! $order, 404);
 
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
-
         // Midtrans redirect dari tombol "Finish/Back to Merchant" — ada query params seperti
         // ?transaction_status=settlement&order_id=xxx&status_code=200
+        // Ditangani sebelum access control agar guest bisa diarahkan kembali dengan token
         if ($request->has('transaction_status') && str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans') && $order->status === 'pending') {
             try {
                 $this->midtrans->configure();
@@ -338,8 +342,30 @@ class CheckoutController extends Controller
                 Log::warning('Midtrans finish redirect status check failed', ['order' => $orderNumber, 'error' => $e->getMessage()]);
             }
 
-            // Redirect ke URL bersih (tanpa query params Midtrans)
+            // Redirect ke URL bersih; untuk guest sertakan token agar halaman tetap bisa diakses
+            if ($order->user_id === null && $order->access_token) {
+                return redirect()->to('/order/' . $orderNumber . '?token=' . $order->access_token);
+            }
             return redirect()->route('orders.show-user', $orderNumber);
+        }
+
+        // Access control
+        if ($order->user_id) {
+            if (! auth()->check()) {
+                return redirect()->route('login')->with('message', 'Silakan login untuk melihat pesanan ini.');
+            }
+            if (auth()->id() !== $order->user_id) {
+                abort(403);
+            }
+        } else {
+            // Guest order — tolak user yang sedang login, meski punya token
+            if (auth()->check()) {
+                abort(403);
+            }
+            $token = $request->query('token');
+            if (! $token || ! hash_equals($order->access_token ?? '', $token)) {
+                abort(403, 'Link tidak valid atau sudah kadaluarsa. Cek email konfirmasi pesananmu.');
+            }
         }
 
         return Inertia::render('frontend/OrderDetail', [
@@ -357,8 +383,17 @@ class CheckoutController extends Controller
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
 
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
+        if ($order->user_id) {
+            if (! auth()->check()) abort(403);
+            if (auth()->id() !== $order->user_id) abort(403);
+        } else {
+            if (auth()->check()) {
+                abort(403);
+            }
+            $token = request()->query('token');
+            if (! $token || ! hash_equals($order->access_token ?? '', $token)) {
+                abort(403, 'Link tidak valid atau sudah kadaluarsa.');
+            }
         }
 
         abort_if(
@@ -860,6 +895,7 @@ class CheckoutController extends Controller
                 'district'     => $order->address->district,
                 'postal_code'  => $order->address->postal_code,
             ] : null,
+            'access_token' => $order->user_id === null ? $order->access_token : null,
             'items' => $order->items->map(fn ($item) => [
                 'id'               => $item->id,
                 'product_name'     => $item->product_name,
@@ -874,6 +910,8 @@ class CheckoutController extends Controller
                 'variant_label'    => $item->productSku?->attributeValues
                     ->map(fn ($v) => $v->attribute->name . ': ' . $v->value)
                     ->join(' / ') ?: null,
+                'has_review'       => $item->review !== null,
+                'review_id'        => $item->review?->id,
             ])->toArray(),
             'status_histories' => $order->statusHistories->map(fn ($h) => [
                 'status'     => $h->status,

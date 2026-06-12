@@ -49,6 +49,13 @@
                 </table>
             </div>
 
+            <!-- Review CTA -->
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px 24px;margin-bottom:24px;text-align:center;">
+                <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#15803d;">⭐ Bagaimana produknya?</p>
+                <p style="margin:0 0 14px;font-size:13px;color:#4b5563;line-height:1.6;">Ulasanmu membantu pembeli lain untuk memilih produk yang tepat.</p>
+                <a href="{{ $reviewUrl }}" style="display:inline-block;background:#16a34a;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;">✍️ Review Sekarang</a>
+            </div>
+
             <!-- CTA buttons -->
             <div style="text-align:center;margin-bottom:24px;">
                 <a href="{{ url('/shop') }}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:13px 28px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;margin:6px;">Belanja Lagi</a>

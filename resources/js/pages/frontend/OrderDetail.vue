@@ -14,6 +14,8 @@ interface OrderItem {
     price_at_purchase: number
     subtotal: number
     variant_label: string | null
+    has_review: boolean
+    review_id: string | null
 }
 
 interface StatusHistory {
@@ -80,6 +82,7 @@ interface Order {
     } | null
     items: OrderItem[]
     status_histories: StatusHistory[]
+    access_token: string | null
 }
 
 const props = defineProps<{
@@ -497,6 +500,106 @@ onMounted(async () => {
 onUnmounted(() => {
     if (countdownTimer) clearInterval(countdownTimer)
 })
+
+// ── Review form ───────────────────────────────────────────────────────────────
+
+interface MediaPreview {
+    url: string
+    type: 'image' | 'video'
+    name: string
+    file: File
+}
+
+interface ReviewState {
+    rating: number
+    hoverRating: number
+    body: string
+    media: MediaPreview[]
+    loading: boolean
+    done: boolean
+    error: string | null
+}
+
+const reviewStates = ref<Record<string, ReviewState>>({})
+
+const initReviewState = (itemId: string) => {
+    if (!reviewStates.value[itemId]) {
+        reviewStates.value[itemId] = { rating: 0, hoverRating: 0, body: '', media: [], loading: false, done: false, error: null }
+    }
+    return reviewStates.value[itemId]
+}
+
+const MEDIA_MAX_BYTES = 15 * 1024 * 1024 // 15 MB
+const MEDIA_MAX_FILES = 5
+
+const handleMediaChange = (itemId: string, e: Event) => {
+    const state = initReviewState(itemId)
+    const files = Array.from((e.target as HTMLInputElement).files ?? [])
+    state.error = null
+
+    for (const file of files) {
+        if (state.media.length >= MEDIA_MAX_FILES) {
+            state.error = `Maksimal ${MEDIA_MAX_FILES} file media per ulasan.`
+            break
+        }
+        if (file.size > MEDIA_MAX_BYTES) {
+            state.error = `File "${file.name}" melebihi batas 15 MB.`
+            continue
+        }
+        const isVideo = file.type.startsWith('video/')
+        state.media.push({
+            url: URL.createObjectURL(file),
+            type: isVideo ? 'video' : 'image',
+            name: file.name,
+            file,
+        })
+    }
+    // Reset input so same file can be re-selected
+    ;(e.target as HTMLInputElement).value = ''
+}
+
+const removeMedia = (itemId: string, index: number) => {
+    const state = reviewStates.value[itemId]
+    if (!state) return
+    URL.revokeObjectURL(state.media[index].url)
+    state.media.splice(index, 1)
+}
+
+// Pre-init state untuk semua item saat komponen mount
+onMounted(() => {
+    if (props.order.status === 'completed') {
+        props.order.items.forEach(item => initReviewState(item.id))
+    }
+})
+
+const submitReview = async (itemId: string) => {
+    const state = reviewStates.value[itemId]
+    if (!state || state.loading) return
+    if (state.rating === 0) { state.error = 'Pilih rating bintang terlebih dahulu.'; return }
+    if (state.body.trim().length < 10) { state.error = 'Ulasan minimal 10 karakter.'; return }
+
+    state.loading = true
+    state.error = null
+    try {
+        const fd = new FormData()
+        fd.append('order_item_id', itemId)
+        fd.append('rating', String(state.rating))
+        fd.append('body', state.body.trim())
+        if (props.order.access_token) fd.append('token', props.order.access_token)
+        state.media.forEach(m => fd.append('media[]', m.file))
+
+        await axios.post(route('order.review.store', props.order.order_number), fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        state.done = true
+    } catch (e: any) {
+        const errs = e.response?.data?.errors
+        state.error = errs?.['media.0']?.[0] ?? errs?.['media.*']?.[0]
+            ?? e.response?.data?.message ?? 'Gagal mengirim ulasan.'
+    } finally {
+        state.loading = false
+    }
+}
 </script>
 
 <template>
@@ -543,6 +646,123 @@ onUnmounted(() => {
                                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                     Invoice
                                 </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Review Section — hanya tampil jika status completed -->
+                    <div v-if="order.status === 'completed'" style="background:#fff;border:1px solid #bbf7d0;border-radius:var(--jp-radius-xl);overflow:hidden;margin-bottom:var(--jp-space-4);">
+                        <!-- Header -->
+                        <div style="background:linear-gradient(135deg,#dcfce7,#bbf7d0);padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid #86efac;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="font-size:20px;">⭐</span>
+                                <div>
+                                    <h2 style="font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);color:#14532d;margin:0;">Berikan Ulasan Produk</h2>
+                                    <p style="font-size:var(--jp-text-xs);color:#166534;margin:2px 0 0;">Ceritakan pengalamanmu — ulasanmu membantu pembeli lain</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Per-item review forms -->
+                        <div v-for="item in order.items" :key="item.id">
+                            <div style="padding:var(--jp-space-4) var(--jp-space-5);border-bottom:1px solid var(--jp-gray-100);">
+                                <!-- Item info row -->
+                                <div style="display:flex;align-items:center;gap:var(--jp-space-3);margin-bottom:var(--jp-space-3);">
+                                    <img v-if="item.product_image" :src="item.product_image" :alt="item.product_name"
+                                        style="width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--jp-gray-100);flex-shrink:0;" />
+                                    <div v-else style="width:48px;height:48px;border-radius:8px;background:var(--jp-gray-100);flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                                        <Package style="width:20px;height:20px;color:var(--jp-gray-300);" />
+                                    </div>
+                                    <div style="flex:1;min-width:0;">
+                                        <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.product_name }}</p>
+                                        <p v-if="item.variant_label" style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:2px;">{{ item.variant_label }}</p>
+                                    </div>
+                                </div>
+
+                                <!-- Already reviewed -->
+                                <div v-if="item.has_review || reviewStates[item.id]?.done"
+                                    style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f0fdf4;border-radius:10px;border:1px solid #bbf7d0;">
+                                    <span style="font-size:16px;">✅</span>
+                                    <p style="font-size:var(--jp-text-sm);color:#15803d;margin:0;font-weight:600;">Sudah diulas — terima kasih atas ulasanmu!</p>
+                                </div>
+
+                                <!-- Review form -->
+                                <template v-else>
+                                    <!-- Star picker -->
+                                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:var(--jp-space-3);">
+                                        <span style="font-size:var(--jp-text-sm);color:var(--jp-gray-600);margin-right:4px;">Rating:</span>
+                                        <button v-for="star in 5" :key="star" type="button"
+                                            @click="initReviewState(item.id).rating = star"
+                                            @mouseenter="initReviewState(item.id).hoverRating = star"
+                                            @mouseleave="initReviewState(item.id).hoverRating = 0"
+                                            style="background:none;border:none;cursor:pointer;padding:2px;line-height:1;font-size:24px;transition:transform .1s;"
+                                            :style="{ transform: (reviewStates[item.id]?.hoverRating || reviewStates[item.id]?.rating || 0) >= star ? 'scale(1.15)' : 'scale(1)' }">
+                                            <span :style="{ color: (reviewStates[item.id]?.hoverRating || reviewStates[item.id]?.rating || 0) >= star ? '#f59e0b' : '#d1d5db' }">★</span>
+                                        </button>
+                                        <span v-if="reviewStates[item.id]?.rating" style="font-size:var(--jp-text-xs);color:#f59e0b;font-weight:600;margin-left:4px;">
+                                            {{ ['','Jelek','Kurang','Cukup','Bagus','Sangat Bagus'][reviewStates[item.id]?.rating ?? 0] }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Textarea -->
+                                    <textarea
+                                        :value="reviewStates[item.id]?.body ?? ''"
+                                        @input="(e) => initReviewState(item.id).body = (e.target as HTMLTextAreaElement).value"
+                                        placeholder="Ceritakan pengalamanmu dengan produk ini (min. 10 karakter)..."
+                                        rows="3"
+                                        style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:10px;border:1px solid var(--jp-gray-200);font-size:var(--jp-text-sm);color:var(--jp-gray-800);resize:vertical;outline:none;font-family:inherit;transition:border-color .15s;"
+                                        :style="{ borderColor: reviewStates[item.id]?.error ? '#fca5a5' : '' }"
+                                        @focus="(e) => { (e.target as HTMLElement).style.borderColor = 'var(--jp-primary)' }"
+                                        @blur="(e) => { (e.target as HTMLElement).style.borderColor = reviewStates[item.id]?.error ? '#fca5a5' : 'var(--jp-gray-200)' }"
+                                    ></textarea>
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;margin-bottom:var(--jp-space-2);">
+                                        <p v-if="reviewStates[item.id]?.error" style="font-size:var(--jp-text-xs);color:#dc2626;margin:0;">{{ reviewStates[item.id].error }}</p>
+                                        <span v-else style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);">{{ (reviewStates[item.id]?.body ?? '').length }}/2000</span>
+                                    </div>
+
+                                    <!-- Media upload -->
+                                    <div style="margin-bottom:var(--jp-space-3);">
+                                        <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-bottom:6px;font-weight:600;">
+                                            📷 Foto / Video (opsional, maks. 5 file · 15 MB/file)
+                                        </p>
+
+                                        <!-- Previews -->
+                                        <div v-if="reviewStates[item.id]?.media?.length" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                                            <div v-for="(m, idx) in reviewStates[item.id].media" :key="idx"
+                                                style="position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--jp-gray-200);flex-shrink:0;">
+                                                <img v-if="m.type === 'image'" :src="m.url" style="width:100%;height:100%;object-fit:cover;" />
+                                                <video v-else :src="m.url" style="width:100%;height:100%;object-fit:cover;" muted />
+                                                <div v-if="m.type === 'video'"
+                                                    style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.5);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;">
+                                                    <span style="color:#fff;font-size:10px;">▶</span>
+                                                </div>
+                                                <button type="button"
+                                                    @click="removeMedia(item.id, idx)"
+                                                    style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:18px;height:18px;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;line-height:1;">✕</button>
+                                            </div>
+                                        </div>
+
+                                        <!-- File input -->
+                                        <label v-if="(reviewStates[item.id]?.media?.length ?? 0) < 5"
+                                            style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1px dashed var(--jp-gray-300);border-radius:8px;cursor:pointer;font-size:var(--jp-text-xs);color:var(--jp-gray-500);background:var(--jp-gray-50);transition:border-color .15s;"
+                                            class="hover:border-green-400">
+                                            <span>+ Tambah Media</span>
+                                            <input type="file" accept="image/jpg,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/mov,video/avi,video/webm"
+                                                multiple style="display:none;"
+                                                @change="handleMediaChange(item.id, $event)" />
+                                        </label>
+                                    </div>
+
+                                    <!-- Submit button -->
+                                    <button type="button"
+                                        @click="submitReview(item.id)"
+                                        :disabled="reviewStates[item.id]?.loading"
+                                        style="display:inline-flex;align-items:center;gap:6px;padding:8px 20px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-size:var(--jp-text-sm);font-weight:600;cursor:pointer;transition:background .15s;"
+                                        :style="{ opacity: reviewStates[item.id]?.loading ? 0.7 : 1, cursor: reviewStates[item.id]?.loading ? 'not-allowed' : 'pointer' }">
+                                        <span v-if="reviewStates[item.id]?.loading">Mengirim...</span>
+                                        <span v-else>Kirim Ulasan</span>
+                                    </button>
+                                </template>
                             </div>
                         </div>
                     </div>

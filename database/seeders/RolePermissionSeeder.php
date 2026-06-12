@@ -55,6 +55,9 @@ class RolePermissionSeeder extends Seeder
             'brand-create',
             'brand-edit',
             'brand-delete',
+            'review-page',
+            'review-approve',
+            'review-delete',
 
             'order-page',
             'order-create',
@@ -145,6 +148,9 @@ class RolePermissionSeeder extends Seeder
             'laporan-stock',
             'laporan-applications',
             'laporan-reviews',
+            'review-page',
+            'review-approve',
+            'review-delete',
 
             'career-setting-page',
         ];

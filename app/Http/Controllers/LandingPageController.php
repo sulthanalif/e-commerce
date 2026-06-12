@@ -69,6 +69,11 @@ class LandingPageController extends Controller
                     'discountItems' => $activeDiscount,
                 ]),
             ])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
+            ], 'quantity')
             ->get()
             ->map(function ($p) use ($eventLabels) {
                 $minPrice      = (float) $p->skus->min('price');
@@ -101,6 +106,9 @@ class LandingPageController extends Controller
                     'discount_value'      => $discItem ? (float) $discItem->value : null,
                     'discounted_price'    => $discounted,
                     'discount_label'      => $discountLabel,
+                    'rating'              => round((float) ($p->reviews_avg_rating ?? 0), 1),
+                    'reviews'             => $p->reviews_count ?? 0,
+                    'sold'                => (int) ($p->sold_count ?? 0),
                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                         $raw  = (float) $sku->price;
                         $di   = $sku->discountItems->first();
@@ -224,6 +232,11 @@ class LandingPageController extends Controller
                                     ),
                                 ]),
                             ])
+                            ->withCount('reviews')
+                            ->withAvg('reviews', 'rating')
+                            ->withSum([
+                                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
+                            ], 'quantity')
                             ->get()
                             ->map(function ($p) {
                                 $eventLabels = $this->eventLabelMap();
@@ -261,6 +274,9 @@ class LandingPageController extends Controller
                                     'discount_value'      => $discItem ? (float) $discItem->value : null,
                                     'discounted_price'    => $discounted,
                                     'discount_label'      => $discountLabel,
+                                    'rating'              => round((float) ($p->reviews_avg_rating ?? 0), 1),
+                                    'reviews'             => $p->reviews_count ?? 0,
+                                    'sold'                => (int) ($p->sold_count ?? 0),
                                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                                         $raw  = (float) $sku->price;
                                         $di   = $sku->discountItems->first();

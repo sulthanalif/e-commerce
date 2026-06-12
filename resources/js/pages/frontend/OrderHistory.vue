@@ -12,6 +12,7 @@ interface Order {
     created_at: string
     item_count: number
     first_item: { name: string; image: string | null } | null
+    pending_reviews_count: number
 }
 
 interface Paginated {
@@ -148,6 +149,16 @@ const STATUS_CONFIG: Record<string, { bg: string; text: string; dot: string; ico
                                 style="padding:8px 16px;background:#ecfeff;border-top:1px solid #a5f3fc;font-size:var(--jp-text-xs);color:#0e7490;display:flex;align-items:center;gap:6px;">
                                 <Truck style="width:12px;height:12px;flex-shrink:0;" />
                                 Paketmu sedang dalam perjalanan
+                            </div>
+                            <div v-else-if="order.status === 'completed' && order.pending_reviews_count > 0"
+                                style="padding:8px 16px;background:#fefce8;border-top:1px solid #fef08a;font-size:var(--jp-text-xs);color:#854d0e;display:flex;align-items:center;gap:6px;">
+                                <CheckCircle style="width:12px;height:12px;flex-shrink:0;" />
+                                Klik untuk memberikan ulasan ({{ order.pending_reviews_count }} produk belum diulas)
+                            </div>
+                            <div v-else-if="order.status === 'completed' && order.pending_reviews_count === 0"
+                                style="padding:8px 16px;background:#f0fdf4;border-top:1px solid #bbf7d0;font-size:var(--jp-text-xs);color:#15803d;display:flex;align-items:center;gap:6px;">
+                                <CheckCircle style="width:12px;height:12px;flex-shrink:0;" />
+                                Semua produk sudah diulas — terima kasih!
                             </div>
                         </Link>
 

@@ -363,7 +363,10 @@ class OrderController extends Controller
                     'name'  => $o->items->first()->product_name,
                     'image' => $o->items->first()->product_image,
                 ] : null,
-                'created_at'   => $o->created_at->translatedFormat('d M Y'),
+                'created_at'            => $o->created_at->translatedFormat('d M Y'),
+                'pending_reviews_count' => $o->status === 'completed'
+                    ? $o->items->filter(fn ($i) => $i->review === null)->count()
+                    : 0,
             ]),
         ]);
     }

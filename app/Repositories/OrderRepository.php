@@ -73,7 +73,7 @@ class OrderRepository implements OrderRepositoryInterface
     public function userPaginate(string $userId, int $perPage = 10): LengthAwarePaginator
     {
         return Order::where('user_id', $userId)
-            ->with(['items'])
+            ->with(['items.review'])
             ->latest()
             ->paginate($perPage);
     }
@@ -93,6 +93,7 @@ class OrderRepository implements OrderRepositoryInterface
         return Order::with([
             'items.productSku.attributeValues.attribute',
             'items.productSku.image',
+            'items.review',
             'address',
             'statusHistories',
         ])->where('order_number', $orderNumber)->first();

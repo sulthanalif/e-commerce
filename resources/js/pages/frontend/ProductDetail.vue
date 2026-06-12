@@ -35,7 +35,7 @@ interface ProductData {
     keySpecs: { icon: string; label: string }[]
     specs: SpecSection[]
     performanceData?: PerformanceData | null
-    reviewList: { id: string; initials: string; name: string; date: string; rating: number; text: string }[]
+    reviewList: { id: string; initials: string; name: string; date: string; rating: number; text: string; sku_label: string | null; is_guest: boolean; media: { path: string; type: 'image' | 'video'; name: string }[] }[]
     ratingBars: { star: string; width: number; count: number }[]
     rating: number
     reviews: number
@@ -158,6 +158,26 @@ const selectedImageIdx = ref(0)
 const qty = ref(1)
 const activeTab = ref('deskripsi')
 const reviewHover = ref(0)
+
+// ── Review media lightbox ──────────────────────────────────────────────────
+const reviewLightbox = ref<{ items: { path: string; type: 'image' | 'video'; name: string }[]; index: number } | null>(null)
+
+const openReviewLightbox = (items: { path: string; type: 'image' | 'video'; name: string }[], index: number) => {
+    reviewLightbox.value = { items, index }
+}
+const closeReviewLightbox = () => { reviewLightbox.value = null }
+const reviewLightboxPrev = () => {
+    if (!reviewLightbox.value) return
+    const len = reviewLightbox.value.items.length
+    reviewLightbox.value.index = (reviewLightbox.value.index - 1 + len) % len
+}
+const reviewLightboxNext = () => {
+    if (!reviewLightbox.value) return
+    reviewLightbox.value.index = (reviewLightbox.value.index + 1) % reviewLightbox.value.items.length
+}
+const currentReviewMedia = computed(() =>
+    reviewLightbox.value ? reviewLightbox.value.items[reviewLightbox.value.index] : null
+)
 const showStickyBar = ref(false)
 const activePerformanceTab = ref<'gaming' | 'office' | 'editing'>('gaming')
 const activeResolution = ref<'1080p' | '1440p' | '4k'>('1080p')
@@ -935,9 +955,12 @@ onUnmounted(() => {
                                     <div v-for="review in product.reviewList" :key="review.id" class="jp-review-card" role="listitem">
                                         <div class="jp-review-card-header">
                                             <div class="jp-review-author">
-                                                <div class="jp-review-avatar" aria-hidden="true">{{ review.initials }}</div>
+                                                <div class="jp-review-avatar" :style="review.is_guest ? 'background:#e0f2fe;color:#0369a1;' : ''" aria-hidden="true">{{ review.initials }}</div>
                                                 <div>
-                                                    <div class="jp-review-name">{{ review.name }}</div>
+                                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                        <div class="jp-review-name">{{ review.name }}</div>
+                                                        <span v-if="review.is_guest" style="font-size:10px;padding:1px 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-weight:600;letter-spacing:.02em;">Tamu</span>
+                                                    </div>
                                                     <div class="jp-review-date">{{ review.date }}</div>
                                                 </div>
                                             </div>
@@ -947,6 +970,31 @@ onUnmounted(() => {
                                             </div>
                                         </div>
                                         <p class="jp-review-text">{{ review.text }}</p>
+
+                                        <!-- Review media thumbnails -->
+                                        <div v-if="review.media && review.media.length" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                                            <button
+                                                v-for="(m, idx) in review.media" :key="idx"
+                                                type="button"
+                                                @click="openReviewLightbox(review.media, idx)"
+                                                style="position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;flex-shrink:0;padding:0;background:none;cursor:pointer;transition:transform .15s,box-shadow .15s;"
+                                                class="hover:scale-105 hover:shadow-md"
+                                            >
+                                                <img v-if="m.type === 'image'" :src="`/storage/${m.path}`" :alt="m.name"
+                                                    style="width:100%;height:100%;object-fit:cover;" />
+                                                <div v-else style="width:100%;height:100%;background:#0f172a;display:flex;align-items:center;justify-content:center;">
+                                                    <video :src="`/storage/${m.path}`" style="width:100%;height:100%;object-fit:cover;" muted />
+                                                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+                                                        <span style="background:rgba(255,255,255,.85);border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#1e293b;">▶</span>
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        </div>
+
+                                        <div v-if="review.sku_label" style="margin-top:6px;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;color:#64748b;">
+                                            <i class="fa-solid fa-tag" style="font-size:9px;"></i>
+                                            {{ review.sku_label }}
+                                        </div>
                                     </div>
                                 </div>
                             </template>
@@ -1230,6 +1278,64 @@ onUnmounted(() => {
         </Teleport>
 
     </LandingLayout>
+
+    <!-- Review Media Lightbox -->
+    <Teleport to="body">
+        <Transition name="jp-lightbox">
+            <div v-if="reviewLightbox"
+                style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;"
+                @click.self="closeReviewLightbox"
+            >
+                <!-- Backdrop -->
+                <div style="position:absolute;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);" @click="closeReviewLightbox" />
+
+                <!-- Media -->
+                <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;max-width:90vw;max-height:90vh;padding:0 56px;">
+                    <img v-if="currentReviewMedia?.type === 'image'"
+                        :src="`/storage/${currentReviewMedia.path}`"
+                        :alt="currentReviewMedia.name"
+                        style="max-width:100%;max-height:80vh;border-radius:12px;object-fit:contain;box-shadow:0 25px 60px rgba(0,0,0,.5);"
+                    />
+                    <video v-else-if="currentReviewMedia?.type === 'video'"
+                        :src="`/storage/${currentReviewMedia.path}`"
+                        controls
+                        style="max-width:100%;max-height:80vh;border-radius:12px;box-shadow:0 25px 60px rgba(0,0,0,.5);"
+                    />
+
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <p style="font-size:12px;color:rgba(255,255,255,.6);margin:0;">{{ currentReviewMedia?.name }}</p>
+                        <span v-if="reviewLightbox && reviewLightbox.items.length > 1"
+                            style="font-size:12px;color:rgba(255,255,255,.8);font-weight:600;background:rgba(255,255,255,.1);padding:2px 10px;border-radius:999px;">
+                            {{ reviewLightbox.index + 1 }} / {{ reviewLightbox.items.length }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Prev -->
+                <button v-if="reviewLightbox && reviewLightbox.items.length > 1"
+                    type="button"
+                    @click="reviewLightboxPrev"
+                    style="position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:background .15s;"
+                    class="hover:bg-white/25"
+                >‹</button>
+
+                <!-- Next -->
+                <button v-if="reviewLightbox && reviewLightbox.items.length > 1"
+                    type="button"
+                    @click="reviewLightboxNext"
+                    style="position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:background .15s;"
+                    class="hover:bg-white/25"
+                >›</button>
+
+                <!-- Close -->
+                <button type="button"
+                    @click="closeReviewLightbox"
+                    style="position:absolute;top:16px;right:16px;z-index:2;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:background .15s;"
+                    class="hover:bg-white/25"
+                >×</button>
+            </div>
+        </Transition>
+    </Teleport>
 </template>
 
 <style scoped>

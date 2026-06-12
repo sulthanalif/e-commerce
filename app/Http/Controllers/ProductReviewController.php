@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\StoreSetting;
 use Illuminate\Http\Request;
 
 class ProductReviewController extends Controller
@@ -19,15 +20,21 @@ class ProductReviewController extends Controller
             'body'   => ['required', 'string', 'min:10', 'max:2000'],
         ]);
 
+        $autoApprove = StoreSetting::get('review_auto_approve', '1') === '1';
+
         $product->reviews()->create([
-            'user_id'    => auth()->id(),
-            'name'       => $validated['name'],
-            'email'      => $validated['email'] ?? null,
-            'rating'     => $validated['rating'],
-            'body'       => $validated['body'],
-            'is_approved'=> true,
+            'user_id'     => auth()->id(),
+            'name'        => $validated['name'],
+            'email'       => $validated['email'] ?? null,
+            'rating'      => $validated['rating'],
+            'body'        => $validated['body'],
+            'is_approved' => $autoApprove,
         ]);
 
-        return back()->with('success', 'Ulasan berhasil dikirim. Terima kasih!');
+        $message = $autoApprove
+            ? 'Ulasan berhasil dikirim. Terima kasih!'
+            : 'Ulasan berhasil dikirim dan sedang menunggu persetujuan.';
+
+        return back()->with('success', $message);
     }
 }

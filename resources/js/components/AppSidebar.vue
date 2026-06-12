@@ -90,6 +90,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('discounts.index'),
                 isActive: route().current('discounts.*'),
             },
+            {
+                title: 'Ulasan Produk',
+                href: route('master.reviews.index'),
+                isActive: route().current('master.reviews.*'),
+                permission: 'review-page',
+            },
         ],
     },
     {

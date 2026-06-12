@@ -80,6 +80,11 @@ class ShopController extends Controller
                     'discountItems' => $activeDiscount,
                 ]),
             ])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
+            ], 'quantity')
             ->get()
             ->map(function ($p) {
                 $minPrice = (float) $p->skus->min('price');
@@ -100,6 +105,9 @@ class ShopController extends Controller
                     'discount_value'     => $discItem ? (float) $discItem->value : null,
                     'discounted_price'   => $discounted,
                     'discount_label'     => $discountLabel,
+                    'rating'           => round((float) ($p->reviews_avg_rating ?? 0), 1),
+                    'reviews'          => $p->reviews_count ?? 0,
+                    'sold'             => (int) ($p->sold_count ?? 0),
                     'specs'            => $specs,
                     'skus'             => $p->skus->map(function ($sku) {
                         $info = $this->skuFinalPrice($sku);
@@ -142,13 +150,16 @@ class ShopController extends Controller
                 'images',
                 'category',
                 'brand',
-                'reviews',
+                'reviews.orderItem.productSku.attributeValues.attribute',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
                     'image',
                     'discountItems' => $activeDiscount,
                 ]),
             ])
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
+            ], 'quantity')
             ->findOrFail($id);
 
         $minPrice = (float) $p->skus->min('price');
@@ -214,11 +225,19 @@ class ShopController extends Controller
 
         $reviewList = $reviews->map(fn ($r) => [
             'id'       => $r->id,
-            'initials' => mb_strtoupper(mb_substr($r->name, 0, 1)).(str_contains($r->name, ' ') ? mb_strtoupper(mb_substr(explode(' ', $r->name)[1], 0, 1)) : ''),
-            'name'     => $r->name,
+            'is_guest' => $r->user_id === null,
+            'initials' => $r->user_id !== null
+                ? mb_strtoupper(mb_substr($r->name, 0, 1)) . (str_contains($r->name, ' ') ? mb_strtoupper(mb_substr(explode(' ', $r->name)[1], 0, 1)) : '')
+                : mb_strtoupper(mb_substr($r->email ?? 'G', 0, 1)),
+            'name'     => $r->user_id !== null ? $r->name : $this->censorEmail($r->email ?? ''),
             'date'     => $r->created_at->translatedFormat('d F Y'),
             'rating'   => $r->rating,
             'text'     => $r->body,
+            'media'    => $r->media ?? [],
+            'sku_label'=> $r->orderItem?->productSku?->attributeValues
+                ->map(fn ($v) => ($v->attribute?->name ?? '') . ': ' . $v->value)
+                ->filter()
+                ->join(' / ') ?: ($r->orderItem?->sku_code ?? null),
         ])->values()->toArray();
 
         $product = [
@@ -243,7 +262,7 @@ class ShopController extends Controller
             'ratingBars'      => $ratingBars,
             'rating'          => $avgRating,
             'reviews'         => $reviewCount,
-            'sold'            => 0,
+            'sold'            => (int) ($p->sold_count ?? 0),
             'skus'            => $p->skus->map(function ($sku) {
                 $info = $this->skuFinalPrice($sku);
                 return [
@@ -306,5 +325,14 @@ class ShopController extends Controller
             });
 
         return Inertia::render('frontend/ProductDetail', compact('product', 'relatedProducts'));
+    }
+
+    private function censorEmail(string $email): string
+    {
+        if (! str_contains($email, '@')) return '***';
+        [$local, $domain] = explode('@', $email, 2);
+        $len = mb_strlen($local);
+        $censored = mb_substr($local, 0, 1) . str_repeat('*', max(3, $len - 1));
+        return $censored . '@' . $domain;
     }
 }

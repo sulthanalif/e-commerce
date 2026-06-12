@@ -6,13 +6,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
     use HasUlids;
 
     protected $fillable = [
-        'order_number', 'user_id', 'sales_id', 'guest_email', 'address_id',
+        'order_number', 'user_id', 'sales_id', 'guest_email', 'access_token', 'address_id',
         'voucher_id', 'voucher_code', 'voucher_discount',
         'shipping_voucher_id', 'shipping_voucher_code', 'shipping_voucher_discount',
         'total_product_price', 'shipping_cost', 'tax_amount', 'service_fee', 'grand_total',
@@ -47,6 +48,13 @@ class Order extends Model
         'shipper_tracking_events'   => 'array',
         'midtrans_payment_details'  => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $order) {
+            $order->access_token ??= Str::random(64);
+        });
+    }
 
     public const STATUSES = [
         'pending'    => 'Menunggu Pembayaran',

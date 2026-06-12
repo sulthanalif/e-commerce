@@ -70,4 +70,9 @@ class Product extends Model
     {
         return $this->hasMany(ProductReview::class)->where('is_approved', true)->latest();
     }
+
+    public function orderItems()
+    {
+        return $this->hasManyThrough(OrderItem::class, ProductSku::class, 'product_id', 'product_sku_id');
+    }
 }

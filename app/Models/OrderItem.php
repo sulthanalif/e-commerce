@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class OrderItem extends Model
 {
@@ -31,5 +32,10 @@ class OrderItem extends Model
     public function discountItem(): BelongsTo
     {
         return $this->belongsTo(DiscountItem::class);
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(ProductReview::class, 'order_item_id');
     }
 }

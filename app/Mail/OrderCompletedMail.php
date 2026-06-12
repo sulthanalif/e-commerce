@@ -22,6 +22,13 @@ class OrderCompletedMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'emails.order-completed');
+        $reviewUrl = $this->order->user_id
+            ? url('/order/' . $this->order->order_number)
+            : url('/order/' . $this->order->order_number . '?token=' . $this->order->access_token);
+
+        return new Content(
+            view: 'emails.order-completed',
+            with: ['reviewUrl' => $reviewUrl],
+        );
     }
 }

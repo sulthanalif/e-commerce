@@ -29,6 +29,7 @@ import { brandTour } from './tourBrand';
 import { pcPackageTour } from './tourPcPackage';
 import { pcCompatibilityTour } from './tourPcCompatibility';
 import { diskonTour } from './tourDiskon';
+import { reviewsTour } from './tourReviews';
 import { lpHeaderTour } from './tourLpHeader';
 import { lpPartnerBrandTour } from './tourLpPartnerBrand';
 import { lpGamingPcTour } from './tourLpGamingPc';
@@ -68,6 +69,7 @@ export const tours: Record<string, TourDefinition> = {
     pcPackage: pcPackageTour,
     pcCompatibility: pcCompatibilityTour,
     diskon: diskonTour,
+    reviews: reviewsTour,
     lpHeader: lpHeaderTour,
     lpPartnerBrand: lpPartnerBrandTour,
     lpGamingPc: lpGamingPcTour,

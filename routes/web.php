@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\Master\PcPackageController;
 use App\Http\Controllers\Master\PcCompatibilityController;
+use App\Http\Controllers\Master\ReviewAdminController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ManualOrderController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderReviewController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\RegionController;
@@ -69,6 +71,7 @@ Route::post('/order/{orderNumber}/sync-tracking', [CheckoutController::class, 's
 Route::post('/order/{orderNumber}/renew-payment', [CheckoutController::class, 'renewPayment'])->name('orders.renew-payment')->middleware('throttle:5,1');
 Route::post('/order/{orderNumber}/check-payment', [CheckoutController::class, 'checkPayment'])->name('orders.check-payment')->middleware('throttle:20,1');
 Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])->name('orders.change-payment')->middleware('throttle:5,1');
+Route::post('/order/{orderNumber}/reviews', [OrderReviewController::class, 'store'])->name('order.review.store')->middleware('throttle:10,1');
 Route::get('/order/{orderNumber}/qr-image', [CheckoutController::class, 'qrImage'])->name('orders.qr-image');
 
 // Midtrans Webhook (no CSRF — dikecualikan via bootstrap/app.php)
@@ -152,6 +155,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             });
             Route::resource('products', ProductController::class);
             Route::resource('brands', BrandController::class);
+            Route::get('reviews', [ReviewAdminController::class, 'index'])->name('reviews.index')->middleware('can:review-page');
+            Route::patch('reviews/settings/auto-approve', [ReviewAdminController::class, 'toggleAutoApprove'])->name('reviews.toggle-auto-approve')->middleware('can:review-approve');
+            Route::post('reviews/bulk-approve', [ReviewAdminController::class, 'bulkApprove'])->name('reviews.bulk-approve')->middleware('can:review-approve');
+            Route::delete('reviews/bulk-destroy', [ReviewAdminController::class, 'bulkDestroy'])->name('reviews.bulk-destroy')->middleware('can:review-delete');
+            Route::patch('reviews/{id}/approve', [ReviewAdminController::class, 'approve'])->name('reviews.approve')->middleware('can:review-approve');
+            Route::delete('reviews/{id}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy')->middleware('can:review-delete');
             Route::resource('pc-packages', PcPackageController::class)->except(['show']);
             Route::resource('pc-compatibility', PcCompatibilityController::class)
                 ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])

@@ -41,6 +41,7 @@ class ShippingController extends Controller implements HasMiddleware
             'internal_delivery_description' => $raw['internal_delivery_description'] ?? '',
             'internal_delivery_area'      => $raw['internal_delivery_area'] ?? 'all',
             'internal_delivery_cities'    => json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [],
+            'internal_delivery_min_order' => (float) ($raw['internal_delivery_min_order'] ?? 0),
         ];
 
         $shipperBaseUrl = config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
@@ -75,6 +76,7 @@ class ShippingController extends Controller implements HasMiddleware
             'internal_delivery_area'        => ['nullable', 'string', 'in:all,jabodetabek,manual'],
             'internal_delivery_cities'      => ['nullable', 'array'],
             'internal_delivery_cities.*'    => ['string', 'max:100'],
+            'internal_delivery_min_order'   => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $booleanKeys = ['shipping_insurance', 'internal_delivery_enabled'];

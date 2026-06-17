@@ -139,11 +139,12 @@ class CheckoutController extends Controller
 
         if (filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $area = $raw['internal_delivery_area'] ?? 'all';
-            $showInternal = true;
+            $minOrder = (float) ($raw['internal_delivery_min_order'] ?? 0);
+            $showInternal = $minOrder <= 0 || $request->item_value >= $minOrder;
 
-            if ($area === 'jabodetabek' && $request->destination_city) {
+            if ($showInternal && $area === 'jabodetabek' && $request->destination_city) {
                 $showInternal = $this->isJabodetabek($request->destination_city);
-            } elseif ($area === 'manual' && $request->destination_city) {
+            } elseif ($showInternal && $area === 'manual' && $request->destination_city) {
                 $cities = json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [];
                 $showInternal = $this->matchesCity($request->destination_city, $cities);
             }

@@ -18,7 +18,8 @@ class LandingpageSeeder extends Seeder
     public function run(): void
     {
         // ── 1. HEADER ──────────────────────────────────────────────────────
-        Header::updateOrCreate(['id' => 1], [
+        Header::withTrashed()->forceDelete();
+        Header::create([
             'number'   => '0812-8009-7479',
             'email'    => 'info@jayapc.com',
             'day_open' => 'Senin–Sabtu 09.00–18.00 WIB',

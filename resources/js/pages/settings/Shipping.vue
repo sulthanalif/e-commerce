@@ -21,6 +21,7 @@ interface Settings {
     internal_delivery_description: string
     internal_delivery_area: string
     internal_delivery_cities: string[]
+    internal_delivery_min_order: number
 }
 
 interface ServiceEntry {
@@ -56,6 +57,7 @@ const form = useForm({
     internal_delivery_description: props.settings.internal_delivery_description ?? '',
     internal_delivery_area: props.settings.internal_delivery_area ?? 'all',
     internal_delivery_cities: props.settings.internal_delivery_cities ?? [],
+    internal_delivery_min_order: props.settings.internal_delivery_min_order ?? 0,
 })
 
 const submit = () => {
@@ -556,6 +558,23 @@ const closeCityDrop = () => { showCityDrop.value = false }
                             </div>
                             <p class="text-xs text-gray-400">Isi 0 untuk pengiriman gratis.</p>
                             <p v-if="form.errors.internal_delivery_cost" class="text-xs text-red-500">{{ form.errors.internal_delivery_cost }}</p>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_min_order">Minimal Pembelian <span class="text-gray-400 font-normal">(opsional)</span></Label>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-gray-500">Rp</span>
+                                <Input
+                                    id="internal_delivery_min_order"
+                                    v-model.number="form.internal_delivery_min_order"
+                                    type="number"
+                                    min="0"
+                                    placeholder="0"
+                                    :disabled="!form.internal_delivery_enabled"
+                                />
+                            </div>
+                            <p class="text-xs text-gray-400">Isi 0 untuk tidak ada minimal pembelian.</p>
+                            <p v-if="form.errors.internal_delivery_min_order" class="text-xs text-red-500">{{ form.errors.internal_delivery_min_order }}</p>
                         </div>
 
                         <div class="space-y-1.5">

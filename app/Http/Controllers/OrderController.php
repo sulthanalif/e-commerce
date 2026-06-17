@@ -389,6 +389,12 @@ class OrderController extends Controller
 
         if ($order->shipper_order_id) {
             $url = $this->shipper->getDocument($order->shipper_order_id, 'RCP');
+            \Illuminate\Support\Facades\Log::info('Packing slip request', [
+                'order_id'         => $order->id,
+                'order_number'     => $order->order_number,
+                'shipper_order_id' => $order->shipper_order_id,
+                'shipper_url'      => $url,
+            ]);
             if ($url) {
                 return redirect($url);
             }
@@ -408,6 +414,12 @@ class OrderController extends Controller
         // Try Shipper API first for their official label
         if ($order->shipper_order_id) {
             $url = $this->shipper->getDocument($order->shipper_order_id, 'LBL');
+            \Illuminate\Support\Facades\Log::info('Shipping label request', [
+                'order_id'         => $order->id,
+                'order_number'     => $order->order_number,
+                'shipper_order_id' => $order->shipper_order_id,
+                'shipper_url'      => $url,
+            ]);
             if ($url) {
                 return redirect($url);
             }

@@ -83,16 +83,40 @@ class ProductController extends Controller implements HasMiddleware
     public function bulkUpdateSkus(\Illuminate\Http\Request $request): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
-            'skus'               => ['required', 'array'],
-            'skus.*.id'          => ['required', 'string', 'exists:product_skus,id'],
-            'skus.*.price'       => ['required', 'numeric', 'min:0'],
-            'skus.*.stock'       => ['required', 'integer', 'min:0'],
-            'skus.*.weight'      => ['required', 'numeric', 'min:1'],
-            'skus.*.length'      => ['nullable', 'numeric', 'min:0'],
-            'skus.*.width'       => ['nullable', 'numeric', 'min:0'],
-            'skus.*.height'      => ['nullable', 'numeric', 'min:0'],
+            'skus'                 => ['required', 'array'],
+            'skus.*.id'            => ['required', 'string', 'exists:product_skus,id'],
+            'skus.*.price'         => ['required', 'numeric', 'min:0'],
+            'skus.*.stock'         => ['required', 'integer', 'min:0'],
+            'skus.*.weight'        => ['required', 'numeric', 'min:1'],
+            'skus.*.length'        => ['nullable', 'numeric', 'min:0'],
+            'skus.*.width'         => ['nullable', 'numeric', 'min:0'],
+            'skus.*.height'        => ['nullable', 'numeric', 'min:0'],
             'skus.*.warehouse_sku' => ['nullable', 'string', 'max:100'],
         ]);
+
+        // Cek duplikat warehouse_sku dalam request yang sama
+        $submitted = array_filter(array_column($data['skus'], 'warehouse_sku'));
+        if (count($submitted) !== count(array_unique($submitted))) {
+            return response()->json([
+                'message' => 'SKU gudang (warehouse SKU) tidak boleh duplikat.',
+            ], 422);
+        }
+
+        // Cek uniqueness ke DB per SKU, ignore ID SKU itu sendiri
+        foreach ($data['skus'] as $index => $skuData) {
+            $wh = $skuData['warehouse_sku'] ?? null;
+            if (! $wh) continue;
+
+            $conflict = \App\Models\ProductSku::where('warehouse_sku', $wh)
+                ->where('id', '!=', $skuData['id'])
+                ->exists();
+
+            if ($conflict) {
+                return response()->json([
+                    'message' => "SKU gudang \"{$wh}\" sudah digunakan oleh SKU lain.",
+                ], 422);
+            }
+        }
 
         foreach ($data['skus'] as $skuData) {
             \App\Models\ProductSku::where('id', $skuData['id'])->update([
@@ -192,7 +216,7 @@ class ProductController extends Controller implements HasMiddleware
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil dihapus');
         } catch (\Throwable $th) {
             Log::error('Error when delete product: ' . $th->getMessage());
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus produk');
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus produk.');
         }
     }
 }

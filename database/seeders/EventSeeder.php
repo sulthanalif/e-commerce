@@ -20,7 +20,6 @@ class EventSeeder extends Seeder
                 'name'        => 'Flash Sale',
                 'type'        => 'flash_sale',
                 'is_active'   => false,
-                'is_homepage' => false,
                 'headline'    => 'FLASH SALE',
                 'subheadline' => 'Harga terendah hari ini! Stok terbatas, jangan sampai kehabisan.',
                 'theme_color' => '#ef4444',
@@ -29,10 +28,8 @@ class EventSeeder extends Seeder
                 'end_date'    => now()->addDays(1)->toDateString(),
                 'discount_id' => $flashSaleDiscount?->id,
                 'config'      => [
-                    // Countdown & badge
-                    'countdown_end' => now()->addDays(1)->format('Y-m-d\TH:i'),
-                    'sale_badge'    => 'FLASH SALE',
-                    // Warna (opsional — override theme_color)
+                    'countdown_end'  => now()->addDays(1)->format('Y-m-d\TH:i'),
+                    'sale_badge'     => 'FLASH SALE',
                     'bg_color'       => '#0a0a0a',
                     'text_color'     => '#ffffff',
                     'btn_color'      => '#ef4444',
@@ -48,7 +45,6 @@ class EventSeeder extends Seeder
                 'name'        => 'Harbolnas 6.6',
                 'type'        => 'harbolnas',
                 'is_active'   => false,
-                'is_homepage' => false,
                 'headline'    => 'Hari Belanja Online Nasional',
                 'subheadline' => 'Penawaran spesial satu hari saja! Diskon besar untuk semua kategori.',
                 'theme_color' => '#7c3aed',
@@ -57,14 +53,12 @@ class EventSeeder extends Seeder
                 'end_date'    => '2026-06-06',
                 'discount_id' => $gajianDiscount?->id,
                 'config'      => [
-                    // Harbolnas-specific
                     'badge_text'           => '6.6',
                     'celebration_subtitle' => 'Hari Belanja Online Nasional',
-                    // Warna
-                    'bg_color'       => '#7c3aed',
-                    'text_color'     => '#ffffff',
-                    'btn_color'      => '#ffffff',
-                    'btn_text_color' => '#7c3aed',
+                    'bg_color'             => '#7c3aed',
+                    'text_color'           => '#ffffff',
+                    'btn_color'            => '#ffffff',
+                    'btn_text_color'       => '#7c3aed',
                 ],
             ]
         );
@@ -76,7 +70,6 @@ class EventSeeder extends Seeder
                 'name'        => 'On Sale',
                 'type'        => 'on_sale',
                 'is_active'   => false,
-                'is_homepage' => false,
                 'headline'    => 'Promo Spesial',
                 'subheadline' => 'Harga terbaik untuk produk-produk pilihan kami.',
                 'theme_color' => '#2563eb',
@@ -85,9 +78,7 @@ class EventSeeder extends Seeder
                 'end_date'    => null,
                 'discount_id' => null,
                 'config'      => [
-                    // On Sale-specific
-                    'promo_label' => 'SPECIAL SALE',
-                    // Warna — btn putih agar kontras dengan bg biru
+                    'promo_label'    => 'SPECIAL SALE',
                     'bg_color'       => '#2563eb',
                     'text_color'     => '#ffffff',
                     'btn_color'      => '#ffffff',
@@ -103,7 +94,6 @@ class EventSeeder extends Seeder
                 'name'        => 'New Arrival',
                 'type'        => 'new_arrival',
                 'is_active'   => false,
-                'is_homepage' => false,
                 'headline'    => 'Produk Terbaru Kami',
                 'subheadline' => 'Koleksi fresh yang baru hadir. Jadilah yang pertama memilikinya!',
                 'theme_color' => '#10b981',
@@ -112,9 +102,7 @@ class EventSeeder extends Seeder
                 'end_date'    => null,
                 'discount_id' => null,
                 'config'      => [
-                    // New Arrival-specific
-                    'days_range' => 30,
-                    // Warna — btn putih agar kontras dengan bg hijau
+                    'days_range'     => 30,
                     'bg_color'       => '#10b981',
                     'text_color'     => '#ffffff',
                     'btn_color'      => '#ffffff',

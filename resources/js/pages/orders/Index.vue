@@ -208,21 +208,36 @@ const applyBulkUpdate = (newStatus: string) => {
 
 // ── Bulk Pickup ─────────────────────────────────────────────────────────────
 
-const isPickupDialogOpen = ref(false)
-const pickupLoading      = ref(false)
-const timeslots          = ref<{ start_time: string; end_time: string }[]>([])
+const isPickupDialogOpen  = ref(false)
+const pickupLoading       = ref(false)
+const timeslots           = ref<{ start_time: string; end_time: string }[]>([])
+const selectedBulkSlot    = ref<{ start_time: string; end_time: string } | null>(null)
+
+const ineligibleOrders = computed(() =>
+    selectedOrders.value
+        .filter(o => o.courier?.toLowerCase() === 'internal' || !o.shipper_order_id)
+        .map(o => ({
+            order_number: o.order_number,
+            reason: o.courier?.toLowerCase() === 'internal'
+                ? 'Kurir internal (tidak didukung Shipper)'
+                : 'Belum memiliki ID Shipper',
+        }))
+)
 
 const pickupForm = useForm({
     ids: [] as string[],
-    start_time: '',
-    end_time: '',
+    start_time: null as string | null,
+    end_time:   null as string | null,
 })
 
+const fmtSlot = (iso: string) =>
+    new Date(iso).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 const openBulkPickup = async () => {
-    isPickupDialogOpen.value = true
-    pickupLoading.value      = true
+    selectedBulkSlot.value    = null
+    isPickupDialogOpen.value  = true
+    pickupLoading.value       = true
     try {
-        // Ambil timeslot dari order pertama (asumsi semua order satu gudang/origin)
         const firstOrderId = Array.from(selectedIds.value)[0]
         const res = await axios.get(route('transactions.orders.pickup-timeslots', firstOrderId))
         timeslots.value = res.data.slots ?? []
@@ -234,13 +249,16 @@ const openBulkPickup = async () => {
 }
 
 const submitBulkPickup = () => {
-    pickupForm.ids = Array.from(selectedIds.value)
+    pickupForm.ids        = Array.from(selectedIds.value)
+    pickupForm.start_time = selectedBulkSlot.value?.start_time ?? null
+    pickupForm.end_time   = selectedBulkSlot.value?.end_time   ?? null
     pickupForm.post(route('transactions.orders.bulk-pickup'), {
         preserveScroll: true,
         onSuccess: () => {
             isPickupDialogOpen.value = false
             clearSelection()
             pickupForm.reset()
+            selectedBulkSlot.value = null
         },
     })
 }
@@ -552,39 +570,55 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                     </DialogDescription>
                 </DialogHeader>
 
-                <div class="py-4 space-y-4">
-                    <div v-if="pickupLoading" class="flex flex-col items-center justify-center py-8 gap-2 text-muted-foreground">
-                        <RefreshCw class="h-6 w-6 animate-spin" />
-                        <p class="text-sm">Mengambil jadwal kurir...</p>
+                <div class="py-2 space-y-3">
+                    <!-- Peringatan order tidak eligible -->
+                    <div v-if="ineligibleOrders.length > 0" class="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-1.5">
+                        <p class="text-xs font-semibold text-amber-700 flex items-center gap-1.5">
+                            <AlertTriangle class="h-3.5 w-3.5 flex-shrink-0" />
+                            {{ ineligibleOrders.length }} pesanan tidak dapat di-request pickup:
+                        </p>
+                        <ul class="space-y-0.5">
+                            <li v-for="o in ineligibleOrders" :key="o.order_number" class="text-xs text-amber-700 pl-5">
+                                <span class="font-medium">{{ o.order_number }}</span> — {{ o.reason }}
+                            </li>
+                        </ul>
                     </div>
 
-                    <div v-else class="space-y-4">
-                        <div v-if="timeslots.length > 0" class="space-y-2">
-                            <label class="text-sm font-medium">Pilih Jadwal (Timeslot)</label>
-                            <div class="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-2">
-                                <button
-                                    v-for="(slot, i) in timeslots" :key="i"
-                                    type="button"
-                                    class="flex items-center justify-between px-4 py-3 rounded-lg border text-sm transition-all hover:bg-muted"
-                                    :class="pickupForm.start_time === slot.start_time ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border'"
-                                    @click="() => { pickupForm.start_time = slot.start_time; pickupForm.end_time = slot.end_time; }"
-                                >
-                                    <span class="font-medium text-foreground">
-                                        {{ new Date(slot.start_time).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' }) }}
-                                    </span>
-                                    <span class="text-muted-foreground">
-                                        {{ new Date(slot.start_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }} - 
-                                        {{ new Date(slot.end_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) }}
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
+                    <div v-if="pickupLoading" class="flex flex-col items-center justify-center py-8 gap-2 text-muted-foreground">
+                        <RefreshCw class="h-6 w-6 animate-spin" />
+                        <p class="text-sm">Memuat timeslot...</p>
+                    </div>
 
-                        <div v-else class="rounded-lg bg-blue-50 border border-blue-200 p-4">
-                            <p class="text-sm text-blue-700 leading-relaxed">
-                                <strong>Catatan:</strong> Tidak ada jadwal khusus tersedia. Kurir akan dijadwalkan menjemput paket dalam <strong>2 jam ke depan</strong> sejak permintaan dikirim.
-                            </p>
-                        </div>
+                    <div v-else class="space-y-2">
+                        <!-- Opsi Sekarang -->
+                        <label :class="[
+                            'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
+                            selectedBulkSlot === null ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                        ]">
+                            <input type="radio" class="mt-0.5" :checked="selectedBulkSlot === null" @change="selectedBulkSlot = null" />
+                            <div>
+                                <p class="font-medium text-sm text-gray-800">Sekarang</p>
+                                <p class="text-xs text-gray-500">Pickup dijadwalkan ±2 jam dari sekarang</p>
+                            </div>
+                        </label>
+
+                        <!-- Timeslot tersedia -->
+                        <template v-if="timeslots.length > 0">
+                            <label v-for="(slot, i) in timeslots" :key="i"
+                                :class="[
+                                    'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
+                                    selectedBulkSlot === slot ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                                ]">
+                                <input type="radio" class="mt-0.5" :checked="selectedBulkSlot === slot" @change="selectedBulkSlot = slot" />
+                                <div>
+                                    <p class="font-medium text-sm text-gray-800">Slot {{ i + 1 }}</p>
+                                    <p class="text-xs text-gray-500">
+                                        {{ fmtSlot(slot.start_time) }} — {{ fmtSlot(slot.end_time) }}
+                                    </p>
+                                </div>
+                            </label>
+                        </template>
+                        <p v-else class="text-xs text-gray-400 text-center py-2">Tidak ada timeslot tersedia dari Shipper.</p>
                     </div>
                 </div>
 

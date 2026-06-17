@@ -80,7 +80,7 @@ class ProductParentImport
                 'product_code'      => $productCode,
                 'online_code'       => $this->generateOnlineCode(),
                 'name'              => $row['name'],
-                'slug'              => Str::slug($row['name']),
+                'slug'              => $this->makeUniqueSlug($row['name']),
                 'category_id'       => $category->id,
                 'brand_id'          => $brand?->id,
                 'description'       => $row['description'],
@@ -92,6 +92,18 @@ class ProductParentImport
 
             $this->created++;
         }
+    }
+
+    private function makeUniqueSlug(string $name): string
+    {
+        $base = Str::slug($name);
+        $slug = $base;
+        $i    = 2;
+        while (Product::where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
     }
 
     private function generateProductCode(): string

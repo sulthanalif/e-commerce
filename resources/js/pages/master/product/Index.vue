@@ -310,11 +310,11 @@ const openBulkSku = async () => {
         })
         bulkSkuRows.value = res.data.skus.map((s: any) => ({
             ...s,
-            price:  parseFloat(s.price) || 0,
-            weight: Math.round(s.weight ?? 0),
-            length: s.length != null ? Math.round(s.length) : null,
-            width:  s.width  != null ? Math.round(s.width)  : null,
-            height: s.height != null ? Math.round(s.height) : null,
+            price:  parseFloat(s.price)  || 0,
+            weight: parseFloat(s.weight) || 0,
+            length: s.length != null ? parseFloat(s.length) : null,
+            width:  s.width  != null ? parseFloat(s.width)  : null,
+            height: s.height != null ? parseFloat(s.height) : null,
         }))
     } catch {
         bulkSkuError.value = 'Gagal memuat data SKU.'
@@ -741,16 +741,16 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                     <Input v-model.number="sku.stock" type="number" min="0" class="h-9 text-right text-sm w-full" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.weight" type="number" min="1" step="1" class="h-9 text-right text-sm w-full" />
+                                    <Input v-model.number="sku.weight" type="number" min="1" step="0.01" class="h-9 text-right text-sm w-full" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.length" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.length" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.width" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.width" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                                 <td class="px-3 py-2">
-                                    <Input v-model.number="sku.height" type="number" min="0" step="1" class="h-9 text-right text-sm w-full" placeholder="-" />
+                                    <Input v-model.number="sku.height" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                             </tr>
                         </tbody>

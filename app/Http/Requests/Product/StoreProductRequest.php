@@ -72,11 +72,7 @@ class StoreProductRequest extends FormRequest
             // SKU
             'skus'                  => ['required', 'array', 'min:1'],
             'skus.*.id'             => ['nullable', 'string', 'exists:product_skus,id'],
-            'skus.*.warehouse_sku'  => [
-                'nullable', 'string', 'max:100',
-                Rule::unique('product_skus', 'warehouse_sku')
-                    ->ignore($productId, 'product_id'),
-            ],
+            'skus.*.warehouse_sku'  => ['nullable', 'string', 'max:100'],
             'skus.*.price'          => ['required', 'numeric', 'min:0'],
             'skus.*.stock'          => ['required', 'integer', 'min:0'],
             'skus.*.weight'         => ['required', 'numeric', 'min:1'],
@@ -93,9 +89,30 @@ class StoreProductRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $skus = $this->input('skus', []);
+
+            // 1. Cek duplikat dalam satu request
             $whSkus = array_filter(array_column($skus, 'warehouse_sku'));
             if (count($whSkus) !== count(array_unique($whSkus))) {
                 $validator->errors()->add('skus', 'SKU gudang (warehouse SKU) tidak boleh duplikat dalam satu produk.');
+                return;
+            }
+
+            // 2. Cek uniqueness ke DB per SKU — ignore ID SKU itu sendiri
+            foreach ($skus as $index => $skuData) {
+                $wh = $skuData['warehouse_sku'] ?? null;
+                if (! $wh) continue;
+
+                $ignoreId = $skuData['id'] ?? null;
+                $exists = \App\Models\ProductSku::where('warehouse_sku', $wh)
+                    ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                    ->exists();
+
+                if ($exists) {
+                    $validator->errors()->add(
+                        "skus.{$index}.warehouse_sku",
+                        'SKU gudang sudah digunakan oleh produk lain.'
+                    );
+                }
             }
         });
     }

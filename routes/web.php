@@ -172,6 +172,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
             Route::middleware('can:voucher-page')->group(function () {
                 Route::post('/vouchers/bulk', [VoucherController::class, 'bulkStore'])->name('vouchers.bulk-store');
+                Route::patch('/vouchers/{voucher}/toggle-active', [VoucherController::class, 'toggleActive'])->name('vouchers.toggle-active');
                 Route::resource('vouchers', VoucherController::class);
             });
 
@@ -304,7 +305,6 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('partner-brand', PartnerBrandSectionController::class);
             Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
             Route::resource('events', EventController::class)->except(['show']);
-            Route::post('events/{id}/set-homepage', [EventController::class, 'setHomepage'])->name('events.set-homepage');
         });
 
     }); // end role:superadmin|sales

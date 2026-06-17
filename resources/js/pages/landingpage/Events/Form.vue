@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,7 +33,6 @@ interface EventData {
     start_date: string | null
     end_date: string | null
     is_active: boolean
-    is_homepage: boolean
     headline: string | null
     subheadline: string | null
     theme_color: string
@@ -397,13 +397,13 @@ const breadcrumbs = [
 
                             <div class="flex flex-col gap-1.5">
                                 <Label>Tanggal & Waktu Mulai</Label>
-                                <Input type="datetime-local" v-model="form.start_date" />
+                                <DatePicker v-model="form.start_date" include-time placeholder="Pilih tanggal mulai..." />
                                 <p v-if="form.errors.start_date" class="text-xs text-destructive">{{ form.errors.start_date }}</p>
                             </div>
 
                             <div class="flex flex-col gap-1.5">
                                 <Label>Tanggal & Waktu Berakhir</Label>
-                                <Input type="datetime-local" v-model="form.end_date" />
+                                <DatePicker v-model="form.end_date" include-time :min-value="form.start_date || undefined" placeholder="Pilih tanggal berakhir..." />
                                 <p v-if="form.errors.end_date" class="text-xs text-destructive">{{ form.errors.end_date }}</p>
                             </div>
 

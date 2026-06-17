@@ -70,7 +70,8 @@ class ProductSkuImport
                 $product->name,
                 $product->brand?->name,
                 $product->category?->name ?? '',
-                $variantValues
+                $variantValues,
+                $product->online_code,
             );
 
             $sku = $product->skus()->create([

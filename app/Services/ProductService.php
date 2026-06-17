@@ -73,20 +73,28 @@ class ProductService
         $product = $this->repository->findById($id);
         $slug    = $this->makeUniqueSlug($dto->name, $id);
 
-        $keepIds       = $dto->existing_image_order;
+        $keepIds        = $dto->existing_image_order;
         $imagesToDelete = $product->images->filter(fn ($img) => ! in_array($img->id, $keepIds));
 
+        // Collect old performance image paths before they get overwritten
+        $oldPerfPaths = $this->collectPerformanceImagePaths($product->performance_data);
+
         $product = DB::transaction(function () use ($id, $dto, $slug, $imagesToDelete) {
-            // Delete DB records inside transaction so it rolls back on failure
             foreach ($imagesToDelete as $img) {
                 $img->delete();
             }
             return $this->repository->updateProduct($id, $dto, $slug, array_fill(0, count($dto->images), ''));
         });
 
-        // Delete actual files only after a successful commit
+        // Delete actual product images only after a successful commit
         foreach ($imagesToDelete as $img) {
             $this->imageHandler->delete($img->image_path);
+        }
+
+        // Delete performance image files that are no longer referenced
+        $newPerfPaths = $this->collectPerformanceImagePaths($product->performance_data);
+        foreach (array_diff($oldPerfPaths, $newPerfPaths) as $stalePath) {
+            $this->imageHandler->delete($stalePath);
         }
 
         if (! empty($dto->images)) {
@@ -124,15 +132,38 @@ class ProductService
         return $paths;
     }
 
+    private function collectPerformanceImagePaths(?array $data): array
+    {
+        if (! $data) return [];
+
+        $paths = [];
+        foreach (['gaming', 'office', 'editing'] as $type) {
+            foreach ($data[$type] ?? [] as $item) {
+                $path = $item['image'] ?? null;
+                // Only collect stored paths, not base64 data URLs
+                if ($path && ! str_starts_with($path, 'data:')) {
+                    $paths[] = $path;
+                }
+            }
+        }
+        return $paths;
+    }
+
     public function deleteProduct(string $id)
     {
         $product = $this->repository->findById($id);
 
-        foreach ($product->images as $image) {
-            $this->imageHandler->delete($image->image_path);
-        }
+        $imagePaths = $product->images->pluck('image_path')->toArray();
+        $perfPaths  = $this->collectPerformanceImagePaths($product->performance_data);
 
-        return DB::transaction(fn () => $this->repository->deleteProduct($id));
+        DB::transaction(fn () => $this->repository->deleteProduct($id));
+
+        foreach ($imagePaths as $path) {
+            $this->imageHandler->delete($path);
+        }
+        foreach ($perfPaths as $path) {
+            $this->imageHandler->delete($path);
+        }
     }
 
 

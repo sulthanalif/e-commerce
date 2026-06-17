@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import ConfirmDialog from '@/components/AlertDialog.vue'
-import { Plus, Pencil, Trash2, Sparkles, Home, Calendar, ToggleLeft, ToggleRight } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Sparkles, Calendar } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 
 interface EventItem {
@@ -16,7 +16,6 @@ interface EventItem {
     start_date: string | null
     end_date: string | null
     is_active: boolean
-    is_homepage: boolean
     theme_color: string
     banner_image: string | null
 }
@@ -78,18 +77,6 @@ const confirmDelete = () => {
     })
 }
 
-// Set homepage
-const homepageLoading = ref<string | null>(null)
-
-const toggleHomepage = (e: EventItem) => {
-    homepageLoading.value = e.id
-    router.post(route('landingpage.events.set-homepage', e.id), {}, {
-        preserveScroll: true,
-        onSuccess: () => toast.success(e.is_homepage ? 'Homepage direset.' : `"${e.name}" aktif di homepage.`),
-        onError:   () => toast.error('Gagal mengubah homepage.'),
-        onFinish:  () => { homepageLoading.value = null },
-    })
-}
 </script>
 
 <template>
@@ -127,7 +114,6 @@ const toggleHomepage = (e: EventItem) => {
                             <th class="px-4 py-3 text-left font-medium text-muted-foreground">Type</th>
                             <th class="px-4 py-3 text-left font-medium text-muted-foreground">Periode</th>
                             <th class="px-4 py-3 text-left font-medium text-muted-foreground">Status</th>
-                            <th class="px-4 py-3 text-left font-medium text-muted-foreground">Homepage</th>
                             <th class="px-4 py-3 text-right font-medium text-muted-foreground">Aksi</th>
                         </tr>
                     </thead>
@@ -175,18 +161,6 @@ const toggleHomepage = (e: EventItem) => {
                                 >
                                     {{ isRunning(event) ? 'Berjalan' : event.is_active ? 'Terjadwal' : 'Non-aktif' }}
                                 </Badge>
-                            </td>
-                            <td class="px-4 py-3">
-                                <button
-                                    type="button"
-                                    :disabled="homepageLoading === event.id"
-                                    class="flex items-center gap-1.5 text-xs font-medium transition-colors disabled:opacity-50"
-                                    :class="event.is_homepage ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
-                                    @click="toggleHomepage(event)"
-                                >
-                                    <component :is="event.is_homepage ? ToggleRight : ToggleLeft" class="h-5 w-5" />
-                                    {{ event.is_homepage ? 'Aktif' : 'Nonaktif' }}
-                                </button>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center justify-end gap-1">

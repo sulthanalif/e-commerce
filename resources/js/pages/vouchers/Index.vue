@@ -9,7 +9,7 @@ import { useDataTable } from '@/composables/useDataTable'
 import ConfirmDialog from '@/components/AlertDialog.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Ticket, Plus, Pencil, Trash2 } from 'lucide-vue-next'
+import { Ticket, Plus, Pencil, Trash2, ToggleLeft, ToggleRight } from 'lucide-vue-next'
 import { formatDateTime } from '@/lib/utils'
 
 interface Voucher {
@@ -59,6 +59,16 @@ const discountDisplay = (v: Voucher) => {
         return s
     }
     return fmt(v.discount_value)
+}
+
+const toggleLoading = ref<string | null>(null)
+
+const toggleActive = (v: Voucher) => {
+    toggleLoading.value = v.id
+    router.patch(route('transactions.vouchers.toggle-active', v.id), {}, {
+        preserveScroll: true,
+        onFinish: () => { toggleLoading.value = null },
+    })
 }
 
 const deleteTarget = ref<Voucher | null>(null)
@@ -142,13 +152,27 @@ const columns: ColumnDef<Voucher>[] = [
         accessorKey: 'is_active',
         header: 'Status',
         cell: ({ row }) => {
-            const active = row.original.is_active
-            return h(Badge, {
-                variant: 'outline',
-                class: active
-                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-100 text-slate-500 border-slate-200',
-            }, () => active ? 'Aktif' : 'Nonaktif')
+            const v = row.original
+            if (!canEdit.value) {
+                return h(Badge, {
+                    variant: 'outline',
+                    class: v.is_active
+                        ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200',
+                }, () => v.is_active ? 'Aktif' : 'Nonaktif')
+            }
+            return h('button', {
+                type: 'button',
+                disabled: toggleLoading.value === v.id,
+                class: [
+                    'flex items-center gap-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                    v.is_active ? 'text-emerald-600 hover:text-emerald-700' : 'text-slate-400 hover:text-slate-600',
+                ],
+                onClick: () => toggleActive(v),
+            }, [
+                h(v.is_active ? ToggleRight : ToggleLeft, { class: 'h-5 w-5' }),
+                v.is_active ? 'Aktif' : 'Nonaktif',
+            ])
         },
     },
 ]

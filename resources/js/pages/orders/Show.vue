@@ -1032,7 +1032,7 @@ const shippingStatus = computed(() => {
                         ]">
                             <input type="radio" class="mt-0.5" :checked="selectedTimeslot === null" @change="selectedTimeslot = null" />
                             <div>
-                                <p class="font-medium text-sm text-gray-800">Tanpa Timeslot</p>
+                                <p class="font-medium text-sm text-gray-800">Sekarang</p>
                                 <p class="text-xs text-gray-500">Pickup dijadwalkan {{ '±' }}2 jam dari sekarang</p>
                             </div>
                         </label>

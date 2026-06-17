@@ -6,10 +6,12 @@ use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
 use App\Models\Discount;
 use App\Models\Event;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class EventController extends Controller implements HasMiddleware
@@ -18,7 +20,7 @@ class EventController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:landingpage-event-create', only: ['create', 'store']),
-            new Middleware('can:landingpage-event-edit',   only: ['edit', 'update', 'setHomepage']),
+            new Middleware('can:landingpage-event-edit',   only: ['edit', 'update']),
             new Middleware('can:landingpage-event-delete', only: ['destroy']),
         ];
     }
@@ -26,15 +28,14 @@ class EventController extends Controller implements HasMiddleware
     public function index()
     {
         $events = Event::orderByDesc('created_at')->get()->map(fn ($e) => [
-            'id'          => $e->id,
-            'name'        => $e->name,
-            'slug'        => $e->slug,
-            'type'        => $e->type,
-            'start_date'  => $e->start_date?->toDateString(),
-            'end_date'    => $e->end_date?->toDateString(),
-            'is_active'   => $e->is_active,
-            'is_homepage' => $e->is_homepage,
-            'theme_color' => $e->theme_color,
+            'id'           => $e->id,
+            'name'         => $e->name,
+            'slug'         => $e->slug,
+            'type'         => $e->type,
+            'start_date'   => $e->start_date?->toDateString(),
+            'end_date'     => $e->end_date?->toDateString(),
+            'is_active'    => $e->is_active,
+            'theme_color'  => $e->theme_color,
             'banner_image' => $e->banner_image ? '/storage/' . $e->banner_image : null,
         ]);
 
@@ -54,6 +55,7 @@ class EventController extends Controller implements HasMiddleware
     public function store(Request $request)
     {
         $data = $this->validateEventRequest($request);
+        $this->validateNoOverlap($data);
 
         $event = Event::create($data);
 
@@ -79,7 +81,6 @@ class EventController extends Controller implements HasMiddleware
                 'start_date'   => $event->start_date?->format('Y-m-d\TH:i'),
                 'end_date'     => $event->end_date?->format('Y-m-d\TH:i'),
                 'is_active'    => $event->is_active,
-                'is_homepage'  => $event->is_homepage,
                 'headline'     => $event->headline,
                 'subheadline'  => $event->subheadline,
                 'theme_color'  => $event->theme_color,
@@ -95,6 +96,7 @@ class EventController extends Controller implements HasMiddleware
     {
         $event = Event::findOrFail($id);
         $data  = $this->validateEventRequest($request, $event->id);
+        $this->validateNoOverlap($data, $event->id);
 
         $event->update($data);
 
@@ -124,19 +126,32 @@ class EventController extends Controller implements HasMiddleware
             ->with('success', 'Event berhasil dihapus.');
     }
 
-    public function setHomepage(string $id)
+    private function validateNoOverlap(array $data, ?string $ignoreId = null): void
     {
-        $event = Event::findOrFail($id);
+        if (empty($data['is_active'])) return;
 
-        if ($event->is_homepage) {
-            $event->clearHomepage();
-            $message = 'Event dinonaktifkan dari homepage.';
-        } else {
-            $event->setAsHomepage();
-            $message = "Event \"{$event->name}\" sekarang aktif di homepage.";
+        $newStart = isset($data['start_date']) ? Carbon::parse($data['start_date']) : null;
+        $newEnd   = isset($data['end_date'])   ? Carbon::parse($data['end_date'])   : null;
+
+        $conflict = Event::where('is_active', true)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->where(function ($q) use ($newStart, $newEnd) {
+                // Overlap: existing.start <= new.end AND existing.end >= new.start
+                // NULL start/end = -∞/+∞
+                if ($newEnd) {
+                    $q->where(fn ($i) => $i->whereNull('start_date')->orWhere('start_date', '<=', $newEnd));
+                }
+                if ($newStart) {
+                    $q->where(fn ($i) => $i->whereNull('end_date')->orWhere('end_date', '>=', $newStart));
+                }
+            })
+            ->exists();
+
+        if ($conflict) {
+            throw ValidationException::withMessages([
+                'start_date' => 'Periode event bertabrakan dengan event aktif lain. Pastikan hanya satu event aktif dalam satu periode.',
+            ]);
         }
-
-        return redirect()->back()->with('success', $message);
     }
 
     private function validateEventRequest(Request $request, ?string $ignoreId = null): array

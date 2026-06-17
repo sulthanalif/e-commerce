@@ -232,17 +232,31 @@ class ProductRepository implements ProductRepositoryInterface
             }
 
             if (!empty($skuData['id'])) {
-                // Update existing SKU
-                $product->skus()->where('id', $skuData['id'])->update([
-                    'image_id'      => $imageId,
-                    'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
-                    'price'         => $skuData['price'],
+                // Update existing SKU fields
+                $sku = $product->skus()->where('id', $skuData['id'])->first();
+                if ($sku) {
+                    $sku->update([
+                        'image_id'      => $imageId,
+                        'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
+                        'price'         => $skuData['price'],
                         'stock'         => $skuData['stock'],
-                    'weight'        => $skuData['weight'],
-                    'length'        => $skuData['length'] ?? null,
-                    'width'         => $skuData['width'] ?? null,
-                    'height'        => $skuData['height'] ?? null,
-                ]);
+                        'weight'        => $skuData['weight'],
+                        'length'        => $skuData['length'] ?? null,
+                        'width'         => $skuData['width'] ?? null,
+                        'height'        => $skuData['height'] ?? null,
+                    ]);
+
+                    // Sync attribute values — delete old and recreate
+                    $sku->attributeValues()->delete();
+                    foreach ($skuData['variant_values'] ?? [] as $attrName => $value) {
+                        if (isset($attributeMap[$attrName])) {
+                            $sku->attributeValues()->create([
+                                'attribute_id' => $attributeMap[$attrName],
+                                'value'        => $value,
+                            ]);
+                        }
+                    }
+                }
             } else {
                 // Create new SKU (new variant combination)
                 $variantValues = array_values($skuData['variant_values'] ?? []);
@@ -259,7 +273,7 @@ class ProductRepository implements ProductRepositoryInterface
                     'image_id'      => $imageId,
                     'warehouse_sku' => $skuData['warehouse_sku'] ?? null ?: null,
                     'price'         => $skuData['price'],
-                        'stock'         => $skuData['stock'],
+                    'stock'         => $skuData['stock'],
                     'weight'        => $skuData['weight'],
                     'length'        => $skuData['length'] ?? null,
                     'width'         => $skuData['width'] ?? null,

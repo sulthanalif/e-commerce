@@ -24,7 +24,7 @@ class VoucherController extends Controller implements HasMiddleware
         return [
             new Middleware('can:voucher-page',   only: ['index']),
             new Middleware('can:voucher-create', only: ['create', 'store', 'bulkStore']),
-            new Middleware('can:voucher-edit',   only: ['edit', 'update']),
+            new Middleware('can:voucher-edit',   only: ['edit', 'update', 'toggleActive']),
             new Middleware('can:voucher-delete', only: ['destroy']),
         ];
     }
@@ -67,6 +67,14 @@ class VoucherController extends Controller implements HasMiddleware
         $this->service->update($voucher, $request->validated());
         ActivityLog::record('voucher', 'update', "Mengubah voucher: {$voucher->name}", Voucher::class, $voucher->id, $voucher->name);
         return redirect()->route('transactions.vouchers.index')->with('success', 'Voucher berhasil diperbarui.');
+    }
+
+    public function toggleActive(Voucher $voucher): RedirectResponse
+    {
+        $voucher->update(['is_active' => ! $voucher->is_active]);
+        $status = $voucher->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        ActivityLog::record('voucher', 'toggle', "Voucher {$voucher->code} {$status}", Voucher::class, $voucher->id, $voucher->name);
+        return back()->with('success', "Voucher \"{$voucher->code}\" berhasil {$status}.");
     }
 
     public function destroy(Voucher $voucher): RedirectResponse

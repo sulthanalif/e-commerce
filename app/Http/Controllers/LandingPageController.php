@@ -334,7 +334,7 @@ class LandingPageController extends Controller
 
             // 8. Active Event Banner (shown as section, no redirect)
             'activeEvent' => function () {
-                $e = Event::active()->where('is_homepage', true)->first();
+                $e = Event::active()->first();
                 if (! $e) return null;
                 return [
                     'name'         => $e->name,

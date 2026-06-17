@@ -14,16 +14,15 @@ class Event extends Model
 
     protected $fillable = [
         'name', 'slug', 'type', 'start_date', 'end_date',
-        'is_active', 'is_homepage', 'headline', 'subheadline',
+        'is_active', 'headline', 'subheadline',
         'theme_color', 'banner_image', 'config', 'discount_id',
     ];
 
     protected $casts = [
-        'start_date'  => 'datetime',
-        'end_date'    => 'datetime',
-        'is_active'   => 'boolean',
-        'is_homepage' => 'boolean',
-        'config'      => 'array',
+        'start_date' => 'datetime',
+        'end_date'   => 'datetime',
+        'is_active'  => 'boolean',
+        'config'     => 'array',
     ];
 
     public function discount(): BelongsTo
@@ -51,14 +50,4 @@ class Event extends Model
             );
     }
 
-    public function setAsHomepage(): void
-    {
-        static::query()->update(['is_homepage' => false]);
-        $this->update(['is_homepage' => true]);
-    }
-
-    public function clearHomepage(): void
-    {
-        $this->update(['is_homepage' => false]);
-    }
 }

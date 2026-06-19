@@ -15,7 +15,7 @@ class Affiliate extends Model
     protected $fillable = [
         'user_id', 'referral_code', 'status',
         'bank_name', 'bank_account_number', 'bank_account_name',
-        'bio', 'approved_at', 'commission_rate',
+        'bio', 'nik', 'approved_at', 'commission_rate',
     ];
 
     protected $casts = [
@@ -41,6 +41,11 @@ class Affiliate extends Model
     public function commissionRules(): BelongsToMany
     {
         return $this->belongsToMany(AffiliateCommissionRule::class, 'affiliate_commission_rule_affiliates', 'affiliate_id', 'rule_id');
+    }
+
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(AffiliateBankAccount::class);
     }
 
     public function getApprovedEarningsAttribute(): float

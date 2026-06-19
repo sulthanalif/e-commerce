@@ -245,7 +245,9 @@ class CheckoutController extends Controller
                 if ($affiliate && $affiliate->user_id !== $order->user_id) {
                     $order->update(['affiliate_id' => $affiliate->id]);
                 }
-                Cookie::queue(Cookie::forget('affiliate_ref'));
+                if (\App\Models\StoreSetting::get('affiliate_cookie_reset_after_order', true)) {
+                    Cookie::queue(Cookie::forget('affiliate_ref'));
+                }
             }
 
             $email = $order->user?->email ?? $order->guest_email;

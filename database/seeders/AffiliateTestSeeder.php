@@ -4,340 +4,231 @@ namespace Database\Seeders;
 
 use App\Models\Affiliate;
 use App\Models\AffiliateCommission;
-use App\Models\AffiliateCustomSkuRate;
-use App\Models\AffiliateSkuRate;
+use App\Models\AffiliateCommissionRule;
 use App\Models\AffiliateWithdrawal;
 use App\Models\Order;
 use App\Models\ProductSku;
 use App\Models\StoreSetting;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class AffiliateTestSeeder extends Seeder
 {
     public function run(): void
     {
-        // Clean old test data
+        // ── Cleanup ──────────────────────────────────────────────────────────
+        $testAffIds = Affiliate::whereHas('user',
+            fn($q) => $q->where('email', 'like', '%@afftest.com')
+        )->pluck('id');
+
+        if ($testAffIds->isNotEmpty()) {
+            $ruleIds = DB::table('affiliate_commission_rule_affiliates')
+                ->whereIn('affiliate_id', $testAffIds)->pluck('rule_id');
+            AffiliateCommissionRule::whereIn('id', $ruleIds)->delete();
+            AffiliateCommission::whereIn('affiliate_id', $testAffIds)->delete();
+            AffiliateWithdrawal::whereIn('affiliate_id', $testAffIds)->delete();
+            Affiliate::whereIn('id', $testAffIds)->delete();
+        }
+
         User::where('email', 'like', '%@afftest.com')->each(function ($u) {
-            Order::where('user_id', $u->id)->each(fn ($o) => $o->items()->delete());
+            Order::where('user_id', $u->id)->each(fn($o) => $o->items()->delete());
             Order::where('user_id', $u->id)->delete();
-            Affiliate::where('user_id', $u->id)->each(function ($a) {
-                AffiliateCommission::where('affiliate_id', $a->id)->delete();
-                AffiliateWithdrawal::where('affiliate_id', $a->id)->delete();
-                AffiliateCustomSkuRate::where('affiliate_id', $a->id)->delete();
-                $a->delete();
-            });
             $u->forceDelete();
         });
 
+        // ── Lookups ──────────────────────────────────────────────────────────
         $globalRate = (float) StoreSetting::get('affiliate_commission_rate', 5);
 
-        // SKUs
-        $gpu1     = ProductSku::where('sku_code', 'PRD-ASUS-GPU-0001-OCEDITION')->first();   // Rp9,250,000
-        $gpu2     = ProductSku::where('sku_code', 'PRD-MSI-GPU-0001-BLACKEDITION')->first(); // Rp5,100,000
-        $cpuAmd   = ProductSku::where('sku_code', 'PRD-AMD-CPU-0001-BOX')->first();          // Rp6,000,000 — global SKU 50%
-        $cpuIntel = ProductSku::where('sku_code', 'PRD-INTEL-CPU-0001-BOX')->first();        // Rp7,450,000
+        $gpu1     = ProductSku::with('product.brand', 'product.category')
+                        ->where('sku_code', 'PRD-ASUS-GPU-0001-OCEDITION')->firstOrFail();
+        $gpu2     = ProductSku::with('product.brand', 'product.category')
+                        ->where('sku_code', 'PRD-MSI-GPU-0001-BLACKEDITION')->firstOrFail();
+        $cpuAmd   = ProductSku::where('sku_code', 'PRD-AMD-CPU-0001-BOX')->firstOrFail();
+        $cpuIntel = ProductSku::where('sku_code', 'PRD-INTEL-CPU-0001-BOX')->firstOrFail();
 
-        // ─── SCENARIO 1: Track A — Affiliate tanpa komisi khusus ──────────────
-        // Rule: pakai global SKU rate jika ada, fallback global 5%
-        // Items: 1x gpu1 (no global SKU rate → 5%) + 1x cpuAmd (global SKU 50%)
-        // Komisi: 9,250,000 * 5% + 6,000,000 * 50% = 462,500 + 3,000,000 = 3,462,500
-        // Lifecycle: pending → approved → withdrawal requested → withdrawal paid
+        $catGpu   = $gpu1->product->category;
+        $brandMsi = $gpu2->product->brand;
 
-        $userA = $this->makeUser('Budi Santoso (Affiliate Track A)', 'affa@afftest.com', 'affiliate');
-        $buyerA = $this->makeUser('Andi Wijaya (Pembeli A)', 'buyera@afftest.com', 'user');
+        // ── SCENARIO 1: affA — Rule tipe SKU (P1) ────────────────────────────
+        // gpu1→12%(P1), cpuAmd→{globalRate}%(P6 Rate Global)
+        $userA  = $this->makeUser('Budi Santoso (Affiliate A)', 'affa@afftest.com', 'affiliate');
+        $buyerA = $this->makeUser('Andi Wijaya (Pembeli A)',    'buyera@afftest.com', 'user');
+        $affA   = $this->makeAffiliate($userA, 'TRACKA001');
 
-        $affA = Affiliate::create([
-            'user_id'              => $userA->id,
-            'referral_code'        => 'TRACKA001',
-            'status'               => 'active',
-            'commission_rate'      => null,
-            'bank_name'            => 'BCA',
-            'bank_account_number'  => '1234567890',
-            'bank_account_name'    => 'Budi Santoso',
-            'approved_at'          => now()->subDays(14),
+        $ruleA = AffiliateCommissionRule::create([
+            'name' => '[TEST] Per-SKU GPU Rate', 'type' => 'sku', 'commission_rate' => null, 'is_active' => true,
         ]);
+        $ruleA->skus()->createMany([
+            ['sku_code' => $gpu1->sku_code, 'commission_rate' => 12.00, 'is_excluded' => false],
+            ['sku_code' => $gpu2->sku_code, 'commission_rate' => 8.00,  'is_excluded' => false],
+        ]);
+        $ruleA->affiliates()->attach($affA->id);
 
-        $orderA = $this->makeOrder($buyerA, $affA, 'TEST-A001', 'bank_transfer', [
-            ['sku' => $gpu1, 'qty' => 1],
+        $orderA = $this->makeOrder($buyerA, $affA, 'TEST-A001', [
+            ['sku' => $gpu1,   'qty' => 1],
             ['sku' => $cpuAmd, 'qty' => 1],
         ]);
+        $commA = $this->makeCommission($affA, $orderA, [
+            ['sku_code' => $gpu1->sku_code,   'qty' => 1, 'price' => $gpu1->price,   'rate' => 12.00,      'amount' => $gpu1->price * 12 / 100,            'source' => '[TEST] Per-SKU GPU Rate'],
+            ['sku_code' => $cpuAmd->sku_code, 'qty' => 1, 'price' => $cpuAmd->price, 'rate' => $globalRate,'amount' => $cpuAmd->price * $globalRate / 100,  'source' => 'Rate Global'],
+        ], 'approved');
 
-        // Hitung komisi Track A
-        $skuRatesGlobal = AffiliateSkuRate::pluck('commission_rate', 'sku_code');
-        $commA = $this->calcCommission($orderA, $skuRatesGlobal, $globalRate);
-
-        $commA_rec = AffiliateCommission::create([
-            'affiliate_id'      => $affA->id,
-            'order_id'          => $orderA->id,
-            'order_total'       => $orderA->grand_total,
-            'commission_rate'   => $globalRate,
-            'commission_amount' => $commA['total'],
-            'status'            => 'approved', // sudah diapprove admin
-        ]);
-
-        // Affiliate request withdrawal
         AffiliateWithdrawal::create([
             'affiliate_id'        => $affA->id,
-            'amount'              => $commA['total'],
+            'amount'              => $commA->commission_amount,
             'bank_name'           => $affA->bank_name,
             'bank_account_number' => $affA->bank_account_number,
             'bank_account_name'   => $affA->bank_account_name,
             'status'              => 'paid',
-            'admin_note'          => 'Pencairan approved - Test Scenario 1',
+            'admin_note'          => 'Test Skenario 1',
             'paid_at'             => now()->subDays(2),
         ]);
 
-        $this->log('Skenario 1 (Track A) selesai', [
-            'affiliate'      => $userA->email . ' [' . $affA->referral_code . ']',
-            'items'          => 'ASUS GPU Rp9.25jt (rate 5%) + AMD CPU Rp6jt (rate 50%)',
-            'total_order'    => 'Rp ' . number_format($orderA->grand_total),
-            'komisi_detail'  => $commA['detail'],
-            'total_komisi'   => 'Rp ' . number_format($commA['total']),
-            'status_komisi'  => 'approved',
-            'withdrawal'     => 'Rp ' . number_format($commA['total']) . ' → paid',
-        ]);
-
-        // ─── SCENARIO 2: Track B — Affiliate dengan komisi khusus ────────────
-        // custom_rate = 8%, custom SKU rate: gpu1 = 12%
-        // Items: 1x gpu1 (custom SKU 12%) + 1x cpuIntel (custom global 8%)
-        // Komisi: 9,250,000 * 12% + 7,450,000 * 8% = 1,110,000 + 596,000 = 1,706,000
-        // Lifecycle: pending → approved → mark paid langsung (tanpa withdrawal)
-
-        $userB  = $this->makeUser('Sari Dewi (Affiliate Track B)', 'affb@afftest.com', 'affiliate');
+        // ── SCENARIO 2: affB — Rule tipe Kategori + extra SKU + exclusion ─────
+        // catGpu→10%(P4), cpuAmd→7%(P2 extra), gpu2 excluded→{globalRate}%(P6)
+        $userB  = $this->makeUser('Sari Dewi (Affiliate B)', 'affb@afftest.com', 'affiliate');
         $buyerB = $this->makeUser('Roni Pratama (Pembeli B)', 'buyerb@afftest.com', 'user');
+        $affB   = $this->makeAffiliate($userB, 'TRACKB001');
 
-        $affB = Affiliate::create([
-            'user_id'              => $userB->id,
-            'referral_code'        => 'TRACKB001',
-            'status'               => 'active',
-            'commission_rate'      => 8.00, // Track B: custom global rate
-            'bank_name'            => 'Mandiri',
-            'bank_account_number'  => '9876543210',
-            'bank_account_name'    => 'Sari Dewi',
-            'approved_at'          => now()->subDays(10),
+        $ruleB = AffiliateCommissionRule::create([
+            'name' => '[TEST] Kategori GPU', 'type' => 'category', 'commission_rate' => null, 'is_active' => true,
         ]);
-
-        // Set custom SKU rate untuk gpu1
-        AffiliateCustomSkuRate::create([
-            'affiliate_id'    => $affB->id,
-            'sku_code'        => $gpu1->sku_code,
-            'commission_rate' => 12.00,
+        $ruleB->categories()->attach($catGpu->id, ['commission_rate' => 10.00]);
+        $ruleB->skus()->createMany([
+            ['sku_code' => $cpuAmd->sku_code, 'commission_rate' => 7.00, 'is_excluded' => false],
+            ['sku_code' => $gpu2->sku_code,   'commission_rate' => null,  'is_excluded' => true],
         ]);
+        $ruleB->affiliates()->attach($affB->id);
 
-        $orderB = $this->makeOrder($buyerB, $affB, 'TEST-B001', 'bank_transfer', [
-            ['sku' => $gpu1, 'qty' => 1],
-            ['sku' => $cpuIntel, 'qty' => 1],
+        $orderB = $this->makeOrder($buyerB, $affB, 'TEST-B001', [
+            ['sku' => $gpu1,   'qty' => 1],
+            ['sku' => $gpu2,   'qty' => 1],
+            ['sku' => $cpuAmd, 'qty' => 1],
         ]);
+        $commB = $this->makeCommission($affB, $orderB, [
+            ['sku_code' => $gpu1->sku_code,   'qty' => 1, 'price' => $gpu1->price,   'rate' => 10.00,      'amount' => $gpu1->price * 10 / 100,            'source' => '[TEST] Kategori GPU'],
+            ['sku_code' => $gpu2->sku_code,   'qty' => 1, 'price' => $gpu2->price,   'rate' => $globalRate,'amount' => $gpu2->price * $globalRate / 100,   'source' => 'Rate Global'],
+            ['sku_code' => $cpuAmd->sku_code, 'qty' => 1, 'price' => $cpuAmd->price, 'rate' => 7.00,       'amount' => $cpuAmd->price * 7 / 100,            'source' => '[TEST] Kategori GPU'],
+        ], 'pending');
 
-        // Hitung komisi Track B
-        $skuRatesCustomB = AffiliateCustomSkuRate::where('affiliate_id', $affB->id)
-            ->pluck('commission_rate', 'sku_code');
-        $commB = $this->calcCommission($orderB, $skuRatesCustomB, (float) $affB->commission_rate);
+        // ── SCENARIO 3: affC — Rule tipe Brand + catch-all (P3 + P5) ─────────
+        // MSI brand→15%(P3), cpuIntel→3%(P5 catch-all)
+        $userC  = $this->makeUser('Dewi Lestari (Affiliate C)', 'affc@afftest.com', 'affiliate');
+        $buyerC = $this->makeUser('Hendra Putra (Pembeli C)',   'buyerc@afftest.com', 'user');
+        $affC   = $this->makeAffiliate($userC, 'TRACKC001');
 
-        $commB_rec = AffiliateCommission::create([
-            'affiliate_id'      => $affB->id,
-            'order_id'          => $orderB->id,
-            'order_total'       => $orderB->grand_total,
-            'commission_rate'   => (float) $affB->commission_rate,
-            'commission_amount' => $commB['total'],
-            'status'            => 'paid', // mark paid langsung oleh admin
+        $ruleC = AffiliateCommissionRule::create([
+            'name' => '[TEST] Brand MSI + Catch-all', 'type' => 'brand', 'commission_rate' => 3.00, 'is_active' => true,
         ]);
+        $ruleC->brands()->attach($brandMsi->id, ['commission_rate' => 15.00]);
+        $ruleC->affiliates()->attach($affC->id);
 
-        $this->log('Skenario 2 (Track B) selesai', [
-            'affiliate'      => $userB->email . ' [' . $affB->referral_code . '] — custom rate 8%',
-            'custom_sku'     => $gpu1->sku_code . ' → 12%',
-            'items'          => 'ASUS GPU Rp9.25jt (rate 12%) + Intel CPU Rp7.45jt (rate 8%)',
-            'total_order'    => 'Rp ' . number_format($orderB->grand_total),
-            'komisi_detail'  => $commB['detail'],
-            'total_komisi'   => 'Rp ' . number_format($commB['total']),
-            'status_komisi'  => 'paid (mark paid langsung tanpa withdrawal)',
+        $orderC = $this->makeOrder($buyerC, $affC, 'TEST-C001', [
+            ['sku' => $gpu2,    'qty' => 1],
+            ['sku' => $cpuIntel,'qty' => 1],
         ]);
+        $commC = $this->makeCommission($affC, $orderC, [
+            ['sku_code' => $gpu2->sku_code,    'qty' => 1, 'price' => $gpu2->price,    'rate' => 15.00, 'amount' => $gpu2->price * 15 / 100,     'source' => '[TEST] Brand MSI + Catch-all'],
+            ['sku_code' => $cpuIntel->sku_code,'qty' => 1, 'price' => $cpuIntel->price,'rate' => 3.00,  'amount' => $cpuIntel->price * 3 / 100,  'source' => '[TEST] Brand MSI + Catch-all (catch-all)'],
+        ], 'paid');
 
-        // ─── SCENARIO 3: Order Dibatalkan → Komisi Auto-Cancel ───────────────
-        // Order masuk completed dulu (komisi pending), lalu order di-cancel
-        // Fix 5: processStatusUpdate harus auto-cancel komisi pending
-
-        $buyerC = $this->makeUser('Lina Susanti (Pembeli C)', 'buyerc@afftest.com', 'user');
-
-        $orderC = $this->makeOrder($buyerC, $affA, 'TEST-C001', 'bank_transfer', [
-            ['sku' => $gpu2, 'qty' => 2], // 2x MSI GPU Rp5,100,000 = Rp10,200,000 - rate 5%
+        // ── SCENARIO 4: Order cancelled ───────────────────────────────────────
+        $buyerD = $this->makeUser('Lina Susanti (Pembeli D)', 'buyerd@afftest.com', 'user');
+        $orderD = $this->makeOrder($buyerD, $affA, 'TEST-D001', [
+            ['sku' => $gpu2, 'qty' => 2],
         ]);
+        $commD = $this->makeCommission($affA, $orderD, [
+            ['sku_code' => $gpu2->sku_code, 'qty' => 2, 'price' => $gpu2->price, 'rate' => 8.00, 'amount' => $gpu2->price * 2 * 8 / 100, 'source' => '[TEST] Per-SKU GPU Rate'],
+        ], 'cancelled');
+        $orderD->update(['status' => 'cancelled', 'cancelled_at' => now()]);
 
-        // Komisi pending dulu (seperti order completed)
-        $commC = $this->calcCommission($orderC, $skuRatesGlobal, $globalRate);
-        $commC_rec = AffiliateCommission::create([
-            'affiliate_id'      => $affA->id,
-            'order_id'          => $orderC->id,
-            'order_total'       => $orderC->grand_total,
-            'commission_rate'   => $globalRate,
-            'commission_amount' => $commC['total'],
-            'status'            => 'pending',
-        ]);
-
-        // Simulasi: order di-cancel → Fix 5: auto-cancel pending commission
-        $orderC->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-        AffiliateCommission::where('order_id', $orderC->id)
-            ->where('status', 'pending')
-            ->update(['status' => 'cancelled']);
-
-        $this->log('Skenario 3 (Order Cancelled) selesai', [
-            'affiliate'     => $userA->email . ' [' . $affA->referral_code . '] Track A',
-            'items'         => '2x MSI GPU Rp5.1jt = Rp10.2jt',
-            'komisi_awal'   => 'Rp ' . number_format($commC['total']) . ' (pending)',
-            'status_akhir'  => 'cancelled (auto-cancel saat order dibatalkan)',
-        ]);
-
-        // ─── SCENARIO 4: Track B — Multi-item, partial SKU match ─────────────
-        // Affiliate punya 1 custom SKU rate, order punya 2 items:
-        // Item 1: gpu1 → pakai custom SKU 12%
-        // Item 2: gpu2 → tidak ada custom SKU → pakai custom global 8%
-        // Item 3: cpuAmd → tidak ada custom SKU → pakai custom global 8%
-        //         CATATAN: global SKU rate 50% untuk cpuAmd DIABAIKAN di Track B
-
-        $buyerD = $this->makeUser('Hendra Wijaya (Pembeli D)', 'buyerd@afftest.com', 'user');
-
-        $orderD = $this->makeOrder($buyerD, $affB, 'TEST-D001', 'bank_transfer', [
-            ['sku' => $gpu1, 'qty' => 1],   // custom SKU 12%
-            ['sku' => $gpu2, 'qty' => 1],   // no custom SKU → custom global 8%
-            ['sku' => $cpuAmd, 'qty' => 1], // no custom SKU → custom global 8% (bukan 50% global!)
-        ]);
-
-        $commD = $this->calcCommission($orderD, $skuRatesCustomB, (float) $affB->commission_rate);
-        AffiliateCommission::create([
-            'affiliate_id'      => $affB->id,
-            'order_id'          => $orderD->id,
-            'order_total'       => $orderD->grand_total,
-            'commission_rate'   => (float) $affB->commission_rate,
-            'commission_amount' => $commD['total'],
-            'status'            => 'pending',
-        ]);
-
-        $this->log('Skenario 4 (Track B partial SKU match) selesai', [
-            'affiliate'     => $userB->email . ' [' . $affB->referral_code . '] custom rate 8%',
-            'custom_sku'    => $gpu1->sku_code . ' → 12% | gpu2 & cpuAmd → fallback 8% (global 50% DIABAIKAN)',
-            'items'         => 'ASUS GPU 12% + MSI GPU 8% + AMD CPU 8%',
-            'total_order'   => 'Rp ' . number_format($orderD->grand_total),
-            'komisi_detail' => $commD['detail'],
-            'total_komisi'  => 'Rp ' . number_format($commD['total']),
-            'status_komisi' => 'pending',
-        ]);
-
-        // ─── SCENARIO 5: Affiliate Pending (belum disetujui) ─────────────────
-        $userPending = $this->makeUser('Tono Subekti (Pending Affiliate)', 'affpending@afftest.com', 'user');
-        Affiliate::create([
-            'user_id'         => $userPending->id,
-            'referral_code'   => 'PENDING001',
-            'status'          => 'pending',
-            'commission_rate' => null,
-            'approved_at'     => null,
-        ]);
-        $this->log('Skenario 5 (Pending Affiliate)', [
-            'user'   => $userPending->email,
-            'status' => 'pending — menunggu persetujuan admin, belum bisa dapat komisi',
-        ]);
-
-        // ─── SCENARIO 6: Affiliate Suspended ─────────────────────────────────
-        $userSusp = $this->makeUser('Maya Kartika (Suspended Affiliate)', 'affsusp@afftest.com', 'affiliate');
-
-        $affSusp = Affiliate::create([
-            'user_id'              => $userSusp->id,
-            'referral_code'        => 'SUSP001',
-            'status'               => 'suspended',
-            'commission_rate'      => null,
-            'bank_name'            => 'BRI',
-            'bank_account_number'  => '1122334455',
-            'bank_account_name'    => 'Maya Kartika',
-            'approved_at'          => now()->subDays(30),
-        ]);
-
-        // Komisi historis sebelum suspend
-        $buyerE = $this->makeUser('Teguh Prasetyo (Pembeli E)', 'buyere@afftest.com', 'user');
-        $orderE = $this->makeOrder($buyerE, $affSusp, 'TEST-E001', 'bank_transfer', [
+        // ── SCENARIO 5: Suspended + komisi historis (P6 Rate Global) ─────────
+        $userSusp = $this->makeUser('Maya Kartika (Suspended)', 'affsusp@afftest.com', 'affiliate');
+        $affSusp  = $this->makeAffiliate($userSusp, 'SUSP001', 'suspended');
+        $buyerE   = $this->makeUser('Teguh Prasetyo (Pembeli E)', 'buyere@afftest.com', 'user');
+        $orderE   = $this->makeOrder($buyerE, $affSusp, 'TEST-E001', [
             ['sku' => $gpu2, 'qty' => 1],
         ]);
-        $commE = $this->calcCommission($orderE, $skuRatesGlobal, $globalRate);
-        AffiliateCommission::create([
-            'affiliate_id'      => $affSusp->id,
-            'order_id'          => $orderE->id,
-            'order_total'       => $orderE->grand_total,
-            'commission_rate'   => $globalRate,
-            'commission_amount' => $commE['total'],
-            'status'            => 'approved', // approved sebelum suspend
-        ]);
+        $commE = $this->makeCommission($affSusp, $orderE, [
+            ['sku_code' => $gpu2->sku_code, 'qty' => 1, 'price' => $gpu2->price, 'rate' => $globalRate, 'amount' => $gpu2->price * $globalRate / 100, 'source' => 'Rate Global'],
+        ], 'approved');
 
-        $this->log('Skenario 6 (Suspended Affiliate)', [
-            'user'           => $userSusp->email,
-            'status'         => 'suspended',
-            'komisi_lama'    => 'Rp ' . number_format($commE['total']) . ' (approved, sebelum suspend)',
-            'catatan'        => 'Ref link tidak lagi menghasilkan komisi baru saat suspended',
-        ]);
+        // ── SCENARIO 6: Pending affiliate ────────────────────────────────────
+        $userPending = $this->makeUser('Tono Subekti (Pending)', 'affpending@afftest.com', 'user');
+        Affiliate::create(['user_id' => $userPending->id, 'referral_code' => 'PENDING001', 'status' => 'pending']);
 
+        // ── Summary ──────────────────────────────────────────────────────────
         $this->command->newLine();
-        $this->command->info('=== RINGKASAN AFFILIATE TEST DATA ===');
+        $this->command->info('=== AFFILIATE TEST DATA ===');
         $this->command->table(
-            ['Email', 'Referral', 'Status', 'Commission Rate'],
+            ['Affiliate', 'Referral', 'Rule', 'Status'],
             [
-                [$userA->email,       'TRACKA001', 'active',    'null (Track A - Global)'],
-                [$userB->email,       'TRACKB001', 'active',    '8% custom (Track B)'],
-                [$userPending->email, 'PENDING001', 'pending',  'null'],
-                [$userSusp->email,    'SUSP001',   'suspended', 'null'],
+                ['affa@afftest.com',      'TRACKA001',  '[TEST] Per-SKU GPU Rate',      'active'],
+                ['affb@afftest.com',      'TRACKB001',  '[TEST] Kategori GPU',           'active'],
+                ['affc@afftest.com',      'TRACKC001',  '[TEST] Brand MSI + Catch-all',  'active'],
+                ['affpending@afftest.com','PENDING001',  '-',                            'pending'],
+                ['affsusp@afftest.com',   'SUSP001',    '-',                             'suspended'],
             ]
         );
         $this->command->table(
-            ['Order', 'Affiliate', 'Track', 'Total Order', 'Komisi', 'Status'],
+            ['Order', 'Affiliate', 'Source per SKU', 'Komisi', 'Status'],
             [
-                ['TEST-A001', 'TRACKA001', 'A', 'Rp ' . number_format($orderA->grand_total), 'Rp ' . number_format($commA['total']), 'approved → withdrawal paid'],
-                ['TEST-B001', 'TRACKB001', 'B', 'Rp ' . number_format($orderB->grand_total), 'Rp ' . number_format($commB['total']), 'paid (mark langsung)'],
-                ['TEST-C001', 'TRACKA001', 'A', 'Rp ' . number_format($orderC->grand_total), 'Rp ' . number_format($commC['total']), 'cancelled (order dibatal)'],
-                ['TEST-D001', 'TRACKB001', 'B', 'Rp ' . number_format($orderD->grand_total), 'Rp ' . number_format($commD['total']), 'pending'],
-                ['TEST-E001', 'SUSP001',   'A', 'Rp ' . number_format($orderE->grand_total), 'Rp ' . number_format($commE['total']), 'approved (pre-suspend)'],
+                ['TEST-A001', 'TRACKA001', 'gpu1:[TEST] Per-SKU GPU Rate 12% | cpuAmd:Rate Global '.$globalRate.'%', 'Rp '.number_format((float)$commA->commission_amount), 'approved → withdrawal paid'],
+                ['TEST-B001', 'TRACKB001', 'gpu1:[TEST] Kategori GPU 10% | cpuAmd:[TEST] Kategori GPU 7% | gpu2:Rate Global '.$globalRate.'%', 'Rp '.number_format((float)$commB->commission_amount), 'pending'],
+                ['TEST-C001', 'TRACKC001', 'gpu2:[TEST] Brand MSI 15% | cpuIntel:catch-all 3%', 'Rp '.number_format((float)$commC->commission_amount), 'paid'],
+                ['TEST-D001', 'TRACKA001', 'gpu2:[TEST] Per-SKU GPU Rate 8%', 'Rp '.number_format((float)$commD->commission_amount), 'cancelled'],
+                ['TEST-E001', 'SUSP001',   'gpu2:Rate Global '.$globalRate.'%', 'Rp '.number_format((float)$commE->commission_amount), 'approved (pre-suspend)'],
             ]
         );
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function makeUser(string $name, string $email, string $role): User
     {
-        $user = User::create([
-            'name'               => $name,
-            'email'              => $email,
-            'password'           => bcrypt('password'),
-            'email_verified_at'  => now(),
-        ]);
+        $user = User::create(['name' => $name, 'email' => $email, 'password' => bcrypt('password'), 'email_verified_at' => now()]);
         $user->assignRole($role);
         return $user;
     }
 
-    private function makeOrder(User $buyer, Affiliate $affiliate, string $number, string $payment, array $items): Order
+    private function makeAffiliate(User $user, string $code, string $status = 'active'): Affiliate
     {
-        $subtotal = 0;
-        foreach ($items as $item) {
-            $subtotal += $item['sku']->price * $item['qty'];
-        }
+        return Affiliate::create([
+            'user_id'             => $user->id,
+            'referral_code'       => $code,
+            'status'              => $status,
+            'bank_name'           => 'BCA',
+            'bank_account_number' => '1234567890',
+            'bank_account_name'   => $user->name,
+            'approved_at'         => in_array($status, ['active', 'suspended']) ? now()->subDays(14) : null,
+        ]);
+    }
+
+    private function makeOrder(User $buyer, Affiliate $affiliate, string $number, array $items): Order
+    {
+        $subtotal = array_sum(array_map(fn($i) => $i['sku']->price * $i['qty'], $items));
 
         $order = Order::create([
-            'order_number'       => $number,
-            'user_id'            => $buyer->id,
-            'affiliate_id'       => $affiliate->id,
-            'shipping_address'   => 'Jl. Test No.1, Jakarta Selatan, DKI Jakarta 12345',
-            'receiver_name'      => $buyer->name,
-            'receiver_phone'     => '08123456789',
-            'total_product_price'=> $subtotal,
-            'shipping_cost'      => 0,
-            'tax_amount'         => 0,
-            'service_fee'        => 0,
-            'grand_total'        => $subtotal,
-            'status'             => 'completed',
-            'payment_method'     => $payment,
-            'courier'            => 'manual',
-            'courier_service'    => '-',
-            'paid_at'            => now()->subDays(3),
-            'processed_at'       => now()->subDays(2),
-            'shipped_at'         => now()->subDays(1),
-            'completed_at'       => now(),
+            'order_number'        => $number,
+            'user_id'             => $buyer->id,
+            'affiliate_id'        => $affiliate->id,
+            'shipping_address'    => 'Jl. Test No.1, Jakarta Selatan, DKI Jakarta 12345',
+            'receiver_name'       => $buyer->name,
+            'receiver_phone'      => '08123456789',
+            'total_product_price' => $subtotal,
+            'shipping_cost'       => 0,
+            'tax_amount'          => 0,
+            'service_fee'         => 0,
+            'grand_total'         => $subtotal,
+            'status'              => 'completed',
+            'payment_method'      => 'bank_transfer',
+            'courier'             => 'manual',
+            'courier_service'     => '-',
+            'paid_at'             => now()->subDays(3),
+            'processed_at'        => now()->subDays(2),
+            'shipped_at'          => now()->subDays(1),
+            'completed_at'        => now(),
         ]);
 
         foreach ($items as $item) {
@@ -354,31 +245,29 @@ class AffiliateTestSeeder extends Seeder
         return $order;
     }
 
-    private function calcCommission(Order $order, $skuRates, float $fallback): array
+    private function makeCommission(Affiliate $aff, Order $order, array $lineItems, string $status): AffiliateCommission
     {
-        $total  = 0;
-        $detail = [];
+        $total         = array_sum(array_column($lineItems, 'amount'));
+        $effectiveRate = $order->grand_total > 0 ? round($total / $order->grand_total * 100, 2) : 0;
 
-        foreach ($order->items as $item) {
-            $rate = isset($skuRates[$item->sku_code])
-                ? (float) $skuRates[$item->sku_code]
-                : $fallback;
-            $amount = $item->price_at_purchase * $item->quantity * $rate / 100;
-            $total += $amount;
-            $detail[] = $item->sku_code . ' × ' . $item->quantity
-                . ' Rp' . number_format($item->price_at_purchase)
-                . ' × ' . $rate . '% = Rp' . number_format($amount);
-        }
+        $commission = AffiliateCommission::create([
+            'affiliate_id'      => $aff->id,
+            'order_id'          => $order->id,
+            'order_total'       => $order->grand_total,
+            'commission_rate'   => $effectiveRate,
+            'commission_amount' => round($total, 2),
+            'status'            => $status,
+        ]);
 
-        return ['total' => round($total, 2), 'detail' => implode(' | ', $detail)];
-    }
+        $commission->items()->createMany(array_map(fn($li) => [
+            'sku_code'          => $li['sku_code'],
+            'quantity'          => $li['qty'],
+            'unit_price'        => $li['price'],
+            'commission_rate'   => $li['rate'],
+            'commission_amount' => round($li['amount'], 2),
+            'source'            => $li['source'] ?? null,
+        ], $lineItems));
 
-    private function log(string $title, array $data): void
-    {
-        $this->command->newLine();
-        $this->command->info("✓ {$title}");
-        foreach ($data as $k => $v) {
-            $this->command->line("  {$k}: {$v}");
-        }
+        return $commission;
     }
 }

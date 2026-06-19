@@ -5,6 +5,7 @@ import LandingLayout from '@/layouts/LandingLayout.vue';
 defineProps<{ existing: { status: string } | null }>();
 
 const form = useForm({
+    nik:                 '',
     bio:                 '',
     bank_name:           '',
     bank_account_number: '',
@@ -94,6 +95,23 @@ const submit = () => form.post(route('affiliate.register.store'));
                         style="background:var(--jp-bg-card);border:1px solid var(--jp-border-color);border-radius:var(--jp-radius-xl);padding:var(--jp-space-6);"
                     >
                         <form @submit.prevent="submit" style="display:flex;flex-direction:column;gap:var(--jp-space-5);">
+
+                            <!-- NIK -->
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">
+                                    NIK (Nomor Induk Kependudukan) <span style="color:#dc2626;">*</span>
+                                </label>
+                                <input
+                                    v-model="form.nik"
+                                    type="text"
+                                    maxlength="16"
+                                    placeholder="16 digit NIK sesuai KTP"
+                                    style="width:100%;padding:var(--jp-space-3);border:1px solid var(--jp-border-color);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-text-primary);background:var(--jp-bg-surface);outline:none;transition:border-color .15s;box-sizing:border-box;"
+                                    onfocus="this.style.borderColor='var(--jp-primary)'"
+                                    onblur="this.style.borderColor='var(--jp-border-color)'"
+                                />
+                                <p v-if="form.errors.nik" style="font-size:var(--jp-text-xs);color:#dc2626;margin:0;">{{ form.errors.nik }}</p>
+                            </div>
 
                             <!-- Bio -->
                             <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">

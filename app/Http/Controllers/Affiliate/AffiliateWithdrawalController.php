@@ -16,9 +16,7 @@ class AffiliateWithdrawalController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
-        return [
-            new Middleware('can:affiliate-withdrawal'),
-        ];
+        return [new Middleware('can:affiliate-withdrawal')];
     }
 
     public function index(Request $request): Response
@@ -47,15 +45,17 @@ class AffiliateWithdrawalController extends Controller implements HasMiddleware
         $minWithdrawal = (int) StoreSetting::get('affiliate_min_withdrawal', 100000);
 
         return Inertia::render('affiliate-dashboard/Withdrawals', [
-            'withdrawals'    => $withdrawals,
-            'filters'        => $request->only(['status']),
-            'min_withdrawal' => $minWithdrawal,
+            'withdrawals'       => $withdrawals,
+            'filters'           => $request->only(['status']),
+            'min_withdrawal'    => $minWithdrawal,
             'available_balance' => $affiliate->available_balance,
-            'bank' => [
-                'bank_name'           => $affiliate->bank_name,
-                'bank_account_number' => $affiliate->bank_account_number,
-                'bank_account_name'   => $affiliate->bank_account_name,
-            ],
+            'bank_accounts'     => $affiliate->bankAccounts()->orderByDesc('is_default')->orderBy('created_at')->get()->map(fn($a) => [
+                'id'                  => $a->id,
+                'display_name'        => $a->display_name,
+                'bank_account_number' => $a->bank_account_number,
+                'bank_account_name'   => $a->bank_account_name,
+                'is_default'          => $a->is_default,
+            ]),
         ]);
     }
 
@@ -66,17 +66,16 @@ class AffiliateWithdrawalController extends Controller implements HasMiddleware
 
         $minWithdrawal = (int) StoreSetting::get('affiliate_min_withdrawal', 100000);
 
-        $request->validate([
-            'amount'              => "required|numeric|min:{$minWithdrawal}",
-            'bank_name'           => 'required|string|max:100',
-            'bank_account_number' => 'required|string|max:50',
-            'bank_account_name'   => 'required|string|max:100',
+        $validated = $request->validate([
+            'amount'          => "required|numeric|min:{$minWithdrawal}",
+            'bank_account_id' => 'required|string',
         ]);
 
+        $account = $affiliate->bankAccounts()->findOrFail($validated['bank_account_id']);
+
         try {
-            DB::transaction(function () use ($request, $affiliate) {
-                $locked = $affiliate->withdrawals()->lockForUpdate()->where('status', 'pending')->exists();
-                if ($locked) {
+            DB::transaction(function () use ($request, $affiliate, $account) {
+                if ($affiliate->withdrawals()->lockForUpdate()->where('status', 'pending')->exists()) {
                     throw new \RuntimeException('pending');
                 }
 
@@ -84,15 +83,20 @@ class AffiliateWithdrawalController extends Controller implements HasMiddleware
                     throw new \RuntimeException('balance');
                 }
 
-                $affiliate->withdrawals()->create($request->only([
-                    'amount', 'bank_name', 'bank_account_number', 'bank_account_name',
-                ]));
+                $bankName = $account->bank_name === 'Lainnya' ? $account->bank_custom_name : $account->bank_name;
+
+                $affiliate->withdrawals()->create([
+                    'amount'              => $request->amount,
+                    'bank_name'           => $bankName,
+                    'bank_account_number' => $account->bank_account_number,
+                    'bank_account_name'   => $account->bank_account_name,
+                ]);
             });
         } catch (\RuntimeException $e) {
             return match ($e->getMessage()) {
-                'pending'  => back()->withErrors(['amount' => 'Masih ada permintaan penarikan yang menunggu persetujuan.']),
-                'balance'  => back()->withErrors(['amount' => 'Jumlah melebihi saldo tersedia.']),
-                default    => back()->withErrors(['amount' => 'Terjadi kesalahan, silakan coba lagi.']),
+                'pending' => back()->withErrors(['amount' => 'Masih ada permintaan penarikan yang menunggu persetujuan.']),
+                'balance' => back()->withErrors(['amount' => 'Jumlah melebihi saldo tersedia.']),
+                default   => back()->withErrors(['amount' => 'Terjadi kesalahan, silakan coba lagi.']),
             };
         }
 

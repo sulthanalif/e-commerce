@@ -107,7 +107,7 @@ const breadcrumbs = [
                 <!-- Commissions -->
                 <div class="rounded-xl border bg-card p-5 flex flex-col gap-3">
                     <h2 class="font-semibold">Komisi Terbaru</h2>
-                    <div v-for="c in affiliate.commissions.slice(0, 8)" :key="c.id" class="flex items-center justify-between text-sm py-1 border-b last:border-0">
+                    <div v-for="c in affiliate.commissions" :key="c.id" class="flex items-center justify-between text-sm py-1 border-b last:border-0">
                         <div>
                             <p class="font-medium">#{{ c.order_number }}</p>
                             <p class="text-xs text-muted-foreground">{{ c.created_at }}</p>

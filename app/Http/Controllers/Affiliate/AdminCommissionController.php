@@ -50,7 +50,7 @@ class AdminCommissionController extends Controller implements HasMiddleware
 
     public function show(string $id): Response
     {
-        $commission = AffiliateCommission::with(['affiliate.user', 'order.items'])->findOrFail($id);
+        $commission = AffiliateCommission::with(['affiliate.user', 'order.items', 'items'])->findOrFail($id);
 
         return Inertia::render('affiliates/CommissionShow', [
             'commission' => [
@@ -69,6 +69,11 @@ class AdminCommissionController extends Controller implements HasMiddleware
                         ? (float) $commission->affiliate->commission_rate
                         : null,
                 ],
+                'commission_items'   => $commission->items->keyBy('sku_code')->map(fn($ci) => [
+                    'commission_rate'   => (float) $ci->commission_rate,
+                    'commission_amount' => (float) $ci->commission_amount,
+                    'source'            => $ci->source,
+                ]),
                 'order'             => $commission->order ? [
                     'id'           => $commission->order->id,
                     'order_number' => $commission->order->order_number,

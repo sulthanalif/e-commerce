@@ -13,6 +13,7 @@ interface Settings {
     affiliate_commission_rate: number;
     affiliate_min_withdrawal: number;
     affiliate_cookie_days: number;
+    affiliate_cookie_reset_after_order: boolean;
 }
 interface SkuRate { sku_code: string; commission_rate: number }
 interface Option  { value: string; label: string }
@@ -33,7 +34,8 @@ const form = useForm({
     affiliate_enabled:         props.settings.affiliate_enabled,
     affiliate_commission_rate: props.settings.affiliate_commission_rate,
     affiliate_min_withdrawal:  props.settings.affiliate_min_withdrawal,
-    affiliate_cookie_days:     props.settings.affiliate_cookie_days,
+    affiliate_cookie_days:              props.settings.affiliate_cookie_days,
+    affiliate_cookie_reset_after_order: props.settings.affiliate_cookie_reset_after_order,
 });
 const submit = () => form.put(route('admin-settings.affiliate.update'), { preserveScroll: true });
 
@@ -146,6 +148,18 @@ const breadcrumbs = [
                         <p class="text-xs text-muted-foreground">Berapa lama link referral berlaku sejak diklik</p>
                         <Input id="cookie_days" type="number" min="1" max="365" v-model="form.affiliate_cookie_days" />
                         <p v-if="form.errors.affiliate_cookie_days" class="text-xs text-red-500">{{ form.errors.affiliate_cookie_days }}</p>
+                    </div>
+
+                    <div class="flex items-start gap-3">
+                        <input id="cookie_reset" type="checkbox" v-model="form.affiliate_cookie_reset_after_order"
+                            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" />
+                        <div class="flex flex-col gap-0.5">
+                            <Label for="cookie_reset" class="cursor-pointer">Reset cookie setelah checkout</Label>
+                            <p class="text-xs text-muted-foreground">
+                                Jika aktif, cookie referral dihapus setelah pembeli checkout — affiliate hanya dapat kredit untuk satu order per klik link.
+                                Jika nonaktif, cookie tetap aktif sampai habis masa berlakunya atau pembeli mengklik link referral lain.
+                            </p>
+                        </div>
                     </div>
 
                     <Button type="submit" :disabled="form.processing">

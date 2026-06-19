@@ -29,7 +29,8 @@ class AffiliateSettingController extends Controller implements HasMiddleware
                 'affiliate_enabled'         => (bool) StoreSetting::get('affiliate_enabled', false),
                 'affiliate_commission_rate' => (float) StoreSetting::get('affiliate_commission_rate', 5),
                 'affiliate_min_withdrawal'  => (int) StoreSetting::get('affiliate_min_withdrawal', 100000),
-                'affiliate_cookie_days'     => (int) StoreSetting::get('affiliate_cookie_days', 30),
+                'affiliate_cookie_days'             => (int) StoreSetting::get('affiliate_cookie_days', 30),
+                'affiliate_cookie_reset_after_order' => (bool) StoreSetting::get('affiliate_cookie_reset_after_order', true),
             ],
             'skuRates' => AffiliateSkuRate::orderBy('sku_code')->get(['sku_code', 'commission_rate']),
             'skuOptions' => ProductSku::with('product:id,name')
@@ -45,7 +46,8 @@ class AffiliateSettingController extends Controller implements HasMiddleware
             'affiliate_enabled'         => 'boolean',
             'affiliate_commission_rate' => 'required|numeric|min:0|max:100',
             'affiliate_min_withdrawal'  => 'required|integer|min:0',
-            'affiliate_cookie_days'     => 'required|integer|min:1|max:365',
+            'affiliate_cookie_days'             => 'required|integer|min:1|max:365',
+            'affiliate_cookie_reset_after_order' => 'boolean',
         ]);
 
         foreach ($data as $key => $value) {

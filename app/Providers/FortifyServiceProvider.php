@@ -29,8 +29,11 @@ class FortifyServiceProvider extends ServiceProvider
                 public function toResponse($request)
                 {
                     $user = auth()->user();
-                    $isUser = $user?->hasRole('user');
-                    $home   = $isUser ? route('home') : config('fortify.home', '/dashboard');
+                    $home = match (true) {
+                        $user?->hasRole('user')      => route('home'),
+                        $user?->hasRole('affiliate') => route('affiliate-dashboard.index'),
+                        default                      => config('fortify.home', '/dashboard'),
+                    };
 
                     if ($request->wantsJson()) {
                         return response()->json(['two_factor' => false]);
@@ -62,7 +65,11 @@ class FortifyServiceProvider extends ServiceProvider
                 public function toResponse($request)
                 {
                     $user = auth()->user();
-                    $home = $user?->hasRole('user') ? route('home') : config('fortify.home', '/dashboard');
+                    $home = match (true) {
+                        $user?->hasRole('user')      => route('home'),
+                        $user?->hasRole('affiliate') => route('affiliate-dashboard.index'),
+                        default                      => config('fortify.home', '/dashboard'),
+                    };
 
                     return Inertia::location($home);
                 }

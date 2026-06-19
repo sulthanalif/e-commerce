@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users, Banknote } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 import { usePanduan } from '@/composables/usePanduan';
@@ -23,9 +23,9 @@ const { openModal } = usePanduan();
 
 const page = usePage();
 
-const userPermissions = computed(() => {
-    return (page.props.auth as any).permissions || [];
-});
+const userPermissions = computed(() => (page.props.auth as any).permissions || []);
+const roleName = computed(() => (page.props.auth as any).roleName as string | undefined);
+const isAffiliate = computed(() => roleName.value === 'affiliate');
 
 const can = (permission: string | string[]) => {
     if (Array.isArray(permission)) {
@@ -465,6 +465,33 @@ const mainNavItems = computed(() => {
     });
 });
 
+const affiliateNavItems: NavItem[] = [
+    {
+        title: 'Dashboard Affiliate',
+        href: route('affiliate-dashboard.index'),
+        icon: LayoutGrid,
+        isActive: route().current('affiliate-dashboard.index'),
+    },
+    {
+        title: 'Komisi Saya',
+        href: route('affiliate-dashboard.commissions'),
+        icon: BarChart2,
+        isActive: route().current('affiliate-dashboard.commissions'),
+    },
+    {
+        title: 'Penarikan',
+        href: route('affiliate-dashboard.withdrawals'),
+        icon: Banknote,
+        isActive: route().current('affiliate-dashboard.withdrawals'),
+    },
+    {
+        title: 'Rekening & Dompet',
+        href: route('affiliate-dashboard.bank-accounts.index'),
+        icon: Briefcase,
+        isActive: route().current('affiliate-dashboard.bank-accounts.*'),
+    },
+];
+
 const footerNavItems: NavItem[] = [
     // {
     //     title: 'Github Repo',
@@ -494,7 +521,7 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain :items="isAffiliate ? affiliateNavItems : mainNavItems" />
         </SidebarContent>
 
         <SidebarFooter>

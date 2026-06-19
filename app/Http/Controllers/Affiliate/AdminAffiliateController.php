@@ -49,7 +49,11 @@ class AdminAffiliateController extends Controller implements HasMiddleware
 
     public function show(string $id): Response
     {
-        $affiliate = Affiliate::with(['user', 'commissions.order', 'withdrawals'])->findOrFail($id);
+        $affiliate = Affiliate::with([
+            'user',
+            'commissions' => fn($q) => $q->with('order')->latest()->limit(10),
+            'withdrawals'  => fn($q) => $q->latest()->limit(10),
+        ])->findOrFail($id);
 
         return Inertia::render('affiliates/Show', [
             'affiliate' => [

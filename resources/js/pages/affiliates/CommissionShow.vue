@@ -10,11 +10,13 @@ interface OrderItem {
     product_name: string; sku_code: string;
     quantity: number; price_at_purchase: number; subtotal: number;
 }
+interface CommissionItem { commission_rate: number; commission_amount: number; source: string | null }
 interface Commission {
     id: string; status: string;
     order_total: number; commission_rate: number; commission_amount: number;
     created_at: string;
     affiliate: { id: string; name: string; email: string; referral_code: string; commission_rate: number | null };
+    commission_items: Record<string, CommissionItem>;
     order: { id: string; order_number: string; grand_total: number; status: string; items: OrderItem[] } | null;
 }
 
@@ -39,7 +41,7 @@ const breadcrumbs = [
 <template>
     <Head :title="`Komisi #${commission.order?.order_number ?? commission.id.slice(0, 8)}`" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-6 max-w-4xl">
+        <div class="flex flex-1 flex-col gap-6 p-6">
             <!-- Header -->
             <div class="flex items-center gap-3">
                 <Link :href="route('affiliate-commissions.index')">
@@ -96,7 +98,7 @@ const breadcrumbs = [
                             <span>{{ fmt(commission.order_total) }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-muted-foreground">Rate Fallback</span>
+                            <span class="text-muted-foreground">Rate Efektif</span>
                             <span>{{ commission.commission_rate }}%</span>
                         </div>
                         <div class="flex justify-between border-t pt-2">
@@ -131,33 +133,42 @@ const breadcrumbs = [
                     <table class="w-full text-sm">
                         <thead class="bg-muted/50 border-b">
                             <tr>
-                                <th class="px-4 py-2 text-left font-medium">Produk</th>
                                 <th class="px-4 py-2 text-left font-medium">SKU</th>
                                 <th class="px-4 py-2 text-center font-medium">Qty</th>
                                 <th class="px-4 py-2 text-right font-medium">Harga</th>
                                 <th class="px-4 py-2 text-right font-medium">Subtotal</th>
+                                <th class="px-4 py-2 text-right font-medium">Rate</th>
+                                <th class="px-4 py-2 text-right font-medium">Komisi</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="item in commission.order.items" :key="item.sku_code" class="border-b last:border-0">
-                                <td class="px-4 py-3">{{ item.product_name }}</td>
                                 <td class="px-4 py-3 font-mono text-xs text-muted-foreground">{{ item.sku_code }}</td>
                                 <td class="px-4 py-3 text-center">{{ item.quantity }}</td>
                                 <td class="px-4 py-3 text-right">{{ fmt(item.price_at_purchase) }}</td>
                                 <td class="px-4 py-3 text-right font-medium">{{ fmt(item.subtotal) }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <template v-if="commission.commission_items[item.sku_code]">
+                                        <span class="font-medium">{{ commission.commission_items[item.sku_code].commission_rate.toFixed(2) }}%</span>
+                                        <span class="block text-xs text-muted-foreground">{{ commission.commission_items[item.sku_code].source ?? 'Rate Global' }}</span>
+                                    </template>
+                                    <span v-else class="text-muted-foreground">—</span>
+                                </td>
+                                <td class="px-4 py-3 text-right font-medium text-green-600">
+                                    {{ commission.commission_items[item.sku_code] ? fmt(commission.commission_items[item.sku_code].commission_amount) : '—' }}
+                                </td>
                             </tr>
                         </tbody>
-                        <tfoot class="border-t bg-muted/30">
-                            <tr>
-                                <td colspan="4" class="px-4 py-2 text-right font-medium">Grand Total</td>
-                                <td class="px-4 py-2 text-right font-bold">{{ fmt(commission.order.grand_total) }}</td>
+                        <tfoot class="border-t bg-muted/30 text-sm">
+                            <tr class="text-muted-foreground">
+                                <td colspan="3" class="px-4 py-2 text-right">Grand Total Order</td>
+                                <td class="px-4 py-2 text-right font-medium text-foreground">{{ fmt(commission.order.grand_total) }}</td>
+                                <td class="px-4 py-2 text-right text-xs">{{ commission.commission_rate }}% efektif</td>
+                                <td class="px-4 py-2 text-right font-bold text-green-600">{{ fmt(commission.commission_amount) }}</td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
-                <p class="text-xs text-muted-foreground">
-                    * Komisi dihitung per SKU — SKU dengan rate khusus mendapat rate tersebut, sisanya menggunakan rate fallback ({{ commission.commission_rate }}%).
-                </p>
             </div>
         </div>
     </AppLayout>

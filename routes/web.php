@@ -53,6 +53,7 @@ use App\Http\Controllers\Affiliate\AffiliateDashboardController;
 use App\Http\Controllers\Affiliate\AffiliateCommissionController;
 use App\Http\Controllers\Affiliate\AffiliateWithdrawalController;
 use App\Http\Controllers\Affiliate\AffiliateProfileController;
+use App\Http\Controllers\Affiliate\AffiliateBankAccountController;
 use App\Http\Controllers\Frontend\AffiliateController;
 use App\Http\Controllers\Landingpage\AffiliateLandingpageController;
 use App\Http\Controllers\Settings\AffiliateSettingController;
@@ -386,6 +387,11 @@ Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
         Route::get('/withdrawals', [AffiliateWithdrawalController::class, 'index'])->name('withdrawals');
         Route::post('/withdrawals', [AffiliateWithdrawalController::class, 'store'])->name('withdrawals.store');
         Route::put('/profile', [AffiliateProfileController::class, 'update'])->name('profile.update');
+        Route::get('/bank-accounts', [AffiliateBankAccountController::class, 'index'])->name('bank-accounts.index');
+        Route::post('/bank-accounts', [AffiliateBankAccountController::class, 'store'])->name('bank-accounts.store');
+        Route::put('/bank-accounts/{id}', [AffiliateBankAccountController::class, 'update'])->name('bank-accounts.update');
+        Route::delete('/bank-accounts/{id}', [AffiliateBankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
+        Route::patch('/bank-accounts/{id}/default', [AffiliateBankAccountController::class, 'setDefault'])->name('bank-accounts.set-default');
     });
 
 require __DIR__.'/settings.php';

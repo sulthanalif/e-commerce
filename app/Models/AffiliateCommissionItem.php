@@ -12,7 +12,7 @@ class AffiliateCommissionItem extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['commission_id', 'sku_code', 'quantity', 'unit_price', 'commission_rate', 'commission_amount'];
+    protected $fillable = ['commission_id', 'sku_code', 'quantity', 'unit_price', 'commission_rate', 'commission_amount', 'source'];
 
     protected $casts = [
         'unit_price'       => 'decimal:2',

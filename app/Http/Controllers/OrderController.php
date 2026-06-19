@@ -246,7 +246,10 @@ class OrderController extends Controller
                 $brandId    = $item->productSku?->product?->brand_id;
                 $categoryId = $item->productSku?->product?->category_id;
 
-                $rate = null;
+                $rate   = null;
+                $source = null;
+
+                $eff = fn($r, $val) => (float) ($val ?? $r->commission_rate ?? $globalRate);
 
                 $isExcluded = fn($r) => $r->skus->contains(
                     fn($s) => $s->sku_code === $item->sku_code && $s->is_excluded
@@ -257,10 +260,9 @@ class OrderController extends Controller
                     $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
                 );
                 if ($skuDirect->isNotEmpty()) {
-                    $rate = $skuDirect->max(fn($r) => (float) (
-                        $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate
-                        ?? $r->commission_rate ?? $globalRate
-                    ));
+                    $best   = $skuDirect->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
+                    $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
+                    $source = $best->name;
                 }
 
                 // P2: Extra SKU in type=category|brand rule (not excluded)
@@ -270,10 +272,9 @@ class OrderController extends Controller
                         $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
                     );
                     if ($skuExtra->isNotEmpty()) {
-                        $rate = $skuExtra->max(fn($r) => (float) (
-                            $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate
-                            ?? $r->commission_rate ?? $globalRate
-                        ));
+                        $best   = $skuExtra->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
+                        $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
+                        $source = $best->name;
                     }
                 }
 
@@ -283,10 +284,9 @@ class OrderController extends Controller
                         $r->brands->contains('id', $brandId) && ! $isExcluded($r)
                     );
                     if ($brandMatch->isNotEmpty()) {
-                        $rate = $brandMatch->max(fn($r) => (float) (
-                            $r->brands->firstWhere('id', $brandId)?->pivot?->commission_rate
-                            ?? $r->commission_rate ?? $globalRate
-                        ));
+                        $best   = $brandMatch->sortByDesc(fn($r) => $eff($r, $r->brands->firstWhere('id', $brandId)?->pivot?->commission_rate))->first();
+                        $rate   = $eff($best, $best->brands->firstWhere('id', $brandId)?->pivot?->commission_rate);
+                        $source = $best->name;
                     }
                 }
 
@@ -296,10 +296,9 @@ class OrderController extends Controller
                         $r->categories->contains('id', $categoryId) && ! $isExcluded($r)
                     );
                     if ($catMatch->isNotEmpty()) {
-                        $rate = $catMatch->max(fn($r) => (float) (
-                            $r->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate
-                            ?? $r->commission_rate ?? $globalRate
-                        ));
+                        $best   = $catMatch->sortByDesc(fn($r) => $eff($r, $r->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate))->first();
+                        $rate   = $eff($best, $best->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate);
+                        $source = $best->name;
                     }
                 }
 
@@ -307,12 +306,22 @@ class OrderController extends Controller
                 if ($rate === null) {
                     $catchAll = $allRules->filter(fn($r) => $r->commission_rate !== null);
                     if ($catchAll->isNotEmpty()) {
-                        $rate = $catchAll->max(fn($r) => (float) $r->commission_rate);
+                        $best   = $catchAll->sortByDesc(fn($r) => (float) $r->commission_rate)->first();
+                        $rate   = (float) $best->commission_rate;
+                        $source = $best->name . ' (catch-all)';
                     }
                 }
 
                 // P6: Global SKU rate / global store rate
-                $rate ??= (float) ($globalSkuRates[$item->sku_code] ?? $globalRate);
+                if ($rate === null) {
+                    if (isset($globalSkuRates[$item->sku_code])) {
+                        $rate   = (float) $globalSkuRates[$item->sku_code];
+                        $source = 'Rate SKU Global';
+                    } else {
+                        $rate   = $globalRate;
+                        $source = 'Rate Global';
+                    }
+                }
 
                 $itemAmount = round($item->price_at_purchase * $item->quantity * $rate / 100, 2);
 
@@ -321,6 +330,7 @@ class OrderController extends Controller
                     'quantity'         => $item->quantity,
                     'unit_price'       => $item->price_at_purchase,
                     'commission_rate'  => $rate,
+                    'source'           => $source,
                     'commission_amount' => $itemAmount,
                 ];
             }

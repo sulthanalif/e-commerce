@@ -12,7 +12,9 @@ interface Withdrawal {
     bank_account_number: string; bank_account_name: string;
     status: string; admin_note: string | null; paid_at: string | null; created_at: string;
 }
-interface Bank { bank_name: string | null; bank_account_number: string | null; bank_account_name: string | null }
+interface BankAccount {
+    id: string; display_name: string; bank_account_number: string; bank_account_name: string; is_default: boolean;
+}
 interface Paginated { data: Withdrawal[]; current_page: number; last_page: number; total: number; links: any[] }
 
 const props = defineProps<{
@@ -20,7 +22,7 @@ const props = defineProps<{
     filters: { status?: string };
     min_withdrawal: number;
     available_balance: number;
-    bank: Bank;
+    bank_accounts: BankAccount[];
 }>();
 
 const page  = usePage();
@@ -28,12 +30,14 @@ const flash = computed(() => (page.props as any).flash as { success?: string; er
 const showForm = ref(false);
 const statusFilter = ref(props.filters.status ?? '');
 
+const defaultAccount = props.bank_accounts.find(a => a.is_default) ?? props.bank_accounts[0] ?? null;
+
 const form = useForm({
-    amount: props.min_withdrawal,
-    bank_name:           props.bank.bank_name ?? '',
-    bank_account_number: props.bank.bank_account_number ?? '',
-    bank_account_name:   props.bank.bank_account_name ?? '',
+    amount:          props.min_withdrawal,
+    bank_account_id: defaultAccount?.id ?? '',
 });
+
+const selectedAccount = computed(() => props.bank_accounts.find(a => a.id === form.bank_account_id) ?? null);
 
 const doFilter = () => router.get(route('affiliate-dashboard.withdrawals'), { status: statusFilter.value }, { preserveState: true, replace: true });
 const submit = () => form.post(route('affiliate-dashboard.withdrawals.store'), {
@@ -59,41 +63,43 @@ const breadcrumbs = [
                     <h1 class="text-2xl font-bold">Penarikan</h1>
                     <p class="text-sm text-muted-foreground mt-1">Saldo tersedia: <strong class="text-green-600">{{ fmt(available_balance) }}</strong></p>
                 </div>
-                <Button @click="showForm = !showForm" :disabled="available_balance < min_withdrawal">
+                <Button @click="showForm = !showForm" :disabled="available_balance < min_withdrawal || !bank_accounts.length">
                     {{ showForm ? 'Batal' : 'Ajukan Penarikan' }}
                 </Button>
             </div>
 
             <div v-if="flash.success" class="rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3">{{ flash.success }}</div>
-            <div v-if="available_balance < min_withdrawal && !withdrawals.data.length" class="rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-700 text-sm px-4 py-3">
+
+            <div v-if="!bank_accounts.length" class="rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm px-4 py-3">
+                Kamu belum punya rekening tersimpan.
+                <Link :href="route('affiliate-dashboard.bank-accounts.index')" class="underline font-medium">Tambah rekening</Link>
+                terlebih dahulu sebelum mengajukan penarikan.
+            </div>
+            <div v-else-if="available_balance < min_withdrawal" class="rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-700 text-sm px-4 py-3">
                 Saldo minimal penarikan adalah {{ fmt(min_withdrawal) }}.
             </div>
 
             <!-- Form penarikan -->
-            <form v-if="showForm" @submit.prevent="submit" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
+            <form v-if="showForm && bank_accounts.length" @submit.prevent="submit" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
                 <h2 class="font-semibold border-b pb-2">Form Penarikan</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="flex flex-col gap-1.5 md:col-span-2">
-                        <Label>Jumlah (Rp)</Label>
-                        <Input type="number" :min="min_withdrawal" :max="available_balance" v-model="form.amount" />
-                        <p class="text-xs text-muted-foreground">Min: {{ fmt(min_withdrawal) }} | Tersedia: {{ fmt(available_balance) }}</p>
-                        <p v-if="form.errors.amount" class="text-xs text-red-500">{{ form.errors.amount }}</p>
+                <div class="flex flex-col gap-1.5">
+                    <Label>Jumlah (Rp)</Label>
+                    <Input type="number" :min="min_withdrawal" :max="available_balance" v-model="form.amount" />
+                    <p class="text-xs text-muted-foreground">Min: {{ fmt(min_withdrawal) }} | Tersedia: {{ fmt(available_balance) }}</p>
+                    <p v-if="form.errors.amount" class="text-xs text-red-500">{{ form.errors.amount }}</p>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <Label>Tujuan Rekening</Label>
+                    <select v-model="form.bank_account_id" class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+                        <option v-for="a in bank_accounts" :key="a.id" :value="a.id">
+                            {{ a.display_name }} — {{ a.bank_account_number }} ({{ a.bank_account_name }}){{ a.is_default ? ' ★' : '' }}
+                        </option>
+                    </select>
+                    <p v-if="form.errors.bank_account_id" class="text-xs text-red-500">{{ form.errors.bank_account_id }}</p>
+                    <div v-if="selectedAccount" class="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground">
+                        {{ selectedAccount.display_name }} &bull; {{ selectedAccount.bank_account_number }} &bull; {{ selectedAccount.bank_account_name }}
                     </div>
-                    <div class="flex flex-col gap-1.5">
-                        <Label>Nama Bank</Label>
-                        <Input v-model="form.bank_name" placeholder="BCA, Mandiri, BNI..." />
-                        <p v-if="form.errors.bank_name" class="text-xs text-red-500">{{ form.errors.bank_name }}</p>
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <Label>Nomor Rekening</Label>
-                        <Input v-model="form.bank_account_number" placeholder="1234567890" />
-                        <p v-if="form.errors.bank_account_number" class="text-xs text-red-500">{{ form.errors.bank_account_number }}</p>
-                    </div>
-                    <div class="flex flex-col gap-1.5 md:col-span-2">
-                        <Label>Nama Pemilik Rekening</Label>
-                        <Input v-model="form.bank_account_name" placeholder="Nama sesuai buku tabungan" />
-                        <p v-if="form.errors.bank_account_name" class="text-xs text-red-500">{{ form.errors.bank_account_name }}</p>
-                    </div>
+                    <Link :href="route('affiliate-dashboard.bank-accounts.index')" class="text-xs text-primary underline">Kelola rekening</Link>
                 </div>
                 <div class="flex gap-2">
                     <Button type="submit" :disabled="form.processing">{{ form.processing ? 'Mengirim...' : 'Ajukan' }}</Button>
@@ -118,7 +124,7 @@ const breadcrumbs = [
                     <thead class="border-b bg-muted/50">
                         <tr>
                             <th class="px-4 py-3 text-right font-medium">Jumlah</th>
-                            <th class="px-4 py-3 text-left font-medium">Bank</th>
+                            <th class="px-4 py-3 text-left font-medium">Rekening</th>
                             <th class="px-4 py-3 text-left font-medium">Status</th>
                             <th class="px-4 py-3 text-left font-medium">Tanggal</th>
                         </tr>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UploadPaymentProofRequest;
 use App\Mail\OrderPlacedMail;
+use App\Models\Affiliate;
 use App\Models\Address;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
@@ -235,6 +236,15 @@ class CheckoutController extends Controller
                 $request->validated(),
                 auth()->id()
             );
+
+            // Attach affiliate dari cookie referral jika ada
+            $refCode = $request->cookie('affiliate_ref');
+            if ($refCode) {
+                $affiliate = Affiliate::where('referral_code', $refCode)->where('status', 'active')->first();
+                if ($affiliate && $affiliate->user_id !== $order->user_id) {
+                    $order->update(['affiliate_id' => $affiliate->id]);
+                }
+            }
 
             $email = $order->user?->email ?? $order->guest_email;
             if ($email) {

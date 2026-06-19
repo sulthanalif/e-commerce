@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Jobs\CreateShipperShipment;
 use App\Jobs\SyncShipperOrderStatus;
 use App\Models\ActivityLog;
+use App\Models\AffiliateCommission;
+use App\Models\StoreSetting;
 use App\Mail\OrderCancelledMail;
 use App\Mail\OrderCompletedMail;
 use App\Mail\OrderProcessingMail;
@@ -211,6 +213,18 @@ class OrderController extends Controller
             }
         } elseif ($status === 'shipping' && $order->shipper_order_id) {
             SyncShipperOrderStatus::dispatch($order->id)->delay(now()->addHours(2));
+        }
+
+        if ($status === 'completed' && $order->affiliate_id && ! $order->affiliateCommission) {
+            $rate = (float) StoreSetting::get('affiliate_commission_rate', 5);
+            AffiliateCommission::create([
+                'affiliate_id'      => $order->affiliate_id,
+                'order_id'          => $order->id,
+                'order_total'       => $order->grand_total,
+                'commission_rate'   => $rate,
+                'commission_amount' => round($order->grand_total * $rate / 100, 2),
+                'status'            => 'pending',
+            ]);
         }
 
         $email = $order->user?->email ?? $order->guest_email;

@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 import { usePanduan } from '@/composables/usePanduan';
@@ -164,6 +164,39 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.events.index'),
                 isActive: route().current('landingpage.events.*'),
                 permission: 'landingpage-page',
+            },
+            {
+                title: 'Halaman Affiliate',
+                href: route('landingpage.affiliate.index'),
+                isActive: route().current('landingpage.affiliate.*'),
+                permission: 'affiliate-landing-page',
+            },
+        ],
+    },
+    {
+        title: 'Affiliate',
+        href: '#',
+        icon: Users,
+        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*'),
+        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page'],
+        items: [
+            {
+                title: 'Daftar Affiliate',
+                href: route('affiliates.index'),
+                isActive: route().current('affiliates.*'),
+                permission: 'affiliate-page',
+            },
+            {
+                title: 'Komisi',
+                href: route('affiliate-commissions.index'),
+                isActive: route().current('affiliate-commissions.*'),
+                permission: 'affiliate-commission-page',
+            },
+            {
+                title: 'Penarikan',
+                href: route('affiliate-withdrawals.index'),
+                isActive: route().current('affiliate-withdrawals.*'),
+                permission: 'affiliate-withdrawal-page',
             },
         ],
     },
@@ -349,7 +382,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: Settings,
         isActive: route().current('admin-settings.*'),
-        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page', 'chat-ai-setting'],
+        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page', 'chat-ai-setting', 'affiliate-setting'],
         items: [
             {
                 title: 'Profil Toko',
@@ -380,6 +413,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('admin-settings.chat-ai.index'),
                 isActive: route().current('admin-settings.chat-ai.*'),
                 permission: 'chat-ai-setting',
+            },
+            {
+                title: 'Setelan Affiliate',
+                href: route('admin-settings.affiliate.index'),
+                isActive: route().current('admin-settings.affiliate.*'),
+                permission: 'affiliate-setting',
             },
         ],
     },

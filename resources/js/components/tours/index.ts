@@ -58,6 +58,7 @@ import { setelanPembayaranTour } from './tourSetelanPembayaran';
 import { setelanPengirimanTour } from './tourSetelanPengiriman';
 import { careerSettingTour } from './tourCareerSetting';
 import { setelanChatAiTour } from './tourSetelanChatAi';
+import { affiliateTour, affiliateSettingsTour, lpAffiliateTour } from './tourAffiliate';
 
 export const tours: Record<string, TourDefinition> = {
     dashboard: dashboardTour,
@@ -98,6 +99,9 @@ export const tours: Record<string, TourDefinition> = {
     setelanPembayaran: setelanPembayaranTour,
     setelanChatAi: setelanChatAiTour,
     careerSetting: careerSettingTour,
+    affiliate: affiliateTour,
+    affiliateSettings: affiliateSettingsTour,
+    lpAffiliate: lpAffiliateTour,
 };
 
 export const tourList: TourDefinition[] = Object.values(tours);

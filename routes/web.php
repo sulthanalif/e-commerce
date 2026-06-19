@@ -45,6 +45,16 @@ use App\Http\Controllers\Careers\JobApplicationController;
 use App\Http\Controllers\Frontend\CareerController;
 use App\Http\Controllers\Settings\CareerSettingController;
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\Affiliate\AdminAffiliateController;
+use App\Http\Controllers\Affiliate\AdminCommissionController;
+use App\Http\Controllers\Affiliate\AdminWithdrawalController;
+use App\Http\Controllers\Affiliate\AffiliateDashboardController;
+use App\Http\Controllers\Affiliate\AffiliateCommissionController;
+use App\Http\Controllers\Affiliate\AffiliateWithdrawalController;
+use App\Http\Controllers\Affiliate\AffiliateProfileController;
+use App\Http\Controllers\Frontend\AffiliateController;
+use App\Http\Controllers\Landingpage\AffiliateLandingpageController;
+use App\Http\Controllers\Settings\AffiliateSettingController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -305,6 +315,35 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('partner-brand', PartnerBrandSectionController::class);
             Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
             Route::resource('events', EventController::class)->except(['show']);
+            Route::get('affiliate', [AffiliateLandingpageController::class, 'index'])->name('affiliate.index');
+            Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');
+        });
+
+        // Admin affiliate management
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::prefix('affiliates')->name('affiliates.')->group(function () {
+                Route::get('/', [AdminAffiliateController::class, 'index'])->name('index');
+                Route::get('/{id}', [AdminAffiliateController::class, 'show'])->name('show');
+                Route::patch('/{id}/approve', [AdminAffiliateController::class, 'approve'])->name('approve');
+                Route::patch('/{id}/suspend', [AdminAffiliateController::class, 'suspend'])->name('suspend');
+            });
+
+            Route::prefix('affiliate-commissions')->name('affiliate-commissions.')->group(function () {
+                Route::get('/', [AdminCommissionController::class, 'index'])->name('index');
+                Route::patch('/{id}/approve', [AdminCommissionController::class, 'approve'])->name('approve');
+                Route::patch('/{id}/mark-paid', [AdminCommissionController::class, 'markPaid'])->name('mark-paid');
+                Route::patch('/{id}/cancel', [AdminCommissionController::class, 'cancel'])->name('cancel');
+            });
+
+            Route::prefix('affiliate-withdrawals')->name('affiliate-withdrawals.')->group(function () {
+                Route::get('/', [AdminWithdrawalController::class, 'index'])->name('index');
+                Route::patch('/{id}/approve', [AdminWithdrawalController::class, 'approve'])->name('approve');
+                Route::patch('/{id}/reject', [AdminWithdrawalController::class, 'reject'])->name('reject');
+                Route::patch('/{id}/mark-paid', [AdminWithdrawalController::class, 'markPaid'])->name('mark-paid');
+            });
+
+            Route::get('settings/affiliate', [AffiliateSettingController::class, 'index'])->name('admin-settings.affiliate.index');
+            Route::put('settings/affiliate', [AffiliateSettingController::class, 'update'])->name('admin-settings.affiliate.update');
         });
 
     }); // end role:superadmin|sales
@@ -312,5 +351,23 @@ Route::middleware(['auth', 'active'])->group(function () {
 
 // Karir publik — wildcard didefinisikan SETELAH route admin spesifik agar tidak menimpa /careers/job-*
 Route::get('/careers/{slug}', [CareerController::class, 'show'])->name('careers.show');
+
+// Affiliate publik
+Route::get('/affiliate', [AffiliateController::class, 'index'])->name('affiliate.landing');
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/affiliate/daftar', [AffiliateController::class, 'registerForm'])->name('affiliate.register');
+    Route::post('/affiliate/daftar', [AffiliateController::class, 'register'])->name('affiliate.register.store');
+});
+
+// Affiliate dashboard (role: affiliate atau admin/superadmin)
+Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
+    ->prefix('affiliate-dashboard')->name('affiliate-dashboard.')
+    ->group(function () {
+        Route::get('/', [AffiliateDashboardController::class, 'index'])->name('index');
+        Route::get('/commissions', [AffiliateCommissionController::class, 'index'])->name('commissions');
+        Route::get('/withdrawals', [AffiliateWithdrawalController::class, 'index'])->name('withdrawals');
+        Route::post('/withdrawals', [AffiliateWithdrawalController::class, 'store'])->name('withdrawals.store');
+        Route::put('/profile', [AffiliateProfileController::class, 'update'])->name('profile.update');
+    });
 
 require __DIR__.'/settings.php';

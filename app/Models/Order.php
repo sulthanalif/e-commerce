@@ -13,7 +13,7 @@ class Order extends Model
     use HasUlids;
 
     protected $fillable = [
-        'order_number', 'user_id', 'sales_id', 'guest_email', 'access_token', 'address_id',
+        'order_number', 'user_id', 'sales_id', 'affiliate_id', 'guest_email', 'access_token', 'address_id',
         'voucher_id', 'voucher_code', 'voucher_discount',
         'shipping_voucher_id', 'shipping_voucher_code', 'shipping_voucher_discount',
         'total_product_price', 'shipping_cost', 'tax_amount', 'service_fee', 'grand_total',
@@ -104,6 +104,16 @@ class Order extends Model
     public function voucherUsage(): HasMany
     {
         return $this->hasMany(VoucherUsage::class);
+    }
+
+    public function affiliate(): BelongsTo
+    {
+        return $this->belongsTo(Affiliate::class);
+    }
+
+    public function affiliateCommission(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(AffiliateCommission::class);
     }
 
     public function getStatusLabelAttribute(): string

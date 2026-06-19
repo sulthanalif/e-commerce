@@ -22,6 +22,7 @@ class AffiliateCommissionController extends Controller implements HasMiddleware
     {
         $affiliate = auth()->user()->affiliate;
         abort_if(! $affiliate, 404);
+        abort_if($affiliate->status !== 'active', 403);
 
         $commissions = $affiliate->commissions()
             ->with('order')

@@ -23,8 +23,12 @@ class AffiliateDashboardController extends Controller implements HasMiddleware
         $affiliate = auth()->user()->affiliate;
 
         abort_if(! $affiliate, 404);
+        abort_if($affiliate->status !== 'active', 403);
 
-        $commissionRate = (float) StoreSetting::get('affiliate_commission_rate', 5);
+        $globalRate     = (float) StoreSetting::get('affiliate_commission_rate', 5);
+        $commissionRate = $affiliate->commission_rate !== null
+            ? (float) $affiliate->commission_rate
+            : $globalRate;
         $minWithdrawal  = (int) StoreSetting::get('affiliate_min_withdrawal', 100000);
 
         $recentCommissions = $affiliate->commissions()

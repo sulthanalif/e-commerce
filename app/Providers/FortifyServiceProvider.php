@@ -13,6 +13,7 @@ use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
+use Laravel\Fortify\Contracts\VerifyEmailResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -52,6 +53,18 @@ class FortifyServiceProvider extends ServiceProvider
                     session()->flash('success', 'Berhasil keluar dari akun.');
 
                     return Inertia::location('/');
+                }
+            };
+        });
+
+        $this->app->singleton(VerifyEmailResponse::class, function () {
+            return new class implements VerifyEmailResponse {
+                public function toResponse($request)
+                {
+                    $user = auth()->user();
+                    $home = $user?->hasRole('user') ? route('home') : config('fortify.home', '/dashboard');
+
+                    return Inertia::location($home);
                 }
             };
         });

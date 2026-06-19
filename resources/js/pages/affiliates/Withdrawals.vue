@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Search } from 'lucide-vue-next';
+import { Search, Eye } from 'lucide-vue-next';
 
 interface Withdrawal {
     id: string; amount: number; bank_name: string;
@@ -99,6 +99,9 @@ const breadcrumbs = [{ title: 'Affiliate' }, { title: 'Penarikan' }];
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex justify-end gap-1">
+                                    <Link :href="route('affiliate-withdrawals.show', w.id)">
+                                        <Button variant="ghost" size="sm"><Eye class="h-4 w-4" /></Button>
+                                    </Link>
                                     <Button v-if="w.status === 'pending'" size="sm" @click="approve(w.id)">Setujui</Button>
                                     <Button v-if="w.status === 'pending'" variant="ghost" size="sm" @click="rejectId = w.id" class="text-red-500">Tolak</Button>
                                     <Button v-if="w.status === 'approved'" size="sm" @click="markPaid(w.id)">Tandai Dibayar</Button>

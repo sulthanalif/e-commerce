@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\AffiliateWithdrawal;
+use App\Notifications\AffiliateWithdrawalNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -17,7 +18,7 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:affiliate-withdrawal-page', only: ['index']),
+            new Middleware('can:affiliate-withdrawal-page', only: ['index', 'show']),
             new Middleware('can:affiliate-withdrawal-approve', only: ['approve', 'reject', 'markPaid']),
         ];
     }
@@ -49,10 +50,36 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
         ]);
     }
 
+    public function show(string $id): Response
+    {
+        $w = AffiliateWithdrawal::with('affiliate.user')->findOrFail($id);
+
+        return Inertia::render('affiliates/WithdrawalShow', [
+            'withdrawal' => [
+                'id'                  => $w->id,
+                'amount'              => (float) $w->amount,
+                'bank_name'           => $w->bank_name,
+                'bank_account_number' => $w->bank_account_number,
+                'bank_account_name'   => $w->bank_account_name,
+                'status'              => $w->status,
+                'admin_note'          => $w->admin_note,
+                'paid_at'             => $w->paid_at?->translatedFormat('d F Y, H:i'),
+                'created_at'          => $w->created_at->translatedFormat('d F Y, H:i'),
+                'affiliate'           => [
+                    'id'            => $w->affiliate->id,
+                    'name'          => $w->affiliate->user->name,
+                    'email'         => $w->affiliate->user->email,
+                    'referral_code' => $w->affiliate->referral_code,
+                ],
+            ],
+        ]);
+    }
+
     public function approve(Request $request, string $id): RedirectResponse
     {
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
         $withdrawal->update(['status' => 'approved', 'admin_note' => $request->admin_note]);
+        $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
 
         ActivityLog::record('affiliate', 'withdrawal_approve', "Menyetujui penarikan ID: {$id}", AffiliateWithdrawal::class, $id);
 
@@ -64,6 +91,9 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
         $request->validate(['admin_note' => 'required|string|max:500']);
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
         $withdrawal->update(['status' => 'rejected', 'admin_note' => $request->admin_note]);
+        $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
+
+        ActivityLog::record('affiliate', 'withdrawal_reject', "Menolak penarikan ID: {$id}", AffiliateWithdrawal::class, $id);
 
         return back()->with('success', 'Penarikan ditolak.');
     }
@@ -72,6 +102,7 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
     {
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
         $withdrawal->update(['status' => 'paid', 'paid_at' => now()]);
+        $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
 
         ActivityLog::record('affiliate', 'withdrawal_paid', "Menandai penarikan ID: {$id} sudah dibayar", AffiliateWithdrawal::class, $id);
 

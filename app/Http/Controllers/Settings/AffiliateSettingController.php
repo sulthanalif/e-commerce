@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\AffiliateSkuRate;
+use App\Models\ProductSku;
 use App\Models\StoreSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +31,11 @@ class AffiliateSettingController extends Controller implements HasMiddleware
                 'affiliate_min_withdrawal'  => (int) StoreSetting::get('affiliate_min_withdrawal', 100000),
                 'affiliate_cookie_days'     => (int) StoreSetting::get('affiliate_cookie_days', 30),
             ],
+            'skuRates' => AffiliateSkuRate::orderBy('sku_code')->get(['sku_code', 'commission_rate']),
+            'skuOptions' => ProductSku::with('product:id,name')
+                ->orderBy('sku_code')
+                ->get(['id', 'sku_code', 'product_id'])
+                ->map(fn($s) => ['value' => $s->sku_code, 'label' => $s->sku_code . ' — ' . ($s->product->name ?? '-')]),
         ]);
     }
 
@@ -46,5 +53,45 @@ class AffiliateSettingController extends Controller implements HasMiddleware
         }
 
         return back()->with('success', 'Setelan affiliate berhasil disimpan.');
+    }
+
+    public function bulkStoreSku(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'rates'                   => 'required|array|min:1',
+            'rates.*.sku_code'        => 'required|string|max:100|exists:product_skus,sku_code',
+            'rates.*.commission_rate' => 'required|numeric|min:0|max:100',
+        ]);
+
+        foreach ($data['rates'] as $rate) {
+            AffiliateSkuRate::updateOrCreate(
+                ['sku_code' => $rate['sku_code']],
+                ['commission_rate' => $rate['commission_rate']]
+            );
+        }
+
+        return back()->with('success', count($data['rates']) . ' rate SKU berhasil disimpan.');
+    }
+
+    public function storeSku(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sku_code'        => 'required|string|max:100|exists:product_skus,sku_code',
+            'commission_rate' => 'required|numeric|min:0|max:100',
+        ]);
+
+        AffiliateSkuRate::updateOrCreate(
+            ['sku_code' => $data['sku_code']],
+            ['commission_rate' => $data['commission_rate']]
+        );
+
+        return back()->with('success', "Rate SKU {$data['sku_code']} berhasil disimpan.");
+    }
+
+    public function destroySku(string $skuCode): RedirectResponse
+    {
+        AffiliateSkuRate::where('sku_code', $skuCode)->delete();
+
+        return back()->with('success', "Rate SKU {$skuCode} berhasil dihapus.");
     }
 }

@@ -1,1 +1,995 @@
-[]
+[
+  {
+    "code": "RTX4070S-ASUS-TUF",
+    "name": "ASUS TUF Gaming GeForce RTX 4070 SUPER OC 12GB GDDR6X",
+    "category": "GPU",
+    "brand": "ASUS",
+    "short_description": "GPU Gaming RTX 4070 SUPER dengan pendingin TUF triple-fan, boost clock 2550MHz, DLSS 3 & Ray Tracing.",
+    "description": "<p>ASUS TUF Gaming RTX 4070 SUPER OC Edition hadir dengan desain militer yang tangguh dan sistem pendingin triple-fan Axial-tech. Dilengkapi teknologi DLSS 3, Frame Generation, dan Ray Tracing untuk pengalaman gaming terbaik di resolusi 1440p dan 4K.</p><ul><li>12GB GDDR6X 192-bit</li><li>Boost Clock: 2550 MHz</li><li>Triple Axial-tech fan</li><li>DLSS 3 & Ray Tracing generasi terbaru</li></ul>",
+    "warranty": "3 Tahun Official ASUS Indonesia",
+    "tags": ["gpu", "rtx4070super", "asus", "tuf", "gaming", "nvidia"],
+    "is_featured": true,
+    "specifications": {
+      "GPU": "NVIDIA GeForce RTX 4070 SUPER",
+      "VRAM": "12GB GDDR6X",
+      "Memory Bus": "192-bit",
+      "Boost Clock": "2550 MHz",
+      "TDP": "220W",
+      "Konektor Daya": "1x 16-pin",
+      "Output": "3x DisplayPort 1.4a, 1x HDMI 2.1",
+      "Panjang Kartu": "336mm",
+      "Slot": "3 slot"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "OC Edition",
+        "warehouse_sku": "GPU-RTX4070S-ASUS-TUF-OC",
+        "price": 9250000,
+        "stock": 15,
+        "weight": 1.5,
+        "length": 38, "width": 18, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "RTX4060-MSI-VENTUS",
+    "name": "MSI GeForce RTX 4060 VENTUS 2X 8GB GDDR6",
+    "category": "GPU",
+    "brand": "MSI",
+    "short_description": "GPU mid-range RTX 4060 8GB GDDR6 dengan desain dual-fan kompak, ideal untuk gaming 1080p.",
+    "description": "<p>MSI RTX 4060 Ventus 2X menawarkan performa gaming 1080p yang mumpuni dengan efisiensi daya tinggi. Desain dual-fan TORX 4.0 menjaga suhu tetap optimal saat gaming maupun rendering.</p>",
+    "warranty": "3 Tahun Official MSI Indonesia",
+    "tags": ["gpu", "rtx4060", "msi", "ventus", "gaming", "1080p"],
+    "is_featured": false,
+    "specifications": {
+      "GPU": "NVIDIA GeForce RTX 4060",
+      "VRAM": "8GB GDDR6",
+      "Memory Bus": "128-bit",
+      "Boost Clock": "2460 MHz",
+      "TDP": "115W",
+      "Output": "3x DisplayPort 1.4a, 1x HDMI 2.1",
+      "Panjang Kartu": "243mm",
+      "Slot": "2 slot"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Black Edition",
+        "warehouse_sku": "GPU-RTX4060-MSI-VENTUS-BK",
+        "price": 5100000,
+        "stock": 22,
+        "weight": 1.1,
+        "length": 30, "width": 15, "height": 6,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "RX7600-GIGABYTE-GAMING",
+    "name": "GIGABYTE Radeon RX 7600 GAMING OC 8GB GDDR6",
+    "category": "GPU",
+    "brand": "GIGABYTE",
+    "short_description": "GPU AMD RX 7600 8GB dengan WINDFORCE 3X cooling, performa 1080p ultra tanpa kompromi.",
+    "description": "<p>GIGABYTE RX 7600 Gaming OC dilengkapi pendingin WINDFORCE 3X dengan fan blade 80mm untuk pendinginan optimal. Dukungan teknologi FSR 3 dari AMD untuk performa gaming yang lebih tinggi.</p>",
+    "warranty": "3 Tahun Official GIGABYTE Indonesia",
+    "tags": ["gpu", "rx7600", "gigabyte", "amd", "gaming", "windforce"],
+    "is_featured": false,
+    "specifications": {
+      "GPU": "AMD Radeon RX 7600",
+      "VRAM": "8GB GDDR6",
+      "Memory Bus": "128-bit",
+      "Boost Clock": "2755 MHz",
+      "TDP": "165W",
+      "Output": "2x DisplayPort 2.1, 2x HDMI 2.1",
+      "Panjang Kartu": "300mm",
+      "Slot": "2.5 slot"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "OC",
+        "warehouse_sku": "GPU-RX7600-GBT-GAMING-OC",
+        "price": 4350000,
+        "stock": 18,
+        "weight": 1.2,
+        "length": 32, "width": 15, "height": 7,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "I9-14900K-INTEL",
+    "name": "Intel Core i9-14900K Desktop Processor 24 Cores (8P+16E) LGA1700",
+    "category": "CPU",
+    "brand": "INTEL",
+    "short_description": "Processor flagship Intel generasi ke-14, 24 core, boost up to 6.0GHz, TDP 125W, socket LGA1700.",
+    "description": "<p>Intel Core i9-14900K adalah prosesor unggulan untuk gaming dan kreator konten, dengan 8 Performance Core dan 16 Efficiency Core. Boost clock hingga 6.0GHz menjadikannya salah satu prosesor tercepat di kelasnya.</p>",
+    "warranty": "3 Tahun Official Intel",
+    "tags": ["cpu", "intel", "i9", "14900k", "lga1700", "gaming", "workstation"],
+    "is_featured": true,
+    "specifications": {
+      "Socket": "LGA 1700",
+      "Core / Thread": "24C / 32T (8P + 16E)",
+      "Base Clock (P-Core)": "3.2 GHz",
+      "Boost Clock": "6.0 GHz",
+      "Cache": "36MB L3",
+      "TDP": "125W (PBP), 253W (MTP)",
+      "Memori": "DDR4/DDR5",
+      "PCIe": "PCIe 5.0 + 4.0"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Paket",
+        "val": "Tray",
+        "warehouse_sku": "CPU-I9-14900K-TRAY",
+        "price": 7200000,
+        "stock": 10,
+        "weight": 0.1,
+        "length": 10, "width": 10, "height": 5,
+        "image": null
+      },
+      {
+        "attr": "Paket",
+        "val": "Box",
+        "warehouse_sku": "CPU-I9-14900K-BOX",
+        "price": 7450000,
+        "stock": 8,
+        "weight": 0.3,
+        "length": 15, "width": 12, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "R9-7900X-AMD",
+    "name": "AMD Ryzen 9 7900X 12-Core 24-Thread Desktop Processor AM5",
+    "category": "CPU",
+    "brand": "AMD",
+    "short_description": "Processor AMD Ryzen 9 7900X 12 core, boost 5.6GHz, socket AM5, performa workstation kelas atas.",
+    "description": "<p>AMD Ryzen 9 7900X hadir dengan arsitektur Zen 4 dan platform AM5 terbaru. 12 core / 24 thread dengan boost clock 5.6GHz menjadikannya pilihan ideal untuk rendering, video editing, dan gaming berat.</p>",
+    "warranty": "3 Tahun Official AMD",
+    "tags": ["cpu", "amd", "ryzen9", "7900x", "am5", "zen4"],
+    "is_featured": false,
+    "specifications": {
+      "Socket": "AM5",
+      "Core / Thread": "12C / 24T",
+      "Base Clock": "4.7 GHz",
+      "Boost Clock": "5.6 GHz",
+      "Cache": "64MB L3",
+      "TDP": "170W",
+      "Memori": "DDR5",
+      "PCIe": "PCIe 5.0"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Paket",
+        "val": "Tray",
+        "warehouse_sku": "CPU-R9-7900X-TRAY",
+        "price": 5800000,
+        "stock": 12,
+        "weight": 0.1,
+        "length": 10, "width": 10, "height": 5,
+        "image": null
+      },
+      {
+        "attr": "Paket",
+        "val": "Box",
+        "warehouse_sku": "CPU-R9-7900X-BOX",
+        "price": 6000000,
+        "stock": 7,
+        "weight": 0.3,
+        "length": 15, "width": 12, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "R5-7600X-AMD",
+    "name": "AMD Ryzen 5 7600X 6-Core 12-Thread Desktop Processor AM5",
+    "category": "CPU",
+    "brand": "AMD",
+    "short_description": "Processor AMD Ryzen 5 7600X 6 core AM5, boost 5.3GHz, pilihan terbaik untuk gaming 1080p-1440p.",
+    "description": "<p>Ryzen 5 7600X adalah pilihan sweet spot untuk gaming. 6 core Zen 4 dengan boost hingga 5.3GHz memberikan FPS tinggi di berbagai game AAA modern dengan harga terjangkau.</p>",
+    "warranty": "3 Tahun Official AMD",
+    "tags": ["cpu", "amd", "ryzen5", "7600x", "am5", "gaming"],
+    "is_featured": true,
+    "specifications": {
+      "Socket": "AM5",
+      "Core / Thread": "6C / 12T",
+      "Base Clock": "4.7 GHz",
+      "Boost Clock": "5.3 GHz",
+      "Cache": "32MB L3",
+      "TDP": "105W",
+      "Memori": "DDR5"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Paket",
+        "val": "Tray",
+        "warehouse_sku": "CPU-R5-7600X-TRAY",
+        "price": 3100000,
+        "stock": 20,
+        "weight": 0.1,
+        "length": 10, "width": 10, "height": 5,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "DDR5-32GB-CORSAIR-VEN",
+    "name": "Corsair Vengeance DDR5-5600 32GB (2x16GB) RAM Gaming",
+    "category": "RAM",
+    "brand": "CORSAIR",
+    "short_description": "RAM DDR5 32GB kit dual-channel 5600MHz CL36, desain heatspreader tipis kompatibel semua cooler.",
+    "description": "<p>Corsair Vengeance DDR5 5600 dirancang untuk platform AM5 dan LGA1700. Kit 2x16GB dengan timing ketat CL36 memberikan bandwidth tinggi untuk gaming dan multitasking intensif.</p>",
+    "warranty": "Lifetime Warranty Corsair",
+    "tags": ["ram", "ddr5", "corsair", "vengeance", "32gb", "gaming"],
+    "is_featured": false,
+    "specifications": {
+      "Kapasitas": "32GB (2x16GB)",
+      "Tipe": "DDR5",
+      "Kecepatan": "5600MHz",
+      "Timing": "CL36-36-36-76",
+      "Tegangan": "1.25V",
+      "Kompatibilitas": "Intel LGA1700, AMD AM5",
+      "Form Factor": "DIMM"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Kapasitas",
+        "val": "32GB (2x16GB)",
+        "warehouse_sku": "RAM-DDR5-32G-COR-VEN-5600",
+        "price": 1580000,
+        "stock": 30,
+        "weight": 0.2,
+        "length": 14, "width": 4, "height": 4,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "64GB (2x32GB)",
+        "warehouse_sku": "RAM-DDR5-64G-COR-VEN-5600",
+        "price": 2950000,
+        "stock": 15,
+        "weight": 0.2,
+        "length": 14, "width": 4, "height": 4,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "DDR4-16GB-KINGSTON-FUR",
+    "name": "Kingston FURY Beast DDR4-3200 16GB (2x8GB) RAM",
+    "category": "RAM",
+    "brand": "KINGSTON",
+    "short_description": "RAM DDR4 16GB kit 3200MHz CL16, heatspreader low-profile, kompatibel dengan Intel dan AMD.",
+    "description": "<p>Kingston FURY Beast DDR4-3200 adalah RAM gaming andalan dengan harga terjangkau. Heatspreader berwarna hitam elegan, XMP 2.0 ready, dan plug & play di seluruh platform DDR4.</p>",
+    "warranty": "Lifetime Warranty Kingston",
+    "tags": ["ram", "ddr4", "kingston", "fury", "16gb", "3200mhz"],
+    "is_featured": false,
+    "specifications": {
+      "Kapasitas": "16GB (2x8GB)",
+      "Tipe": "DDR4",
+      "Kecepatan": "3200MHz",
+      "Timing": "CL16",
+      "Tegangan": "1.35V",
+      "Form Factor": "DIMM"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Kapasitas",
+        "val": "16GB (2x8GB)",
+        "warehouse_sku": "RAM-DDR4-16G-KGS-FURY-3200",
+        "price": 620000,
+        "stock": 45,
+        "weight": 0.15,
+        "length": 14, "width": 4, "height": 3,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "32GB (2x16GB)",
+        "warehouse_sku": "RAM-DDR4-32G-KGS-FURY-3200",
+        "price": 1150000,
+        "stock": 25,
+        "weight": 0.2,
+        "length": 14, "width": 4, "height": 3,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "SSD-990PRO-2TB-SAMSUNG",
+    "name": "Samsung 990 PRO NVMe M.2 SSD 2TB PCIe 4.0",
+    "category": "STORAGE",
+    "brand": "SAMSUNG",
+    "short_description": "SSD NVMe M.2 2TB PCIe 4.0, kecepatan baca 7450MB/s, tulis 6900MB/s, dengan heatsink bawaan.",
+    "description": "<p>Samsung 990 PRO adalah SSD NVMe PCIe 4.0 terkencang dari Samsung dengan kecepatan sequential read 7450MB/s. Ideal untuk gaming, content creation, dan workstation yang membutuhkan storage ultra-cepat.</p>",
+    "warranty": "5 Tahun Official Samsung",
+    "tags": ["storage", "ssd", "nvme", "samsung", "990pro", "pcie4", "m2"],
+    "is_featured": true,
+    "specifications": {
+      "Interface": "PCIe 4.0 x4, NVMe 2.0",
+      "Form Factor": "M.2 2280",
+      "Sequential Read": "7450 MB/s",
+      "Sequential Write": "6900 MB/s",
+      "TBW (2TB)": "1200 TBW",
+      "NAND": "Samsung V-NAND TLC"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Kapasitas",
+        "val": "1TB",
+        "warehouse_sku": "SSD-990PRO-1TB-SAM",
+        "price": 1350000,
+        "stock": 20,
+        "weight": 0.05,
+        "length": 8, "width": 3, "height": 1,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "2TB",
+        "warehouse_sku": "SSD-990PRO-2TB-SAM",
+        "price": 2450000,
+        "stock": 14,
+        "weight": 0.05,
+        "length": 8, "width": 3, "height": 1,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "SSD-SATA-870EVO-SAMSUNG",
+    "name": "Samsung 870 EVO SATA SSD 2.5 Inch",
+    "category": "STORAGE",
+    "brand": "SAMSUNG",
+    "short_description": "SSD SATA 2.5 inci andalan Samsung, read 560MB/s, write 530MB/s, cocok upgrade laptop dan PC lama.",
+    "description": "<p>Samsung 870 EVO adalah SSD SATA paling populer untuk upgrade storage. Tersedia dalam berbagai kapasitas dengan endurance tinggi dan garansi 5 tahun.</p>",
+    "warranty": "5 Tahun Official Samsung",
+    "tags": ["storage", "ssd", "sata", "samsung", "870evo", "laptop"],
+    "is_featured": false,
+    "specifications": {
+      "Interface": "SATA III 6Gb/s",
+      "Form Factor": "2.5 inch",
+      "Sequential Read": "560 MB/s",
+      "Sequential Write": "530 MB/s",
+      "NAND": "Samsung MLC V-NAND"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Kapasitas",
+        "val": "500GB",
+        "warehouse_sku": "SSD-870EVO-500GB-SAM",
+        "price": 780000,
+        "stock": 30,
+        "weight": 0.07,
+        "length": 10, "width": 7, "height": 1,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "1TB",
+        "warehouse_sku": "SSD-870EVO-1TB-SAM",
+        "price": 1350000,
+        "stock": 22,
+        "weight": 0.07,
+        "length": 10, "width": 7, "height": 1,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "2TB",
+        "warehouse_sku": "SSD-870EVO-2TB-SAM",
+        "price": 2580000,
+        "stock": 10,
+        "weight": 0.07,
+        "length": 10, "width": 7, "height": 1,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "MOBO-Z790-ASUS-ROG",
+    "name": "ASUS ROG STRIX Z790-F GAMING WiFi DDR5 ATX Motherboard",
+    "category": "MOBO",
+    "brand": "ASUS",
+    "short_description": "Motherboard flagship Z790 DDR5 ATX untuk Intel LGA1700, WiFi 6E, 2.5G LAN, PCIe 5.0 M.2.",
+    "description": "<p>ASUS ROG STRIX Z790-F adalah motherboard premium untuk platform Intel generasi 12/13/14. Dilengkapi WiFi 6E, 2.5G LAN, 4x M.2 slot (PCIe 5.0 + 4.0), dan VRM 18+1 fase untuk overclocking ekstrem.</p>",
+    "warranty": "3 Tahun Official ASUS Indonesia",
+    "tags": ["mobo", "motherboard", "z790", "asus", "rog", "lga1700", "ddr5", "atx"],
+    "is_featured": true,
+    "specifications": {
+      "Chipset": "Intel Z790",
+      "Socket": "LGA 1700",
+      "Form Factor": "ATX",
+      "Memori": "4x DDR5 DIMM, max 192GB",
+      "Kecepatan RAM": "DDR5-4800 hingga DDR5-7800+",
+      "PCIe": "PCIe 5.0 x16 + PCIe 4.0 x4",
+      "M.2 Slot": "4x M.2 (1x PCIe 5.0, 3x PCIe 4.0)",
+      "LAN": "Intel 2.5Gb",
+      "WiFi": "WiFi 6E (802.11ax)",
+      "USB Belakang": "2x USB 3.2 Gen 2x2, 4x USB 3.2 Gen 2, 2x USB 2.0"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "MOBO-Z790-ASUS-ROG-STRIX-F",
+        "price": 6800000,
+        "stock": 8,
+        "weight": 1.2,
+        "length": 35, "width": 30, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "MOBO-B650-MSI-TOM",
+    "name": "MSI MAG B650 TOMAHAWK WiFi ATX Motherboard AM5 DDR5",
+    "category": "MOBO",
+    "brand": "MSI",
+    "short_description": "Motherboard AMD B650 AM5 DDR5 ATX, WiFi 6E, 2.5G LAN, harga terjangkau untuk build Ryzen 7000.",
+    "description": "<p>MSI MAG B650 TOMAHAWK adalah pilihan terbaik untuk build Ryzen 7000 series. Fitur WiFi 6E, 2x M.2, PCIe 5.0 slot, dengan harga yang lebih terjangkau dibanding X670.</p>",
+    "warranty": "3 Tahun Official MSI Indonesia",
+    "tags": ["mobo", "motherboard", "b650", "msi", "am5", "ddr5", "tomahawk"],
+    "is_featured": false,
+    "specifications": {
+      "Chipset": "AMD B650",
+      "Socket": "AM5",
+      "Form Factor": "ATX",
+      "Memori": "4x DDR5 DIMM, max 192GB",
+      "PCIe": "PCIe 5.0 x16",
+      "M.2 Slot": "2x M.2",
+      "LAN": "Realtek 2.5Gb",
+      "WiFi": "WiFi 6E"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "MOBO-B650-MSI-TOMAHAWK",
+        "price": 3250000,
+        "stock": 12,
+        "weight": 1.0,
+        "length": 35, "width": 30, "height": 7,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "PSU-1000W-CORSAIR-HX",
+    "name": "Corsair HX1000 1000W 80+ Platinum Fully Modular ATX PSU",
+    "category": "PSU",
+    "brand": "CORSAIR",
+    "short_description": "PSU 1000W 80+ Platinum fully modular, cocok untuk build high-end dengan RTX 4080/4090.",
+    "description": "<p>Corsair HX1000 memberikan daya stabil 1000W dengan efisiensi 80+ Platinum. Desain fully modular memudahkan cable management. Dilengkapi proteksi OVP, OCP, SCP, dan OTP.</p>",
+    "warranty": "10 Tahun Official Corsair",
+    "tags": ["psu", "corsair", "1000w", "platinum", "modular", "atx"],
+    "is_featured": false,
+    "specifications": {
+      "Daya": "1000W",
+      "Sertifikasi": "80+ Platinum",
+      "Modular": "Fully Modular",
+      "Fan": "135mm FDB",
+      "Konektor": "24-pin ATX, 2x CPU, 6x PCIe 8-pin, 4x SATA",
+      "Form Factor": "ATX",
+      "Proteksi": "OVP, OCP, SCP, OTP, UVP"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Daya",
+        "val": "1000W",
+        "warehouse_sku": "PSU-1000W-COR-HX-PLAT",
+        "price": 2950000,
+        "stock": 10,
+        "weight": 1.8,
+        "length": 20, "width": 15, "height": 9,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "PSU-750W-MSI-MAG",
+    "name": "MSI MAG A750GL 750W 80+ Gold Fully Modular ATX PSU",
+    "category": "PSU",
+    "brand": "MSI",
+    "short_description": "PSU 750W 80+ Gold fully modular, cocok untuk build mid-high dengan RTX 4070/4070 Super.",
+    "description": "<p>MSI MAG A750GL adalah PSU 750W 80+ Gold yang menawarkan efisiensi dan keandalan tinggi dengan harga kompetitif. Fully modular untuk cable management yang rapi.</p>",
+    "warranty": "10 Tahun Official MSI",
+    "tags": ["psu", "msi", "750w", "gold", "modular"],
+    "is_featured": false,
+    "specifications": {
+      "Daya": "750W",
+      "Sertifikasi": "80+ Gold",
+      "Modular": "Fully Modular",
+      "Fan": "120mm"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Daya",
+        "val": "750W",
+        "warehouse_sku": "PSU-750W-MSI-MAG-GOLD",
+        "price": 1550000,
+        "stock": 18,
+        "weight": 1.4,
+        "length": 18, "width": 15, "height": 9,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "CASE-4000D-CORSAIR",
+    "name": "Corsair 4000D Airflow Tempered Glass Mid-Tower ATX Case",
+    "category": "PC CASE",
+    "brand": "CORSAIR",
+    "short_description": "PC case mid-tower ATX dengan panel kaca tempered, front panel mesh untuk airflow maksimal.",
+    "description": "<p>Corsair 4000D Airflow hadir dengan desain front panel mesh yang memaksimalkan aliran udara. Panel samping kaca tempered full-size untuk memperlihatkan komponen PC dengan sempurna.</p>",
+    "warranty": "2 Tahun Official Corsair",
+    "tags": ["case", "casing", "corsair", "4000d", "atx", "airflow", "tempered"],
+    "is_featured": false,
+    "specifications": {
+      "Form Factor": "Mid-Tower ATX",
+      "Kompatibilitas Mobo": "ATX, mATX, Mini-ITX",
+      "Panel Samping": "Tempered Glass",
+      "Max GPU": "360mm",
+      "Max CPU Cooler": "170mm",
+      "Drive Bay": "2x 3.5in, 2x 2.5in",
+      "Fan Slot": "3x 120mm depan, 1x 120mm belakang",
+      "Ukuran": "453 x 230 x 466mm"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Warna",
+        "val": "Hitam",
+        "warehouse_sku": "CASE-4000D-COR-BLACK",
+        "price": 1450000,
+        "stock": 14,
+        "weight": 7.5,
+        "length": 50, "width": 28, "height": 52,
+        "image": null
+      },
+      {
+        "attr": "Warna",
+        "val": "Putih",
+        "warehouse_sku": "CASE-4000D-COR-WHITE",
+        "price": 1550000,
+        "stock": 8,
+        "weight": 7.5,
+        "length": 50, "width": 28, "height": 52,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "COOLER-NOCTUA-NH-U12S",
+    "name": "Noctua NH-U12S redux CPU Air Cooler",
+    "category": "COOLING",
+    "brand": "NOCTUA",
+    "short_description": "CPU cooler tower single-fan premium dari Noctua, kompatibel LGA1700 dan AM5, performa senyap.",
+    "description": "<p>Noctua NH-U12S redux menghadirkan performa pendinginan premium dalam form factor slim 45mm. Fan NF-P12 redux 1700RPM terkenal senyap namun efisien, cocok untuk sistem quiet build.</p>",
+    "warranty": "6 Tahun Official Noctua",
+    "tags": ["cooling", "cooler", "noctua", "air", "cpu", "single-fan", "senyap"],
+    "is_featured": false,
+    "specifications": {
+      "Tipe": "Tower Air Cooler",
+      "Fan": "1x NF-P12 redux 1700RPM",
+      "Noise": "22.4 dBA",
+      "TDP Support": "180W",
+      "Kompatibilitas": "Intel LGA1700/1200/115x, AMD AM5/AM4",
+      "Tinggi": "158mm",
+      "Berat": "760g"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "COOLER-NH-U12S-REDUX",
+        "price": 750000,
+        "stock": 20,
+        "weight": 0.8,
+        "length": 18, "width": 15, "height": 20,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "COOLER-AIO-240-CORSAIR-H100",
+    "name": "Corsair iCUE H100i ELITE CAPELLIX XT 240mm AIO Liquid Cooler",
+    "category": "COOLING",
+    "brand": "CORSAIR",
+    "short_description": "AIO liquid cooler 240mm dengan LED CAPELLIX dan 2x fan 120mm PWM, pendinginan superior.",
+    "description": "<p>Corsair H100i Elite Capellix XT menghadirkan pendinginan cair 240mm premium dengan pompa generasi ke-6 yang senyap. Dua fan LL120 RGB menghasilkan airflow tinggi dengan pencahayaan RGB 16 LED per fan.</p>",
+    "warranty": "5 Tahun Official Corsair",
+    "tags": ["cooling", "aio", "240mm", "corsair", "h100", "rgb", "liquid"],
+    "is_featured": false,
+    "specifications": {
+      "Tipe": "AIO Liquid Cooler",
+      "Radiator": "240mm",
+      "Fan": "2x 120mm LL120 RGB",
+      "Pompa": "Gen 6, max 2400 RPM",
+      "Kompatibilitas": "Intel LGA 1700/1200/115x, AMD AM5/AM4",
+      "Noise": "≤ 37 dBA",
+      "Koneksi": "USB untuk iCUE"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Warna",
+        "val": "Hitam",
+        "warehouse_sku": "COOLER-H100I-COR-BK",
+        "price": 2100000,
+        "stock": 12,
+        "weight": 1.5,
+        "length": 30, "width": 28, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "MONITOR-27-IPS-ASUS-VG27",
+    "name": "ASUS TUF Gaming VG27AQL3A 27 Inch IPS 180Hz QHD Gaming Monitor",
+    "category": "MONITOR",
+    "brand": "ASUS",
+    "short_description": "Monitor gaming 27 inci QHD IPS 180Hz, 1ms GTG, HDR400, FreeSync Premium, HDMI 2.1.",
+    "description": "<p>ASUS TUF Gaming VG27AQL3A menghadirkan panel IPS 27 inci QHD (2560x1440) dengan refresh rate 180Hz untuk gaming yang mulus. Response time 1ms GTG dan FreeSync Premium menghilangkan screen tearing.</p>",
+    "warranty": "3 Tahun Official ASUS Indonesia",
+    "tags": ["monitor", "asus", "tuf", "27inch", "qhd", "ips", "180hz", "gaming"],
+    "is_featured": true,
+    "specifications": {
+      "Panel": "IPS",
+      "Ukuran": "27 inci",
+      "Resolusi": "2560 x 1440 (QHD)",
+      "Refresh Rate": "180Hz",
+      "Response Time": "1ms GTG",
+      "HDR": "HDR400",
+      "Koneksi": "2x HDMI 2.0, 1x DisplayPort 1.2, 4x USB 3.2",
+      "VESA": "100x100mm",
+      "Kecerahan": "400 cd/m²"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "MON-27-ASUS-VG27AQL3A",
+        "price": 5200000,
+        "stock": 10,
+        "weight": 5.5,
+        "length": 65, "width": 25, "height": 45,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "MONITOR-24-FHD-LG-24MP",
+    "name": "LG 24MP60G-B 24 Inch IPS FHD 75Hz Office Monitor",
+    "category": "MONITOR",
+    "brand": "LG",
+    "short_description": "Monitor IPS 24 inci FHD 75Hz, AMD FreeSync, cocok untuk kantor dan belajar sehari-hari.",
+    "description": "<p>LG 24MP60G hadir dengan panel IPS 24 inci Full HD 75Hz yang memberikan warna akurat dan viewing angle lebar. Ideal untuk produktivitas kantor dan penggunaan sehari-hari dengan harga terjangkau.</p>",
+    "warranty": "3 Tahun Official LG Indonesia",
+    "tags": ["monitor", "lg", "24inch", "fhd", "ips", "75hz", "office"],
+    "is_featured": false,
+    "specifications": {
+      "Panel": "IPS",
+      "Ukuran": "24 inci",
+      "Resolusi": "1920 x 1080 (FHD)",
+      "Refresh Rate": "75Hz",
+      "Response Time": "5ms GtG",
+      "Koneksi": "1x HDMI, 1x D-Sub",
+      "VESA": "100x100mm"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "MON-24-LG-24MP60G",
+        "price": 2100000,
+        "stock": 20,
+        "weight": 3.5,
+        "length": 58, "width": 20, "height": 40,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "KB-MECH-LOGITECH-G513",
+    "name": "Logitech G513 Carbon Mechanical Gaming Keyboard RGB",
+    "category": "KEYBOARD",
+    "brand": "LOGITECH",
+    "short_description": "Keyboard mechanical gaming full-size RGB dengan switch GX Brown/Red/Blue, wrist rest included.",
+    "description": "<p>Logitech G513 Carbon adalah keyboard mechanical premium dengan switch Logitech GX. Desain aluminum brushed elegan dengan RGB LIGHTSYNC per-key. Dilengkapi palm rest magnetic yang nyaman untuk sesi gaming panjang.</p>",
+    "warranty": "2 Tahun Official Logitech Indonesia",
+    "tags": ["keyboard", "mechanical", "logitech", "g513", "rgb", "gaming"],
+    "is_featured": false,
+    "specifications": {
+      "Tipe": "Mechanical",
+      "Form Factor": "Full-size (100%)",
+      "Switch": "Logitech GX Brown (Tactile)",
+      "Backlight": "RGB LIGHTSYNC per-key",
+      "Koneksi": "USB kabel",
+      "Material": "Aircraft-grade aluminum",
+      "Fitur": "Anti-ghosting, N-key rollover"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Switch",
+        "val": "GX Brown",
+        "warehouse_sku": "KB-G513-LOG-GX-BROWN",
+        "price": 1650000,
+        "stock": 15,
+        "weight": 1.2,
+        "length": 45, "width": 15, "height": 5,
+        "image": null
+      },
+      {
+        "attr": "Switch",
+        "val": "GX Red",
+        "warehouse_sku": "KB-G513-LOG-GX-RED",
+        "price": 1650000,
+        "stock": 12,
+        "weight": 1.2,
+        "length": 45, "width": 15, "height": 5,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "ROUTER-AX3000-TPLINK-AX55",
+    "name": "TP-Link Archer AX55 WiFi 6 Router AX3000 Dual Band",
+    "category": "NETWORKING",
+    "brand": "TP-LINK",
+    "short_description": "Router WiFi 6 AX3000 dual-band, OFDMA, MU-MIMO, ideal untuk streaming 4K dan gaming online.",
+    "description": "<p>TP-Link Archer AX55 menghadirkan konektivitas WiFi 6 (802.11ax) dengan kecepatan hingga 3000Mbps. Teknologi OFDMA dan MU-MIMO memastikan koneksi stabil untuk banyak perangkat sekaligus.</p>",
+    "warranty": "3 Tahun Official TP-Link Indonesia",
+    "tags": ["networking", "router", "tplink", "wifi6", "ax3000", "ax55"],
+    "is_featured": false,
+    "specifications": {
+      "Standard": "WiFi 6 (802.11ax)",
+      "Kecepatan": "AX3000 (574Mbps 2.4GHz + 2402Mbps 5GHz)",
+      "Antena": "4x External",
+      "Port": "1x WAN Gigabit, 4x LAN Gigabit",
+      "Keamanan": "WPA3",
+      "Fitur": "OFDMA, MU-MIMO, OneMesh"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "ROUTER-AX55-TPL-AX3000",
+        "price": 850000,
+        "stock": 25,
+        "weight": 0.6,
+        "length": 30, "width": 15, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "MINIPC-INTELK-ASUS-NUC",
+    "name": "ASUS NUC 14 Pro Mini PC Intel Core Ultra 5 125H 16GB 512GB",
+    "category": "MINI PC",
+    "brand": "ASUS",
+    "short_description": "Mini PC compact dengan Intel Core Ultra 5 125H, 16GB LPDDR5, 512GB NVMe SSD, WiFi 6E.",
+    "description": "<p>ASUS NUC 14 Pro adalah mini PC bertenaga dengan Intel Core Ultra 5 125H. Ukuran kompak namun performanya setara laptop mid-range. Cocok untuk home office, HTPC, atau digital signage.</p>",
+    "warranty": "2 Tahun Official ASUS Indonesia",
+    "tags": ["minipc", "asus", "nuc", "intel", "compact", "office"],
+    "is_featured": false,
+    "specifications": {
+      "Processor": "Intel Core Ultra 5 125H",
+      "RAM": "16GB LPDDR5",
+      "Storage": "512GB NVMe SSD",
+      "GPU": "Intel Arc Graphics",
+      "WiFi": "WiFi 6E",
+      "Port": "2x Thunderbolt 4, 2x USB 3.2, HDMI 2.1, 2.5G LAN",
+      "Ukuran": "117 x 112 x 54mm",
+      "TDP": "28-55W"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Konfigurasi",
+        "val": "16GB/512GB",
+        "warehouse_sku": "MINIPC-NUC14-ASUS-16-512",
+        "price": 8500000,
+        "stock": 6,
+        "weight": 0.7,
+        "length": 15, "width": 15, "height": 8,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "PREBUILT-GAMING-I7-RTX4070",
+    "name": "PC Gaming JAYA-G1 Intel Core i7-14700F RTX 4070 32GB DDR5 1TB NVMe",
+    "category": "PRE-BUILT",
+    "brand": "Generic",
+    "short_description": "PC gaming siap pakai, i7-14700F + RTX 4070 12GB, 32GB DDR5, 1TB NVMe, casing RGB.",
+    "description": "<p>PC Gaming JAYA-G1 adalah unit siap pakai untuk gaming 1440p dan 4K. Dibangun dengan komponen berkualitas: Intel i7-14700F, RTX 4070 12GB, 32GB DDR5, dan SSD NVMe 1TB. Garansi unit 1 tahun dari toko.</p>",
+    "warranty": "1 Tahun Garansi Toko",
+    "tags": ["prebuilt", "pc-gaming", "i7", "rtx4070", "ddr5", "gaming", "siap-pakai"],
+    "is_featured": true,
+    "specifications": {
+      "CPU": "Intel Core i7-14700F (20C/28T)",
+      "GPU": "NVIDIA RTX 4070 12GB",
+      "RAM": "32GB DDR5-5600",
+      "Storage": "1TB NVMe PCIe 4.0",
+      "Mobo": "Intel B760",
+      "PSU": "750W 80+ Gold",
+      "Case": "Mid Tower ATX dengan RGB",
+      "OS": "Tanpa OS"
+    },
+    "performance_data": {
+      "gaming_1080p": "240fps+",
+      "gaming_1440p": "144fps+",
+      "gaming_4k": "60fps+"
+    },
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "PC-JAYA-G1-I7-RTX4070",
+        "price": 24500000,
+        "stock": 4,
+        "weight": 12,
+        "length": 55, "width": 25, "height": 50,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "PREBUILT-OFFICE-I5-MINI",
+    "name": "PC Office JAYA-O1 Intel Core i5-13400 16GB DDR4 512GB NVMe",
+    "category": "PRE-BUILT",
+    "brand": "Generic",
+    "short_description": "PC kantor siap pakai, i5-13400 + 16GB DDR4 + 512GB NVMe, compact dan hemat daya.",
+    "description": "<p>PC Office JAYA-O1 dirancang untuk produktivitas kantor. Intel i5-13400 dengan 16GB DDR4 dan SSD NVMe 512GB memberikan performa kencang untuk multitasking dokumen, spreadsheet, dan video conference.</p>",
+    "warranty": "1 Tahun Garansi Toko",
+    "tags": ["prebuilt", "pc-office", "i5", "ddr4", "kantor", "siap-pakai"],
+    "is_featured": false,
+    "specifications": {
+      "CPU": "Intel Core i5-13400 (10C/16T)",
+      "GPU": "Intel UHD 730 (Integrated)",
+      "RAM": "16GB DDR4-3200",
+      "Storage": "512GB NVMe SSD",
+      "Mobo": "Intel H610",
+      "PSU": "400W 80+ Bronze",
+      "Case": "Mini Tower mATX",
+      "OS": "Tanpa OS"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Standard",
+        "warehouse_sku": "PC-JAYA-O1-I5-OFFICE",
+        "price": 8900000,
+        "stock": 7,
+        "weight": 7,
+        "length": 40, "width": 20, "height": 38,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "HDD-4TB-SEAGATE-BARRACUDA",
+    "name": "Seagate BarraCuda 4TB 3.5 Inch SATA HDD 5400RPM",
+    "category": "STORAGE",
+    "brand": "SEAGATE",
+    "short_description": "HDD 3.5 inci SATA 4TB untuk storage skunder PC desktop, kecepatan 5400RPM, 256MB cache.",
+    "description": "<p>Seagate BarraCuda 4TB adalah solusi storage kapasitas besar dengan harga terjangkau. Cocok sebagai storage skunder untuk koleksi game, film, dan backup data.</p>",
+    "warranty": "2 Tahun Official Seagate",
+    "tags": ["storage", "hdd", "seagate", "4tb", "sata", "desktop"],
+    "is_featured": false,
+    "specifications": {
+      "Interface": "SATA III 6Gb/s",
+      "Kapasitas": "4TB",
+      "RPM": "5400 RPM",
+      "Cache": "256MB",
+      "Form Factor": "3.5 inci"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Kapasitas",
+        "val": "2TB",
+        "warehouse_sku": "HDD-2TB-SEA-BARCUDA",
+        "price": 680000,
+        "stock": 18,
+        "weight": 0.5,
+        "length": 15, "width": 10, "height": 3,
+        "image": null
+      },
+      {
+        "attr": "Kapasitas",
+        "val": "4TB",
+        "warehouse_sku": "HDD-4TB-SEA-BARCUDA",
+        "price": 1150000,
+        "stock": 12,
+        "weight": 0.5,
+        "length": 15, "width": 10, "height": 3,
+        "image": null
+      }
+    ]
+  },
+  {
+    "code": "ENCL-USB32-ORICO",
+    "name": "ORICO 2.5 inch USB 3.2 Gen 2 SSD/HDD Enclosure Transparent",
+    "category": "ENCLOSURE",
+    "brand": "ORICO",
+    "short_description": "Enclosure SSD/HDD 2.5 inci USB 3.2 Gen 2 10Gbps, desain transparan, tool-free, plug & play.",
+    "description": "<p>ORICO 2.5 inci Enclosure USB 3.2 Gen 2 memberikan kecepatan transfer hingga 10Gbps untuk SSD SATA. Desain transparan menampilkan drive yang terpasang, tool-free installation tanpa sekrup.</p>",
+    "warranty": "1 Tahun",
+    "tags": ["enclosure", "orico", "usb32", "ssd", "hdd", "2.5inch", "portable"],
+    "is_featured": false,
+    "specifications": {
+      "Interface Host": "USB 3.2 Gen 2 (10Gbps)",
+      "Interface Drive": "SATA III",
+      "Form Factor": "2.5 inci",
+      "Material": "Transparan PC",
+      "Kabel": "USB-C ke USB-A + USB-C ke USB-C",
+      "Kompatibel": "SSD SATA 2.5in, HDD 2.5in (max 15mm)"
+    },
+    "performance_data": null,
+    "images": [],
+    "skus": [
+      {
+        "attr": "Varian",
+        "val": "Transparan",
+        "warehouse_sku": "ENCL-25-ORICO-USB32-TRANS",
+        "price": 185000,
+        "stock": 40,
+        "weight": 0.1,
+        "length": 14, "width": 9, "height": 3,
+        "image": null
+      }
+    ]
+  }
+]

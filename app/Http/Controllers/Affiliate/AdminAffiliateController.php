@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Affiliate;
+use App\Notifications\AffiliateStatusNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -24,7 +25,7 @@ class AdminAffiliateController extends Controller implements HasMiddleware
 
     public function index(Request $request): Response
     {
-        $affiliates = Affiliate::with('user')
+        $affiliates = Affiliate::with(['user', 'commissionRules:id,name'])
             ->when($request->search, fn($q) => $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$request->search}%")->orWhere('email', 'like', "%{$request->search}%")))
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->orderByDesc('created_at')
@@ -36,6 +37,7 @@ class AdminAffiliateController extends Controller implements HasMiddleware
                 'status'        => $a->status,
                 'approved_at'   => $a->approved_at?->translatedFormat('d M Y'),
                 'created_at'    => $a->created_at->translatedFormat('d M Y'),
+                'rule_names'    => $a->commissionRules->pluck('name'),
                 'user'          => ['name' => $a->user->name, 'email' => $a->user->email, 'avatar' => $a->user->avatar],
             ]);
 
@@ -60,6 +62,7 @@ class AdminAffiliateController extends Controller implements HasMiddleware
                 'bank_account_name'    => $affiliate->bank_account_name,
                 'approved_at'          => $affiliate->approved_at?->translatedFormat('d M Y'),
                 'created_at'           => $affiliate->created_at->translatedFormat('d M Y'),
+                'commission_rate'       => $affiliate->commission_rate !== null ? (float) $affiliate->commission_rate : null,
                 'approved_earnings'    => $affiliate->approved_earnings,
                 'paid_earnings'        => $affiliate->paid_earnings,
                 'available_balance'    => $affiliate->available_balance,
@@ -88,7 +91,8 @@ class AdminAffiliateController extends Controller implements HasMiddleware
         $affiliate = Affiliate::findOrFail($id);
 
         $affiliate->update(['status' => 'active', 'approved_at' => now()]);
-        $affiliate->user->assignRole('affiliate');
+        $affiliate->user->syncRoles(['affiliate']);
+        $affiliate->user->notify(new AffiliateStatusNotification('active'));
 
         ActivityLog::record('affiliate', 'approve', "Menyetujui affiliate: {$affiliate->user->name}", Affiliate::class, $id);
 
@@ -100,6 +104,8 @@ class AdminAffiliateController extends Controller implements HasMiddleware
         $affiliate = Affiliate::findOrFail($id);
 
         $affiliate->update(['status' => 'suspended']);
+        $affiliate->user->syncRoles(['user']);
+        $affiliate->user->notify(new AffiliateStatusNotification('suspended'));
 
         ActivityLog::record('affiliate', 'suspend', "Menangguhkan affiliate: {$affiliate->user->name}", Affiliate::class, $id);
 

@@ -16,7 +16,7 @@ interface Withdrawal {
 interface AffiliateDetail {
     id: string; referral_code: string; status: string; bio: string | null;
     bank_name: string | null; bank_account_number: string | null; bank_account_name: string | null;
-    approved_at: string | null; created_at: string;
+    commission_rate: number | null; approved_at: string | null; created_at: string;
     approved_earnings: number; paid_earnings: number; available_balance: number;
     user: { name: string; email: string };
     commissions: Commission[];
@@ -52,6 +52,7 @@ const breadcrumbs = [
                     <p class="text-sm text-muted-foreground">{{ affiliate.user.email }}</p>
                 </div>
                 <Badge :variant="statusBadge(affiliate.status)" class="capitalize text-sm px-3 py-1">{{ affiliate.status }}</Badge>
+
                 <Button v-if="affiliate.status === 'pending'" @click="approve" class="gap-1.5">
                     <CheckCircle class="h-4 w-4" /> Setujui
                 </Button>
@@ -87,6 +88,13 @@ const breadcrumbs = [
                         <div class="flex justify-between"><span class="text-muted-foreground">Bergabung</span><span>{{ affiliate.created_at }}</span></div>
                         <div v-if="affiliate.approved_at" class="flex justify-between"><span class="text-muted-foreground">Disetujui</span><span>{{ affiliate.approved_at }}</span></div>
                         <div v-if="affiliate.bio" class="flex flex-col gap-1"><span class="text-muted-foreground">Bio</span><span>{{ affiliate.bio }}</span></div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-muted-foreground">Komisi</span>
+                            <span v-if="affiliate.commission_rate !== null" class="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-700 text-xs font-medium px-2 py-0.5">
+                                Khusus {{ parseFloat(String(affiliate.commission_rate)) }}%
+                            </span>
+                            <span v-else class="text-xs text-muted-foreground">Global</span>
+                        </div>
                     </div>
                     <h2 class="font-semibold pt-2 border-t">Bank</h2>
                     <div class="text-sm space-y-2">

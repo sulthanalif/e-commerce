@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
@@ -244,6 +245,7 @@ class CheckoutController extends Controller
                 if ($affiliate && $affiliate->user_id !== $order->user_id) {
                     $order->update(['affiliate_id' => $affiliate->id]);
                 }
+                Cookie::queue(Cookie::forget('affiliate_ref'));
             }
 
             $email = $order->user?->email ?? $order->guest_email;

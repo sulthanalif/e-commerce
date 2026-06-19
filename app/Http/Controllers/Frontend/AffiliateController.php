@@ -73,8 +73,13 @@ class AffiliateController extends Controller
 
     private function generateUniqueCode(string $name): string
     {
+        $attempts = 0;
         do {
-            $code = strtoupper(Str::slug(Str::words($name, 1, '')) . Str::random(4));
+            if (++$attempts > 10) {
+                $code = strtoupper(Str::random(8));
+            } else {
+                $code = strtoupper(Str::slug(Str::words($name, 1, '')) . Str::random(4));
+            }
         } while (Affiliate::where('referral_code', $code)->exists());
 
         return $code;

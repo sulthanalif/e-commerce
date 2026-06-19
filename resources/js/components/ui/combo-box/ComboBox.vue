@@ -63,9 +63,9 @@ function handleSelect(currentValue: AcceptableValue): void {
         variant="outline"
         role="combobox"
         :aria-expanded="open"
-        class="w-full justify-between bg-white"
+        class="w-full justify-between bg-white overflow-hidden"
       >
-        <span class="truncate">{{ selectedLabel }}</span>
+        <span class="truncate min-w-0">{{ selectedLabel }}</span>
         <ChevronsUpDownIcon class="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>

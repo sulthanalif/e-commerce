@@ -77,7 +77,7 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
-                'roleName' => $request->user()?->roles->first()?->name,
+                'roleName' => $request->user()?->roles->sortByDesc(fn($r) => $r->name === 'user' ? 0 : 1)->first()?->name,
                 'permissions' => $request->user()?->roles->first()?->permissions->pluck('name')->toArray(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

@@ -33,12 +33,20 @@ const ctaLabel = computed(() => {
     return s.value?.cta_text ?? 'Daftar Sekarang';
 });
 
+const isActiveAffiliate = computed(() => props.userAffiliate?.status === 'active');
+
 const ctaHref = computed(() => {
-    if (props.userAffiliate?.status === 'active') return route('affiliate-dashboard.index');
-    if (!isLoggedIn.value)                        return route('login');
-    if (props.userAffiliate)                      return '#';
+    if (isActiveAffiliate.value)  return route('affiliate-dashboard.index');
+    if (!isLoggedIn.value)        return route('login');
+    if (props.userAffiliate)      return '#';
     return route('affiliate.register');
 });
+
+function handleCta() {
+    if (isActiveAffiliate.value) {
+        window.location.href = route('affiliate-dashboard.index');
+    }
+}
 
 const STEP_COLORS = [
     { bg: 'var(--jp-primary)',       text: '#fff' },
@@ -85,7 +93,12 @@ const stepColor = (i: number) => STEP_COLORS[i % STEP_COLORS.length];
                     </p>
 
                     <template v-if="enabled">
-                        <Link :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;font-size:var(--jp-text-base);padding:var(--jp-space-4) var(--jp-space-8);">
+                        <button v-if="isActiveAffiliate" type="button" @click="handleCta"
+                                class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;font-size:var(--jp-text-base);padding:var(--jp-space-4) var(--jp-space-8);border:none;cursor:pointer;">
+                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                            {{ ctaLabel }}
+                        </button>
+                        <Link v-else :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;font-size:var(--jp-text-base);padding:var(--jp-space-4) var(--jp-space-8);">
                             <i class="fa-solid fa-rocket" aria-hidden="true"></i>
                             {{ ctaLabel }}
                         </Link>
@@ -239,7 +252,12 @@ const stepColor = (i: number) => STEP_COLORS[i % STEP_COLORS.length];
                     <p style="color:rgba(255,255,255,.8);font-size:var(--jp-text-base);margin-bottom:var(--jp-space-7);">
                         Gratis bergabung. Tidak ada target minimum. Komisi langsung masuk ke saldomu.
                     </p>
-                    <Link :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;">
+                    <button v-if="isActiveAffiliate" type="button" @click="handleCta"
+                            class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;">
+                        <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                        {{ ctaLabel }}
+                    </button>
+                    <Link v-else :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;">
                         <i class="fa-solid fa-handshake" aria-hidden="true"></i>
                         {{ ctaLabel }}
                     </Link>

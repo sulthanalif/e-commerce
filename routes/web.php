@@ -46,6 +46,7 @@ use App\Http\Controllers\Frontend\CareerController;
 use App\Http\Controllers\Settings\CareerSettingController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Affiliate\AdminAffiliateController;
+use App\Http\Controllers\Affiliate\CommissionRuleController;
 use App\Http\Controllers\Affiliate\AdminCommissionController;
 use App\Http\Controllers\Affiliate\AdminWithdrawalController;
 use App\Http\Controllers\Affiliate\AffiliateDashboardController;
@@ -326,10 +327,23 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('/{id}', [AdminAffiliateController::class, 'show'])->name('show');
                 Route::patch('/{id}/approve', [AdminAffiliateController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/suspend', [AdminAffiliateController::class, 'suspend'])->name('suspend');
+
+            });
+
+            Route::prefix('affiliate-commission-rules')->name('affiliate-commission-rules.')->group(function () {
+                Route::get('/', [CommissionRuleController::class, 'index'])->name('index');
+                Route::get('/create', [CommissionRuleController::class, 'create'])->name('create');
+                Route::post('/', [CommissionRuleController::class, 'store'])->name('store');
+                Route::get('/{id}/edit', [CommissionRuleController::class, 'edit'])->name('edit');
+                Route::patch('/{id}', [CommissionRuleController::class, 'update'])->name('update');
+                Route::delete('/{id}', [CommissionRuleController::class, 'destroy'])->name('destroy');
+                Route::patch('/{id}/toggle', [CommissionRuleController::class, 'toggle'])->name('toggle');
             });
 
             Route::prefix('affiliate-commissions')->name('affiliate-commissions.')->group(function () {
                 Route::get('/', [AdminCommissionController::class, 'index'])->name('index');
+                Route::get('/{id}', [AdminCommissionController::class, 'show'])->name('show');
+                Route::post('/bulk-approve', [AdminCommissionController::class, 'bulkApprove'])->name('bulk-approve');
                 Route::patch('/{id}/approve', [AdminCommissionController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/mark-paid', [AdminCommissionController::class, 'markPaid'])->name('mark-paid');
                 Route::patch('/{id}/cancel', [AdminCommissionController::class, 'cancel'])->name('cancel');
@@ -337,6 +351,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::prefix('affiliate-withdrawals')->name('affiliate-withdrawals.')->group(function () {
                 Route::get('/', [AdminWithdrawalController::class, 'index'])->name('index');
+                Route::get('/{id}', [AdminWithdrawalController::class, 'show'])->name('show');
                 Route::patch('/{id}/approve', [AdminWithdrawalController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/reject', [AdminWithdrawalController::class, 'reject'])->name('reject');
                 Route::patch('/{id}/mark-paid', [AdminWithdrawalController::class, 'markPaid'])->name('mark-paid');
@@ -344,6 +359,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::get('settings/affiliate', [AffiliateSettingController::class, 'index'])->name('admin-settings.affiliate.index');
             Route::put('settings/affiliate', [AffiliateSettingController::class, 'update'])->name('admin-settings.affiliate.update');
+            Route::post('settings/affiliate/sku-rates', [AffiliateSettingController::class, 'storeSku'])->name('admin-settings.affiliate.sku-rates.store');
+            Route::post('settings/affiliate/sku-rates/bulk', [AffiliateSettingController::class, 'bulkStoreSku'])->name('admin-settings.affiliate.sku-rates.bulk');
+            Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
         });
 
     }); // end role:superadmin|sales

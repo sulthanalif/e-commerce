@@ -177,8 +177,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Affiliate',
         href: '#',
         icon: Users,
-        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*'),
-        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page'],
+        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*'),
+        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting'],
         items: [
             {
                 title: 'Daftar Affiliate',
@@ -191,6 +191,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('affiliate-commissions.index'),
                 isActive: route().current('affiliate-commissions.*'),
                 permission: 'affiliate-commission-page',
+            },
+            {
+                title: 'Komisi Khusus',
+                href: route('affiliate-commission-rules.index'),
+                isActive: route().current('affiliate-commission-rules.*'),
+                permission: 'affiliate-setting',
             },
             {
                 title: 'Penarikan',

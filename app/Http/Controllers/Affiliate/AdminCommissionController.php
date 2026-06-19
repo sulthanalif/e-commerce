@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\AffiliateCommission;
+use App\Notifications\AffiliateCommissionApprovedNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -17,8 +18,8 @@ class AdminCommissionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:affiliate-commission-page', only: ['index']),
-            new Middleware('can:affiliate-commission-approve', only: ['approve', 'markPaid']),
+            new Middleware('can:affiliate-commission-page', only: ['index', 'show']),
+            new Middleware('can:affiliate-commission-approve', only: ['approve', 'bulkApprove', 'markPaid']),
         ];
     }
 
@@ -47,11 +48,72 @@ class AdminCommissionController extends Controller implements HasMiddleware
         ]);
     }
 
+    public function show(string $id): Response
+    {
+        $commission = AffiliateCommission::with(['affiliate.user', 'order.items'])->findOrFail($id);
+
+        return Inertia::render('affiliates/CommissionShow', [
+            'commission' => [
+                'id'                => $commission->id,
+                'status'            => $commission->status,
+                'order_total'       => (float) $commission->order_total,
+                'commission_rate'   => (float) $commission->commission_rate,
+                'commission_amount' => (float) $commission->commission_amount,
+                'created_at'        => $commission->created_at->translatedFormat('d F Y, H:i'),
+                'affiliate'         => [
+                    'id'              => $commission->affiliate->id,
+                    'name'            => $commission->affiliate->user->name,
+                    'email'           => $commission->affiliate->user->email,
+                    'referral_code'   => $commission->affiliate->referral_code,
+                    'commission_rate' => $commission->affiliate->commission_rate !== null
+                        ? (float) $commission->affiliate->commission_rate
+                        : null,
+                ],
+                'order'             => $commission->order ? [
+                    'id'           => $commission->order->id,
+                    'order_number' => $commission->order->order_number,
+                    'grand_total'  => (float) $commission->order->grand_total,
+                    'status'       => $commission->order->status,
+                    'items'        => $commission->order->items->map(fn($i) => [
+                        'product_name'      => $i->product_name,
+                        'sku_code'          => $i->sku_code,
+                        'quantity'          => $i->quantity,
+                        'price_at_purchase' => (float) $i->price_at_purchase,
+                        'subtotal'          => (float) $i->price_at_purchase * $i->quantity,
+                    ]),
+                ] : null,
+            ],
+        ]);
+    }
+
+    public function bulkApprove(Request $request): RedirectResponse
+    {
+        $request->validate(['ids' => 'required|array', 'ids.*' => 'string']);
+
+        $count = AffiliateCommission::whereIn('id', $request->ids)
+            ->where('status', 'pending')
+            ->get()
+            ->each(function ($commission) {
+                $commission->update(['status' => 'approved']);
+                $commission->affiliate->user->notify(new AffiliateCommissionApprovedNotification($commission));
+            })
+            ->count();
+
+        ActivityLog::record('affiliate', 'commission_bulk_approve', "Bulk approve {$count} komisi", AffiliateCommission::class);
+
+        return back()->with('success', "{$count} komisi berhasil disetujui.");
+    }
+
     public function approve(string $id): RedirectResponse
     {
         $commission = AffiliateCommission::findOrFail($id);
-        $commission->update(['status' => 'approved']);
 
+        if ($commission->status !== 'pending') {
+            return back()->withErrors(['general' => 'Hanya komisi dengan status pending yang bisa disetujui.']);
+        }
+
+        $commission->update(['status' => 'approved']);
+        $commission->affiliate->user->notify(new AffiliateCommissionApprovedNotification($commission));
         ActivityLog::record('affiliate', 'commission_approve', "Menyetujui komisi ID: {$id}", AffiliateCommission::class, $id);
 
         return back()->with('success', 'Komisi berhasil disetujui.');
@@ -60,7 +122,13 @@ class AdminCommissionController extends Controller implements HasMiddleware
     public function markPaid(string $id): RedirectResponse
     {
         $commission = AffiliateCommission::findOrFail($id);
+
+        if ($commission->status !== 'approved') {
+            return back()->withErrors(['general' => 'Hanya komisi dengan status approved yang bisa ditandai dibayar.']);
+        }
+
         $commission->update(['status' => 'paid']);
+        ActivityLog::record('affiliate', 'commission_paid', "Menandai komisi ID: {$id} sudah dibayar", AffiliateCommission::class, $id);
 
         return back()->with('success', 'Komisi ditandai sudah dibayar.');
     }
@@ -68,7 +136,13 @@ class AdminCommissionController extends Controller implements HasMiddleware
     public function cancel(string $id): RedirectResponse
     {
         $commission = AffiliateCommission::findOrFail($id);
+
+        if (! in_array($commission->status, ['pending', 'approved'])) {
+            return back()->withErrors(['general' => 'Komisi yang sudah dibayar atau dibatalkan tidak bisa dibatalkan.']);
+        }
+
         $commission->update(['status' => 'cancelled']);
+        ActivityLog::record('affiliate', 'commission_cancel', "Membatalkan komisi ID: {$id}", AffiliateCommission::class, $id);
 
         return back()->with('success', 'Komisi dibatalkan.');
     }

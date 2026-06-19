@@ -11,6 +11,7 @@ interface Affiliate {
     id: string;
     referral_code: string;
     status: string;
+    rule_names: string[];
     approved_at: string | null;
     created_at: string;
     user: { name: string; email: string; avatar: string | null };
@@ -86,6 +87,7 @@ const breadcrumbs = [{ title: 'Affiliate', href: route('affiliates.index') }, { 
                             <th class="px-4 py-3 text-left font-medium">Nama</th>
                             <th class="px-4 py-3 text-left font-medium">Kode Referral</th>
                             <th class="px-4 py-3 text-left font-medium">Status</th>
+                            <th class="px-4 py-3 text-left font-medium">Komisi</th>
                             <th class="px-4 py-3 text-left font-medium">Bergabung</th>
                             <th class="px-4 py-3 text-right font-medium">Aksi</th>
                         </tr>
@@ -99,6 +101,17 @@ const breadcrumbs = [{ title: 'Affiliate', href: route('affiliates.index') }, { 
                             <td class="px-4 py-3 font-mono text-xs">{{ a.referral_code }}</td>
                             <td class="px-4 py-3">
                                 <Badge :variant="statusBadge(a.status)" class="capitalize">{{ a.status }}</Badge>
+                            </td>
+                            <td class="px-4 py-3">
+                                <template v-if="a.rule_names.length">
+                                    <div class="flex flex-col gap-0.5">
+                                        <span v-for="name in a.rule_names" :key="name"
+                                            class="inline-block rounded-full bg-violet-100 text-violet-700 text-xs font-medium px-2 py-0.5 w-fit">
+                                            {{ name }}
+                                        </span>
+                                    </div>
+                                </template>
+                                <span v-else class="text-xs text-muted-foreground">Global</span>
                             </td>
                             <td class="px-4 py-3 text-muted-foreground">{{ a.created_at }}</td>
                             <td class="px-4 py-3 text-right">

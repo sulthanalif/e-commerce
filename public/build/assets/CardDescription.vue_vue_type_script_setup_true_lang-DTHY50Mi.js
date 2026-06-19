@@ -1,0 +1,1 @@
+import{c as o}from"./index-DdnGL-O-.js";import{d as t,a as r,D as n,n as c,u as p,o as l}from"./app-Dfj3V2Q0.js";const u=t({__name:"CardDescription",props:{class:{}},setup(s){const e=s;return(a,m)=>(l(),r("p",{"data-slot":"card-description",class:c(p(o)("text-muted-foreground text-sm",e.class))},[n(a.$slots,"default")],2))}});export{u as _};

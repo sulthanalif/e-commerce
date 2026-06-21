@@ -57,6 +57,9 @@ use App\Http\Controllers\Affiliate\AffiliateBankAccountController;
 use App\Http\Controllers\Frontend\AffiliateController;
 use App\Http\Controllers\Landingpage\AffiliateLandingpageController;
 use App\Http\Controllers\Settings\AffiliateSettingController;
+use App\Http\Controllers\Settings\ClipperSettingController;
+use App\Http\Controllers\Affiliate\ClipperSubmissionController;
+use App\Http\Controllers\Affiliate\AdminClipperController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -358,8 +361,19 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::patch('/{id}/mark-paid', [AdminWithdrawalController::class, 'markPaid'])->name('mark-paid');
             });
 
+            Route::prefix('clipper')->name('clipper.')->group(function () {
+                Route::get('/', [AdminClipperController::class, 'index'])->name('index');
+                Route::get('/{id}', [AdminClipperController::class, 'show'])->name('show');
+                Route::post('/{id}/fetch-views', [AdminClipperController::class, 'fetchViews'])->name('fetch-views');
+                Route::patch('/{id}/approve', [AdminClipperController::class, 'approve'])->name('approve');
+                Route::patch('/{id}/reject', [AdminClipperController::class, 'reject'])->name('reject');
+                Route::patch('/{id}/mark-paid', [AdminClipperController::class, 'markPaid'])->name('mark-paid');
+            });
+
             Route::get('settings/affiliate', [AffiliateSettingController::class, 'index'])->name('admin-settings.affiliate.index');
             Route::put('settings/affiliate', [AffiliateSettingController::class, 'update'])->name('admin-settings.affiliate.update');
+            Route::get('settings/clipper', [ClipperSettingController::class, 'index'])->name('admin-settings.clipper.index');
+            Route::put('settings/clipper', [ClipperSettingController::class, 'update'])->name('admin-settings.clipper.update');
             Route::post('settings/affiliate/sku-rates', [AffiliateSettingController::class, 'storeSku'])->name('admin-settings.affiliate.sku-rates.store');
             Route::post('settings/affiliate/sku-rates/bulk', [AffiliateSettingController::class, 'bulkStoreSku'])->name('admin-settings.affiliate.sku-rates.bulk');
             Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
@@ -392,6 +406,8 @@ Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
         Route::put('/bank-accounts/{id}', [AffiliateBankAccountController::class, 'update'])->name('bank-accounts.update');
         Route::delete('/bank-accounts/{id}', [AffiliateBankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
         Route::patch('/bank-accounts/{id}/default', [AffiliateBankAccountController::class, 'setDefault'])->name('bank-accounts.set-default');
+        Route::get('/clipper', [ClipperSubmissionController::class, 'index'])->name('clipper.index');
+        Route::post('/clipper', [ClipperSubmissionController::class, 'store'])->name('clipper.store')->middleware('throttle:5,1');
     });
 
 require __DIR__.'/settings.php';

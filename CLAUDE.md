@@ -1,0 +1,1 @@
+Baca `AGENT.md` dan folder `docs/` untuk konteks lengkap proyek ini sebelum mulai bekerja.

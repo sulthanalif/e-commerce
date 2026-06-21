@@ -1,0 +1,209 @@
+# Routes — Inventaris Semua Route
+
+Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
+
+---
+
+## Public (tanpa auth)
+
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET | `/` | `home` | `LandingPageController@index` |
+| GET | `/shop` | `shop` | `ShopController@index` |
+| GET | `/product/{id}` | `product.detail` | `ShopController@show` |
+| POST | `/product/{id}/reviews` | `product.review.store` | `ProductReviewController@store` [throttle:5,1] |
+| GET | `/cart` | `cart` | Inertia render |
+| GET | `/checkout` | `checkout` | `CheckoutController@index` |
+| POST | `/checkout` | `checkout.store` | `CheckoutController@store` |
+| GET | `/checkout/vouchers` | `checkout.vouchers` | `CheckoutController@availableVouchers` |
+| POST | `/checkout/voucher` | `checkout.voucher` | `CheckoutController@applyVoucher` |
+| POST | `/checkout/shipping-rates` | `checkout.shipping-rates` | `CheckoutController@getShippingRates` |
+| GET | `/checkout/shipper-area` | `checkout.shipper-area` | `CheckoutController@searchShipperArea` |
+| POST | `/checkout/resolve-skus` | `checkout.resolve-skus` | `CheckoutController@resolveSkus` |
+| POST | `/cart/sync-stock` | `cart.sync-stock` | `CheckoutController@syncCartStock` |
+| GET | `/order/{orderNumber}` | `orders.show-user` | `CheckoutController@showUserOrder` |
+| GET | `/order/{orderNumber}/invoice` | `orders.invoice-user` | `CheckoutController@invoiceUser` |
+| POST | `/order/{orderNumber}/payment-proof` | `orders.upload-proof` | `CheckoutController@uploadPaymentProof` |
+| POST | `/order/{orderNumber}/sync-tracking` | `orders.sync-tracking` | `CheckoutController@syncTracking` |
+| POST | `/order/{orderNumber}/renew-payment` | `orders.renew-payment` | `CheckoutController@renewPayment` [throttle:5,1] |
+| POST | `/order/{orderNumber}/check-payment` | `orders.check-payment` | `CheckoutController@checkPayment` [throttle:20,1] |
+| POST | `/order/{orderNumber}/change-payment` | `orders.change-payment` | `CheckoutController@changePaymentMethod` [throttle:5,1] |
+| POST | `/order/{orderNumber}/reviews` | `order.review.store` | `OrderReviewController@store` [throttle:10,1] |
+| GET | `/order/{orderNumber}/qr-image` | `orders.qr-image` | `CheckoutController@qrImage` |
+| POST | `/webhooks/midtrans` | `webhooks.midtrans` | `MidtransWebhookController@handle` [no CSRF] |
+| GET | `/api/region/provinces` | `region.provinces` | `RegionController@provinces` |
+| GET | `/api/region/regencies/{provinceCode}` | `region.regencies` | `RegionController@regencies` |
+| GET | `/api/region/districts/{regencyCode}` | `region.districts` | `RegionController@districts` |
+| GET | `/api/region/villages/{districtCode}` | `region.villages` | `RegionController@villages` |
+| GET | `/api/region/search-regencies` | `region.search-regencies` | `RegionController@searchRegencies` |
+| GET | `/blog` | `blog` | `BlogController@index` |
+| GET | `/blog/{slug}` | `blog.detail` | `BlogController@show` |
+| GET | `/contact` | `contact` | Inertia render |
+| GET | `/pc-builder` | `pc-builder` | `PcPackageController@builderIndex` |
+| GET | `/wishlist` | `wishlist` | Inertia render |
+| GET | `/track-order` | `track-order` | `OrderTrackingController@index` |
+| GET | `/event/{slug}` | `event.show` | `EventPageController@show` |
+| GET | `/careers` | `careers.index` | `CareerController@index` |
+| POST | `/careers/{id}/apply` | `careers.apply` | `CareerController@apply` |
+| GET | `/careers/{slug}` | `careers.show` | `CareerController@show` |
+| GET | `/affiliate` | `affiliate.landing` | `AffiliateController@index` |
+
+---
+
+## Auth Required (`auth`, `active`)
+
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET | `/account` | `account.profile` | `AccountController@show` |
+| PATCH | `/account` | `account.profile.update` | `AccountController@updateProfile` [verified] |
+| PUT | `/account/password` | `account.profile.password` | `AccountController@updatePassword` [verified] |
+| POST | `/account/addresses` | `account.addresses.store` | `AccountController@storeAddress` [verified] |
+| PUT | `/account/addresses/{address}` | `account.addresses.update` | `AccountController@updateAddress` [verified] |
+| DELETE | `/account/addresses/{address}` | `account.addresses.destroy` | `AccountController@destroyAddress` [verified] |
+| PATCH | `/account/addresses/{address}/default` | `account.addresses.set-default` | `AccountController@setDefaultAddress` [verified] |
+| GET | `/my-orders` | `orders.user-index` | `OrderController@userIndex` |
+| GET | `/my-points` | `points.index` | `PointController@index` |
+| GET | `/affiliate/daftar` | `affiliate.register` | `AffiliateController@registerForm` |
+| POST | `/affiliate/daftar` | `affiliate.register.store` | `AffiliateController@register` |
+
+---
+
+## Admin Panel (`role:superadmin|admin|sales`)
+
+### Dashboard & AI
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET | `/dashboard` | `dashboard` | `DashboardController@index` |
+| POST | `/ai/chat` | `ai.chat` | `AiChatController@chat` [throttle:30,1] |
+| POST | `/ai/chat/execute` | `ai.chat.execute` | `AiChatController@execute` [throttle:30,1] |
+
+### Master Data
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET/POST/PUT/DELETE | `/master/categories/*` | `master.categories.*` | `CategoryController` |
+| GET/POST/PUT/DELETE | `/master/products/*` | `master.products.*` | `ProductController` |
+| GET | `/master/products/import/template-parent` | `master.products.import.template-parent` | `ProductImportController@templateParent` |
+| GET | `/master/products/import/template-sku` | `master.products.import.template-sku` | `ProductImportController@templateSku` |
+| GET | `/master/products/export/prices` | `master.products.export.prices` | `ProductImportController@exportPrices` |
+| POST | `/master/products/import/parent` | `master.products.import.parent` | `ProductImportController@importParent` |
+| POST | `/master/products/import/sku` | `master.products.import.sku` | `ProductImportController@importSku` |
+| POST | `/master/products/import/prices` | `master.products.import.prices` | `ProductImportController@importPrices` |
+| GET/POST/PUT/DELETE | `/master/brands/*` | `master.brands.*` | `BrandController` |
+| GET | `/master/reviews` | `master.reviews.index` | `ReviewAdminController@index` [can:review-page] |
+| PATCH | `/master/reviews/settings/auto-approve` | `master.reviews.toggle-auto-approve` | `ReviewAdminController@toggleAutoApprove` |
+| POST | `/master/reviews/bulk-approve` | `master.reviews.bulk-approve` | `ReviewAdminController@bulkApprove` |
+| DELETE | `/master/reviews/bulk-destroy` | `master.reviews.bulk-destroy` | `ReviewAdminController@bulkDestroy` |
+| PATCH | `/master/reviews/{id}/approve` | `master.reviews.approve` | `ReviewAdminController@approve` |
+| DELETE | `/master/reviews/{id}` | `master.reviews.destroy` | `ReviewAdminController@destroy` |
+| GET/POST/PUT/DELETE | `/master/pc-packages/*` | `master.pc-packages.*` | `PcPackageController` |
+| GET/POST/PUT/DELETE | `/master/pc-compatibility/*` | `master.pc-compatibility.*` | `PcCompatibilityController` |
+
+### Transaksi
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET | `/transactions/orders` | `transactions.orders.index` | `OrderController@index` |
+| GET | `/transactions/orders/create` | `transactions.orders.create` | `ManualOrderController@create` |
+| POST | `/transactions/orders` | `transactions.orders.store` | `ManualOrderController@store` |
+| GET | `/transactions/orders/{id}` | `transactions.orders.show` | `OrderController@show` |
+| PATCH | `/transactions/orders/{id}/status` | `transactions.orders.update-status` | `OrderController@updateStatus` |
+| POST | `/transactions/orders/bulk-status` | `transactions.orders.bulk-status` | `OrderController@bulkUpdateStatus` |
+| PATCH | `/transactions/orders/{id}/shipping` | `transactions.orders.update-shipping` | `OrderController@updateShipping` |
+| POST | `/transactions/orders/{id}/create-shipper` | `transactions.orders.create-shipper` | `OrderController@createShipperOrder` |
+| POST | `/transactions/orders/{id}/sync-shipper` | `transactions.orders.sync-shipper` | `OrderController@syncShipper` |
+| GET/POST | `/transactions/orders/{id}/pickup-*` | `transactions.orders.pickup-*` | `OrderController@pickup*` |
+| GET | `/transactions/orders/{id}/invoice` | `transactions.orders.invoice` | `OrderController@invoice` |
+| GET | `/transactions/orders/{id}/receipt` | `transactions.orders.receipt` | `OrderController@receipt` |
+| GET/POST/PUT/DELETE | `/transactions/vouchers/*` | `transactions.vouchers.*` | `VoucherController` |
+| POST | `/transactions/vouchers/bulk` | `transactions.vouchers.bulk-store` | `VoucherController@bulkStore` |
+| PATCH | `/transactions/vouchers/{voucher}/toggle-active` | `transactions.vouchers.toggle-active` | `VoucherController@toggleActive` |
+
+### Diskon
+| Method | URL | Route Name |
+|--------|-----|-----------|
+| GET/POST/PUT/DELETE | `/discounts/*` | `discounts.*` |
+
+### Laporan
+| Method | URL | Route Name | Permission |
+|--------|-----|-----------|-----------|
+| GET | `/reports/orders` | `reports.orders` | `laporan-orders` |
+| GET | `/reports/orders/export` | `reports.orders.export` | `laporan-orders` |
+| GET | `/reports/products` | `reports.products` | `laporan-products` |
+| GET | `/reports/vouchers` | `reports.vouchers` | `laporan-vouchers` |
+| GET | `/reports/points` | `reports.points` | `laporan-points` |
+| GET | `/reports/sales` | `reports.sales` | `laporan-sales` |
+| GET | `/reports/stock` | `reports.stock` | `laporan-stock` |
+| GET | `/reports/applications` | `reports.applications` | `laporan-applications` |
+| GET | `/reports/reviews` | `reports.reviews` | `laporan-reviews` |
+
+### Setelan Admin
+| Method | URL | Route Name | Permission |
+|--------|-----|-----------|-----------|
+| GET/PUT | `/settings/profile` | `admin-settings.profile.*` | `setting-store` |
+| GET/PUT | `/settings/shipping` | `admin-settings.shipping.*` | `setting-shipping` |
+| GET/PUT | `/settings/payment` | `admin-settings.payment.*` | `setting-payment` |
+| GET/PUT | `/settings/career` | `admin-settings.career.*` | `career-setting-page` |
+| GET/PUT | `/settings/chat-ai` | `admin-settings.chat-ai.*` | `chat-ai-setting` |
+| GET/PUT | `/settings/affiliate` | `admin-settings.affiliate.*` | `affiliate-setting` |
+| GET/PUT | `/settings/clipper` | `admin-settings.clipper.*` | (tanpa guard — route dalam admin group) |
+| POST/DELETE | `/settings/affiliate/sku-rates` | `admin-settings.affiliate.sku-rates.*` | `affiliate-setting` |
+
+### Landing Page CMS
+Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
+`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `events`, `affiliate`
+
+### Affiliate (Admin)
+| Method | URL | Route Name |
+|--------|-----|-----------|
+| GET | `/affiliates/` | `affiliates.index` |
+| GET | `/affiliates/{id}` | `affiliates.show` |
+| PATCH | `/affiliates/{id}/approve` | `affiliates.approve` |
+| PATCH | `/affiliates/{id}/suspend` | `affiliates.suspend` |
+| GET/POST/PATCH/DELETE | `/affiliate-commission-rules/*` | `affiliate-commission-rules.*` |
+| GET/POST/PATCH | `/affiliate-commissions/*` | `affiliate-commissions.*` |
+| GET/POST/PATCH | `/affiliate-withdrawals/*` | `affiliate-withdrawals.*` |
+| GET | `/clipper/` | `clipper.index` |
+| GET | `/clipper/{id}` | `clipper.show` |
+| POST | `/clipper/{id}/fetch-views` | `clipper.fetch-views` |
+| PATCH | `/clipper/{id}/approve` | `clipper.approve` |
+| PATCH | `/clipper/{id}/reject` | `clipper.reject` |
+| PATCH | `/clipper/{id}/mark-paid` | `clipper.mark-paid` |
+
+### Blog, Karir, Access Control
+| Prefix | Route Names | Controller |
+|--------|------------|-----------|
+| `/blogs/posts` | `blogs.posts.*` | `BlogPostController` |
+| `/blogs/categories` | `blogs.categories.*` | `BlogCategoryController` |
+| `/blogs/tags` | `blogs.tags.*` | `BlogTagController` |
+| `/careers/job-categories` | `careers.job-categories.*` | `JobCategoryController` |
+| `/careers/job-postings` | `careers.job-postings.*` | `JobPostingController` |
+| `/careers/job-applications` | `careers.job-applications.*` | `JobApplicationController` |
+| `/users` | `users.*` | `UserController` |
+| `/roles` | `roles.*` | `RoleController` |
+| `/permissions` | `permissions.*` | `PermissionController` |
+| `/activity-logs` | `activity-logs.index` | `ActivityLogController` |
+| `/ip-blacklists` | `ip-blacklists.*` | `IpBlacklistController` |
+
+---
+
+## Affiliate Dashboard (`role:affiliate|superadmin|admin|sales`)
+
+| Method | URL | Route Name |
+|--------|-----|-----------|
+| GET | `/affiliate-dashboard/` | `affiliate-dashboard.index` |
+| GET | `/affiliate-dashboard/commissions` | `affiliate-dashboard.commissions` |
+| GET | `/affiliate-dashboard/withdrawals` | `affiliate-dashboard.withdrawals` |
+| POST | `/affiliate-dashboard/withdrawals` | `affiliate-dashboard.withdrawals.store` |
+| PUT | `/affiliate-dashboard/profile` | `affiliate-dashboard.profile.update` |
+| GET | `/affiliate-dashboard/bank-accounts` | `affiliate-dashboard.bank-accounts.index` |
+| POST | `/affiliate-dashboard/bank-accounts` | `affiliate-dashboard.bank-accounts.store` |
+| PUT | `/affiliate-dashboard/bank-accounts/{id}` | `affiliate-dashboard.bank-accounts.update` |
+| DELETE | `/affiliate-dashboard/bank-accounts/{id}` | `affiliate-dashboard.bank-accounts.destroy` |
+| PATCH | `/affiliate-dashboard/bank-accounts/{id}/default` | `affiliate-dashboard.bank-accounts.set-default` |
+| GET | `/affiliate-dashboard/clipper` | `affiliate-dashboard.clipper.index` |
+| POST | `/affiliate-dashboard/clipper` | `affiliate-dashboard.clipper.store` [throttle:5,1] |
+
+---
+
+## User Settings (`routes/settings.php` — Fortify)
+
+Route untuk profil, password, 2FA, email verification (dihandle Fortify).

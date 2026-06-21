@@ -48,6 +48,11 @@ class Affiliate extends Model
         return $this->hasMany(AffiliateBankAccount::class);
     }
 
+    public function clipperSubmissions(): HasMany
+    {
+        return $this->hasMany(ClipperSubmission::class);
+    }
+
     public function getApprovedEarningsAttribute(): float
     {
         return (float) $this->commissions()->whereIn('status', ['approved', 'paid'])->sum('commission_amount');

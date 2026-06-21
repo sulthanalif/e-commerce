@@ -177,7 +177,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Affiliate',
         href: '#',
         icon: Users,
-        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*'),
+        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*'),
         permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting'],
         items: [
             {
@@ -203,6 +203,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('affiliate-withdrawals.index'),
                 isActive: route().current('affiliate-withdrawals.*'),
                 permission: 'affiliate-withdrawal-page',
+            },
+            {
+                title: 'Clipper',
+                href: route('clipper.index'),
+                isActive: route().current('clipper.*'),
+                permission: 'affiliate-page',
             },
         ],
     },
@@ -424,6 +430,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 title: 'Setelan Affiliate',
                 href: route('admin-settings.affiliate.index'),
                 isActive: route().current('admin-settings.affiliate.*'),
+                permission: 'affiliate-setting',
+            },
+            {
+                title: 'Setelan Clipper',
+                href: route('admin-settings.clipper.index'),
+                isActive: route().current('admin-settings.clipper.*'),
                 permission: 'affiliate-setting',
             },
         ],

@@ -1,0 +1,148 @@
+# Fitur: Checkout & Order
+
+## Deskripsi
+
+Sistem checkout mendukung guest checkout, user login, kalkulasi ongkir via Shipper, pembayaran via Midtrans (online) atau transfer bank (manual), dan tracking order.
+
+---
+
+## Files
+
+| Komponen | Path |
+|----------|------|
+| Controller | `app/Http/Controllers/CheckoutController.php` |
+| Controller | `app/Http/Controllers/OrderController.php` |
+| Controller | `app/Http/Controllers/ManualOrderController.php` |
+| Controller | `app/Http/Controllers/OrderReviewController.php` |
+| Controller | `app/Http/Controllers/OrderTrackingController.php` |
+| Controller | `app/Http/Controllers/MidtransWebhookController.php` |
+| Service | `app/Services/OrderService.php` |
+| Service | `app/Services/MidtransService.php` |
+| Service | `app/Services/ShipperService.php` |
+| Model | `app/Models/Order.php` |
+| Model | `app/Models/OrderItem.php` |
+| Model | `app/Models/OrderStatusHistory.php` |
+| Vue (frontend) | `resources/js/pages/frontend/` |
+| Vue (admin) | `resources/js/pages/orders/` |
+
+---
+
+## Flow: Checkout
+
+```
+User akses /cart (localStorage atau session)
+→ /checkout → CheckoutController@index
+  - Load data: alamat user, voucher tersedia, ongkir awal
+→ User isi: alamat pengiriman, metode kirim, voucher, metode bayar
+→ POST /checkout → CheckoutController@store
+  1. Validasi stok produk
+  2. Kalkulasi total: subtotal + ongkir - diskon voucher + pajak + service_fee
+  3. Deteksi affiliate cookie → attach affiliate_id ke order
+  4. Buat Order + OrderItems
+  5. Update stok SKU
+  6. Buat AffiliateCommission jika ada affiliate
+  7. Jika Midtrans: buat transaksi Midtrans → return snap_token
+  8. Jika transfer bank: langsung ke halaman konfirmasi
+→ Redirect ke /order/{orderNumber}
+```
+
+---
+
+## Flow: Pembayaran Midtrans
+
+```
+Frontend load Midtrans Snap popup dengan snap_token
+→ User pilih metode bayar dan bayar
+→ Midtrans kirim notifikasi ke POST /webhooks/midtrans
+→ MidtransWebhookController@handle:
+  - Verifikasi signature Midtrans
+  - Update status order berdasarkan transaction_status
+  - Jika payment_type = qris → update qr_image_url
+→ User bisa polling via POST /order/{orderNumber}/check-payment
+```
+
+---
+
+## Flow: Upload Bukti Transfer
+
+```
+User akses /order/{orderNumber}
+→ Upload bukti transfer (gambar)
+→ POST /order/{orderNumber}/payment-proof
+→ Order status berubah ke 'waiting_confirmation'
+→ Admin review di admin panel
+→ Admin konfirmasi → status 'processing'
+```
+
+---
+
+## Status Order
+
+| Status | Deskripsi |
+|--------|-----------|
+| `pending` | Baru dibuat, menunggu pembayaran |
+| `waiting_confirmation` | Bukti transfer sudah diupload, menunggu konfirmasi admin |
+| `processing` | Pembayaran terkonfirmasi, sedang diproses |
+| `shipped` | Sudah dikirim |
+| `delivered` | Diterima pembeli |
+| `completed` | Order selesai (bisa review) |
+| `cancelled` | Dibatalkan |
+
+---
+
+## Manual Order (Admin)
+
+Admin bisa buat order manual via `/transactions/orders/create`:
+- Cari produk (`/transactions/orders/search-products`)
+- Cari customer (`/transactions/orders/search-customers`)
+- Input alamat manual
+- Apply voucher
+- Pilih metode bayar
+
+Route prefix: `transactions.orders.create`, `transactions.orders.store`
+
+---
+
+## Order Tracking
+
+Publik: `/track-order` → user input nomor order → lihat status dan riwayat
+
+---
+
+## Guest Order
+
+Order tanpa login didukung dengan field `guest_*` di tabel orders:
+- `guest_name`, `guest_email`, `guest_phone`
+- Akses order via link unik dengan `access_token`
+
+---
+
+## Model: Order (Kolom Utama)
+
+| Kolom | Keterangan |
+|-------|-----------|
+| `order_number` | Format: ORD-YYYYMMDD-XXXX |
+| `user_id` | null untuk guest |
+| `affiliate_id` | Affiliate yang dapat komisi |
+| `sales_id` | Sales yang menginput (manual order) |
+| `status` | Status order (enum di atas) |
+| `payment_method` | `midtrans`, `bank_transfer` |
+| `midtrans_*` | token, order_id, payment_type, payment_details |
+| `shipping_*` | courier, service, cost, awb_number, shipper_* |
+| `voucher_id`, `shipping_voucher_id` | Voucher yang dipakai |
+| `tax_amount`, `service_fee`, `handling_fee` | Komponen biaya |
+| `subtotal`, `shipping_cost`, `total_amount` | Total |
+| `access_token` | Untuk akses guest order |
+
+---
+
+## Permission yang Dibutuhkan
+
+| Aksi | Permission |
+|------|-----------|
+| Lihat order admin | `order-page` |
+| Buat order manual | `order-create` |
+| Update status order | `order-update-status` |
+| Update info pengiriman | `order-update-shipping` |
+| Shipper integration | `order-shipper` |
+| Export invoice/receipt | `order-export` |

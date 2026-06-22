@@ -6,7 +6,7 @@
 |------|-----------|
 | `superadmin` | Akses penuh semua fitur |
 | `admin` | Panel admin terbatas (tanpa delete sensitif, tanpa setting sistem) |
-| `sales` | Hanya bisa lihat order |
+| `sales` | Dashboard sales terpisah (`/sales-dashboard`), hanya bisa lihat order (read-only, tanpa aksi apapun) |
 | `user` | Frontend saja (dashboard basic) |
 | `affiliate` | Dashboard affiliate, komisi, penarikan, clipper |
 

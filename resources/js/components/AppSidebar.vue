@@ -23,16 +23,17 @@ const { openModal } = usePanduan();
 
 const page = usePage();
 
-const userPermissions = computed(() => (page.props.auth as any).permissions || []);
+const userPermissions = computed(() => (page.props.auth as any).permissions as Record<string, boolean> || {});
 const roleName = computed(() => (page.props.auth as any).roleName as string | undefined);
 const isAffiliate = computed(() => roleName.value === 'affiliate');
+const isSales     = computed(() => roleName.value === 'sales');
 
 const can = (permission: string | string[]) => {
     if (Array.isArray(permission)) {
-        return permission.some(p => userPermissions.value.includes(p));
+        return permission.some(p => !!userPermissions.value[p]);
     }
 
-    return userPermissions.value.includes(permission);
+    return !!userPermissions.value[permission];
 }
 
 interface NavItemWithPermission extends NavItem {
@@ -477,6 +478,21 @@ const mainNavItems = computed(() => {
     });
 });
 
+const salesNavItems: NavItem[] = [
+    {
+        title: 'Dashboard',
+        href: route('sales-dashboard.index'),
+        icon: LayoutGrid,
+        isActive: route().current('sales-dashboard.index'),
+    },
+    {
+        title: 'Pesanan',
+        href: route('sales-dashboard.orders.index'),
+        icon: ClipboardList,
+        isActive: route().current('sales-dashboard.orders.*'),
+    },
+];
+
 const affiliateNavItems: NavItem[] = [
     {
         title: 'Dashboard Affiliate',
@@ -533,7 +549,7 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="isAffiliate ? affiliateNavItems : mainNavItems" />
+            <NavMain :items="isAffiliate ? affiliateNavItems : isSales ? salesNavItems : mainNavItems" />
         </SidebarContent>
 
         <SidebarFooter>

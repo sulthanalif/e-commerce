@@ -244,7 +244,50 @@ Route yang bisa diakses publik atau sering dipanggil pakai throttle:
 ```php
 Route::post('/clipper', ...)->middleware('throttle:5,1');  // 5 req per menit
 Route::prefix('ai')->middleware('throttle:30,1');           // 30 req per menit
+Route::post('/webhooks/midtrans', ...)->middleware('throttle:60,1'); // webhook wajib throttle
 ```
+
+---
+
+## Keamanan — Pola Wajib
+
+### Guest Order Token
+Token akses order guest menggunakan `bin2hex(random_bytes(32))` (256-bit entropy), bukan `Str::random()`. Token dipakai di `Order::$access_token` dan diverifikasi via `hash_equals()`.
+
+### Order State Machine
+Transisi status order harus melalui validasi `Order::canTransitionTo()`. Status yang sudah terminal (`completed`, `cancelled`) **tidak bisa diubah kembali**.
+
+```php
+// app/Models/Order.php
+public const VALID_TRANSITIONS = [
+    'pending'    => ['reviewing', 'paid', 'cancelled'],
+    'reviewing'  => ['paid', 'cancelled'],
+    'paid'       => ['processing', 'cancelled'],
+    'processing' => ['shipping', 'cancelled'],
+    'shipping'   => ['completed'],
+    'completed'  => [], // terminal
+    'cancelled'  => [], // terminal
+];
+
+// Selalu validasi sebelum updateStatus
+if (! $order->canTransitionTo($newStatus)) {
+    return back()->withErrors(['status' => '...']);
+}
+```
+
+### Race Condition — Affiliate Commission
+Pembuatan komisi affiliate dibungkus `DB::transaction` + `Order::lockForUpdate()` untuk mencegah double-commission saat dua request concurrent menyelesaikan order yang sama. Logic ada di `OrderController::createAffiliateCommission()`.
+
+### Race Condition — Affiliate Withdrawal
+Withdrawal di-serialize dengan `Affiliate::lockForUpdate()` di dalam transaksi, sehingga balance selalu dihitung ulang setelah lock — mencegah penarikan melebihi saldo.
+
+### IDOR Sales Dashboard
+`OrderController::index()` dan `::show()` otomatis menambahkan filter `sales_id = auth()->id()` saat diakses dari route `sales-dashboard.*` dengan role `sales`. Sales tidak bisa mengakses order milik sales lain.
+
+### Permission Guard di Frontend
+Halaman `orders/Index.vue` dan `orders/Show.vue` menggunakan helper `can(permission)` lokal untuk menyembunyikan action button sesuai role. **Ini hanya UI guard** — server-side middleware dan permission check tetap menjadi satu-satunya lapisan keamanan nyata.
+
+`HandleInertiaRequests.php` hanya mengirim **whitelist boolean object** (6 permission UI saja), bukan seluruh daftar permission role. `array_filter` membuang entry `false` sehingga client hanya menerima permission yang benar-benar dimiliki user. Frontend menggunakan `!!perms[p]` (object key lookup, bukan array `includes`).
 
 ---
 

@@ -16,6 +16,10 @@ class OrderRepository implements OrderRepositoryInterface
     {
         $query = Order::with(['user', 'sales', 'items'])->latest();
 
+        if (! empty($filters['sales_id'])) {
+            $query->where('sales_id', $filters['sales_id']);
+        }
+
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }

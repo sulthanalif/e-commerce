@@ -39,10 +39,10 @@ const props = defineProps<{
 }>();
 
 const page             = usePage();
-const authPermissions  = page.props.auth.permissions;
-const canCreate        = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-create'));
-const canEdit          = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-edit'));
-const canDelete        = computed(() => Array.isArray(authPermissions) && authPermissions.includes('product-delete'));
+const authPermissions  = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate        = computed(() => !!authPermissions['product-create']);
+const canEdit          = computed(() => !!authPermissions['product-edit']);
+const canDelete        = computed(() => !!authPermissions['product-delete']);
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
     routeName: 'master.products.index',

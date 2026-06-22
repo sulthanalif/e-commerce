@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, ref, computed } from 'vue'
-import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue'
 import { type ColumnDef } from '@tanstack/vue-table'
@@ -41,15 +41,20 @@ interface Order {
     paid_at: string | null
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     orders: PaginatedResponse<Order>
     filters: { search?: string; status?: string; payment_status?: string; shipping_status?: string }
-}>()
+    routeBase?: string
+}>(), { routeBase: 'transactions.orders' })
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'transactions.orders.index',
+    routeName: props.routeBase + '.index',
     componentKey: 'orders',
 })
+
+const page  = usePage()
+const perms = computed(() => ((page.props as any).auth?.permissions ?? {}) as Record<string, boolean>)
+const can   = (p: string) => !!perms.value[p]
 
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 
@@ -117,7 +122,7 @@ const applyFilters = (overrides: Record<string, string> = {}) => {
         page: 1,
         ...overrides,
     }
-    router.get(route('transactions.orders.index'), merged, {
+    router.get(route(props.routeBase + '.index'), merged, {
         preserveState: true, preserveScroll: true, only: ['orders'],
     })
 }
@@ -367,28 +372,23 @@ const columns = computed<ColumnDef<Order>[]>(() => [
     },
 ]);
 
-const actionList: ActionItem<Order>[] = [
+const actionList = computed<ActionItem<Order>[]>(() => [
     {
         label: 'Lihat Detail',
         icon: Eye,
-        onClick: (o) => router.visit(route('transactions.orders.show', o.id)),
+        onClick: (o) => router.visit(route(props.routeBase + '.show', o.id)),
     },
-    {
+    ...(can('order-shipper') ? [{
         label: 'Sync Status Shipper',
         icon: RefreshCw,
-        onClick: (o) => {
+        onClick: (o: Order) => {
             if (!o.id) return;
-            router.post(route('transactions.orders.sync-shipper', o.id), {}, {
-                preserveScroll: true,
-                onSuccess: () => {
-                    // Berhasil sync
-                }
-            });
+            router.post(route('transactions.orders.sync-shipper', o.id), {}, { preserveScroll: true });
         },
-    },
-]
+    }] : []),
+])
 
-const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index') }]
+const breadcrumbs = [{ title: 'Pesanan', href: route(props.routeBase + '.index') }]
 </script>
 
 <template>
@@ -403,14 +403,14 @@ const breadcrumbs = [{ title: 'Pesanan', href: route('transactions.orders.index'
                     </h1>
                     <p class="text-sm text-muted-foreground mt-1">Kelola dan pantau semua pesanan pelanggan</p>
                 </div>
-                <Link :href="route('transactions.orders.create')">
+                <Link v-if="can('order-create')" :href="route('transactions.orders.create')">
                     <Button class="gap-2" data-tour="orders-create-btn"><Plus class="h-4 w-4" /> Buat Pesanan</Button>
                 </Link>
             </div>
 
             <!-- Bulk Action Bar -->
             <div
-                v-show="selectedIds.size > 0"
+                v-show="selectedIds.size > 0 && can('order-update-status')"
                 data-tour="orders-bulk"
                 class="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
             >

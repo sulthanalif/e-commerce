@@ -23,10 +23,10 @@ interface EventItem {
 const props = defineProps<{ events: EventItem[] }>()
 
 const page = usePage()
-const authPerms = page.props.auth.permissions as string[]
-const canCreate = computed(() => authPerms.includes('landingpage-event-create'))
-const canEdit   = computed(() => authPerms.includes('landingpage-event-edit'))
-const canDelete  = computed(() => authPerms.includes('landingpage-event-delete'))
+const authPerms = (page.props.auth as any).permissions as Record<string, boolean>
+const canCreate = computed(() => !!authPerms['landingpage-event-create'])
+const canEdit   = computed(() => !!authPerms['landingpage-event-edit'])
+const canDelete  = computed(() => !!authPerms['landingpage-event-delete'])
 
 const breadcrumbs = [
     { title: 'Halaman Depan', href: '#' },

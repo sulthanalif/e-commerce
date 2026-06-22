@@ -23,10 +23,10 @@ interface Brand {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-create'));
-const canEdit   = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('brand-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['brand-create']);
+const canEdit   = computed(() => !!authPermissions['brand-edit']);
+const canDelete = computed(() => !!authPermissions['brand-delete']);
 
 const props = defineProps<{ brands: PaginatedResponse<Brand> }>();
 

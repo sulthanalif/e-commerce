@@ -6,12 +6,13 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): Response
+    public function index(): Response|RedirectResponse
     {
         $user = Auth::user();
         $role = $user->roles->first()?->name;
@@ -19,7 +20,7 @@ class DashboardController extends Controller
         return match ($role) {
             'superadmin' => $this->superadminDashboard(),
             'admin'      => $this->adminDashboard(),
-            'sales'      => $this->salesDashboard($user->id),
+            'sales'      => redirect()->route('sales-dashboard.index'),
             default      => Inertia::render('Dashboard', ['role' => $role]),
         };
     }

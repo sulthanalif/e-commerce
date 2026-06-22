@@ -33,11 +33,11 @@ interface IpEntry {
 }
 
 const page = usePage()
-const authPermissions = page.props.auth.permissions as string[]
-const canCreate = computed(() => authPermissions.includes('ip-blacklist-create'))
-const canEdit   = computed(() => authPermissions.includes('ip-blacklist-edit'))
-const canDelete = computed(() => authPermissions.includes('ip-blacklist-delete'))
-const canToggle = computed(() => authPermissions.includes('ip-blacklist-toggle'))
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>
+const canCreate = computed(() => !!authPermissions['ip-blacklist-create'])
+const canEdit   = computed(() => !!authPermissions['ip-blacklist-edit'])
+const canDelete = computed(() => !!authPermissions['ip-blacklist-delete'])
+const canToggle = computed(() => !!authPermissions['ip-blacklist-toggle'])
 
 const props = defineProps<{
     blacklists: PaginatedResponse<IpEntry>

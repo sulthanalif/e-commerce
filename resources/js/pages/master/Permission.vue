@@ -21,11 +21,11 @@ interface Permission {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
+const authPermissions = computed(() => (page.props.auth as any).permissions as Record<string, boolean> || {});
 
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('permission-create'));
-const canEdit = computed(() => Array.isArray(authPermissions) && authPermissions.includes('permission-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('permission-delete'));
+const canCreate = computed(() => !!authPermissions.value['permission-create']);
+const canEdit   = computed(() => !!authPermissions.value['permission-edit']);
+const canDelete = computed(() => !!authPermissions.value['permission-delete']);
 
 const props = defineProps<{ permissions: PaginatedResponse<Permission> }>();
 

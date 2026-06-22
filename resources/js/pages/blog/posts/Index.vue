@@ -32,10 +32,10 @@ interface BlogPost {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canCreate = computed(() => authPermissions.includes('blog-post-create'));
-const canEdit   = computed(() => authPermissions.includes('blog-post-edit'));
-const canDelete = computed(() => authPermissions.includes('blog-post-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['blog-post-create']);
+const canEdit   = computed(() => !!authPermissions['blog-post-edit']);
+const canDelete = computed(() => !!authPermissions['blog-post-delete']);
 
 const props = defineProps<{
     posts: PaginatedResponse<BlogPost>;

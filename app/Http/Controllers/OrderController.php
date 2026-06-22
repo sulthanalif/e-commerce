@@ -24,8 +24,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route as RouteFacade;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,9 +45,21 @@ class OrderController extends Controller
     {
         $filters = $request->only(['status', 'search', 'payment_status', 'shipping_status']);
         $perPage = $request->integer('per_page', 20);
+
+        // H1: sales hanya bisa lihat order miliknya sendiri
+        if (str_starts_with(RouteFacade::currentRouteName() ?? '', 'sales-dashboard.')
+            && auth()->user()->hasRole('sales')) {
+            $filters['sales_id'] = auth()->id();
+        }
+
         $orders  = $this->service->adminPaginate($filters, $perPage);
 
+        $routeBase = str_starts_with(RouteFacade::currentRouteName() ?? '', 'sales-dashboard.')
+            ? 'sales-dashboard.orders'
+            : 'transactions.orders';
+
         return Inertia::render('orders/Index', [
+            'routeBase' => $routeBase,
             'orders'  => $orders->through(fn ($o) => [
                 'id'             => $o->id,
                 'order_number'   => $o->order_number,
@@ -75,9 +89,20 @@ class OrderController extends Controller
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
 
+        // H1: sales hanya bisa lihat order miliknya sendiri
+        if (str_starts_with(RouteFacade::currentRouteName() ?? '', 'sales-dashboard.')
+            && auth()->user()->hasRole('sales')) {
+            abort_if($order->sales_id !== auth()->id(), 403);
+        }
+
+        $routeBase = str_starts_with(RouteFacade::currentRouteName() ?? '', 'sales-dashboard.')
+            ? 'sales-dashboard.orders'
+            : 'transactions.orders';
+
         return Inertia::render('orders/Show', [
-            'order'    => $this->formatOrder($order),
-            'statuses' => Order::STATUSES,
+            'order'     => $this->formatOrder($order),
+            'statuses'  => Order::STATUSES,
+            'routeBase' => $routeBase,
         ]);
     }
 
@@ -90,6 +115,11 @@ class OrderController extends Controller
 
         $order = $this->service->findById($id);
         abort_if(! $order, 404);
+
+        // H2: validasi transisi status yang diizinkan
+        if (! $order->canTransitionTo($request->status)) {
+            return back()->withErrors(['status' => "Tidak dapat mengubah status dari '{$order->status}' ke '{$request->status}'."]);
+        }
 
         $success = $this->processStatusUpdate($order, $request->status, $request->note);
 
@@ -224,132 +254,29 @@ class OrderController extends Controller
                 ->update(['status' => 'cancelled']);
         }
 
-        if ($status === 'completed' && $order->affiliate_id && ! $order->affiliateCommission) {
-            $affiliate  = $order->affiliate;
-            $globalRate = (float) StoreSetting::get('affiliate_commission_rate', 5);
+        if ($status === 'completed' && $order->affiliate_id) {
+            DB::transaction(function () use ($order) {
+                // C1: lock order untuk cegah double commission dari concurrent request
+                $locked = Order::lockForUpdate()->find($order->id);
 
-            // Load active rules for this affiliate, grouped by type
-            $rules = AffiliateCommissionRule::whereHas('affiliates',
-                    fn($q) => $q->where('affiliate_id', $affiliate->id))
-                ->where('is_active', true)
-                ->where(fn($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', now()))
-                ->where(fn($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
-                ->with(['skus', 'categories', 'brands'])
-                ->get()
-                ->groupBy('type');
-
-            $globalSkuRates = AffiliateSkuRate::pluck('commission_rate', 'sku_code');
-            $allRules       = $rules->flatten();
-
-            $commissionItems = [];
-            foreach ($order->items()->with('productSku.product')->get() as $item) {
-                $brandId    = $item->productSku?->product?->brand_id;
-                $categoryId = $item->productSku?->product?->category_id;
-
-                $rate   = null;
-                $source = null;
-
-                $eff = fn($r, $val) => (float) ($val ?? $r->commission_rate ?? $globalRate);
-
-                $isExcluded = fn($r) => $r->skus->contains(
-                    fn($s) => $s->sku_code === $item->sku_code && $s->is_excluded
-                );
-
-                // P1: Direct SKU in type=sku rule (not excluded)
-                $skuDirect = $rules->get('sku', collect())->filter(fn($r) =>
-                    $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
-                );
-                if ($skuDirect->isNotEmpty()) {
-                    $best   = $skuDirect->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
-                    $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
-                    $source = $best->name;
+                if ($locked->affiliateCommission()->exists()) {
+                    return; // sudah dibuat oleh request concurrent
                 }
 
-                // P2: Extra SKU in type=category|brand rule (not excluded)
-                if ($rate === null) {
-                    $skuExtra = $allRules->filter(fn($r) =>
-                        in_array($r->type, ['category', 'brand']) &&
-                        $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
-                    );
-                    if ($skuExtra->isNotEmpty()) {
-                        $best   = $skuExtra->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
-                        $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
-                        $source = $best->name;
-                    }
+                $affiliate = $locked->affiliate;
+
+                // H3: skip commission jika affiliate tidak aktif
+                if (! $affiliate || $affiliate->status !== 'active') {
+                    Log::info('Commission skipped: affiliate not active', [
+                        'order_id'         => $order->id,
+                        'affiliate_id'     => $order->affiliate_id,
+                        'affiliate_status' => $affiliate?->status,
+                    ]);
+                    return;
                 }
 
-                // P3: Brand match — skip if SKU is in excluded list for that rule
-                if ($rate === null && $brandId) {
-                    $brandMatch = $rules->get('brand', collect())->filter(fn($r) =>
-                        $r->brands->contains('id', $brandId) && ! $isExcluded($r)
-                    );
-                    if ($brandMatch->isNotEmpty()) {
-                        $best   = $brandMatch->sortByDesc(fn($r) => $eff($r, $r->brands->firstWhere('id', $brandId)?->pivot?->commission_rate))->first();
-                        $rate   = $eff($best, $best->brands->firstWhere('id', $brandId)?->pivot?->commission_rate);
-                        $source = $best->name;
-                    }
-                }
-
-                // P4: Category match — skip if SKU is in excluded list for that rule
-                if ($rate === null && $categoryId) {
-                    $catMatch = $rules->get('category', collect())->filter(fn($r) =>
-                        $r->categories->contains('id', $categoryId) && ! $isExcluded($r)
-                    );
-                    if ($catMatch->isNotEmpty()) {
-                        $best   = $catMatch->sortByDesc(fn($r) => $eff($r, $r->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate))->first();
-                        $rate   = $eff($best, $best->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate);
-                        $source = $best->name;
-                    }
-                }
-
-                // P5: Catch-all — any rule with a commission_rate covers unmatched items
-                if ($rate === null) {
-                    $catchAll = $allRules->filter(fn($r) => $r->commission_rate !== null);
-                    if ($catchAll->isNotEmpty()) {
-                        $best   = $catchAll->sortByDesc(fn($r) => (float) $r->commission_rate)->first();
-                        $rate   = (float) $best->commission_rate;
-                        $source = $best->name . ' (catch-all)';
-                    }
-                }
-
-                // P6: Global SKU rate / global store rate
-                if ($rate === null) {
-                    if (isset($globalSkuRates[$item->sku_code])) {
-                        $rate   = (float) $globalSkuRates[$item->sku_code];
-                        $source = 'Rate SKU Global';
-                    } else {
-                        $rate   = $globalRate;
-                        $source = 'Rate Global';
-                    }
-                }
-
-                $itemAmount = round($item->price_at_purchase * $item->quantity * $rate / 100, 2);
-
-                $commissionItems[] = [
-                    'sku_code'         => $item->sku_code,
-                    'quantity'         => $item->quantity,
-                    'unit_price'       => $item->price_at_purchase,
-                    'commission_rate'  => $rate,
-                    'source'           => $source,
-                    'commission_amount' => $itemAmount,
-                ];
-            }
-
-            $totalCommission = array_sum(array_column($commissionItems, 'commission_amount'));
-            $effectiveRate   = $order->grand_total > 0
-                ? round($totalCommission / $order->grand_total * 100, 2)
-                : 0;
-
-            $commission = AffiliateCommission::create([
-                'affiliate_id'      => $order->affiliate_id,
-                'order_id'          => $order->id,
-                'order_total'       => $order->grand_total,
-                'commission_rate'   => $effectiveRate,
-                'commission_amount' => round($totalCommission, 2),
-                'status'            => 'pending',
-            ]);
-
-            $commission->items()->createMany($commissionItems);
+                $this->createAffiliateCommission($locked, $affiliate);
+            });
         }
 
         $email = $order->user?->email ?? $order->guest_email;
@@ -365,6 +292,130 @@ class OrderController extends Controller
         }
 
         return true;
+    }
+
+    private function createAffiliateCommission(Order $order, \App\Models\Affiliate $affiliate): void
+    {
+        $globalRate = (float) StoreSetting::get('affiliate_commission_rate', 5);
+
+        $rules = AffiliateCommissionRule::whereHas('affiliates',
+                fn($q) => $q->where('affiliate_id', $affiliate->id))
+            ->where('is_active', true)
+            ->where(fn($q) => $q->whereNull('start_date')->orWhereDate('start_date', '<=', now()))
+            ->where(fn($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
+            ->with(['skus', 'categories', 'brands'])
+            ->get()
+            ->groupBy('type');
+
+        $globalSkuRates = AffiliateSkuRate::pluck('commission_rate', 'sku_code');
+        $allRules       = $rules->flatten();
+
+        $commissionItems = [];
+        foreach ($order->items()->with('productSku.product')->get() as $item) {
+            $brandId    = $item->productSku?->product?->brand_id;
+            $categoryId = $item->productSku?->product?->category_id;
+
+            $rate   = null;
+            $source = null;
+
+            $eff = fn($r, $val) => (float) ($val ?? $r->commission_rate ?? $globalRate);
+            $isExcluded = fn($r) => $r->skus->contains(
+                fn($s) => $s->sku_code === $item->sku_code && $s->is_excluded
+            );
+
+            // P1: Direct SKU in type=sku rule (not excluded)
+            $skuDirect = $rules->get('sku', collect())->filter(fn($r) =>
+                $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
+            );
+            if ($skuDirect->isNotEmpty()) {
+                $best   = $skuDirect->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
+                $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
+                $source = $best->name;
+            }
+
+            // P2: Extra SKU in type=category|brand rule (not excluded)
+            if ($rate === null) {
+                $skuExtra = $allRules->filter(fn($r) =>
+                    in_array($r->type, ['category', 'brand']) &&
+                    $r->skus->contains(fn($s) => $s->sku_code === $item->sku_code && ! $s->is_excluded)
+                );
+                if ($skuExtra->isNotEmpty()) {
+                    $best   = $skuExtra->sortByDesc(fn($r) => $eff($r, $r->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate))->first();
+                    $rate   = $eff($best, $best->skus->firstWhere('sku_code', $item->sku_code)?->commission_rate);
+                    $source = $best->name;
+                }
+            }
+
+            // P3: Brand match
+            if ($rate === null && $brandId) {
+                $brandMatch = $rules->get('brand', collect())->filter(fn($r) =>
+                    $r->brands->contains('id', $brandId) && ! $isExcluded($r)
+                );
+                if ($brandMatch->isNotEmpty()) {
+                    $best   = $brandMatch->sortByDesc(fn($r) => $eff($r, $r->brands->firstWhere('id', $brandId)?->pivot?->commission_rate))->first();
+                    $rate   = $eff($best, $best->brands->firstWhere('id', $brandId)?->pivot?->commission_rate);
+                    $source = $best->name;
+                }
+            }
+
+            // P4: Category match
+            if ($rate === null && $categoryId) {
+                $catMatch = $rules->get('category', collect())->filter(fn($r) =>
+                    $r->categories->contains('id', $categoryId) && ! $isExcluded($r)
+                );
+                if ($catMatch->isNotEmpty()) {
+                    $best   = $catMatch->sortByDesc(fn($r) => $eff($r, $r->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate))->first();
+                    $rate   = $eff($best, $best->categories->firstWhere('id', $categoryId)?->pivot?->commission_rate);
+                    $source = $best->name;
+                }
+            }
+
+            // P5: Catch-all
+            if ($rate === null) {
+                $catchAll = $allRules->filter(fn($r) => $r->commission_rate !== null);
+                if ($catchAll->isNotEmpty()) {
+                    $best   = $catchAll->sortByDesc(fn($r) => (float) $r->commission_rate)->first();
+                    $rate   = (float) $best->commission_rate;
+                    $source = $best->name . ' (catch-all)';
+                }
+            }
+
+            // P6: Global rate
+            if ($rate === null) {
+                if (isset($globalSkuRates[$item->sku_code])) {
+                    $rate   = (float) $globalSkuRates[$item->sku_code];
+                    $source = 'Rate SKU Global';
+                } else {
+                    $rate   = $globalRate;
+                    $source = 'Rate Global';
+                }
+            }
+
+            $commissionItems[] = [
+                'sku_code'          => $item->sku_code,
+                'quantity'          => $item->quantity,
+                'unit_price'        => $item->price_at_purchase,
+                'commission_rate'   => $rate,
+                'source'            => $source,
+                'commission_amount' => round($item->price_at_purchase * $item->quantity * $rate / 100, 2),
+            ];
+        }
+
+        $totalCommission = array_sum(array_column($commissionItems, 'commission_amount'));
+        $effectiveRate   = $order->grand_total > 0
+            ? round($totalCommission / $order->grand_total * 100, 2)
+            : 0;
+
+        $commission = AffiliateCommission::create([
+            'affiliate_id'      => $order->affiliate_id,
+            'order_id'          => $order->id,
+            'order_total'       => $order->grand_total,
+            'commission_rate'   => $effectiveRate,
+            'commission_amount' => round($totalCommission, 2),
+            'status'            => 'pending',
+        ]);
+
+        $commission->items()->createMany($commissionItems);
     }
 
     public function updateShipping(Request $request, string $id): RedirectResponse

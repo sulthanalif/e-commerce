@@ -78,7 +78,51 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'roleName' => $request->user()?->roles->sortByDesc(fn($r) => $r->name === 'user' ? 0 : 1)->first()?->name,
-                'permissions' => $request->user()?->roles->first()?->permissions->pluck('name')->toArray(),
+                'permissions' => function () use ($request) {
+                    $user = $request->user();
+                    if (! $user) return (object) [];
+
+                    // ponytail: whitelist UI-only permissions. array_filter strips false entries
+                    // so the client only receives permissions the user actually has — nothing more.
+                    $whitelist = [
+                        'dashboard', 'review-page', 'review-approve', 'review-delete',
+                        'category-page','category-create','category-edit','category-delete',
+                        'product-page','product-create','product-edit','product-delete',
+                        'brand-page','brand-create','brand-edit','brand-delete',
+                        'landingpage-page',
+                        'landingpage-event-create','landingpage-event-edit','landingpage-event-delete',
+                        'affiliate-page','affiliate-commission-page','affiliate-withdrawal-page',
+                        'affiliate-setting','affiliate-landing-page',
+                        'blog-page',
+                        'blog-post-create','blog-post-edit','blog-post-delete',
+                        'blog-category-create','blog-category-edit','blog-category-delete',
+                        'blog-tag-create','blog-tag-edit','blog-tag-delete',
+                        'job-category-page','job-category-create','job-category-edit','job-category-delete',
+                        'job-posting-page','job-posting-create','job-posting-edit','job-posting-delete',
+                        'job-application-page','job-application-edit','job-application-delete',
+                        'order-page','order-create','order-update-status',
+                        'order-update-shipping','order-shipper','order-export',
+                        'voucher-page','voucher-create','voucher-edit','voucher-delete',
+                        'laporan-page','laporan-orders','laporan-products','laporan-vouchers',
+                        'laporan-points','laporan-sales','laporan-stock',
+                        'laporan-applications','laporan-reviews',
+                        'user-page','user-create','user-edit','user-delete','user-toggle-active',
+                        'role-page','role-create','role-edit','role-delete',
+                        'permission-page','permission-create','permission-edit','permission-delete',
+                        'activity-log-page',
+                        'ip-blacklist-page','ip-blacklist-create','ip-blacklist-edit',
+                        'ip-blacklist-delete','ip-blacklist-toggle',
+                        'setting-store','setting-shipping','setting-payment',
+                        'appearance-edit','career-setting-page','career-setting-edit','chat-ai-setting',
+                    ];
+
+                    // One query, flip to O(1) set, then intersect with whitelist.
+                    $has = $user->getAllPermissions()->pluck('name')->flip()->all();
+
+                    return (object) array_filter(
+                        array_combine($whitelist, array_map(fn ($p) => isset($has[$p]), $whitelist))
+                    );
+                },
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [

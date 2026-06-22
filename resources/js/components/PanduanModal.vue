@@ -101,13 +101,13 @@ watch(isModalOpen, (open) => {
     if (open) selectedCategory.value = 'all';
 });
 
-const userPermissions = computed(() => (page.props.auth as any)?.permissions || []);
+const userPermissions = computed(() => (page.props.auth as any)?.permissions as Record<string, boolean> || {});
 
 const can = (permission: string | string[]): boolean => {
     if (Array.isArray(permission)) {
-        return permission.some((p) => userPermissions.value.includes(p));
+        return permission.some((p) => !!userPermissions.value[p]);
     }
-    return userPermissions.value.includes(permission);
+    return !!userPermissions.value[permission];
 };
 
 const availableTours = computed(() =>

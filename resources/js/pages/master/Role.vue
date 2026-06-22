@@ -21,7 +21,7 @@ interface Role {
 
 const props = defineProps<{ roles: PaginatedResponse<Role> }>();
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
 
 const {
     handlePageChange,
@@ -32,9 +32,9 @@ const {
     componentKey: 'roles'
 });
 
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('role-create'));
-const canEdit = computed(() => Array.isArray(authPermissions) && authPermissions.includes('role-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('role-delete'));
+const canCreate = computed(() => !!authPermissions['role-create']);
+const canEdit = computed(() => !!authPermissions['role-edit']);
+const canDelete = computed(() => !!authPermissions['role-delete']);
 
 const deleteForm = useForm({ id: '', name: '' });
 const isDeleteOpen = ref(false);

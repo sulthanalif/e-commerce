@@ -90,7 +90,9 @@ Route::post('/order/{orderNumber}/reviews', [OrderReviewController::class, 'stor
 Route::get('/order/{orderNumber}/qr-image', [CheckoutController::class, 'qrImage'])->name('orders.qr-image');
 
 // Midtrans Webhook (no CSRF — dikecualikan via bootstrap/app.php)
-Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])->name('webhooks.midtrans');
+Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])
+    ->name('webhooks.midtrans')
+    ->middleware('throttle:60,1');
 
 // Wilayah Indonesia API
 Route::prefix('api/region')->name('region.')->group(function () {
@@ -129,8 +131,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
 
-    // ── Admin panel routes (hanya superadmin & sales) ──────────────────────────
-    Route::middleware(['role:superadmin|sales|admin'])->group(function () {
+    // ── Admin panel routes (hanya superadmin & admin) ─────────────────────────
+    Route::middleware(['role:superadmin|admin'])->group(function () {
 
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -379,7 +381,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
         });
 
-    }); // end role:superadmin|sales
+    }); // end role:superadmin|admin
 });
 
 // Karir publik — wildcard didefinisikan SETELAH route admin spesifik agar tidak menimpa /careers/job-*
@@ -408,6 +410,22 @@ Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
         Route::patch('/bank-accounts/{id}/default', [AffiliateBankAccountController::class, 'setDefault'])->name('bank-accounts.set-default');
         Route::get('/clipper', [ClipperSubmissionController::class, 'index'])->name('clipper.index');
         Route::post('/clipper', [ClipperSubmissionController::class, 'store'])->name('clipper.store')->middleware('throttle:5,1');
+    });
+
+// Sales dashboard (role: sales atau superadmin)
+Route::middleware(['auth', 'active', 'role:sales|superadmin'])
+    ->prefix('sales-dashboard')->name('sales-dashboard.')
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Sales\SalesDashboardController::class, 'index'])->name('index');
+
+        Route::prefix('orders')->name('orders.')->middleware('can:order-page')->group(function () {
+            Route::get('/',     [OrderController::class, 'index'])->name('index');
+            Route::get('/{id}', [OrderController::class, 'show'])->name('show');
+            Route::middleware('can:order-update-status')->group(function () {
+                Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])->name('update-status');
+                Route::post('/bulk-status',  [OrderController::class, 'bulkUpdateStatus'])->name('bulk-status');
+            });
+        });
     });
 
 require __DIR__.'/settings.php';

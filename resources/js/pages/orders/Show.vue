@@ -90,10 +90,14 @@ interface Order {
     status_histories: StatusHistory[]
 }
 
-const props = defineProps<{ order: Order; statuses: Record<string, string> }>()
+const props = withDefaults(defineProps<{ order: Order; statuses: Record<string, string>; routeBase?: string }>(), {
+    routeBase: 'transactions.orders',
+})
 
 const page  = usePage()
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
+const perms = computed(() => ((page.props as any).auth?.permissions ?? {}) as Record<string, boolean>)
+const can   = (p: string) => !!perms.value[p]
 
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
 
@@ -401,7 +405,7 @@ const shippingStatus = computed(() => {
 
             <!-- Header -->
             <div class="flex items-center gap-3">
-                <Link :href="route('transactions.orders.index')">
+                <Link :href="route(props.routeBase + '.index')">
                     <Button variant="outline" size="sm"><ArrowLeft class="w-4 h-4" /></Button>
                 </Link>
                 <div class="flex-1">
@@ -415,7 +419,7 @@ const shippingStatus = computed(() => {
                     <span :class="['inline-block w-2 h-2 rounded-full mr-1.5', STATUS_DOT[order.status] ?? 'bg-gray-400']" />
                     {{ order.status_label }}
                 </div>
-                <div class="flex gap-2" data-tour="order-detail-print">
+                <div v-if="can('order-export')" class="flex gap-2" data-tour="order-detail-print">
                     <a :href="route('transactions.orders.invoice', order.id)" target="_blank">
                         <Button variant="outline" size="sm" class="gap-1.5 text-primary border-primary/30 hover:bg-primary/5">
                             <FileDown class="w-4 h-4" /> Invoice
@@ -622,24 +626,24 @@ const shippingStatus = computed(() => {
                             <MapPin class="w-4 h-4 text-gray-500" />
                             <h2 class="font-semibold text-gray-800 text-sm">Info Pengiriman</h2>
                             <div class="ml-auto flex gap-2">
-                                <Button v-if="!isInternalDelivery && !order.shipper_order_id && order.status === 'processing'"
+                                <Button v-if="can('order-shipper') && !isInternalDelivery && !order.shipper_order_id && order.status === 'processing'"
                                     variant="outline" size="sm" @click="createShipperOrder" :disabled="creatingShipper"
                                     class="gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50">
                                     <Package class="w-3.5 h-3.5" />
                                     {{ creatingShipper ? 'Membuat...' : 'Buat Pengiriman Shipper' }}
                                 </Button>
-                                <Button v-if="order.shipper_order_id && order.status === 'processing'"
+                                <Button v-if="can('order-shipper') && order.shipper_order_id && order.status === 'processing'"
                                     variant="outline" size="sm" @click="openPickupModal"
                                     class="gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50">
                                     <Truck class="w-3.5 h-3.5" />
                                     Jemput Paket
                                 </Button>
-                                <Button v-if="order.shipper_order_id && ['processing','shipping'].includes(order.status)"
+                                <Button v-if="can('order-shipper') && order.shipper_order_id && ['processing','shipping'].includes(order.status)"
                                     variant="outline" size="sm" :disabled="syncingShipper" @click="syncShipper">
                                     <RefreshCw class="w-3.5 h-3.5 mr-1" :class="{ 'animate-spin': syncingShipper }" />
                                     Sync Shipper
                                 </Button>
-                                <Button v-if="['processing','shipping'].includes(order.status) && !order.shipper_order_id"
+                                <Button v-if="can('order-update-shipping') && ['processing','shipping'].includes(order.status) && !order.shipper_order_id"
                                     variant="outline" size="sm" @click="showShippingForm = !showShippingForm">
                                     <Pencil class="w-3.5 h-3.5 mr-1" />
                                     {{ showShippingForm ? 'Batal' : 'Edit Resi' }}
@@ -950,7 +954,7 @@ const shippingStatus = computed(() => {
                     </div>
 
                     <!-- Status Actions -->
-                    <div v-if="availableActions.length > 0 || hasHiddenManualActions" class="bg-white rounded-xl border border-gray-200 p-4" data-tour="order-detail-actions">
+                    <div v-if="can('order-update-status') && (availableActions.length > 0 || hasHiddenManualActions)" class="bg-white rounded-xl border border-gray-200 p-4" data-tour="order-detail-actions">
                         <h2 class="font-semibold text-gray-800 text-sm mb-3">Ubah Status</h2>
                         <div class="flex flex-col gap-2">
                             <button v-for="action in availableActions" :key="action.value"

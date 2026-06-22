@@ -68,7 +68,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 
 ---
 
-## Admin Panel (`role:superadmin|admin|sales`)
+## Admin Panel (`role:superadmin|admin`)
 
 ### Dashboard & AI
 | Method | URL | Route Name | Controller |
@@ -201,6 +201,20 @@ Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
 | PATCH | `/affiliate-dashboard/bank-accounts/{id}/default` | `affiliate-dashboard.bank-accounts.set-default` |
 | GET | `/affiliate-dashboard/clipper` | `affiliate-dashboard.clipper.index` |
 | POST | `/affiliate-dashboard/clipper` | `affiliate-dashboard.clipper.store` [throttle:5,1] |
+
+---
+
+## Sales Dashboard (`role:sales|superadmin`)
+
+| Method | URL | Route Name | Controller |
+|--------|-----|-----------|-----------|
+| GET | `/sales-dashboard/` | `sales-dashboard.index` | `Sales\SalesDashboardController@index` |
+| GET | `/sales-dashboard/orders` | `sales-dashboard.orders.index` | `OrderController@index` |
+| GET | `/sales-dashboard/orders/{id}` | `sales-dashboard.orders.show` | `OrderController@show` |
+| PATCH | `/sales-dashboard/orders/{id}/status` | `sales-dashboard.orders.update-status` | `OrderController@updateStatus` [can:order-update-status] |
+| POST | `/sales-dashboard/orders/bulk-status` | `sales-dashboard.orders.bulk-status` | `OrderController@bulkUpdateStatus` [can:order-update-status] |
+
+> `OrderController` mendeteksi prefix route secara otomatis dan mengirim prop `routeBase` ke Vue (`sales-dashboard.orders` atau `transactions.orders`). Halaman `orders/Index.vue` dan `orders/Show.vue` menerima `routeBase` sebagai prop dengan default `transactions.orders`.
 
 ---
 

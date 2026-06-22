@@ -23,10 +23,10 @@ interface BlogCategory {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canCreate = computed(() => authPermissions.includes('blog-category-create'));
-const canEdit   = computed(() => authPermissions.includes('blog-category-edit'));
-const canDelete = computed(() => authPermissions.includes('blog-category-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['blog-category-create']);
+const canEdit   = computed(() => !!authPermissions['blog-category-edit']);
+const canDelete = computed(() => !!authPermissions['blog-category-delete']);
 
 const props = defineProps<{ categories: PaginatedResponse<BlogCategory> }>();
 

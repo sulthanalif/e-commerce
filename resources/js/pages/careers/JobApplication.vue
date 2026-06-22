@@ -29,9 +29,9 @@ interface JobApplication {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canEdit   = computed(() => authPermissions.includes('job-application-edit'));
-const canDelete = computed(() => authPermissions.includes('job-application-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canEdit   = computed(() => !!authPermissions['job-application-edit']);
+const canDelete = computed(() => !!authPermissions['job-application-delete']);
 
 const props = defineProps<{
     applications: PaginatedResponse<JobApplication>;

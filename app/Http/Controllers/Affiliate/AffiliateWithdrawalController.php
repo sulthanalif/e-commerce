@@ -75,10 +75,14 @@ class AffiliateWithdrawalController extends Controller implements HasMiddleware
 
         try {
             DB::transaction(function () use ($request, $affiliate, $account) {
-                if ($affiliate->withdrawals()->lockForUpdate()->where('status', 'pending')->exists()) {
+                // C2: lock baris affiliate untuk serialize concurrent withdrawal requests
+                $affiliate = \App\Models\Affiliate::lockForUpdate()->findOrFail($affiliate->id);
+
+                if ($affiliate->withdrawals()->where('status', 'pending')->exists()) {
                     throw new \RuntimeException('pending');
                 }
 
+                // Re-calculate balance setelah lock agar angkanya segar
                 if ($request->amount > $affiliate->available_balance) {
                     throw new \RuntimeException('balance');
                 }

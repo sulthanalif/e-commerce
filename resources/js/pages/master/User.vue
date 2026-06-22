@@ -33,12 +33,12 @@ interface Role {
 
 // Page Props & Permissions
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
 
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-create'));
-const canEdit = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-delete'));
-const canToggleActive = computed(() => Array.isArray(authPermissions) && authPermissions.includes('user-toggle-active'));
+const canCreate = computed(() => !!authPermissions['user-create']);
+const canEdit = computed(() => !!authPermissions['user-edit']);
+const canDelete = computed(() => !!authPermissions['user-delete']);
+const canToggleActive = computed(() => !!authPermissions['user-toggle-active']);
 
 const props = defineProps<{ users: PaginatedResponse<User>, roles: Role[] }>();
 

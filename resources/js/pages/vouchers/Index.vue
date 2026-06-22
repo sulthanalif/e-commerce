@@ -32,10 +32,10 @@ interface Voucher {
 const props = defineProps<{ vouchers: PaginatedResponse<Voucher> }>()
 
 const page = usePage()
-const authPermissions = page.props.auth.permissions as string[]
-const canCreate = computed(() => authPermissions.includes('voucher-create'))
-const canEdit   = computed(() => authPermissions.includes('voucher-edit'))
-const canDelete  = computed(() => authPermissions.includes('voucher-delete'))
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>
+const canCreate = computed(() => !!authPermissions['voucher-create'])
+const canEdit   = computed(() => !!authPermissions['voucher-edit'])
+const canDelete  = computed(() => !!authPermissions['voucher-delete'])
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
     routeName: 'transactions.vouchers.index',

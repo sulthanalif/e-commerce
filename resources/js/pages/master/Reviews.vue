@@ -54,9 +54,9 @@ const currentMedia = computed(() =>
 );
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
-const canApprove = computed(() => Array.isArray(authPermissions) && authPermissions.includes('review-approve'));
-const canDelete  = computed(() => Array.isArray(authPermissions) && authPermissions.includes('review-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canApprove = computed(() => !!authPermissions['review-approve']);
+const canDelete  = computed(() => !!authPermissions['review-delete']);
 
 const props = defineProps<{
     reviews: PaginatedResponse<Review>;

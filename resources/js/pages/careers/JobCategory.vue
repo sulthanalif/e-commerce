@@ -22,10 +22,10 @@ interface JobCategory {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canCreate = computed(() => authPermissions.includes('job-category-create'));
-const canEdit   = computed(() => authPermissions.includes('job-category-edit'));
-const canDelete = computed(() => authPermissions.includes('job-category-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['job-category-create']);
+const canEdit   = computed(() => !!authPermissions['job-category-edit']);
+const canDelete = computed(() => !!authPermissions['job-category-delete']);
 
 const props = defineProps<{
     categories: PaginatedResponse<JobCategory>;

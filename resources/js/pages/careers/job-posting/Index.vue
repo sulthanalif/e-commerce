@@ -31,10 +31,10 @@ interface JobPosting {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canCreate = computed(() => authPermissions.includes('job-posting-create'));
-const canEdit   = computed(() => authPermissions.includes('job-posting-edit'));
-const canDelete = computed(() => authPermissions.includes('job-posting-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['job-posting-create']);
+const canEdit   = computed(() => !!authPermissions['job-posting-edit']);
+const canDelete = computed(() => !!authPermissions['job-posting-delete']);
 
 const props = defineProps<{
     postings: PaginatedResponse<JobPosting>;

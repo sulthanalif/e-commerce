@@ -140,6 +140,21 @@ Order → affiliate_id → Affiliate
 - `paid_earnings` — total withdrawal yang sudah paid
 - `available_balance` — approved_earnings - paid_earnings - pending_withdrawals
 
+> **Penting:** `available_balance` adalah computed property (query ke DB). Tidak boleh dibaca di luar `DB::transaction` + `Affiliate::lockForUpdate()` untuk keperluan finansial — karena nilainya bisa berubah di tengah concurrent request.
+
+---
+
+## Keamanan Kritis
+
+### Commission — Anti Double-Create
+`OrderController::createAffiliateCommission()` dijalankan di dalam `DB::transaction` dengan `Order::lockForUpdate()`. Jika dua request mencoba complete order yang sama bersamaan, hanya satu yang berhasil — yang lain mendapat existing commission check dan return tanpa create duplikat.
+
+### Withdrawal — Anti Over-Balance
+`AffiliateWithdrawalController::store()` me-lock baris affiliate (`Affiliate::lockForUpdate()`) sebelum menghitung ulang balance. Semua di dalam satu transaksi — memastikan tidak ada dua withdrawal yang lolos validasi saldo secara bersamaan.
+
+### Commission untuk Affiliate Suspended
+Commission **tidak dibuat** jika `$affiliate->status !== 'active'` saat order di-complete. Order yang di-place saat affiliate aktif tapi di-complete setelah affiliate di-suspend → commission di-skip dan di-log.
+
 ---
 
 ## Status Enums

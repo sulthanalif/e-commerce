@@ -21,10 +21,10 @@ interface BlogTag {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions as string[];
-const canCreate = computed(() => authPermissions.includes('blog-tag-create'));
-const canEdit   = computed(() => authPermissions.includes('blog-tag-edit'));
-const canDelete = computed(() => authPermissions.includes('blog-tag-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['blog-tag-create']);
+const canEdit   = computed(() => !!authPermissions['blog-tag-edit']);
+const canDelete = computed(() => !!authPermissions['blog-tag-delete']);
 
 const props = defineProps<{ tags: PaginatedResponse<BlogTag> }>();
 

@@ -52,7 +52,7 @@ class Order extends Model
     protected static function booted(): void
     {
         static::creating(function (self $order) {
-            $order->access_token ??= Str::random(64);
+            $order->access_token ??= bin2hex(random_bytes(32)); // 256-bit entropy, safe untuk guest link
         });
     }
 
@@ -65,6 +65,21 @@ class Order extends Model
         'completed'  => 'Selesai',
         'cancelled'  => 'Dibatalkan',
     ];
+
+    public const VALID_TRANSITIONS = [
+        'pending'    => ['reviewing', 'paid', 'cancelled'],
+        'reviewing'  => ['paid', 'cancelled'],
+        'paid'       => ['processing', 'cancelled'],
+        'processing' => ['shipping', 'cancelled'],
+        'shipping'   => ['completed'],
+        'completed'  => [],
+        'cancelled'  => [],
+    ];
+
+    public function canTransitionTo(string $status): bool
+    {
+        return in_array($status, self::VALID_TRANSITIONS[$this->status] ?? []);
+    }
 
     public function user(): BelongsTo
     {

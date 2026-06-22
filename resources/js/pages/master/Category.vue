@@ -27,10 +27,10 @@ interface Parent {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
-const canCreate = computed(() => Array.isArray(authPermissions) && authPermissions.includes('category-create'));
-const canEdit   = computed(() => Array.isArray(authPermissions) && authPermissions.includes('category-edit'));
-const canDelete = computed(() => Array.isArray(authPermissions) && authPermissions.includes('category-delete'));
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['category-create']);
+const canEdit   = computed(() => !!authPermissions['category-edit']);
+const canDelete = computed(() => !!authPermissions['category-delete']);
 
 const props = defineProps<{ categories: PaginatedResponse<Category>; parents: Parent[] }>();
 

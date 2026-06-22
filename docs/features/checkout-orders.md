@@ -76,17 +76,31 @@ User akses /order/{orderNumber}
 
 ---
 
-## Status Order
+## Status Order & Transisi Valid
 
 | Status | Deskripsi |
 |--------|-----------|
 | `pending` | Baru dibuat, menunggu pembayaran |
-| `waiting_confirmation` | Bukti transfer sudah diupload, menunggu konfirmasi admin |
-| `processing` | Pembayaran terkonfirmasi, sedang diproses |
-| `shipped` | Sudah dikirim |
-| `delivered` | Diterima pembeli |
-| `completed` | Order selesai (bisa review) |
-| `cancelled` | Dibatalkan |
+| `reviewing` | Bukti transfer diupload, menunggu konfirmasi admin |
+| `paid` | Pembayaran terkonfirmasi |
+| `processing` | Sedang diproses / dikemas |
+| `shipping` | Sudah dikirim |
+| `completed` | Order selesai (terminal — tidak bisa diubah) |
+| `cancelled` | Dibatalkan (terminal — tidak bisa diubah) |
+
+**State Machine** — transisi hanya diizinkan sesuai jalur berikut (diterapkan via `Order::canTransitionTo()`):
+
+```
+pending → reviewing, paid, cancelled
+reviewing → paid, cancelled
+paid → processing, cancelled
+processing → shipping, cancelled
+shipping → completed
+completed → (tidak bisa diubah)
+cancelled → (tidak bisa diubah)
+```
+
+`OrderController::updateStatus()` memvalidasi transisi ini sebelum mengeksekusi perubahan.
 
 ---
 

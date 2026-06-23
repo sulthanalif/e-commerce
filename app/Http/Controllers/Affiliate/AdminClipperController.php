@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Affiliate;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ClipperStatusMail;
 use App\Models\ActivityLog;
 use App\Models\ClipperSubmission;
 use App\Models\StoreSetting;
 use App\Services\ClipperService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -112,6 +114,8 @@ class AdminClipperController extends Controller
 
         ActivityLog::record('clipper', 'approve', "Approve submission ID: {$id}, payment: {$payment}", ClipperSubmission::class, $id);
 
+        Mail::to($s->affiliate->user->email)->queue(new ClipperStatusMail($s, $s->affiliate->user, 'approved'));
+
         return back()->with('success', 'Submission disetujui. Payment: Rp ' . number_format($payment));
     }
 
@@ -119,23 +123,43 @@ class AdminClipperController extends Controller
     {
         $request->validate(['admin_notes' => 'required|string|max:500']);
 
-        $s = ClipperSubmission::findOrFail($id);
+        $s = ClipperSubmission::with('affiliate.user')->findOrFail($id);
         $s->update(['status' => 'rejected', 'admin_notes' => $request->admin_notes]);
 
         ActivityLog::record('clipper', 'reject', "Reject submission ID: {$id}", ClipperSubmission::class, $id);
+
+        Mail::to($s->affiliate->user->email)->queue(new ClipperStatusMail($s, $s->affiliate->user, 'rejected'));
 
         return back()->with('success', 'Submission ditolak.');
     }
 
     public function markPaid(string $id): RedirectResponse
     {
-        $s = ClipperSubmission::findOrFail($id);
+        $s = ClipperSubmission::with('affiliate.user')->findOrFail($id);
         abort_if($s->status !== 'approved', 422);
 
         $s->update(['payment_status' => 'paid']);
 
         ActivityLog::record('clipper', 'mark_paid', "Mark paid submission ID: {$id}", ClipperSubmission::class, $id);
 
+        Mail::to($s->affiliate->user->email)->queue(new ClipperStatusMail($s, $s->affiliate->user, 'paid'));
+
         return back()->with('success', 'Ditandai sudah dibayar.');
+    }
+
+    public function flag(Request $request, string $id): RedirectResponse
+    {
+        $request->validate(['admin_notes' => 'required|string|max:500']);
+
+        $s = ClipperSubmission::with('affiliate.user')->findOrFail($id);
+        abort_if(! in_array($s->status, ['pending', 'approved']), 422);
+
+        $s->update(['status' => 'flagged', 'admin_notes' => $request->admin_notes]);
+
+        ActivityLog::record('clipper', 'flag', "Flag submission ID: {$id}", ClipperSubmission::class, $id);
+
+        Mail::to($s->affiliate->user->email)->queue(new ClipperStatusMail($s, $s->affiliate->user, 'flagged'));
+
+        return back()->with('success', 'Submission ditandai untuk ditinjau ulang.');
     }
 }

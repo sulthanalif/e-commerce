@@ -21,7 +21,7 @@ export const lpHeaderTour: TourDefinition = {
             element: '[data-tour="lp-header-nav"]',
             popover: {
                 title: 'Menu Navigasi (Mega-menu)',
-                description: 'Tiap item menu memiliki <b>Judul</b>, <b>Link URL</b>, dan tombol <b>On Sale</b> (badge promo api). Klik <b>"Tambah Seksi"</b> untuk membuat kolom dropdown — tiap seksi punya <b>Label</b>, jumlah <b>Kolom</b> (2/3/4), dan item berupa <b>ikon FA, judul, deskripsi, dan link</b>. Menu tanpa seksi menjadi link langsung.',
+                description: 'Tiap item menu memiliki <b>Judul</b>, <b>Link URL</b>, dan tombol <b>On Sale</b> (badge promo api). Klik <b>"Tambah Section"</b> untuk membuat kolom dropdown — tiap section punya <b>Label</b>, jumlah <b>Kolom</b> (2/3/4), dan item berupa <b>ikon FA, judul, deskripsi, dan link</b>. Menu tanpa section menjadi link langsung.',
                 side: 'left',
             },
         },

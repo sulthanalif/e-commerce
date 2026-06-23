@@ -11,6 +11,11 @@ class ProductReviewController extends Controller
 {
     public function store(Request $request, string $id)
     {
+        // ponytail: honeypot — bots fill hidden fields, humans skip them
+        if ($request->filled('_hp')) {
+            return back()->with('success', 'Ulasan berhasil dikirim. Terima kasih!');
+        }
+
         $product = Product::where('is_active', true)->findOrFail($id);
 
         $validated = $request->validate([

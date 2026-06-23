@@ -2,7 +2,10 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
+import DOMPurify from 'dompurify'
 import { useCart, type ProductSkuData, type SkuAttribute } from '@/composables/useCart'
+
+const sanitize = (html: string) => DOMPurify.sanitize(html)
 import { useWishlist } from '@/composables/useWishlist'
 
 const { addItem: addToCart, saveProductSkus } = useCart()
@@ -286,6 +289,7 @@ const reviewForm = useForm({
     email:  '',
     rating: 0,
     body:   '',
+    _hp:    '',
 })
 
 const reviewMsg = computed(() => {
@@ -876,7 +880,7 @@ onUnmounted(() => {
                         <div :class="['jp-detail-tab-content', { active: activeTab === 'deskripsi' }]" role="tabpanel" aria-label="Deskripsi produk">
 
                             <!-- HAS DATA -->
-                            <div v-if="product.description" class="jp-article-body" v-html="product.description"></div>
+                            <div v-if="product.description" class="jp-article-body" v-html="sanitize(product.description)"></div>
 
                             <!-- EMPTY STATE -->
                             <div v-else style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3.5rem 1.5rem;text-align:center;">
@@ -1026,6 +1030,7 @@ onUnmounted(() => {
                                 </div>
 
                                 <form novalidate @submit.prevent="submitReview">
+                                    <input v-model="reviewForm._hp" name="_hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:0;height:0;opacity:0;" />
                                     <!-- Star rating picker -->
                                     <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;">
                                         <span style="font-size:.875rem;color:#374151;font-weight:500;white-space:nowrap;">Rating kamu:</span>

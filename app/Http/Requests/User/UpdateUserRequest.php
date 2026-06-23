@@ -30,7 +30,7 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($userId),
             ],
             'password' => 'nullable|string|min:8|max:255',
-            'role' => 'required|string|exists:roles,name',
+            'role' => 'required|string|exists:roles,name|not_in:superadmin',
         ]; 
     }
 

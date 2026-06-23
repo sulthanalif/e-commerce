@@ -2,6 +2,9 @@
 import { ref, computed } from 'vue'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
+import DOMPurify from 'dompurify'
+
+const sanitize = (html: string) => DOMPurify.sanitize(html)
 
 interface JobCategory { id: string; name: string; slug: string }
 interface JobPosting {
@@ -53,6 +56,7 @@ const form = useForm({
     cv:            null as File | null,
     portfolio_url: '',
     cover_letter:  '',
+    _hp:           '',
 })
 
 const onCvChange = (e: Event) => {
@@ -142,19 +146,19 @@ const submit = () => {
                             <!-- Description -->
                             <div style="background:var(--jp-bg-card);border:1px solid var(--jp-border);border-radius:var(--jp-radius-xl);padding:var(--jp-space-6);margin-bottom:var(--jp-space-5);">
                                 <h2 style="font-size:var(--jp-text-lg);font-weight:700;margin:0 0 var(--jp-space-4);">Deskripsi Pekerjaan</h2>
-                                <div class="jp-prose" v-html="posting.description" />
+                                <div class="jp-prose" v-html="sanitize(posting.description)" />
                             </div>
 
                             <!-- Requirements -->
                             <div style="background:var(--jp-bg-card);border:1px solid var(--jp-border);border-radius:var(--jp-radius-xl);padding:var(--jp-space-6);margin-bottom:var(--jp-space-5);">
                                 <h2 style="font-size:var(--jp-text-lg);font-weight:700;margin:0 0 var(--jp-space-4);">Persyaratan</h2>
-                                <div class="jp-prose" v-html="posting.requirements" />
+                                <div class="jp-prose" v-html="sanitize(posting.requirements)" />
                             </div>
 
                             <!-- Benefits -->
                             <div v-if="posting.benefits" style="background:var(--jp-bg-card);border:1px solid var(--jp-border);border-radius:var(--jp-radius-xl);padding:var(--jp-space-6);">
                                 <h2 style="font-size:var(--jp-text-lg);font-weight:700;margin:0 0 var(--jp-space-4);">Benefit</h2>
-                                <div class="jp-prose" v-html="posting.benefits" />
+                                <div class="jp-prose" v-html="sanitize(posting.benefits)" />
                             </div>
                         </div>
 
@@ -177,6 +181,7 @@ const submit = () => {
                                 </div>
 
                                 <form v-if="!submitted" novalidate @submit.prevent="submit">
+                                    <input v-model="form._hp" name="_hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:0;height:0;opacity:0;" />
                                     <div style="display:flex;flex-direction:column;gap:var(--jp-space-4);">
 
                                         <div class="jp-form-group">

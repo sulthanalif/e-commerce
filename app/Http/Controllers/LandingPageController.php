@@ -203,12 +203,12 @@ class LandingPageController extends Controller
                                 ->when($searchingCategory?->brand_ids, fn ($q) => $q->whereIn('id', $searchingCategory->brand_ids))
                                 ->get(),
 
-            // 1. Seksi Searching Category (Grid)
+            // 1. Section Searching Category (Grid)
             'searchingCategory' => $searchingCategory,
             'categories'        => $this->buildCategoryGroups($searchingCategory),
 
-            // 2. Seksi Featured Products
-            'featured'          => $this->featuredService->getLatest(), // Pengaturan seksi (title/subtitle)
+            // 2. Section Featured Products
+            'featured'          => $this->featuredService->getLatest(), // Pengaturan section (title/subtitle)
             'featured_products' => function () {
                 $featured = $this->featuredService->getLatest();
                 
@@ -310,10 +310,10 @@ class LandingPageController extends Controller
                 return collect();
             },
 
-            // 4. Seksi Gaming PC (Configurator Teaser)
+            // 4. Section Gaming PC (Configurator Teaser)
             'gamingPC'          => GamingPc::first(), // SANGAT PENTING: Jangan sampai terlewat!
 
-            // 5. Seksi Kredibilitas
+            // 5. Section Kredibilitas
             'whyChoose'         => $this->whyChooseService->getLatest(),
             'testimonial'       => $this->testimonialService->getLatest(),
 

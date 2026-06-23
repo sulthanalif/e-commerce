@@ -150,7 +150,7 @@ const breadcrumbs = [
                     <Card data-tour="lp-featured-section-config" :class="form.is_active ? 'border-blue-500/50' : 'border-destructive/50'">
                         <CardHeader>
                             <CardTitle class="flex items-center gap-2 text-lg">
-                                <Settings class="w-4 h-4 text-blue-600" /> Konfigurasi Seksi
+                                <Settings class="w-4 h-4 text-blue-600" /> Konfigurasi Section
                             </CardTitle>
                         </CardHeader>
                         <CardContent class="space-y-6">
@@ -251,7 +251,7 @@ const breadcrumbs = [
                             <CardTitle class="text-lg flex items-center gap-2">
                                 <Layout class="w-4 h-4 text-blue-600" /> Konten Teks & Navigasi
                             </CardTitle>
-                            <CardDescription>Sesuaikan judul seksi dan tombol aksi.</CardDescription>
+                            <CardDescription>Sesuaikan judul section dan tombol aksi.</CardDescription>
                         </CardHeader>
                         <CardContent class="pt-2 space-y-6">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -287,7 +287,7 @@ const breadcrumbs = [
                             <CardTitle class="text-lg flex items-center gap-2">
                                 <Package class="w-4 h-4 text-blue-600" /> Pilih Produk Unggulan
                             </CardTitle>
-                            <CardDescription>Pilih produk yang akan ditampilkan secara khusus di seksi ini.</CardDescription>
+                            <CardDescription>Pilih produk yang akan ditampilkan secara khusus di section ini.</CardDescription>
                         </CardHeader>
                         <CardContent class="pt-2 space-y-4">
                             <div class="flex items-center gap-3 bg-muted/20 border rounded-lg px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary/20 transition-all">

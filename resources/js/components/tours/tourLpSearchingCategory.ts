@@ -13,7 +13,7 @@ export const lpSearchingCategoryTour: TourDefinition = {
             element: '[data-tour="lp-searching-category-form"]',
             popover: {
                 title: 'Konfigurasi Umum',
-                description: 'Atur dua pengaturan dasar section ini: tombol <b>Status Seksi</b> (Aktif/Non-Aktif) menentukan apakah section ini muncul di halaman depan, dan field <b>Maks. Tampilan</b> membatasi berapa banyak kategori yang ditampilkan (rekomendasi: 16).',
+                description: 'Atur dua pengaturan dasar section ini: tombol <b>Status Section</b> (Aktif/Non-Aktif) menentukan apakah section ini muncul di halaman depan, dan field <b>Maks. Tampilan</b> membatasi berapa banyak kategori yang ditampilkan (rekomendasi: 16).',
                 side: 'right',
             },
         },

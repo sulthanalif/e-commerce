@@ -276,10 +276,10 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                 <div class="p-3 space-y-2 bg-white">
                                     <div class="flex items-center justify-between">
                                         <p class="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide flex items-center gap-1">
-                                            <ChevronRight class="w-3 h-3" /> Mega Dropdown ({{ (nav as any).sections?.length || 0 }} seksi)
+                                            <ChevronRight class="w-3 h-3" /> Mega Dropdown ({{ (nav as any).sections?.length || 0 }} section)
                                         </p>
                                         <Button type="button" variant="ghost" size="sm" class="h-7 text-xs" @click="addSection(navIdx)">
-                                            <Plus class="w-3 h-3 mr-1" /> Tambah Seksi
+                                            <Plus class="w-3 h-3 mr-1" /> Tambah Section
                                         </Button>
                                     </div>
 
@@ -292,7 +292,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
 
                                         <!-- Section header -->
                                         <div class="flex items-center gap-2 p-2 border-b bg-slate-100/80">
-                                            <Input v-model="section.label" placeholder="Label Seksi (kosongkan jika tidak perlu)" class="h-7 text-xs flex-1 bg-white" />
+                                            <Input v-model="section.label" placeholder="Label Section (kosongkan jika tidak perlu)" class="h-7 text-xs flex-1 bg-white" />
                                             <select v-model="section.cols" class="h-7 px-2 text-xs rounded-md border bg-white w-28 flex-shrink-0">
                                                 <option :value="2">2 Kolom</option>
                                                 <option :value="3">3 Kolom</option>

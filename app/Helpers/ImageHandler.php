@@ -80,7 +80,9 @@ class ImageHandler
 
     private static function storeVideoFromStream(string $inputPath, string $directory, string $ext = ''): string
     {
-        $ext         = $ext ?: pathinfo($inputPath, PATHINFO_EXTENSION) ?: 'mp4';
+        $allowedExt = ['mp4', 'mov', 'webm', 'avi'];
+        $ext        = in_array(strtolower($ext), $allowedExt) ? strtolower($ext) : (pathinfo($inputPath, PATHINFO_EXTENSION) ?: 'mp4');
+        $ext        = in_array($ext, $allowedExt) ? $ext : 'mp4';
         $storagePath = "{$directory}/" . Str::random(20) . ".{$ext}";
         $stream      = fopen($inputPath, 'rb');
 

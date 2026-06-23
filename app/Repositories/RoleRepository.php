@@ -9,6 +9,6 @@ class RoleRepository implements RoleRepositoryInterface
 {
     public function getRoleForSelect()
     {
-        return Role::select('id', 'name')->get();
+        return Role::select('id', 'name')->where('name', '!=', 'superadmin')->get();
     }
 }

@@ -37,7 +37,7 @@ export const produkFormTour: TourDefinition = {
             element: '[data-tour="product-form-specs"]',
             popover: {
                 title: 'Spesifikasi Teknis',
-                description: 'Tambahkan seksi spesifikasi (contoh: "Prosesor", "Memori"). Klik <b>"+ Tambah Seksi"</b> lalu isi pasangan label dan nilai untuk setiap spesifikasi teknis produk.',
+                description: 'Tambahkan section spesifikasi (contoh: "Prosesor", "Memori"). Klik <b>"+ Tambah Section"</b> lalu isi pasangan label dan nilai untuk setiap spesifikasi teknis produk.',
                 side: 'top',
             },
         },

@@ -263,16 +263,16 @@ class AiToolsService
         }
 
         // Blokir keyword berbahaya
-        $blocked = ['insert', 'update', 'delete', 'drop', 'truncate', 'alter', 'create', 'exec', 'execute', 'replace', 'grant', 'revoke', 'load_file', 'into outfile', 'into dumpfile'];
+        $blocked = ['insert', 'update', 'delete', 'drop', 'truncate', 'alter', 'create', 'exec', 'execute', 'replace', 'grant', 'revoke', 'load_file', 'into outfile', 'into dumpfile', 'union', 'information_schema', 'sleep', 'benchmark', 'pg_sleep'];
         foreach ($blocked as $word) {
             if (preg_match('/\b' . preg_quote($word, '/') . '\b/i', $sql)) {
                 return ['error' => "Keyword berbahaya ditemukan: '{$word}'."];
             }
         }
 
-        // Blokir komentar SQL (potensi bypass)
-        if (str_contains($sql, '--') || str_contains($sql, '/*')) {
-            return ['error' => 'Komentar SQL tidak diizinkan.'];
+        // Blokir subquery dan komentar SQL (potensi bypass)
+        if (str_contains($sql, '--') || str_contains($sql, '/*') || preg_match('/\(\s*select\s/i', $sql)) {
+            return ['error' => 'Subquery dan komentar SQL tidak diizinkan.'];
         }
 
         // Cek akses tabel: ekstrak nama tabel dari query dan validasi

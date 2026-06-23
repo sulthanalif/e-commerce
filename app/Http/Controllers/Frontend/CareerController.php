@@ -49,6 +49,11 @@ class CareerController extends Controller
 
     public function apply(StoreJobApplicationRequest $request, string $id)
     {
+        // ponytail: honeypot — bots fill hidden fields, humans skip them
+        if ($request->filled('_hp')) {
+            return redirect()->back()->with('success', 'Lamaran Anda berhasil dikirim. Kami akan menghubungi Anda segera.');
+        }
+
         $posting = $this->postingService->findById($id);
 
         if (! $posting || ! $this->isVisible($posting)) {

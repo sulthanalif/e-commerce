@@ -72,10 +72,11 @@ class OrderReviewController extends Controller
         $mediaPaths = [];
         foreach ($request->file('media', []) as $file) {
             $path = $file->store('review-media', 'public');
+            $isVideo = str_starts_with($file->getMimeType(), 'video/');
             $mediaPaths[] = [
                 'path' => $path,
-                'type' => str_starts_with($file->getMimeType(), 'video/') ? 'video' : 'image',
-                'name' => $file->getClientOriginalName(),
+                'type' => $isVideo ? 'video' : 'image',
+                'name' => basename($path),
             ];
         }
 

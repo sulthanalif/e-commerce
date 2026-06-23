@@ -272,7 +272,7 @@ const breadcrumbs = [
                                     <p v-if="form.errors.banner_badge" class="text-xs text-destructive">{{ form.errors.banner_badge }}</p>
                                 </div>
                                 <div class="space-y-1.5">
-                                    <Label class="text-xs text-muted-foreground">Sub-judul Seksi</Label>
+                                    <Label class="text-xs text-muted-foreground">Sub-judul Section</Label>
                                     <Input v-model="form.banner_subtitle" placeholder="mis. Republic of Gamers — For Those Who Dare" />
                                     <p v-if="form.errors.banner_subtitle" class="text-xs text-destructive">{{ form.errors.banner_subtitle }}</p>
                                 </div>

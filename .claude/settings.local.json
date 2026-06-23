@@ -108,7 +108,10 @@
       "Bash(grep -v \"//\\\\|style\\\\|discount_value\\\\|discount_type\\\\|shipping\\\\|voucher\\\\|payment\\\\|total\\\\|admin\\\\|service\\\\|cod\\\\|label\\\\|insurance\")",
       "Bash(grep -v \"^$\")",
       "mcp__playwright__browser_navigate",
-      "mcp__playwright__browser_snapshot"
+      "mcp__playwright__browser_snapshot",
+      "Bash(grep -n 'showUserOrder\\\\|invoiceUser\\\\|ownership\\\\|user_id\\\\|auth\\(\\)->id\\\\|$user')",
+      "Bash(xargs ls -la)",
+      "Bash(xargs cat)"
     ]
   }
 }

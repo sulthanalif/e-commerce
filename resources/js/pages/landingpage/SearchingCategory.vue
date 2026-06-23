@@ -210,7 +210,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }]
                     <CardContent class="space-y-5">
                         <div class="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
                             <div>
-                                <Label class="text-sm font-medium">Status Seksi</Label>
+                                <Label class="text-sm font-medium">Status Section</Label>
                                 <p class="text-xs text-muted-foreground">Tampil di landing page?</p>
                             </div>
                             <Button type="button" @click="form.is_active = !form.is_active"

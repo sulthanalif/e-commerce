@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
+import DOMPurify from 'dompurify'
+
+const sanitize = (html: string) => DOMPurify.sanitize(html)
 
 interface BlogCategory { id: string; name: string; slug: string }
 interface BlogTag { id: string; name: string; slug: string }
@@ -109,7 +112,7 @@ const copyLink = () => {
 
                             <!-- Article Body -->
                             <!-- eslint-disable-next-line vue/no-v-html -->
-                            <div class="jp-article-body" itemprop="articleBody" v-html="post.content" />
+                            <div class="jp-article-body" itemprop="articleBody" v-html="sanitize(post.content)" />
 
                             <!-- Tags -->
                             <div v-if="post.tags.length" style="display:flex;flex-wrap:wrap;gap:var(--jp-space-2);margin-top:var(--jp-space-8);padding-top:var(--jp-space-5);border-top:var(--jp-border-width) solid var(--jp-border-color);">

@@ -24,11 +24,14 @@ const flash = computed(() => (page.props as any).flash as { success?: string; er
 
 const approveForm = useForm({ admin_notes: props.submission.admin_notes ?? '' });
 const rejectForm  = useForm({ admin_notes: '' });
+const flagForm    = useForm({ admin_notes: '' });
 const showReject  = ref(false);
+const showFlag    = ref(false);
 
 const doFetchViews = () => router.post(route('clipper.fetch-views', props.submission.id), {}, { preserveScroll: true });
 const doApprove    = () => approveForm.patch(route('clipper.approve', props.submission.id), { preserveScroll: true });
 const doReject     = () => rejectForm.patch(route('clipper.reject', props.submission.id), { preserveScroll: true, onSuccess: () => { showReject.value = false; } });
+const doFlag       = () => flagForm.patch(route('clipper.flag', props.submission.id), { preserveScroll: true, onSuccess: () => { showFlag.value = false; } });
 const doMarkPaid   = () => router.patch(route('clipper.mark-paid', props.submission.id), {}, { preserveScroll: true });
 
 const estimatedPayment = computed(() => {
@@ -164,12 +167,15 @@ const breadcrumbs = [
                         class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
                         placeholder="Catatan untuk affiliate..."></textarea>
                     <p v-if="approveForm.errors.admin_notes" class="text-xs text-red-500">{{ approveForm.errors.admin_notes }}</p>
-                    <div class="flex gap-2">
+                    <div class="flex gap-2 flex-wrap">
                         <Button type="submit" :disabled="approveForm.processing">
                             {{ approveForm.processing ? 'Menyetujui...' : `Setujui (${fmt(estimatedPayment)})` }}
                         </Button>
-                        <Button type="button" variant="destructive" @click="showReject = !showReject">
+                        <Button type="button" variant="destructive" @click="showReject = !showReject; showFlag = false">
                             {{ showReject ? 'Batal Tolak' : 'Tolak' }}
+                        </Button>
+                        <Button type="button" variant="outline" class="border-amber-400 text-amber-600 hover:bg-amber-50" @click="showFlag = !showFlag; showReject = false">
+                            {{ showFlag ? 'Batal' : '⚑ Tandai' }}
                         </Button>
                     </div>
                 </form>
@@ -183,6 +189,18 @@ const breadcrumbs = [
                     <p v-if="rejectForm.errors.admin_notes" class="text-xs text-red-500">{{ rejectForm.errors.admin_notes }}</p>
                     <Button type="submit" variant="destructive" :disabled="rejectForm.processing">
                         {{ rejectForm.processing ? 'Menolak...' : 'Konfirmasi Tolak' }}
+                    </Button>
+                </form>
+
+                <!-- Flag form -->
+                <form v-if="showFlag" @submit.prevent="doFlag" class="flex flex-col gap-2 border-t pt-3">
+                    <Label>Alasan Ditandai <span class="text-red-500">*</span></Label>
+                    <textarea v-model="flagForm.admin_notes" rows="2" maxlength="500" required
+                        class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                        placeholder="Jelaskan kenapa submission ini ditandai..."></textarea>
+                    <p v-if="flagForm.errors.admin_notes" class="text-xs text-red-500">{{ flagForm.errors.admin_notes }}</p>
+                    <Button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white" :disabled="flagForm.processing">
+                        {{ flagForm.processing ? 'Menandai...' : 'Konfirmasi Tandai' }}
                     </Button>
                 </form>
             </div>

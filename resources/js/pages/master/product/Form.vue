@@ -653,23 +653,23 @@ const breadcrumbs = [
                         <CardHeader class="flex flex-row items-center justify-between pb-3 border-b">
                             <div>
                                 <CardTitle>Spesifikasi Teknis</CardTitle>
-                                <p class="text-xs text-muted-foreground mt-0.5">Tambah tabel spesifikasi per seksi (opsional)</p>
+                                <p class="text-xs text-muted-foreground mt-0.5">Tambah tabel spesifikasi per section (opsional)</p>
                             </div>
                             <Button type="button" variant="outline" size="sm" @click="addSpecSection">
-                                <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Seksi
+                                <Plus class="w-3.5 h-3.5 mr-1" /> Tambah Section
                             </Button>
                         </CardHeader>
                         <CardContent class="space-y-4 pt-4">
                             <div v-if="form.specifications.length === 0" class="py-8 text-center text-muted-foreground text-sm border-2 border-dashed rounded-xl">
-                                Belum ada seksi spesifikasi.<br>
-                                <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Seksi</span> untuk memulai.</span>
+                                Belum ada section spesifikasi.<br>
+                                <span class="text-xs">Klik <span class="font-semibold text-primary">+ Tambah Section</span> untuk memulai.</span>
                             </div>
 
                             <div v-for="(section, si) in form.specifications" :key="si" class="rounded-xl border bg-muted/10 p-4 space-y-3">
                                 <!-- Section header -->
                                 <div class="flex items-center gap-2">
                                     <div class="flex-1">
-                                        <Input v-model="section.section" placeholder="Nama seksi (contoh: 💾 Memory, ⚡ Power...)" class="bg-white font-semibold" />
+                                        <Input v-model="section.section" placeholder="Nama section (contoh: 💾 Memory, ⚡ Power...)" class="bg-white font-semibold" />
                                         <InputError :message="getError(`specifications.${si}.section`)" />
                                     </div>
                                     <Button type="button" variant="ghost" size="icon" class="h-8 w-8 text-destructive shrink-0" @click="removeSpecSection(si)">

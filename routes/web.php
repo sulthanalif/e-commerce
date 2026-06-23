@@ -112,7 +112,7 @@ Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, '
 
 // Karir (publik) — route exact & POST sebelum wildcard
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
-Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply');
+Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply')->middleware('throttle:3,60');
 
 Route::middleware(['auth', 'active'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
@@ -142,24 +142,24 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
         Route::middleware(['throttle:30,1'])->group(function () {
-            Route::resource('users', UserController::class);
+            Route::resource('users', UserController::class); // UserController HasMiddleware handles per-action auth
             Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])
                 ->name('users.toggle-active')
                 ->middleware('can:user-toggle-active');
-            Route::resource('roles', RoleController::class);
-            Route::resource('permissions', PermissionController::class);
+            Route::resource('roles', RoleController::class)->middleware('can:role-page');
+            Route::resource('permissions', PermissionController::class)->middleware('can:permission-page');
             Route::get('activity-logs', [ActivityLogController::class, 'index'])
                 ->name('activity-logs.index')
                 ->middleware('can:activity-log-page');
             Route::resource('ip-blacklists', \App\Http\Controllers\IpBlacklistController::class)
-                ->only(['index', 'store', 'update', 'destroy']);
+                ->only(['index', 'store', 'update', 'destroy']); // IpBlacklistController HasMiddleware handles per-action auth
             Route::patch('ip-blacklists/{ip_blacklist}/toggle-active', [\App\Http\Controllers\IpBlacklistController::class, 'toggleActive'])
                 ->name('ip-blacklists.toggle-active')
                 ->middleware('can:ip-blacklist-toggle');
         });
 
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
-            Route::resource('categories', CategoryController::class);
+            Route::resource('categories', CategoryController::class); // CategoryController HasMiddleware handles per-action auth
             Route::prefix('products')->name('products.')->group(function () {
                 Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
                 Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
@@ -170,21 +170,23 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
                 Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
             });
-            Route::resource('products', ProductController::class);
-            Route::resource('brands', BrandController::class);
+            Route::resource('products', ProductController::class); // ProductController HasMiddleware handles per-action auth
+            Route::resource('brands', BrandController::class); // BrandController HasMiddleware handles per-action auth
             Route::get('reviews', [ReviewAdminController::class, 'index'])->name('reviews.index')->middleware('can:review-page');
             Route::patch('reviews/settings/auto-approve', [ReviewAdminController::class, 'toggleAutoApprove'])->name('reviews.toggle-auto-approve')->middleware('can:review-approve');
             Route::post('reviews/bulk-approve', [ReviewAdminController::class, 'bulkApprove'])->name('reviews.bulk-approve')->middleware('can:review-approve');
             Route::delete('reviews/bulk-destroy', [ReviewAdminController::class, 'bulkDestroy'])->name('reviews.bulk-destroy')->middleware('can:review-delete');
             Route::patch('reviews/{id}/approve', [ReviewAdminController::class, 'approve'])->name('reviews.approve')->middleware('can:review-approve');
             Route::delete('reviews/{id}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy')->middleware('can:review-delete');
-            Route::resource('pc-packages', PcPackageController::class)->except(['show']);
-            Route::resource('pc-compatibility', PcCompatibilityController::class)
-                ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
-                ->parameters(['pc-compatibility' => 'pcCompatibility']);
+            Route::middleware('role:superadmin')->group(function () {
+                Route::resource('pc-packages', PcPackageController::class)->except(['show']);
+                Route::resource('pc-compatibility', PcCompatibilityController::class)
+                    ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+                    ->parameters(['pc-compatibility' => 'pcCompatibility']);
+            });
         });
 
-        Route::resource('discounts', DiscountController::class)->middleware('throttle:60,1');
+        Route::resource('discounts', DiscountController::class)->middleware(['throttle:60,1', 'role:superadmin']);
 
         Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
             Route::middleware('can:voucher-page')->group(function () {
@@ -298,6 +300,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
         Route::prefix('careers')->name('careers.')->middleware('throttle:60,1')->group(function () {
+            // JobCategoryController, JobPostingController, JobApplicationController have HasMiddleware
             Route::resource('job-categories', JobCategoryController::class)->except(['show', 'create', 'edit']);
             Route::resource('job-postings', JobPostingController::class)->except(['show']);
             Route::post('job-applications/bulk-status', [JobApplicationController::class, 'bulkStatus'])->name('job-applications.bulk-status');
@@ -305,6 +308,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
         Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
+            // BlogPostController, BlogCategoryController, BlogTagController have HasMiddleware
             Route::resource('posts', BlogPostController::class)->except(['show']);
             Route::resource('categories', BlogCategoryController::class)->except(['show', 'create', 'edit']);
             Route::resource('tags', BlogTagController::class)->except(['show', 'create', 'edit']);
@@ -328,15 +332,14 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         // Admin affiliate management
         Route::middleware('throttle:60,1')->group(function () {
-            Route::prefix('affiliates')->name('affiliates.')->group(function () {
+            Route::prefix('affiliates')->name('affiliates.')->middleware('can:affiliate-page')->group(function () {
                 Route::get('/', [AdminAffiliateController::class, 'index'])->name('index');
                 Route::get('/{id}', [AdminAffiliateController::class, 'show'])->name('show');
                 Route::patch('/{id}/approve', [AdminAffiliateController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/suspend', [AdminAffiliateController::class, 'suspend'])->name('suspend');
-
             });
 
-            Route::prefix('affiliate-commission-rules')->name('affiliate-commission-rules.')->group(function () {
+            Route::prefix('affiliate-commission-rules')->name('affiliate-commission-rules.')->middleware('role:superadmin')->group(function () {
                 Route::get('/', [CommissionRuleController::class, 'index'])->name('index');
                 Route::get('/create', [CommissionRuleController::class, 'create'])->name('create');
                 Route::post('/', [CommissionRuleController::class, 'store'])->name('store');
@@ -346,7 +349,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::patch('/{id}/toggle', [CommissionRuleController::class, 'toggle'])->name('toggle');
             });
 
-            Route::prefix('affiliate-commissions')->name('affiliate-commissions.')->group(function () {
+            Route::prefix('affiliate-commissions')->name('affiliate-commissions.')->middleware('can:affiliate-commission-page')->group(function () {
                 Route::get('/', [AdminCommissionController::class, 'index'])->name('index');
                 Route::get('/{id}', [AdminCommissionController::class, 'show'])->name('show');
                 Route::post('/bulk-approve', [AdminCommissionController::class, 'bulkApprove'])->name('bulk-approve');
@@ -355,7 +358,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::patch('/{id}/cancel', [AdminCommissionController::class, 'cancel'])->name('cancel');
             });
 
-            Route::prefix('affiliate-withdrawals')->name('affiliate-withdrawals.')->group(function () {
+            Route::prefix('affiliate-withdrawals')->name('affiliate-withdrawals.')->middleware('can:affiliate-withdrawal-page')->group(function () {
                 Route::get('/', [AdminWithdrawalController::class, 'index'])->name('index');
                 Route::get('/{id}', [AdminWithdrawalController::class, 'show'])->name('show');
                 Route::patch('/{id}/approve', [AdminWithdrawalController::class, 'approve'])->name('approve');
@@ -363,22 +366,28 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::patch('/{id}/mark-paid', [AdminWithdrawalController::class, 'markPaid'])->name('mark-paid');
             });
 
-            Route::prefix('clipper')->name('clipper.')->group(function () {
+            Route::prefix('clipper')->name('clipper.')->middleware('role:superadmin')->group(function () {
                 Route::get('/', [AdminClipperController::class, 'index'])->name('index');
                 Route::get('/{id}', [AdminClipperController::class, 'show'])->name('show');
                 Route::post('/{id}/fetch-views', [AdminClipperController::class, 'fetchViews'])->name('fetch-views');
                 Route::patch('/{id}/approve', [AdminClipperController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/reject', [AdminClipperController::class, 'reject'])->name('reject');
+                Route::patch('/{id}/flag', [AdminClipperController::class, 'flag'])->name('flag');
                 Route::patch('/{id}/mark-paid', [AdminClipperController::class, 'markPaid'])->name('mark-paid');
             });
 
-            Route::get('settings/affiliate', [AffiliateSettingController::class, 'index'])->name('admin-settings.affiliate.index');
-            Route::put('settings/affiliate', [AffiliateSettingController::class, 'update'])->name('admin-settings.affiliate.update');
-            Route::get('settings/clipper', [ClipperSettingController::class, 'index'])->name('admin-settings.clipper.index');
-            Route::put('settings/clipper', [ClipperSettingController::class, 'update'])->name('admin-settings.clipper.update');
-            Route::post('settings/affiliate/sku-rates', [AffiliateSettingController::class, 'storeSku'])->name('admin-settings.affiliate.sku-rates.store');
-            Route::post('settings/affiliate/sku-rates/bulk', [AffiliateSettingController::class, 'bulkStoreSku'])->name('admin-settings.affiliate.sku-rates.bulk');
-            Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
+            Route::middleware('can:affiliate-setting')->group(function () {
+                Route::get('settings/affiliate', [AffiliateSettingController::class, 'index'])->name('admin-settings.affiliate.index');
+                Route::put('settings/affiliate', [AffiliateSettingController::class, 'update'])->name('admin-settings.affiliate.update');
+                Route::post('settings/affiliate/sku-rates', [AffiliateSettingController::class, 'storeSku'])->name('admin-settings.affiliate.sku-rates.store');
+                Route::post('settings/affiliate/sku-rates/bulk', [AffiliateSettingController::class, 'bulkStoreSku'])->name('admin-settings.affiliate.sku-rates.bulk');
+                Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
+            });
+
+            Route::middleware('role:superadmin')->group(function () {
+                Route::get('settings/clipper', [ClipperSettingController::class, 'index'])->name('admin-settings.clipper.index');
+                Route::put('settings/clipper', [ClipperSettingController::class, 'update'])->name('admin-settings.clipper.update');
+            });
         });
 
     }); // end role:superadmin|admin

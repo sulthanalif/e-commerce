@@ -12,7 +12,7 @@ export const lpFeaturedSectionTour: TourDefinition = {
         {
             element: '[data-tour="lp-featured-section-config"]',
             popover: {
-                title: 'Konfigurasi Seksi',
+                title: 'Konfigurasi Section',
                 description: 'Atur dua hal dasar: tombol <b>Status Tampilan</b> (Aktif/Non-Aktif) menentukan apakah section ini muncul di halaman depan, dan field <b>Limit Tampilan</b> membatasi jumlah maksimal produk yang ditampilkan di grid. Jika produk yang dipilih melebihi limit, muncul peringatan <b>OVER LIMIT</b>.',
                 side: 'right',
             },

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class WhyChooseUs extends Model
 {
     use HasUlids;
-    // Tabel tunggal untuk pengaturan seksi ini
+    // Tabel tunggal untuk pengaturan section ini
     protected $table = 'why_choose_us';
 
     protected $fillable = [

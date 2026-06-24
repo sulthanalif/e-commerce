@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { fmt, statusBadge, statusLabel, platformLabel, safetyBadge, safetyLabel } from '@/composables/useClipperFormatters';
 
@@ -101,7 +102,9 @@ const breadcrumbs = [{ title: 'Admin' }, { title: 'Clipper Submissions' }];
                             </td>
                             <td class="px-4 py-3 text-muted-foreground">{{ s.created_at }}</td>
                             <td class="px-4 py-3">
-                                <Link :href="route('clipper.show', s.id)" class="text-primary text-xs underline">Detail</Link>
+                                <Button as-child size="sm" variant="outline">
+                                    <Link :href="route('clipper.show', s.id)">Detail</Link>
+                                </Button>
                             </td>
                         </tr>
                         <tr v-if="!submissions.data.length">

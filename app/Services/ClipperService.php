@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Http;
 
 class ClipperService
 {
-    // ponytail: whitelist approach — block everything not on this list
     private const ALLOWED_HOSTS = [
         'youtube.com', 'www.youtube.com', 'youtu.be',
         'm.youtube.com', 'youtube-nocookie.com',
@@ -17,6 +16,12 @@ class ClipperService
         'vimeo.com', 'www.vimeo.com',
         'facebook.com', 'www.facebook.com', 'fb.watch',
     ];
+
+    // Bot detection thresholds
+    private const MIN_VIDEO_AGE_DAYS   = 7;
+    private const MIN_ENGAGEMENT_RATIO = 0.003; // 0.3% likes/views minimum
+    private const MIN_VIEWS_FOR_RATIO  = 50_000; // only check ratio above this
+    private const BOT_PURGE_DROP       = 0.80;   // flag if views drop below 80% of previous
 
     public function detectPlatform(string $url): string
     {
@@ -41,7 +46,6 @@ class ClipperService
         };
     }
 
-    // Returns ['status' => 'safe'|'unsafe'|'unknown', 'reason' => string]
     public function validateUrl(string $url): array
     {
         $host     = strtolower(parse_url($url, PHP_URL_HOST) ?? '');
@@ -79,39 +83,85 @@ class ClipperService
                     : ['status' => 'unsafe', 'reason' => 'Terdeteksi sebagai ancaman oleh Google Safe Browsing'];
             }
         } catch (\Throwable) {
-            // API down atau timeout — degrade gracefully
         }
 
         return ['status' => 'unknown', 'reason' => 'Gagal cek Safe Browsing'];
     }
 
-    // Returns view count (int), 0 jika tidak bisa difetch
-    public function fetchViews(ClipperSubmission $submission): int
+    // Returns ['views' => int, 'likes' => int, 'age_days' => int|null, 'risks' => string[]]
+    // age_days and risks are null/[] if API key missing or request fails
+    public function fetchStats(ClipperSubmission $submission): array
     {
+        $empty = ['views' => 0, 'likes' => 0, 'age_days' => null, 'risks' => []];
+
         if ($submission->platform !== 'youtube' || ! $submission->video_id) {
-            return 0;
+            return $empty;
         }
 
         $apiKey = StoreSetting::get('clipper_youtube_api_key');
         if (! $apiKey) {
-            return 0;
+            return $empty;
         }
 
         try {
             $response = Http::timeout(10)->get('https://www.googleapis.com/youtube/v3/videos', [
                 'id'   => $submission->video_id,
-                'part' => 'statistics',
+                'part' => 'statistics,snippet',
                 'key'  => $apiKey,
             ]);
 
-            if ($response->successful()) {
-                return (int) ($response->json('items.0.statistics.viewCount') ?? 0);
+            if (! $response->successful()) {
+                return $empty;
             }
+
+            $item = $response->json('items.0');
+            if (! $item) {
+                return $empty;
+            }
+
+            $views    = (int) ($item['statistics']['viewCount'] ?? 0);
+            $likes    = (int) ($item['statistics']['likeCount'] ?? 0);
+            $ageDays  = $this->videoAgeDays($item['snippet']['publishedAt'] ?? null);
+            $risks    = $this->detectRisks($views, $likes, $ageDays);
+
+            return compact('views', 'likes', 'ageDays', 'risks');
         } catch (\Throwable) {
-            // fail silently
         }
 
-        return 0;
+        return $empty;
+    }
+
+    public function isViewDropSuspicious(int $previousViews, int $newViews): bool
+    {
+        return $previousViews > 1000
+            && $newViews < $previousViews * self::BOT_PURGE_DROP;
+    }
+
+    private function detectRisks(int $views, int $likes, ?int $ageDays): array
+    {
+        $risks = [];
+
+        if ($views >= self::MIN_VIEWS_FOR_RATIO && $likes > 0) {
+            $ratio = $likes / $views;
+            if ($ratio < self::MIN_ENGAGEMENT_RATIO) {
+                $pct = number_format($ratio * 100, 2);
+                $risks[] = "Engagement mencurigakan: rasio likes/views {$pct}% (minimum " . (self::MIN_ENGAGEMENT_RATIO * 100) . "%)";
+            }
+        }
+
+        return $risks;
+    }
+
+    private function videoAgeDays(?string $publishedAt): ?int
+    {
+        if (! $publishedAt) {
+            return null;
+        }
+        try {
+            return (int) now()->diffInDays(\Carbon\Carbon::parse($publishedAt));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function extractYoutubeId(string $url): ?string

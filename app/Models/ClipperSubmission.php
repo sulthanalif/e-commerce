@@ -13,13 +13,14 @@ class ClipperSubmission extends Model
     protected $fillable = [
         'affiliate_id', 'title', 'description', 'video_url',
         'platform', 'video_id', 'status', 'safety_status',
-        'view_count', 'last_fetched_at', 'rate_per_thousand',
-        'payment_amount', 'payment_status', 'admin_notes',
+        'view_count', 'likes_count', 'last_fetched_at', 'proof_screenshot',
+        'rate_per_thousand', 'payment_amount', 'payment_status', 'admin_notes',
     ];
 
     protected $casts = [
         'last_fetched_at'   => 'datetime',
         'view_count'        => 'integer',
+        'likes_count'       => 'integer',
         'rate_per_thousand' => 'decimal:2',
         'payment_amount'    => 'decimal:2',
     ];

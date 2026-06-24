@@ -47,17 +47,46 @@ class ClipperSubmissionController extends Controller
             return back()->withErrors(['video_url' => 'Link video tidak aman: ' . $safety['reason']]);
         }
 
-        $videoId = $this->clipper->extractVideoId($url, $platform);
+        $videoId    = $this->clipper->extractVideoId($url, $platform);
+        $screenshot = $request->hasFile('proof_screenshot')
+            ? $request->file('proof_screenshot')->store('clipper-proofs', 'public')
+            : null;
 
-        $affiliate->clipperSubmissions()->create([
-            'title'         => $request->title,
-            'description'   => $request->description,
-            'video_url'     => $url,
-            'platform'      => $platform,
-            'video_id'      => $videoId,
-            'safety_status' => $safety['status'],
-            'status'        => 'pending',
+        $submission = $affiliate->clipperSubmissions()->create([
+            'title'            => $request->title,
+            'description'      => $request->description,
+            'video_url'        => $url,
+            'platform'         => $platform,
+            'video_id'         => $videoId,
+            'safety_status'    => $safety['status'],
+            'status'           => 'pending',
+            'proof_screenshot' => $screenshot,
+            'view_count'       => in_array($platform, ['youtube', 'vimeo']) ? 0 : (int) ($request->submitted_view_count ?? 0),
         ]);
+
+        if ($platform === 'youtube' && $videoId) {
+            $stats = $this->clipper->fetchStats($submission);
+
+            // Tolak jika video terlalu baru — bot views sering dipompa di hari pertama
+            if ($stats['age_days'] !== null && $stats['age_days'] < 7) {
+                $submission->delete();
+                return back()->withErrors(['video_url' => "Video harus berumur minimal 7 hari (video ini {$stats['age_days']} hari)."]);
+            }
+
+            $updates = [
+                'view_count'      => $stats['views'],
+                'likes_count'     => $stats['likes'],
+                'last_fetched_at' => now(),
+            ];
+
+            // Auto-flag jika engagement mencurigakan
+            if (! empty($stats['risks'])) {
+                $updates['status']      = 'flagged';
+                $updates['admin_notes'] = implode(' | ', $stats['risks']);
+            }
+
+            $submission->update($updates);
+        }
 
         return back()->with('success', 'Submission berhasil dikirim, sedang ditinjau admin.');
     }
@@ -65,18 +94,19 @@ class ClipperSubmissionController extends Controller
     private function formatSubmission(ClipperSubmission $s): array
     {
         return [
-            'id'             => $s->id,
-            'title'          => $s->title,
-            'description'    => $s->description,
-            'video_url'      => $s->video_url,
-            'platform'       => $s->platform,
-            'status'         => $s->status,
-            'safety_status'  => $s->safety_status,
-            'view_count'     => $s->view_count,
-            'payment_amount' => $s->payment_amount ? (float) $s->payment_amount : null,
-            'payment_status' => $s->payment_status,
-            'admin_notes'    => $s->admin_notes,
-            'created_at'     => $s->created_at->translatedFormat('d M Y'),
+            'id'                   => $s->id,
+            'title'                => $s->title,
+            'description'          => $s->description,
+            'video_url'            => $s->video_url,
+            'platform'             => $s->platform,
+            'status'               => $s->status,
+            'safety_status'        => $s->safety_status,
+            'view_count'           => $s->view_count,
+            'proof_screenshot_url' => $s->proof_screenshot ? asset('storage/' . $s->proof_screenshot) : null,
+            'payment_amount'       => $s->payment_amount ? (float) $s->payment_amount : null,
+            'payment_status'       => $s->payment_status,
+            'admin_notes'          => $s->admin_notes,
+            'created_at'           => $s->created_at->translatedFormat('d M Y'),
         ];
     }
 }

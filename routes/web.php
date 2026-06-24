@@ -369,6 +369,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('/', [AdminClipperController::class, 'index'])->name('index');
                 Route::get('/{id}', [AdminClipperController::class, 'show'])->name('show');
                 Route::post('/{id}/fetch-views', [AdminClipperController::class, 'fetchViews'])->name('fetch-views');
+                Route::post('/{id}/recheck-safety', [AdminClipperController::class, 'recheckSafety'])->name('recheck-safety');
+                Route::patch('/{id}/update-views', [AdminClipperController::class, 'updateViews'])->name('update-views')->middleware('can:clipper-approve');
                 Route::patch('/{id}/approve', [AdminClipperController::class, 'approve'])->name('approve')->middleware('can:clipper-approve');
                 Route::patch('/{id}/reject', [AdminClipperController::class, 'reject'])->name('reject')->middleware('can:clipper-approve');
                 Route::patch('/{id}/flag', [AdminClipperController::class, 'flag'])->name('flag')->middleware('can:clipper-approve');

@@ -26,10 +26,23 @@ const flash = computed(() => (page.props as any).flash as { success?: string; er
 const showForm  = ref(false);
 const statusFilter = ref(props.filters.status ?? '');
 
-const form = useForm({ title: '', description: '', video_url: '' });
+const form = useForm({
+    title: '',
+    description: '',
+    video_url: '',
+    submitted_view_count: null as number | null,
+    proof_screenshot: null as File | null,
+});
+
+// ponytail: inline detection — youtube/vimeo have API fetch, others need manual proof
+const needsProof = computed(() => {
+    const url = form.video_url.toLowerCase();
+    return url.length > 0 && !url.includes('youtube.com') && !url.includes('youtu.be') && !url.includes('vimeo.com');
+});
 
 const doFilter = () => router.get(route('affiliate-dashboard.clipper.index'), { status: statusFilter.value }, { preserveState: true, replace: true });
 const submit = () => form.post(route('affiliate-dashboard.clipper.store'), {
+    forceFormData: true,
     onSuccess: () => { showForm.value = false; form.reset(); },
 });
 
@@ -77,6 +90,27 @@ const breadcrumbs = [
                     <p class="text-xs text-muted-foreground">Platform yang didukung: YouTube, TikTok, Instagram, Facebook, Vimeo.</p>
                     <p v-if="form.errors.video_url" class="text-xs text-red-500">{{ form.errors.video_url }}</p>
                 </div>
+
+                <!-- Manual proof untuk TikTok / Instagram / Facebook / dll -->
+                <template v-if="needsProof">
+                    <div class="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
+                        Platform ini tidak mendukung fetch views otomatis. Masukkan jumlah views saat ini dan upload screenshot sebagai bukti.
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <Label>Jumlah Views Saat Ini <span class="text-red-500">*</span></Label>
+                        <Input v-model.number="form.submitted_view_count" type="number" min="0" placeholder="Contoh: 50000" />
+                        <p v-if="form.errors.submitted_view_count" class="text-xs text-red-500">{{ form.errors.submitted_view_count }}</p>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <Label>Screenshot Bukti Views <span class="text-red-500">*</span></Label>
+                        <input type="file" accept="image/jpeg,image/png,image/jpg,image/webp"
+                            class="text-sm file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-muted/80"
+                            @change="form.proof_screenshot = ($event.target as HTMLInputElement).files?.[0] ?? null" />
+                        <p class="text-xs text-muted-foreground">Screenshot halaman video yang menampilkan jumlah views. Maks 5MB.</p>
+                        <p v-if="form.errors.proof_screenshot" class="text-xs text-red-500">{{ form.errors.proof_screenshot }}</p>
+                    </div>
+                </template>
+
                 <div class="flex gap-2">
                     <Button type="submit" :disabled="form.processing">{{ form.processing ? 'Mengirim...' : 'Submit' }}</Button>
                     <Button type="button" variant="ghost" @click="showForm = false">Batal</Button>

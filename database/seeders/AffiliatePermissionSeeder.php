@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class AffiliatePermissionSeeder extends Seeder
 {
@@ -12,33 +12,16 @@ class AffiliatePermissionSeeder extends Seeder
     {
         $affiliateRole = Role::firstOrCreate(['name' => 'affiliate', 'guard_name' => 'web']);
 
-        $affiliatePermissions = [
+        $permissions = [
             'affiliate-dashboard',
             'affiliate-commission',
             'affiliate-withdrawal',
         ];
 
-        $adminPermissions = [
-            'affiliate-page',
-            'affiliate-approve',
-            'affiliate-commission-page',
-            'affiliate-commission-approve',
-            'affiliate-withdrawal-page',
-            'affiliate-withdrawal-approve',
-            'affiliate-setting',
-            'affiliate-landing-page',
-        ];
-
-        $allNew = array_merge($affiliatePermissions, $adminPermissions);
-        foreach ($allNew as $p) {
+        foreach ($permissions as $p) {
             Permission::firstOrCreate(['name' => $p, 'guard_name' => 'web']);
         }
 
-        $affiliateRole->syncPermissions($affiliatePermissions);
-
-        $sa = Role::findByName('superadmin', 'web');
-        if ($sa) {
-            $sa->givePermissionTo($adminPermissions);
-        }
+        $affiliateRole->syncPermissions($permissions);
     }
 }

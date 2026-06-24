@@ -14,7 +14,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users, Banknote } from 'lucide-vue-next';
+import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users, Banknote, Scissors } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 import { usePanduan } from '@/composables/usePanduan';
@@ -178,8 +178,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Affiliate',
         href: '#',
         icon: Users,
-        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*'),
-        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting'],
+        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*') || route().current('admin-settings.clipper.*'),
+        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting', 'clipper-page'],
         items: [
             {
                 title: 'Daftar Affiliate',
@@ -209,7 +209,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 title: 'Clipper',
                 href: route('clipper.index'),
                 isActive: route().current('clipper.*'),
-                permission: 'affiliate-page',
+                permission: 'clipper-page',
             },
         ],
     },
@@ -517,6 +517,12 @@ const affiliateNavItems: NavItem[] = [
         href: route('affiliate-dashboard.bank-accounts.index'),
         icon: Briefcase,
         isActive: route().current('affiliate-dashboard.bank-accounts.*'),
+    },
+    {
+        title: 'Clipper',
+        href: route('affiliate-dashboard.clipper.index'),
+        icon: Scissors,
+        isActive: route().current('affiliate-dashboard.clipper.*'),
     },
 ];
 

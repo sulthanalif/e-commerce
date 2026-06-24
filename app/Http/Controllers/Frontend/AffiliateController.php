@@ -24,6 +24,8 @@ class AffiliateController extends Controller
             'section'        => $section,
             'enabled'        => $enabled,
             'userAffiliate'  => $user?->affiliate ? ['status' => $user->affiliate->status] : null,
+            'clipperRate'    => (int) StoreSetting::get('clipper_rate_per_thousand', 5000),
+            'clipperMinViews'=> (int) StoreSetting::get('clipper_min_views', 1000),
         ]);
     }
 

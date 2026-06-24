@@ -818,6 +818,19 @@ onUnmounted(() => {
                     </p>
                 </form>
 
+                <!-- Affiliate promo -->
+                <div style="margin:0 1.25rem 1.25rem;border:1px solid #e9d5ff;border-radius:.625rem;padding:.875rem 1rem;background:#faf5ff;display:flex;align-items:center;gap:.75rem;">
+                    <i class="fa-solid fa-handshake" style="color:#7c3aed;font-size:1.2rem;flex-shrink:0;"></i>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-size:.8rem;font-weight:700;color:#4c1d95;">Ingin hasilkan komisi?</div>
+                        <div style="font-size:.72rem;color:#6b7280;line-height:1.4;">Bergabung ke program Affiliate & Clipper Jaya PC.</div>
+                    </div>
+                    <button type="button" @click="hardNavigateFromDrawer(route('affiliate.landing'), 'jpLoginDrawer')"
+                            style="flex-shrink:0;background:#7c3aed;color:#fff;border:none;border-radius:.5rem;padding:.375rem .75rem;font-size:.75rem;font-weight:600;cursor:pointer;white-space:nowrap;">
+                        Pelajari
+                    </button>
+                </div>
+
             </div>
         </template>
 
@@ -908,12 +921,22 @@ onUnmounted(() => {
                     </button>
                     <button type="button"
                             @click="navigateFromDrawer(route('account.profile'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;"
+                            :style="(!isAffiliate && !isStaff) ? 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;' : 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;'"
                             onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
                         <span style="width:34px;height:34px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                             <i class="fa-regular fa-user" style="color:#22c55e;font-size:.85rem;"></i>
                         </span>
                         <span style="font-size:.875rem;font-weight:500;">Profil &amp; Pengaturan</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button v-if="!isAffiliate && !isStaff" type="button"
+                            @click="navigateFromDrawer(route('affiliate.landing'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#fdf4ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-handshake" style="color:#a855f7;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Daftar Affiliate</span>
                         <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
                     </button>
                 </div>

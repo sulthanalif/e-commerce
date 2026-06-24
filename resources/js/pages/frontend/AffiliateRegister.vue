@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { ref, watch } from 'vue';
 
 defineProps<{ existing: { status: string } | null }>();
+
+const BANKS = ['BCA', 'Mandiri', 'BNI', 'Dana', 'OVO', 'Lainnya'];
+
+const bankChoice = ref('');
 
 const form = useForm({
     nik:                 '',
@@ -10,6 +15,11 @@ const form = useForm({
     bank_name:           '',
     bank_account_number: '',
     bank_account_name:   '',
+});
+
+watch(bankChoice, (val) => {
+    if (val !== 'Lainnya') form.bank_name = val;
+    else form.bank_name = '';
 });
 
 const submit = () => form.post(route('affiliate.register.store'));
@@ -138,19 +148,31 @@ const submit = () => form.post(route('affiliate.register.store'));
                                 </p>
                                 <div style="display:flex;flex-direction:column;gap:var(--jp-space-4);">
                                     <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nama Bank</label>
+                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Bank / Dompet</label>
+                                        <select
+                                            v-model="bankChoice"
+                                            style="width:100%;padding:var(--jp-space-3);border:1px solid var(--jp-border-color);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-text-primary);background:var(--jp-bg-surface);outline:none;transition:border-color .15s;box-sizing:border-box;"
+                                            onfocus="this.style.borderColor='var(--jp-primary)'"
+                                            onblur="this.style.borderColor='var(--jp-border-color)'"
+                                        >
+                                            <option value="" disabled>Pilih bank...</option>
+                                            <option v-for="b in BANKS" :key="b" :value="b">{{ b }}</option>
+                                        </select>
+                                        <p v-if="form.errors.bank_name" style="font-size:var(--jp-text-xs);color:#dc2626;margin:0;">{{ form.errors.bank_name }}</p>
+                                    </div>
+                                    <div v-if="bankChoice === 'Lainnya'" style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
+                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nama Bank Lainnya</label>
                                         <input
                                             v-model="form.bank_name"
                                             type="text"
-                                            placeholder="BCA, Mandiri, BNI, BRI..."
+                                            placeholder="Contoh: SeaBank, Jenius, CIMB..."
                                             style="width:100%;padding:var(--jp-space-3);border:1px solid var(--jp-border-color);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-text-primary);background:var(--jp-bg-surface);outline:none;transition:border-color .15s;box-sizing:border-box;"
                                             onfocus="this.style.borderColor='var(--jp-primary)'"
                                             onblur="this.style.borderColor='var(--jp-border-color)'"
                                         />
-                                        <p v-if="form.errors.bank_name" style="font-size:var(--jp-text-xs);color:#dc2626;margin:0;">{{ form.errors.bank_name }}</p>
                                     </div>
                                     <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nomor Rekening</label>
+                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nomor Rekening / Nomor HP</label>
                                         <input
                                             v-model="form.bank_account_number"
                                             type="text"
@@ -162,11 +184,11 @@ const submit = () => form.post(route('affiliate.register.store'));
                                         <p v-if="form.errors.bank_account_number" style="font-size:var(--jp-text-xs);color:#dc2626;margin:0;">{{ form.errors.bank_account_number }}</p>
                                     </div>
                                     <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);">
-                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nama Pemilik Rekening</label>
+                                        <label style="font-size:var(--jp-text-sm);font-weight:600;color:var(--jp-text-primary);">Nama Pemilik</label>
                                         <input
                                             v-model="form.bank_account_name"
                                             type="text"
-                                            placeholder="Nama sesuai buku tabungan"
+                                            placeholder="Nama sesuai buku tabungan / akun e-wallet"
                                             style="width:100%;padding:var(--jp-space-3);border:1px solid var(--jp-border-color);border-radius:var(--jp-radius-lg);font-size:var(--jp-text-sm);color:var(--jp-text-primary);background:var(--jp-bg-surface);outline:none;transition:border-color .15s;box-sizing:border-box;"
                                             onfocus="this.style.borderColor='var(--jp-primary)'"
                                             onblur="this.style.borderColor='var(--jp-border-color)'"

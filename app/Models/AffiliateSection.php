@@ -14,7 +14,7 @@ class AffiliateSection extends Model
     protected $fillable = [
         'hero_title', 'hero_subtitle', 'benefits',
         'how_to_register', 'how_commission_works', 'how_to_withdraw',
-        'faq', 'cta_text', 'is_active',
+        'faq', 'clipper_section', 'cta_text', 'is_active',
     ];
 
     protected $casts = [
@@ -23,6 +23,7 @@ class AffiliateSection extends Model
         'how_commission_works' => 'array',
         'how_to_withdraw'      => 'array',
         'faq'                  => 'array',
+        'clipper_section'      => 'array',
         'is_active'            => 'boolean',
     ];
 }

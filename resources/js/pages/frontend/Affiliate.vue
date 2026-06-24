@@ -6,16 +6,21 @@ import { computed } from 'vue';
 interface Step    { step: number; title: string; description: string }
 interface Benefit { icon: string; title: string; description: string }
 interface Faq     { question: string; answer: string }
+interface ClipperStep { step: number; icon: string; title: string; description: string }
+interface ClipperSection { title: string; subtitle: string; description: string; how_it_works: ClipperStep[] | null; cta_text: string }
 interface Section {
     hero_title: string; hero_subtitle: string; cta_text: string; is_active: boolean;
     benefits: Benefit[] | null; how_to_register: Step[] | null;
-    how_commission_works: Step[] | null; how_to_withdraw: Step[] | null; faq: Faq[] | null;
+    how_commission_works: Step[] | null; how_to_withdraw: Step[] | null;
+    faq: Faq[] | null; clipper_section: ClipperSection | null;
 }
 
 const props = defineProps<{
     section: Section | null;
     enabled: boolean;
     userAffiliate: { status: string } | null;
+    clipperRate: number;
+    clipperMinViews: number;
 }>();
 
 const page       = usePage();
@@ -36,16 +41,23 @@ const ctaLabel = computed(() => {
 const isActiveAffiliate = computed(() => props.userAffiliate?.status === 'active');
 
 const ctaHref = computed(() => {
-    if (isActiveAffiliate.value)  return route('affiliate-dashboard.index');
-    if (!isLoggedIn.value)        return route('login');
-    if (props.userAffiliate)      return '#';
+    if (isActiveAffiliate.value) return route('affiliate-dashboard.index');
+    if (props.userAffiliate)     return '#';
     return route('affiliate.register');
 });
 
+function openLoginDrawer() {
+    (document.querySelector('[data-bs-target="#jpLoginDrawer"]') as HTMLElement | null)?.click();
+}
+
 function handleCta() {
-    if (isActiveAffiliate.value) {
-        window.location.href = route('affiliate-dashboard.index');
-    }
+    if (isActiveAffiliate.value) { window.location.href = route('affiliate-dashboard.index'); return; }
+    if (!isLoggedIn.value) { openLoginDrawer(); return; }
+}
+
+function handleClipperCta() {
+    if (!isLoggedIn.value) { openLoginDrawer(); return; }
+    if (!props.userAffiliate) window.location.href = route('affiliate.register');
 }
 
 const STEP_COLORS = [
@@ -93,15 +105,11 @@ const stepColor = (i: number) => STEP_COLORS[i % STEP_COLORS.length];
                     </p>
 
                     <template v-if="enabled">
-                        <button v-if="isActiveAffiliate" type="button" @click="handleCta"
+                        <button type="button" @click="handleCta"
                                 class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;font-size:var(--jp-text-base);padding:var(--jp-space-4) var(--jp-space-8);border:none;cursor:pointer;">
-                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                            <i :class="isActiveAffiliate ? 'fa-solid fa-chart-line' : 'fa-solid fa-rocket'" aria-hidden="true"></i>
                             {{ ctaLabel }}
                         </button>
-                        <Link v-else :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;font-size:var(--jp-text-base);padding:var(--jp-space-4) var(--jp-space-8);">
-                            <i class="fa-solid fa-rocket" aria-hidden="true"></i>
-                            {{ ctaLabel }}
-                        </Link>
                     </template>
                     <p v-else style="color:rgba(255,255,255,.7);font-style:italic;font-size:var(--jp-text-sm);">
                         Program affiliate sedang tidak aktif saat ini.
@@ -242,6 +250,76 @@ const stepColor = (i: number) => STEP_COLORS[i % STEP_COLORS.length];
                 </div>
             </section>
 
+            <!-- Clipper Section -->
+            <section v-if="s?.clipper_section" class="jp-section jp-section-surface">
+                <div class="jp-container">
+                    <!-- Header -->
+                    <div style="text-align:center;margin-bottom:var(--jp-space-10);">
+                        <div class="jp-section-label" style="color:#7c3aed;border-color:#ddd6fe;">
+                            <i class="fa-solid fa-scissors" style="margin-right:6px;"></i>Program Clipper
+                        </div>
+                        <h2 style="font-size:var(--jp-text-2xl);font-weight:var(--jp-fw-extrabold);color:var(--jp-text-primary);margin-top:var(--jp-space-2);">
+                            {{ s.clipper_section.title }}
+                        </h2>
+                        <p style="font-size:var(--jp-text-base);color:var(--jp-text-secondary);max-width:600px;margin:var(--jp-space-3) auto 0;line-height:1.7;">
+                            {{ s.clipper_section.description }}
+                        </p>
+                    </div>
+
+                    <!-- Rate badges -->
+                    <div style="display:flex;justify-content:center;gap:var(--jp-space-4);flex-wrap:wrap;margin-bottom:var(--jp-space-10);">
+                        <div style="display:flex;align-items:center;gap:var(--jp-space-3);background:#faf5ff;border:1px solid #e9d5ff;border-radius:var(--jp-radius-xl);padding:var(--jp-space-4) var(--jp-space-6);">
+                            <i class="fa-solid fa-money-bill-wave" style="font-size:1.5rem;color:#7c3aed;" aria-hidden="true"></i>
+                            <div>
+                                <div style="font-size:var(--jp-text-xs);color:#7c3aed;font-weight:600;text-transform:uppercase;letter-spacing:.06em;">Rate per 1.000 Views</div>
+                                <div style="font-size:var(--jp-text-xl);font-weight:800;color:#4c1d95;">
+                                    Rp {{ clipperRate.toLocaleString('id-ID') }}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:var(--jp-space-3);background:#faf5ff;border:1px solid #e9d5ff;border-radius:var(--jp-radius-xl);padding:var(--jp-space-4) var(--jp-space-6);">
+                            <i class="fa-solid fa-eye" style="font-size:1.5rem;color:#7c3aed;" aria-hidden="true"></i>
+                            <div>
+                                <div style="font-size:var(--jp-text-xs);color:#7c3aed;font-weight:600;text-transform:uppercase;letter-spacing:.06em;">Minimal Views</div>
+                                <div style="font-size:var(--jp-text-xl);font-weight:800;color:#4c1d95;">
+                                    {{ clipperMinViews.toLocaleString('id-ID') }} views
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- How it works -->
+                    <div v-if="s.clipper_section.how_it_works?.length"
+                         style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--jp-space-5);max-width:900px;margin:0 auto;">
+                        <div
+                            v-for="(step, i) in s.clipper_section.how_it_works"
+                            :key="i"
+                            style="background:var(--jp-bg-card);border:1px solid #e9d5ff;border-radius:var(--jp-radius-xl);padding:var(--jp-space-5);text-align:center;"
+                        >
+                            <div style="width:52px;height:52px;border-radius:50%;background:#faf5ff;display:flex;align-items:center;justify-content:center;margin:0 auto var(--jp-space-3);">
+                                <i :class="step.icon" style="font-size:1.2rem;color:#7c3aed;" aria-hidden="true"></i>
+                            </div>
+                            <div style="width:22px;height:22px;border-radius:50%;background:#7c3aed;color:#fff;font-size:var(--jp-text-xs);font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto var(--jp-space-2);">{{ step.step }}</div>
+                            <h3 style="font-size:var(--jp-text-sm);font-weight:700;color:var(--jp-text-primary);margin:0 0 var(--jp-space-2);">{{ step.title }}</h3>
+                            <p style="font-size:var(--jp-text-xs);color:var(--jp-text-secondary);margin:0;line-height:1.6;">{{ step.description }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Clipper CTA -->
+                    <div v-if="enabled" style="text-align:center;margin-top:var(--jp-space-10);">
+                        <button type="button" @click="handleClipperCta"
+                                class="jp-btn jp-btn-lg"
+                                style="display:inline-flex;align-items:center;gap:8px;background:#7c3aed;color:#fff;border:none;cursor:pointer;">
+                            <i class="fa-solid fa-scissors" aria-hidden="true"></i>
+                            {{ s.clipper_section.cta_text }}
+                        </button>
+                        <p style="margin-top:var(--jp-space-3);font-size:var(--jp-text-xs);color:var(--jp-text-secondary);">
+                            Fitur Clipper tersedia setelah kamu terdaftar dan disetujui sebagai affiliate.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
             <!-- Bottom CTA -->
             <section v-if="enabled" class="jp-section" style="background:linear-gradient(135deg,var(--jp-primary) 0%,#2d4fad 100%);text-align:center;">
                 <div class="jp-container jp-container-narrow">
@@ -252,15 +330,11 @@ const stepColor = (i: number) => STEP_COLORS[i % STEP_COLORS.length];
                     <p style="color:rgba(255,255,255,.8);font-size:var(--jp-text-base);margin-bottom:var(--jp-space-7);">
                         Gratis bergabung. Tidak ada target minimum. Komisi langsung masuk ke saldomu.
                     </p>
-                    <button v-if="isActiveAffiliate" type="button" @click="handleCta"
+                    <button type="button" @click="handleCta"
                             class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;">
-                        <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                        <i :class="isActiveAffiliate ? 'fa-solid fa-chart-line' : 'fa-solid fa-handshake'" aria-hidden="true"></i>
                         {{ ctaLabel }}
                     </button>
-                    <Link v-else :href="ctaHref" class="jp-btn jp-btn-accent jp-btn-lg" style="display:inline-flex;align-items:center;gap:8px;">
-                        <i class="fa-solid fa-handshake" aria-hidden="true"></i>
-                        {{ ctaLabel }}
-                    </Link>
                 </div>
             </section>
 

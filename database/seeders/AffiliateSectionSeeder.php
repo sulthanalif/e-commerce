@@ -117,6 +117,39 @@ class AffiliateSectionSeeder extends Seeder
                 ],
             ],
 
+            'clipper_section' => [
+                'title'       => 'Hasilkan Lebih dengan Jadi Clipper',
+                'subtitle'    => 'Program Clipper Jaya PC',
+                'description' => 'Sebagai affiliate, kamu bisa mendaftar sebagai Clipper — buat konten YouTube tentang produk Jaya PC dan dapatkan bayaran per 1.000 views. Satu akun, dua sumber penghasilan!',
+                'how_it_works' => [
+                    [
+                        'step'        => 1,
+                        'icon'        => 'fa-solid fa-video',
+                        'title'       => 'Buat Konten YouTube',
+                        'description' => 'Buat video review, unboxing, atau tutorial produk Jaya PC di channel YouTube-mu.',
+                    ],
+                    [
+                        'step'        => 2,
+                        'icon'        => 'fa-solid fa-link',
+                        'title'       => 'Submit Link Video',
+                        'description' => 'Setelah video tayang, submit link YouTube melalui menu Clipper di dashboard affiliate.',
+                    ],
+                    [
+                        'step'        => 3,
+                        'icon'        => 'fa-solid fa-eye',
+                        'title'       => 'Views Dihitung Otomatis',
+                        'description' => 'Sistem mengambil data views dari YouTube secara otomatis. Minimal 1.000 views untuk mendapat bayaran.',
+                    ],
+                    [
+                        'step'        => 4,
+                        'icon'        => 'fa-solid fa-money-bill-wave',
+                        'title'       => 'Dapat Bayaran per 1.000 Views',
+                        'description' => 'Setiap 1.000 views yang terverifikasi menghasilkan pendapatan yang langsung masuk ke saldo affiliatemu.',
+                    ],
+                ],
+                'cta_text' => 'Daftar Affiliate & Mulai Clip',
+            ],
+
             'faq' => [
                 [
                     'question' => 'Berapa persen komisi yang saya dapatkan?',

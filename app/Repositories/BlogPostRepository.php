@@ -52,6 +52,10 @@ class BlogPostRepository implements BlogPostRepositoryInterface
         $data['user_id'] = auth()->id();
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['title']);
 
+        if (($data['status'] ?? '') === 'published' && empty($data['published_at'])) {
+            $data['published_at'] = now();
+        }
+
         if (isset($data['featured_image']) && $data['featured_image'] instanceof \Illuminate\Http\UploadedFile) {
             $data['featured_image'] = ImageHandler::upload($data['featured_image'], 'blog', null, 1200);
         }
@@ -70,6 +74,10 @@ class BlogPostRepository implements BlogPostRepositoryInterface
         unset($data['category_ids'], $data['tag_ids']);
 
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['title'], $post->id);
+
+        if (($data['status'] ?? '') === 'published' && empty($data['published_at']) && ! $post->published_at) {
+            $data['published_at'] = now();
+        }
 
         if (isset($data['featured_image']) && $data['featured_image'] instanceof \Illuminate\Http\UploadedFile) {
             $data['featured_image'] = ImageHandler::upload($data['featured_image'], 'blog', $post->featured_image, 1200);

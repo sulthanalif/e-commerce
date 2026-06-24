@@ -54,7 +54,7 @@ class AffiliateController extends Controller
         }
 
         $data = $request->validate([
-            'nik'                  => 'required|string|digits:16',
+            'nik'                  => 'required|string|digits:16|unique:affiliates,nik',
             'bio'                  => 'nullable|string|max:500',
             'bank_name'            => 'nullable|string|max:100',
             'bank_account_number'  => 'nullable|string|max:50',

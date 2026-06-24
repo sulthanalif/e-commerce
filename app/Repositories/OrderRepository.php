@@ -257,10 +257,10 @@ class OrderRepository implements OrderRepositoryInterface
 
                 // Restore Vouchers (increment quota back)
                 if ($order->voucher_id) {
-                    \App\Models\Voucher::where('id', $order->voucher_id)->decrement('used_count');
+                    \App\Models\Voucher::where('id', $order->voucher_id)->where('used_count', '>', 0)->decrement('used_count');
                 }
                 if ($order->shipping_voucher_id) {
-                    \App\Models\Voucher::where('id', $order->shipping_voucher_id)->decrement('used_count');
+                    \App\Models\Voucher::where('id', $order->shipping_voucher_id)->where('used_count', '>', 0)->decrement('used_count');
                 }
 
                 // Remove Voucher Usage records

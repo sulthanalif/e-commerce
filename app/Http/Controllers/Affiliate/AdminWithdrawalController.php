@@ -78,6 +78,7 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
     public function approve(Request $request, string $id): RedirectResponse
     {
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
+        abort_if($withdrawal->status !== 'pending', 422, 'Hanya withdrawal pending yang bisa disetujui.');
         $withdrawal->update(['status' => 'approved', 'admin_note' => $request->admin_note]);
         $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
 
@@ -90,6 +91,7 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
     {
         $request->validate(['admin_note' => 'required|string|max:500']);
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
+        abort_if(! in_array($withdrawal->status, ['pending', 'approved']), 422, 'Hanya withdrawal pending/approved yang bisa ditolak.');
         $withdrawal->update(['status' => 'rejected', 'admin_note' => $request->admin_note]);
         $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
 
@@ -101,6 +103,7 @@ class AdminWithdrawalController extends Controller implements HasMiddleware
     public function markPaid(string $id): RedirectResponse
     {
         $withdrawal = AffiliateWithdrawal::findOrFail($id);
+        abort_if($withdrawal->status !== 'approved', 422, 'Hanya withdrawal approved yang bisa ditandai lunas.');
         $withdrawal->update(['status' => 'paid', 'paid_at' => now()]);
         $withdrawal->affiliate->user->notify(new AffiliateWithdrawalNotification($withdrawal));
 

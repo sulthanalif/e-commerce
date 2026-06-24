@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -95,15 +96,26 @@ class AdminCommissionController extends Controller implements HasMiddleware
     {
         $request->validate(['ids' => 'required|array', 'ids.*' => 'string']);
 
-        $count = AffiliateCommission::whereIn('id', $request->ids)
+        $commissions = AffiliateCommission::whereIn('id', $request->ids)
             ->where('status', 'pending')
-            ->get()
-            ->each(function ($commission) {
-                $commission->update(['status' => 'approved']);
-                $commission->affiliate->user->notify(new AffiliateCommissionApprovedNotification($commission));
-            })
-            ->count();
+            ->get();
 
+        DB::transaction(function () use ($commissions) {
+            foreach ($commissions as $commission) {
+                $commission->update(['status' => 'approved']);
+            }
+        });
+
+        // Send notifications outside transaction so a failed notification doesn't roll back approvals
+        foreach ($commissions as $commission) {
+            try {
+                $commission->affiliate->user->notify(new AffiliateCommissionApprovedNotification($commission));
+            } catch (\Throwable) {
+                // ponytail: notification failure should not block approval
+            }
+        }
+
+        $count = $commissions->count();
         ActivityLog::record('affiliate', 'commission_bulk_approve', "Bulk approve {$count} komisi", AffiliateCommission::class);
 
         return back()->with('success', "{$count} komisi berhasil disetujui.");

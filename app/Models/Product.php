@@ -53,7 +53,7 @@ class Product extends Model
 
     public function primaryImage()
     {
-        return $this->hasOne(ProductImage::class)->latest();
+        return $this->hasOne(ProductImage::class)->orderBy('order');
     }
 
     public function brand()

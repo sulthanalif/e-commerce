@@ -94,6 +94,11 @@ const props = defineProps<{
     midtransEnabledMethods: string[]
 }>()
 
+const orderRoute = (name: string) => {
+    const base = route(name, props.order.order_number)
+    return props.order.access_token ? `${base}?token=${props.order.access_token}` : base
+}
+
 const MIDTRANS_METHOD_LABELS: Record<string, { label: string; icon: string }> = {
     credit_card: { label: 'Kartu Kredit/Debit',     icon: 'fa-solid fa-credit-card' },
     bca_va:      { label: 'BCA Virtual Account',     icon: 'fa-solid fa-building-columns' },
@@ -197,7 +202,7 @@ const uploadProof = async () => {
     form.append('payment_proof', proofFile.value)
 
     try {
-        await axios.post(route('orders.upload-proof', props.order.order_number), form, {
+        await axios.post(orderRoute('orders.upload-proof'), form, {
             headers: { 'Content-Type': 'multipart/form-data' },
         })
         uploadSuccess.value = true
@@ -221,7 +226,7 @@ const syncTracking = async () => {
     syncingTracking.value = true
     syncTrackingMsg.value = null
     try {
-        const res = await axios.post(route('orders.sync-tracking', props.order.order_number))
+        const res = await axios.post(orderRoute('orders.sync-tracking'))
         if (res.data.success) {
             trackingEvents.value = res.data.tracking_events ?? []
             syncTrackingMsg.value = trackingEvents.value.length
@@ -332,7 +337,7 @@ const confirmChangeMethod = async () => {
             payload.midtrans_method = modalMidtransMethod.value || null
         }
 
-        const res = await axios.post(route('orders.change-payment', props.order.order_number), payload)
+        const res = await axios.post(orderRoute('orders.change-payment'), payload)
         if (res.data.success) {
             closeChangeMethodModal()
             if (res.data.payment_type === 'bank_transfer') {
@@ -366,7 +371,7 @@ const checkPaymentStatus = async () => {
     checkMessage.value = null
     checkError.value   = null
     try {
-        const res    = await axios.post(route('orders.check-payment', props.order.order_number))
+        const res    = await axios.post(orderRoute('orders.check-payment'))
         const status = res.data.status ?? ''
         if (res.data.already_paid || status === 'paid') {
             window.location.reload()
@@ -422,7 +427,7 @@ const openWithToken = async (token: string, allowRenew = true): Promise<void> =>
     ;(window as any).snap.pay(token, {
         onSuccess: async () => {
             try {
-                await axios.post(route('orders.check-payment', props.order.order_number))
+                await axios.post(orderRoute('orders.check-payment'))
             } catch {}
             window.location.reload()
         },
@@ -448,7 +453,7 @@ const openWithToken = async (token: string, allowRenew = true): Promise<void> =>
 // lalu buka popup dengan token baru. Tidak ada retry setelah renew.
 const renewAndOpen = async (): Promise<void> => {
     try {
-        const res = await axios.post(route('orders.renew-payment', props.order.order_number))
+        const res = await axios.post(orderRoute('orders.renew-payment'))
         if (res.data.success) {
             await openWithToken(res.data.snap_token, false)
         } else {

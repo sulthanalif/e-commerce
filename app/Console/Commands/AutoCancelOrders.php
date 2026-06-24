@@ -32,9 +32,9 @@ class AutoCancelOrders extends Command
     {
         $this->info('Starting auto-cancel process...');
 
-        // Pending orders older than 24 hours (belum bayar sama sekali)
-        // Reviewing orders older than 24 hours (upload bukti tapi admin belum konfirmasi — cancel juga)
-        $expiredOrders = Order::whereIn('status', ['pending', 'reviewing'])
+        // Hanya cancel order 'pending' (belum upload bukti) setelah 24 jam.
+        // Order 'reviewing' (sudah upload bukti) TIDAK di-auto-cancel — biarkan admin yang memutuskan.
+        $expiredOrders = Order::where('status', 'pending')
             ->where('created_at', '<=', now()->subHours(24))
             ->get();
 

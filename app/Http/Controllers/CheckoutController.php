@@ -501,10 +501,7 @@ class CheckoutController extends Controller
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         if (! in_array($order->status, ['pending', 'reviewing'])) {
             return response()->json(['message' => 'Pesanan tidak dalam status menunggu pembayaran.'], 422);
@@ -523,14 +520,11 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function checkPayment(string $orderNumber): JsonResponse
+    public function checkPayment(Request $request, string $orderNumber): JsonResponse
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         if (! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
             return response()->json(['success' => false, 'message' => 'Bukan pesanan Midtrans.'], 422);
@@ -599,10 +593,7 @@ class CheckoutController extends Controller
 
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         if ($order->status !== 'pending') {
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diubah metode pembayarannya.'], 422);
@@ -706,14 +697,11 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function renewPayment(string $orderNumber): JsonResponse
+    public function renewPayment(Request $request, string $orderNumber): JsonResponse
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         if ($order->status !== 'pending' || ! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diperbarui.'], 422);
@@ -785,14 +773,11 @@ class CheckoutController extends Controller
         return response()->json(['success' => true, 'snap_token' => $snapToken]);
     }
 
-    public function syncTracking(string $orderNumber): JsonResponse
+    public function syncTracking(Request $request, string $orderNumber): JsonResponse
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         if (! $order->shipper_order_id) {
             return response()->json(['success' => false, 'message' => 'Pesanan belum memiliki data pengiriman dari Shipper.']);
@@ -828,14 +813,11 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function qrImage(string $orderNumber): mixed
+    public function qrImage(Request $request, string $orderNumber): mixed
     {
         $order = $this->orderService->findByOrderNumber($orderNumber);
         abort_if(! $order, 404);
-
-        if (auth()->check() && $order->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeOrderAccess($order, $request);
 
         $details = $order->midtrans_payment_details ?? [];
         $qrUrl   = $details['qr_code_url'] ?? null;
@@ -863,6 +845,16 @@ class CheckoutController extends Controller
                 ->header('Cache-Control', 'private, max-age=1800');
         } catch (\Exception $e) {
             abort(503);
+        }
+    }
+
+    private function authorizeOrderAccess(Order $order, Request $request): void
+    {
+        if ($order->user_id) {
+            if (! auth()->check() || auth()->id() !== $order->user_id) abort(403);
+        } else {
+            $token = $request->query('token') ?? $request->input('token');
+            if (! $token || ! hash_equals($order->access_token ?? '', $token)) abort(403);
         }
     }
 

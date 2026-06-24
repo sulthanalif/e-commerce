@@ -76,12 +76,15 @@ class StoreProfileController extends Controller implements HasMiddleware
             $logoPath = $request->file('app_logo')->store('logos', 'public');
         }
 
-        Appearance::create([
-            'edited_by' => auth()->id(),
-            'name_app'  => $request->input('app_name'),
-            'icon_app'  => $iconPath,
-            'logo_app'  => $logoPath,
-        ]);
+        Appearance::updateOrCreate(
+            ['id' => $lastAppearance?->id],
+            [
+                'edited_by' => auth()->id(),
+                'name_app'  => $request->input('app_name'),
+                'icon_app'  => $iconPath,
+                'logo_app'  => $logoPath,
+            ]
+        );
 
         return back()->with('success', 'Profil dan tampilan toko berhasil diperbarui.');
     }

@@ -164,7 +164,10 @@ class VoucherService
         }
 
         // ── Per-user limit ─────────────────────────────────────────────────────
-        if ($userId && $voucher->per_user_limit > 0) {
+        if ($voucher->per_user_limit > 0) {
+            if (! $userId) {
+                return ['valid' => false, 'message' => 'Voucher ini hanya dapat digunakan oleh pengguna yang login.'];
+            }
             $used = $this->repository->countUserUsage($voucher->id, $userId);
             if ($used >= $voucher->per_user_limit) {
                 return ['valid' => false, 'message' => 'Kamu sudah menggunakan voucher ini.'];

@@ -111,7 +111,9 @@
       "mcp__playwright__browser_snapshot",
       "Bash(grep -n 'showUserOrder\\\\|invoiceUser\\\\|ownership\\\\|user_id\\\\|auth\\(\\)->id\\\\|$user')",
       "Bash(xargs ls -la)",
-      "Bash(xargs cat)"
+      "Bash(xargs cat)",
+      "Bash(grep -n 'commission_rate.*null\\\\|null.*commission_rate\\\\|$rate.*null' /Users/apple/Projects/e-commerce/app/Http/Controllers/OrderController.php)",
+      "Bash(awk -F\"'\" '{print $2}')"
     ]
   }
 }

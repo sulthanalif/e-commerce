@@ -11,7 +11,8 @@ class TrackAffiliateReferral
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->has('ref')) {
+        // ponytail: first-click wins — ignore ?ref if cookie already set
+        if ($request->has('ref') && ! $request->cookie('affiliate_ref')) {
             $code = $request->query('ref');
             $days = (int) \App\Models\StoreSetting::get('affiliate_cookie_days', 30);
 

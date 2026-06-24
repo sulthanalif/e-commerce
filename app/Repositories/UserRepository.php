@@ -37,6 +37,8 @@ class UserRepository implements UserRepositoryInterface
                 $user->email_verified_at = now();
                 $user->save();
             }
+
+            return $user;
         });
     }
 

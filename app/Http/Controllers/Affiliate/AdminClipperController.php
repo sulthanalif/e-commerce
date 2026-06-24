@@ -96,6 +96,7 @@ class AdminClipperController extends Controller
         $request->validate(['admin_notes' => 'nullable|string|max:500']);
 
         $s    = ClipperSubmission::findOrFail($id);
+        abort_if(! in_array($s->status, ['pending', 'flagged']), 422, 'Hanya submission pending/flagged yang bisa disetujui.');
         $rate = (float) StoreSetting::get('clipper_rate_per_thousand', 5000);
         $minViews = (int) StoreSetting::get('clipper_min_views', 1000);
 

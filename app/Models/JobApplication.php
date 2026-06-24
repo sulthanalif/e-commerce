@@ -16,6 +16,7 @@ class JobApplication extends Model
         'cv_path', 'portfolio_url', 'cover_letter',
         'status', 'status_updated_by', 'status_updated_at',
         'interview_at', 'interview_location', 'interview_notes',
+        'admin_notes',
     ];
 
     protected $casts = [

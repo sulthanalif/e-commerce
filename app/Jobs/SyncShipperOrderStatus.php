@@ -2,12 +2,16 @@
 
 namespace App\Jobs;
 
+use App\Mail\OrderCompletedMail;
+use App\Mail\OrderShippedMail;
+use App\Models\AffiliateCommission;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\ShipperService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class SyncShipperOrderStatus implements ShouldQueue
 {
@@ -54,9 +58,32 @@ class SyncShipperOrderStatus implements ShouldQueue
         $newStatus = $shipper->resolveStatusFromTracking($detail);
 
         if ($newStatus && $newStatus !== $order->status) {
-            Log::info("Shipper sync: order {$order->order_number} {$order->status} → {$newStatus}");
-            $orderService->updateStatus($order, $newStatus, 'Diperbarui otomatis dari Shipper.');
-            $order->refresh();
+            $prevStatus = $order->status;
+
+            // Prevent skipping shipping: processing → completed must pass through shipping
+            $statuses = ($prevStatus === 'processing' && $newStatus === 'completed')
+                ? ['shipping', 'completed']
+                : [$newStatus];
+
+            $email = $order->user?->email ?? $order->guest_email;
+
+            foreach ($statuses as $status) {
+                Log::info("Shipper sync: order {$order->order_number} → {$status}");
+                $orderService->updateStatus($order, $status, 'Diperbarui otomatis dari Shipper.');
+                $order->refresh();
+
+                if ($email) {
+                    match ($status) {
+                        'shipping'  => Mail::to($email)->queue(new OrderShippedMail($order)),
+                        'completed' => Mail::to($email)->queue(new OrderCompletedMail($order)),
+                        default     => null,
+                    };
+                }
+
+                if ($status === 'completed' && $order->affiliate_id) {
+                    $orderService->createAffiliateCommissionIfEligible($order);
+                }
+            }
         }
 
         // Keep polling until terminal status with exponential-like backoff

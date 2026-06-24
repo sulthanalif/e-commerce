@@ -18,6 +18,13 @@ class ProductReviewController extends Controller
 
         $product = Product::where('is_active', true)->findOrFail($id);
 
+        if (auth()->check()) {
+            $alreadyReviewed = $product->reviews()->where('user_id', auth()->id())->exists();
+            if ($alreadyReviewed) {
+                return back()->withErrors(['rating' => 'Kamu sudah memberikan ulasan untuk produk ini.']);
+            }
+        }
+
         $validated = $request->validate([
             'name'   => ['required', 'string', 'max:100'],
             'email'  => ['nullable', 'email', 'max:150'],

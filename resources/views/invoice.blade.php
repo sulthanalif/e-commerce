@@ -184,7 +184,7 @@
 
     $taxEnabled = (bool) \App\Models\StoreSetting::get('tax_enabled', '0');
     $taxPct     = (float) \App\Models\StoreSetting::get('tax_percentage', '11');
-    $taxAmount  = $taxEnabled ? round($order->total_product_price * $taxPct / 100) : 0;
+    $taxAmount  = (float) ($order->tax_amount ?? 0);
 @endphp
 
 <div class="page">

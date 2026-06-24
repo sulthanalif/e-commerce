@@ -57,6 +57,10 @@ class UserController extends Controller implements HasMiddleware
     public function update(UpdateUserRequest $request, string $id)
     {
         try {
+            $target = User::findOrFail($id);
+            if ($target->hasRole('superadmin') && ! auth()->user()->hasRole('superadmin')) {
+                return redirect()->back()->withErrors(['message' => 'Tidak dapat mengubah data akun superadmin.']);
+            }
             $this->service->update($request->toDto(), $id);
             ActivityLog::record('user', 'update', "Mengubah data pengguna: {$request->name}", User::class, $id, $request->name);
             return redirect()->back()->with('success', 'Berhasil mengupdate user');
@@ -89,8 +93,17 @@ class UserController extends Controller implements HasMiddleware
     public function destroy(string $id)
     {
         try {
-            $target = User::find($id);
-            $name   = $target?->name ?? $id;
+            $target = User::findOrFail($id);
+
+            if ($target->id === auth()->id()) {
+                return redirect()->back()->withErrors(['message' => 'Tidak dapat menghapus akun sendiri.']);
+            }
+
+            if ($target->hasRole('superadmin')) {
+                return redirect()->back()->withErrors(['message' => 'Tidak dapat menghapus akun superadmin.']);
+            }
+
+            $name = $target->name;
             $this->service->delete($id);
             ActivityLog::record('user', 'delete', "Menghapus pengguna: {$name}", User::class, $id, $name);
             return redirect()->back()->with('success', 'Berhasil menghapus user');

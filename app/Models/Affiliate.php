@@ -65,10 +65,9 @@ class Affiliate extends Model
 
     public function getAvailableBalanceAttribute(): float
     {
-        $pendingWithdrawal = (float) $this->withdrawals()->where('status', 'pending')->sum('amount');
-        $approvedOnly      = (float) $this->commissions()->where('status', 'approved')->sum('commission_amount');
+        $lockedWithdrawal = (float) $this->withdrawals()->whereIn('status', ['pending', 'approved'])->sum('amount');
+        $approvedOnly     = (float) $this->commissions()->where('status', 'approved')->sum('commission_amount');
 
-        // paid_earnings = withdrawals paid; approvedOnly excludes commissions already marked 'paid' directly
-        return $approvedOnly - $this->paid_earnings - $pendingWithdrawal;
+        return $approvedOnly - $this->paid_earnings - $lockedWithdrawal;
     }
 }

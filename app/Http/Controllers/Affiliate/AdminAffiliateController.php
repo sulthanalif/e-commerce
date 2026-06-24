@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Affiliate;
+use App\Models\AffiliateCommission;
 use App\Notifications\AffiliateStatusNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,6 +110,11 @@ class AdminAffiliateController extends Controller implements HasMiddleware
 
         $affiliate->update(['status' => 'suspended']);
         $affiliate->user->syncRoles(['user']);
+
+        AffiliateCommission::where('affiliate_id', $affiliate->id)
+            ->whereIn('status', ['pending', 'approved'])
+            ->update(['status' => 'cancelled']);
+
         $affiliate->user->notify(new AffiliateStatusNotification('suspended'));
 
         ActivityLog::record('affiliate', 'suspend', "Menangguhkan affiliate: {$affiliate->user->name}", Affiliate::class, $id);

@@ -60,6 +60,13 @@ class CareerController extends Controller
             abort(404);
         }
 
+        if ($posting->quota > 0) {
+            $filled = $posting->applications()->whereNotIn('status', ['rejected'])->count();
+            if ($filled >= $posting->quota) {
+                return redirect()->back()->with('error', 'Maaf, posisi ini sudah penuh.');
+            }
+        }
+
         try {
             $this->applicationService->store($request->toDto($id));
             return redirect()->back()->with('success', 'Lamaran Anda berhasil dikirim. Kami akan menghubungi Anda segera.');

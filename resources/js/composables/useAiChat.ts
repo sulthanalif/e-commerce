@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue';
 import axios from 'axios';
-import { usePage } from '@inertiajs/vue3';
+import { usePage, router } from '@inertiajs/vue3';
 
 export interface ChatMessage {
     id: string;
@@ -49,9 +49,13 @@ export function useAiChat() {
         }));
     }
 
+    function uuid(): string {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
     function addMessage(role: 'user' | 'assistant', content: string) {
         const msg: ChatMessage = {
-            id:        crypto.randomUUID(),
+            id:        uuid(),
             role,
             content,
             timestamp: new Date(),
@@ -81,6 +85,19 @@ export function useAiChat() {
                 };
                 // Tampilkan pesan AI yang meminta konfirmasi
                 addMessage('assistant', data.confirmation_message);
+            } else if (data.type === 'redirect') {
+                localStorage.setItem('blog_prefill', JSON.stringify(data.field_values));
+                if (data.text) {
+                    addMessage('assistant', data.text);
+                    setTimeout(() => {
+                        isOpen.value = false;
+                        router.visit(data.redirect);
+                    }, 1500); // Tunggu 1.5 detik biar admin sempat baca "Oke aku buatkan drafnya"
+                } else {
+                    isOpen.value = false;
+                    router.visit(data.redirect);
+                }
+                return;
             } else {
                 addMessage('assistant', data.text ?? 'Maaf, tidak ada respons.');
             }

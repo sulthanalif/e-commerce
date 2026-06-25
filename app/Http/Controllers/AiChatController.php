@@ -67,6 +67,16 @@ class AiChatController extends Controller
                 ]);
             }
 
+            // Redirect ke form dengan prefill data
+            if (!empty($toolExec['result']['redirect'])) {
+                return response()->json([
+                    'type'         => 'redirect',
+                    'redirect'     => $toolExec['result']['redirect'],
+                    'field_values' => $toolExec['result']['field_values'] ?? [],
+                    'text'         => $toolExec['result']['message'] ?? '',
+                ]);
+            }
+
             $lastToolName   = $toolName;
             $lastToolResult = $toolExec['result'];
 
@@ -99,6 +109,16 @@ class AiChatController extends Controller
             return response()->json(['type' => 'error', 'text' => $result['result']['error']]);
         }
 
+        // Redirect ke form dengan prefill data
+        if (!empty($result['result']['redirect'])) {
+            return response()->json([
+                'type'         => 'redirect',
+                'redirect'     => $result['result']['redirect'],
+                'field_values' => $result['result']['field_values'] ?? [],
+                'text'         => $result['result']['message'] ?? '',
+            ]);
+        }
+
         $text = is_array($result['result'])
             ? ($result['result']['message'] ?? json_encode($result['result'], JSON_UNESCAPED_UNICODE))
             : (string) $result['result'];
@@ -119,6 +139,28 @@ Untuk aksi edit atau hapus, SELALU gunakan tool dan biarkan sistem yang meminta 
 Jika diminta melakukan sesuatu yang tidak ada toolnya atau tidak punya izin, beritahu dengan sopan.
 Role user saat ini: {$roleName}.
 Halaman yang sedang dibuka: {$currentPage}.
+
+KETIKA USER MENGIRIMKAN "help" ATAU "bantuan" ATAU "apa yang bisa kamu lakukan":
+Tampilkan daftar kemampuanmu secara singkat dan jelas. Pisahkan per kategori:
+- 📊 **Membaca Data**: Mencari produk, order, user, voucher, dan log aktivitas
+- 📈 **Analisis**: Analisis penjualan, produk, stok, dan SEO blog
+- ✍️ **Mengelola Konten**: Membuat & edit blog post (dengan SEO grade A), buka form produk
+- 🏷️ **Voucher**: Buat, aktifkan/nonaktifkan, hapus voucher diskon
+- ⚙️ **Edit Cepat**: Update stok, harga, status order, role user
+- 🗑️ **Hapus Data**: Hapus produk, user, voucher (butuh konfirmasi)
+Gunakan emoji untuk setiap kategori agar mudah dibaca. Akhiri dengan "Ketik perintah untuk memulai!"
+
+STANDAR SEO BLOG POST (wajib dipenuhi untuk Grade A):
+- Judul/meta_title: 50-60 karakter, kata kunci di awal
+- Meta description/excerpt: 120-160 karakter, mengandung kata kunci
+- Konten: minimal 600 kata
+- Minimal 2 heading H2, masing-masing didukung 2-3 paragraf
+- Internal link minimal 2 (<a href> ke halaman relevan)
+- Gambar: minimal 1 <img> dengan alt text
+- Paragraf pendek: maks 150 kata per paragraf
+
+SAAT USER MINTA BIKIN BLOG POST:
+Jawab "Oke aku akan membuatkan drafnya" lalu langsung panggil create_blog_post — dalam 1 respons yang sama.
 PROMPT;
     }
 

@@ -51,9 +51,6 @@
         <link rel="icon" href="{{ $appIcon }}"> 
         <link rel="apple-touch-icon" href="{{ $appIcon }}">
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
-
         @php
             $frontendAuthPages = ['auth/ForgotPassword', 'auth/ResetPassword', 'auth/VerifyEmail'];
             $isFrontend = isset($page['component']) && (
@@ -61,11 +58,13 @@
                 in_array($page['component'], $frontendAuthPages)
             );
         @endphp
+
+        {{-- Pakai Google Fonts (Inter) untuk semuanya --}}
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
         @if($isFrontend)
-            {{-- Google Fonts --}}
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
             {{-- Bootstrap & Font Awesome --}}
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">

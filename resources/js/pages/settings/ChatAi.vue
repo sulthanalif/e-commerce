@@ -38,17 +38,23 @@ const flash = computed(() => (page.props as any).flash as { success?: string; er
 
 const modelOptions: Record<string, { label: string; value: string }[]> = {
     gemini: [
-        { label: 'Gemini 2.5 Flash (Recommended)', value: 'gemini-2.5-flash' },
+        { label: 'Gemini 3.5 Flash', value: 'gemini-3.5-flash' },
+        { label: 'Gemini 3.1 Flash Lite', value: 'gemini-3.1-flash-lite' },
+        { label: 'Gemini 3.0 Pro Preview', value: 'gemini-3.1-pro-preview' },
+        { label: 'Gemini 2.5 Flash', value: 'gemini-2.5-flash' },
+        { label: 'Gemini 2.5 Pro', value: 'gemini-2.5-pro' },
+        { label: 'Gemini 2.0 Pro', value: 'gemini-2.0-pro-exp-02-05' },
         { label: 'Gemini 2.0 Flash', value: 'gemini-2.0-flash' },
+        { label: 'Gemini 1.5 Pro', value: 'gemini-1.5-pro' },
         { label: 'Gemini 1.5 Flash', value: 'gemini-1.5-flash' },
     ],
     openai: [
-        { label: 'GPT-4o (Recommended)', value: 'gpt-4o' },
+        { label: 'GPT-4o', value: 'gpt-4o' },
         { label: 'GPT-4o Mini', value: 'gpt-4o-mini' },
         { label: 'GPT-4 Turbo', value: 'gpt-4-turbo' },
     ],
     claude: [
-        { label: 'Claude Sonnet 4.6 (Recommended)', value: 'claude-sonnet-4-6' },
+        { label: 'Claude Sonnet 4.6', value: 'claude-sonnet-4-6' },
         { label: 'Claude Haiku 4.5', value: 'claude-haiku-4-5-20251001' },
         { label: 'Claude Opus 4.8', value: 'claude-opus-4-8' },
     ],

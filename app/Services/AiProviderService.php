@@ -152,22 +152,27 @@ class AiProviderService
             throw new \RuntimeException("HTTP {$response->status()}: gagal menghubungi Gemini API.");
         }
 
-        $candidate = $data['candidates'][0]['content']['parts'][0] ?? null;
+        $parts = $data['candidates'][0]['content']['parts'] ?? [];
 
-        if (isset($candidate['functionCall'])) {
-            return [
-                'text'      => null,
-                'tool_call' => [
-                    'name' => $candidate['functionCall']['name'],
-                    'args' => $candidate['functionCall']['args'] ?? [],
-                ],
-            ];
+        $text = null;
+        $toolCall = null;
+        foreach ($parts as $part) {
+            if (isset($part['text'])) {
+                $text = ($text ?? '') . $part['text'];
+            }
+            if (isset($part['functionCall'])) {
+                $toolCall = [
+                    'name' => $part['functionCall']['name'],
+                    'args' => $part['functionCall']['args'] ?? [],
+                ];
+            }
         }
 
-        return [
-            'text'      => $candidate['text'] ?? '',
-            'tool_call' => null,
-        ];
+        if ($toolCall) {
+            return ['text' => $text, 'tool_call' => $toolCall];
+        }
+
+        return ['text' => $text ?? '', 'tool_call' => null];
     }
 
     // ─── OpenAI ──────────────────────────────────────────────────────────────

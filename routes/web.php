@@ -291,11 +291,13 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
             });
 
+        Route::prefix('settings')->name('admin-settings.')->group(function () {
             Route::middleware('can:chat-ai-setting')->group(function () {
                 Route::get('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'index'])->name('chat-ai.index');
                 Route::put('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'update'])->name('chat-ai.update');
                 Route::post('/chat-ai/test', [\App\Http\Controllers\Settings\ChatAiController::class, 'testConnection'])->name('chat-ai.test');
             });
+            // ... route lain ...
         });
 
         Route::prefix('careers')->name('careers.')->middleware('throttle:60,1')->group(function () {

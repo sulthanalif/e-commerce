@@ -129,7 +129,7 @@ function renderMarkdown(text: string): string {
                         </div>
                         <div class="flex flex-col gap-1.5 w-full max-w-[260px]">
                             <button
-                                v-for="hint in ['Berapa total order hari ini?', 'Tampilkan produk stok < 5', 'Analisis penjualan bulan ini']"
+                                v-for="hint in ['Berapa total order hari ini?', 'Tampilkan produk stok < 5', 'Analisis penjualan bulan ini', 'Buatkan blog post tentang tips jualan online']"
                                 :key="hint"
                                 class="text-xs text-left px-3 py-2 rounded-lg border hover:bg-muted transition-colors"
                                 @click="sendMessage(hint)"
@@ -164,13 +164,15 @@ function renderMarkdown(text: string): string {
 
                         <!-- Loading indicator -->
                         <div v-if="isLoading" class="flex justify-start">
-                            <div class="bg-muted rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1.5 items-center">
-                                <span
-                                    v-for="i in 3"
-                                    :key="i"
-                                    class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 animate-bounce"
-                                    :style="{ animationDelay: `${(i - 1) * 150}ms` }"
-                                />
+                            <div class="bg-muted rounded-2xl rounded-bl-sm px-4 py-3 flex gap-2 items-center">
+                                <div class="flex gap-1 items-center">
+                                    <span
+                                        v-for="i in 3"
+                                        :key="i"
+                                        class="h-2 w-2 rounded-full bg-violet-500 animate-bounce"
+                                        :style="{ animationDelay: `${(i - 1) * 200}ms`, animationDuration: '0.8s' }"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </template>

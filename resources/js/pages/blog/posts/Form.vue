@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,17 @@ const form = useForm({
     published_at:     props.post?.published_at ? props.post.published_at.slice(0, 16) : '',
     category_ids:     props.post?.categories.map(c => c.id) ?? [] as string[],
     tag_ids:          props.post?.tags.map(t => t.id) ?? [] as string[],
+});
+
+onMounted(() => {
+    const prefill = localStorage.getItem('blog_prefill');
+    if (prefill) {
+        const data = JSON.parse(prefill);
+        Object.assign(form, data);
+        if (data.meta_title) metaTitleManual.value = true;
+        if (data.meta_description) metaDescManual.value = true;
+        localStorage.removeItem('blog_prefill');
+    }
 });
 
 const imagePreview = ref<string | null>(

@@ -160,7 +160,9 @@ class AiToolsService
             return ['result' => 'Akses ditolak.', 'requires_confirmation' => false, 'confirmation_message' => ''];
         }
 
-        $needsConfirm = in_array($meta['category'], ['edit', 'delete', 'create']);
+        // Tools yang cuma redirect ke form — nggak perlu konfirmasi
+        $redirectTools = ['create_blog_post', 'create_product'];
+        $needsConfirm = in_array($meta['category'], ['edit', 'delete', 'create']) && !in_array($toolName, $redirectTools);
 
         if ($needsConfirm && empty($args['_confirmed'])) {
             $msg = $this->buildConfirmationMessage($toolName, $args);
@@ -540,7 +542,7 @@ class AiToolsService
         return [
             'message'  => "Produk kompleks perlu dibuat melalui form. Buka halaman Produk → Tambah Produk.",
             'redirect' => '/admin/products/create' . ($params ? '?' . $params : ''),
-            'prefill'  => array_filter([
+            'field_values'  => array_filter([
                 'Nama'      => $args['name']        ?? null,
                 'Kategori'  => $args['category']    ?? null,
                 'Harga'     => $args['price']        ?? null,
@@ -572,6 +574,7 @@ class AiToolsService
 
         $voucher = \App\Models\Voucher::create([
             'code'           => strtoupper($args['code']),
+            'name'           => $args['name'] ?? 'Voucher ' . strtoupper($args['code']),
             'discount_type'  => $args['type'],
             'discount_value' => (float) $args['value'],
             'min_order'      => (float) ($args['min_purchase'] ?? 0),
@@ -848,53 +851,53 @@ class AiToolsService
 
     private function createBlogPost(array $args): array
     {
-        if (empty($args['title'])) {
-            return ['error' => 'Judul blog post wajib diisi.'];
-        }
-        if (empty($args['content'])) {
-            return ['error' => 'Konten blog post wajib diisi.'];
-        }
+        $content = $args['content'] ?? '';
+        $excerpt = $args['excerpt'] ?? strip_tags(substr($content, 0, 300));
+        $metaTitle = $args['meta_title'] ?? $args['title'] ?? '';
+        $metaDesc = $args['meta_description'] ?? $excerpt;
+        $slug = \Illuminate\Support\Str::slug($args['title'] ?? '');
 
-        $user   = $args['_user'];
-        $status = 'draft';
-        $slug   = \Illuminate\Support\Str::slug($args['title']);
+        // Enforce SEO rules: title max 60, desc max 160 (including '...')
+        $metaTitle = \Illuminate\Support\Str::limit($metaTitle, 60, '');
 
-        // Pastikan slug unik
-        $originalSlug = $slug;
-        $counter      = 1;
-        while (\App\Models\BlogPost::where('slug', $slug)->exists()) {
-            $slug = $originalSlug . '-' . $counter++;
-        }
-
-        $post = \App\Models\BlogPost::create([
-            'user_id'          => $user->id,
-            'title'            => $args['title'],
-            'slug'             => $slug,
-            'excerpt'          => $args['excerpt'] ?? \Illuminate\Support\Str::limit(strip_tags($args['content']), 160),
-            'content'          => $args['content'],
-            'is_featured'      => (bool) ($args['is_featured'] ?? false),
-            'meta_title'       => $args['meta_title'] ?? $args['title'],
-            'meta_description' => $args['meta_description'] ?? ($args['excerpt'] ?? ''),
-            'status'           => $status,
-            'published_at'     => $status === 'published' ? now() : null,
-        ]);
-
-        // Attach categories
-        if (!empty($args['category_ids'])) {
-            $post->categories()->sync((array) $args['category_ids']);
+        $metaDesc = $args['meta_description'] ?? strip_tags($content);
+        if (\mb_strlen($metaDesc) > 160) {
+            $limit = 157; // 160 - 3 for '...'
+            $truncatedText = \mb_substr($metaDesc, 0, $limit);
+            $lastSpace = \mb_strrpos($truncatedText, ' ');
+            $metaDesc = ($lastSpace !== false ? \mb_substr($truncatedText, 0, $lastSpace) : $truncatedText) . '...';
         }
 
-        // Attach tags (bisa ID atau nama baru)
-        if (!empty($args['tag_ids'])) {
-            $post->tags()->sync((array) $args['tag_ids']);
+        // Excerpt boleh panjang, tidak dipotong
+        $excerpt = $args['excerpt'] ?? strip_tags($content);
+
+        // Auto-create tags kalo dikirim string nama, bukan ID
+        $tagIds = [];
+        foreach ($args['tag_ids'] ?? [] as $tag) {
+            if (is_numeric($tag) || \Illuminate\Support\Str::isUlid($tag)) {
+                $tagIds[] = $tag;
+            } elseif (is_string($tag) && strlen($tag) > 0) {
+                $existing = \App\Models\BlogTag::firstOrCreate(
+                    ['name' => $tag],
+                    ['slug' => \Illuminate\Support\Str::slug($tag)]
+                );
+                $tagIds[] = $existing->id;
+            }
         }
 
         return [
-            'success' => true,
-            'post_id' => $post->id,
-            'slug'    => $slug,
-            'status'  => $status,
-            'message' => "Blog post **\"{$post->title}\"** berhasil disimpan sebagai {$status}. Slug: `{$slug}`",
+            'message'      => "Buka form blog dengan data draft.",
+            'redirect'     => '/blogs/posts/create',
+            'field_values' => [
+                'title'            => $args['title']            ?? '',
+                'slug'             => $slug,
+                'content'          => $content,
+                'excerpt'          => $excerpt,
+                'meta_title'       => $metaTitle,
+                'meta_description' => $metaDesc,
+                'category_ids'     => $args['category_ids'] ?? [],
+                'tag_ids'          => $tagIds,
+            ],
         ];
     }
 
@@ -1232,19 +1235,17 @@ class AiToolsService
             ],
             [
                 'name'        => 'create_blog_post',
-                'description' => 'Buat blog post baru dengan konten HTML berkualitas SEO tinggi. WAJIB ikuti urutan ini: (1) Panggil get_blog_metadata untuk tahu category_ids dan tag_ids. (2) Generate draft konten HTML lengkap (min 600 kata, gunakan <h2>, <p>, <ul>, <strong>). (3) Panggil analyze_blog_seo dengan draft title+content+meta_description. (4) Jika grade < B (skor < 75%), PERBAIKI konten dan analisis ulang — jangan berhenti di grade C atau bawah. (5) Baru panggil create_blog_post SETELAH grade ≥ B. Tool ini SELALU butuh konfirmasi sebelum simpan.',
+                'description' => 'Buat blog post. Generate judul + konten HTML SEO Grade A. Tool ini redirect ke form dengan konten draft.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
-                        'title'            => ['type' => 'string',  'description' => 'Judul blog post'],
-                        'content'          => ['type' => 'string',  'description' => 'Konten HTML lengkap. Gunakan tag <h2>, <p>, <ul>, <li>, <strong>, <em>. Minimal 3 paragraf.'],
-                        'excerpt'          => ['type' => 'string',  'description' => 'Ringkasan singkat (max 160 karakter, opsional)'],
+                        'title'            => ['type' => 'string',  'description' => 'Judul. Wajib 50-60 karakter untuk SEO terbaik.'],
+                        'content'          => ['type' => 'string',  'description' => "Konten HTML lengkap. Wajib:\n- Min 600 kata\n- 2x <h2>, paragraf pendek (max 150 kata)\n- 1x <img> dengan alt text\n- 2x internal link (<a>)"],
+                        'excerpt'          => ['type' => 'string',  'description' => 'Ringkasan. Wajib 120-160 karakter.'],
                         'category_ids'     => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID kategori blog'],
-                        'tag_ids'          => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID tag blog (opsional)'],
-                        'status'           => ['type' => 'string',  'description' => 'Selalu gunakan "draft". Untuk publish gunakan update_blog_post_status setelah post tersimpan.'],
-                        'is_featured'      => ['type' => 'boolean', 'description' => 'Tampilkan di featured (default false)'],
-                        'meta_title'       => ['type' => 'string',  'description' => 'SEO title (opsional, default = title)'],
-                        'meta_description' => ['type' => 'string',  'description' => 'SEO description (opsional)'],
+                        'tag_ids'          => ['type' => 'array',   'items' => ['type' => 'string'], 'description' => 'Array ID tag blog (opsional). Bisa kirim array nama tag string, auto-create.'],
+                        'meta_title'       => ['type' => 'string',  'description' => 'SEO title. Wajib 50-60 karakter.'],
+                        'meta_description' => ['type' => 'string',  'description' => 'SEO description. Wajib 120-160 karakter.'],
                     ],
                     'required' => ['title', 'content'],
                 ],

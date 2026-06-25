@@ -290,6 +290,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('/career', [CareerSettingController::class, 'index'])->name('career.index');
                 Route::put('/career', [CareerSettingController::class, 'update'])->name('career.update');
             });
+        });
 
         Route::prefix('settings')->name('admin-settings.')->group(function () {
             Route::middleware('can:chat-ai-setting')->group(function () {

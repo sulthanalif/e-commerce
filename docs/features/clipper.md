@@ -11,14 +11,18 @@ Sistem clipper memungkinkan affiliate mensubmit link video (TikTok, YouTube, Ins
 | Komponen | Path |
 |----------|------|
 | Controller (affiliate) | `app/Http/Controllers/Affiliate/ClipperSubmissionController.php` |
-| Controller (admin) | `app/Http/Controllers/Affiliate/AdminClipperController.php` |
+| Controller (admin submissions) | `app/Http/Controllers/Affiliate/AdminClipperController.php` |
+| Controller (admin jobs) | `app/Http/Controllers/Affiliate/AdminClipperJobController.php` |
 | Controller (setting) | `app/Http/Controllers/Settings/ClipperSettingController.php` |
 | Service | `app/Services/ClipperService.php` |
-| Form Request | `app/Http/Requests/StoreClipperRequest.php` |
-| Model | `app/Models/ClipperSubmission.php` |
+| Form Request (submission) | `app/Http/Requests/StoreClipperRequest.php` |
+| Form Request (job) | `app/Http/Requests/StoreClipperJobRequest.php` |
+| Model (submission) | `app/Models/ClipperSubmission.php` |
+| Model (job) | `app/Models/ClipperJob.php` |
 | Vue (affiliate) | `resources/js/pages/affiliate-dashboard/Clipper.vue` |
-| Vue (admin list) | `resources/js/pages/affiliates/Clipper.vue` |
-| Vue (admin detail) | `resources/js/pages/affiliates/ClipperShow.vue` |
+| Vue (admin submissions) | `resources/js/pages/affiliates/Clipper.vue` |
+| Vue (admin submission detail) | `resources/js/pages/affiliates/ClipperShow.vue` |
+| Vue (admin jobs) | `resources/js/pages/affiliates/ClipperJobs.vue` |
 | Vue (setting) | `resources/js/pages/settings/ClipperSetting.vue` |
 | Composable | `resources/js/composables/useClipperFormatters.ts` |
 
@@ -28,21 +32,37 @@ Sistem clipper memungkinkan affiliate mensubmit link video (TikTok, YouTube, Ins
 
 ```
 Affiliate akses /affiliate-dashboard/clipper
-→ Klik "Submit Clip Baru" → isi form (judul, deskripsi, URL)
+→ Lihat daftar job yang status = 'active', urut deadline
+→ Pilih job → form submit muncul (clipper_job_id tersimpan)
+→ Isi form (judul, deskripsi, URL clip)
 → POST /affiliate-dashboard/clipper [throttle:5,1]
-→ StoreClipperRequest validasi input
+→ StoreClipperRequest validasi input (termasuk clipper_job_id wajib)
 → ClipperSubmissionController@store:
   1. Cek affiliate status = 'active' (abort 403 jika tidak)
-  2. ClipperService::validateUrl(url):
+  2. Cek job status = 'active' dan deadline belum lewat (abort 422 jika tidak)
+  3. ClipperService::validateUrl(url):
      a. Cek whitelist domain (youtube, tiktok, instagram, vimeo, facebook)
      b. Jika domain tidak ada di whitelist → reject (unsafe)
      c. Jika ada Google Safe Browsing API key → cek via API
      d. Return: {status: safe|unsafe|unknown, reason: string}
-  3. Jika status = 'unsafe' → return error, TIDAK simpan
-  4. ClipperService::detectPlatform(url) → youtube|tiktok|instagram|facebook|vimeo|other
-  5. ClipperService::extractVideoId(url, platform) → video_id (YouTube & Vimeo saja)
-  6. Simpan ClipperSubmission (status: pending, safety_status: safe|unknown)
+  4. Jika status = 'unsafe' → return error, TIDAK simpan
+  5. ClipperService::detectPlatform(url) → youtube|tiktok|instagram|facebook|vimeo|other
+  6. ClipperService::extractVideoId(url, platform) → video_id (YouTube & Vimeo saja)
+  7. Simpan ClipperSubmission dengan clipper_job_id (status: pending)
 → Flash success
+```
+
+## Flow: Kelola Job (Admin)
+
+```
+Admin akses /clipper-jobs
+→ Lihat daftar job (semua status), bisa filter by status
+→ Klik "+ Buat Job" → form inline muncul
+  - Isi: judul, deskripsi, video referensi (opsional), deadline, rate (opsional), status
+  - Rate kosong = pakai clipper_rate_per_thousand dari StoreSetting
+→ POST /clipper-jobs → simpan dengan created_by = admin
+→ Edit: PUT /clipper-jobs/{id}
+→ Hapus: DELETE /clipper-jobs/{id} — hanya jika belum ada submission
 ```
 
 ---
@@ -72,6 +92,8 @@ Admin pilih:
   B. Tolak:
      → Wajib isi admin_notes (alasan penolakan)
      → Update status: rejected
+
+Rate saat approve: `$s->clipperJob?->rate_per_thousand ?? StoreSetting::get('clipper_rate_per_thousand', 5000)`
 
 Admin mark paid:
 → PATCH /clipper/{id}/mark-paid

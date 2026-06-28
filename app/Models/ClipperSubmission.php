@@ -11,7 +11,7 @@ class ClipperSubmission extends Model
     use HasUlids;
 
     protected $fillable = [
-        'affiliate_id', 'title', 'description', 'video_url',
+        'affiliate_id', 'clipper_job_id', 'title', 'description', 'video_url',
         'platform', 'video_id', 'status', 'safety_status',
         'view_count', 'likes_count', 'last_fetched_at', 'proof_screenshot',
         'rate_per_thousand', 'payment_amount', 'payment_status', 'admin_notes',
@@ -28,6 +28,11 @@ class ClipperSubmission extends Model
     public function affiliate(): BelongsTo
     {
         return $this->belongsTo(Affiliate::class);
+    }
+
+    public function clipperJob(): BelongsTo
+    {
+        return $this->belongsTo(ClipperJob::class);
     }
 
     public function getEmbedUrlAttribute(): ?string

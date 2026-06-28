@@ -10,6 +10,7 @@ class StoreClipperRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'clipper_job_id'       => 'required|ulid|exists:clipper_jobs,id',
             'title'                => 'required|string|max:255',
             'description'          => 'nullable|string|max:2000',
             'video_url'            => ['required', 'url', 'max:500', Rule::unique('clipper_submissions', 'video_url')],
@@ -21,6 +22,8 @@ class StoreClipperRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'clipper_job_id.required'      => 'Job wajib dipilih.',
+            'clipper_job_id.exists'        => 'Job tidak ditemukan.',
             'title.required'               => 'Judul wajib diisi.',
             'video_url.required'           => 'Link video wajib diisi.',
             'video_url.url'                => 'Format link video tidak valid.',

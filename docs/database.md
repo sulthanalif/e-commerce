@@ -315,11 +315,26 @@ Pivot tables: `affiliate_commission_rule_categories`, `affiliate_commission_rule
 
 ---
 
+### clipper_jobs
+| Kolom | Tipe |
+|-------|------|
+| id | ULID PK |
+| title | string(255) |
+| description | text nullable |
+| video_url | string nullable — video referensi dari admin |
+| deadline | date |
+| rate_per_thousand | decimal(10,2) nullable — null = pakai StoreSetting |
+| status | enum: draft\|active\|closed |
+| created_by | ULID FK → users |
+
+---
+
 ### clipper_submissions
 | Kolom | Tipe |
 |-------|------|
 | id | ULID PK |
 | affiliate_id | ULID FK → affiliates |
+| clipper_job_id | ULID FK → clipper_jobs nullable |
 | title | string(255) |
 | description | text nullable |
 | video_url | string(500) |

@@ -178,7 +178,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Affiliate',
         href: '#',
         icon: Users,
-        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*') || route().current('admin-settings.clipper.*'),
+        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*') || route().current('clipper-jobs.*') || route().current('admin-settings.clipper.*'),
         permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting', 'clipper-page'],
         items: [
             {
@@ -206,7 +206,13 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'affiliate-withdrawal-page',
             },
             {
-                title: 'Clipper',
+                title: 'Clipper Jobs',
+                href: route('clipper-jobs.index'),
+                isActive: route().current('clipper-jobs.*'),
+                permission: 'clipper-page',
+            },
+            {
+                title: 'Clipper Submissions',
                 href: route('clipper.index'),
                 isActive: route().current('clipper.*'),
                 permission: 'clipper-page',

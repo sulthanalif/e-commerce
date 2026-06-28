@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Mail\ClipperStatusMail;
 use App\Models\ActivityLog;
+use App\Models\ClipperJob;
 use App\Models\ClipperSubmission;
 use App\Models\StoreSetting;
 use App\Services\ClipperService;
@@ -49,7 +50,7 @@ class AdminClipperController extends Controller
 
     public function show(string $id): Response
     {
-        $s = ClipperSubmission::with('affiliate.user')->findOrFail($id);
+        $s = ClipperSubmission::with('affiliate.user', 'clipperJob')->findOrFail($id);
 
         return Inertia::render('affiliates/ClipperShow', [
             'submission' => [
@@ -76,6 +77,11 @@ class AdminClipperController extends Controller
                     'name' => $s->affiliate->user->name,
                     'code' => $s->affiliate->referral_code,
                 ],
+                'job' => $s->clipperJob ? [
+                    'id'                => $s->clipperJob->id,
+                    'title'             => $s->clipperJob->title,
+                    'rate_per_thousand' => $s->clipperJob->rate_per_thousand ? (float) $s->clipperJob->rate_per_thousand : null,
+                ] : null,
             ],
             'clipper_rate' => (float) StoreSetting::get('clipper_rate_per_thousand', 5000),
         ]);
@@ -142,7 +148,9 @@ class AdminClipperController extends Controller
             }
         }
 
-        $rate     = (float) StoreSetting::get('clipper_rate_per_thousand', 5000);
+        // Pakai rate dari job jika ada, fallback ke StoreSetting
+        $jobRate  = $s->clipperJob?->rate_per_thousand;
+        $rate     = $jobRate ? (float) $jobRate : (float) StoreSetting::get('clipper_rate_per_thousand', 5000);
         $minViews = (int) StoreSetting::get('clipper_min_views', 1000);
 
         if ($s->view_count < $minViews) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Affiliate;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreClipperRequest;
+use App\Models\ClipperJob;
 use App\Models\ClipperSubmission;
 use App\Models\StoreSetting;
 use App\Services\ClipperService;
@@ -21,7 +22,24 @@ class ClipperSubmissionController extends Controller
         $affiliate = auth()->user()->affiliate;
         abort_if(! $affiliate || $affiliate->status !== 'active', 403);
 
+        $jobs = ClipperJob::where('status', 'active')
+            ->orderBy('deadline')
+            ->get()
+            ->map(fn($j) => [
+                'id'                => $j->id,
+                'title'             => $j->title,
+                'description'       => $j->description,
+                'video_url'         => $j->video_url,
+                'deadline'          => $j->deadline->translatedFormat('d M Y'),
+                'deadline_raw'      => $j->deadline->toDateString(),
+                'rate_per_thousand' => $j->rate_per_thousand
+                    ? (float) $j->rate_per_thousand
+                    : (float) StoreSetting::get('clipper_rate_per_thousand', 5000),
+                'rate_is_custom'    => $j->rate_per_thousand !== null,
+            ]);
+
         $submissions = $affiliate->clipperSubmissions()
+            ->with('clipperJob:id,title')
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->orderByDesc('created_at')
             ->paginate(20)
@@ -29,8 +47,10 @@ class ClipperSubmissionController extends Controller
             ->through(fn($s) => $this->formatSubmission($s));
 
         return Inertia::render('affiliate-dashboard/Clipper', [
+            'jobs'        => $jobs,
             'submissions' => $submissions,
             'filters'     => $request->only(['status']),
+            'default_rate'=> (float) StoreSetting::get('clipper_rate_per_thousand', 5000),
         ]);
     }
 
@@ -52,7 +72,13 @@ class ClipperSubmissionController extends Controller
             ? $request->file('proof_screenshot')->store('clipper-proofs', 'public')
             : null;
 
+        // Validasi job masih active dan belum lewat deadline
+        $job = ClipperJob::findOrFail($request->clipper_job_id);
+        abort_if($job->status !== 'active', 422, 'Job ini sudah tidak aktif.');
+        abort_if($job->deadline->isPast(), 422, 'Deadline job ini sudah lewat.');
+
         $submission = $affiliate->clipperSubmissions()->create([
+            'clipper_job_id'   => $job->id,
             'title'            => $request->title,
             'description'      => $request->description,
             'video_url'        => $url,
@@ -107,6 +133,7 @@ class ClipperSubmissionController extends Controller
             'payment_status'       => $s->payment_status,
             'admin_notes'          => $s->admin_notes,
             'created_at'           => $s->created_at->translatedFormat('d M Y'),
+            'job_title'            => $s->clipperJob?->title,
         ];
     }
 }

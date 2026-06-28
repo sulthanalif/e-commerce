@@ -59,6 +59,7 @@ use App\Http\Controllers\Settings\AffiliateSettingController;
 use App\Http\Controllers\Settings\ClipperSettingController;
 use App\Http\Controllers\Affiliate\ClipperSubmissionController;
 use App\Http\Controllers\Affiliate\AdminClipperController;
+use App\Http\Controllers\Affiliate\AdminClipperJobController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -374,6 +375,13 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::patch('/{id}/approve', [AdminWithdrawalController::class, 'approve'])->name('approve');
                 Route::patch('/{id}/reject', [AdminWithdrawalController::class, 'reject'])->name('reject');
                 Route::patch('/{id}/mark-paid', [AdminWithdrawalController::class, 'markPaid'])->name('mark-paid');
+            });
+
+            Route::prefix('clipper-jobs')->name('clipper-jobs.')->middleware('can:clipper-page')->group(function () {
+                Route::get('/', [AdminClipperJobController::class, 'index'])->name('index');
+                Route::post('/', [AdminClipperJobController::class, 'store'])->name('store');
+                Route::put('/{id}', [AdminClipperJobController::class, 'update'])->name('update');
+                Route::delete('/{id}', [AdminClipperJobController::class, 'destroy'])->name('destroy');
             });
 
             Route::prefix('clipper')->name('clipper.')->middleware('can:clipper-page')->group(function () {

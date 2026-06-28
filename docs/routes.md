@@ -167,6 +167,10 @@ Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
 | GET/POST/PATCH/DELETE | `/affiliate-commission-rules/*` | `affiliate-commission-rules.*` |
 | GET/POST/PATCH | `/affiliate-commissions/*` | `affiliate-commissions.*` |
 | GET/POST/PATCH | `/affiliate-withdrawals/*` | `affiliate-withdrawals.*` |
+| GET | `/clipper-jobs/` | `clipper-jobs.index` | `can:clipper-page` |
+| POST | `/clipper-jobs/` | `clipper-jobs.store` | `can:clipper-page` |
+| PUT | `/clipper-jobs/{id}` | `clipper-jobs.update` | `can:clipper-page` |
+| DELETE | `/clipper-jobs/{id}` | `clipper-jobs.destroy` | `can:clipper-page` |
 | GET | `/clipper/` | `clipper.index` |
 | GET | `/clipper/{id}` | `clipper.show` |
 | POST | `/clipper/{id}/fetch-views` | `clipper.fetch-views` |

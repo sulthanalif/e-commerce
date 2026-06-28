@@ -30,6 +30,7 @@ class ShippingController extends Controller implements HasMiddleware
 
         $settings = [
             'shipper_api_key'             => $raw['shipper_api_key'] ?? '',
+            'shipper_base_url'            => $raw['shipper_base_url'] ?? '',
             'shipper_origin_area_id'      => $raw['shipper_origin_area_id'] ?? '',
             'active_couriers'             => json_decode($raw['active_couriers'] ?? '[]', true) ?? [],
             'shipping_insurance'          => filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -44,7 +45,7 @@ class ShippingController extends Controller implements HasMiddleware
             'internal_delivery_min_order' => (float) ($raw['internal_delivery_min_order'] ?? 0),
         ];
 
-        $shipperBaseUrl = config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
+        $shipperBaseUrl = $raw['shipper_base_url'] ?? config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
         $isShipperSandbox = str_contains($shipperBaseUrl, 'sandbox');
         
         $serviceCatalog = [];
@@ -64,6 +65,7 @@ class ShippingController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'shipper_api_key'               => ['nullable', 'string', 'max:200'],
+            'shipper_base_url'              => ['nullable', 'string', 'max:200'],
             'shipper_origin_area_id'        => ['nullable', 'string', 'max:50'],
             'active_couriers'               => ['nullable', 'array'],
             'shipping_insurance'            => ['nullable', 'boolean'],
@@ -95,9 +97,9 @@ class ShippingController extends Controller implements HasMiddleware
         return back()->with('success', 'Pengaturan pengiriman berhasil disimpan.');
     }
 
-    public function testConnection(): JsonResponse
+    public function testConnection(Request $request): JsonResponse
     {
-        $result = $this->shipper->testConnection();
+        $result = $this->shipper->testConnection($request->query('api_key'));
         return response()->json($result);
     }
 

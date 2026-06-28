@@ -28,8 +28,14 @@ class ProductPriceUpdateImport
                 continue;
             }
 
+            // Kolom price kosong = skip (baris tidak diisi user)
+            if ($row['price'] === '' || $row['price'] === null) {
+                $this->skipped++;
+                continue;
+            }
+
             $validator = Validator::make($row, [
-                'price' => 'required|numeric|min:0',
+                'price' => 'numeric|min:0',
             ]);
 
             if ($validator->fails()) {

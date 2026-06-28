@@ -5,24 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
-use App\Traits\ServiceAction;
 use App\Http\Requests\RoleRequest;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
 {
-    use ServiceAction;
-
-    public $tempPermissions = [];
-
-    protected function getModelClass(): string { return Role::class; }
-    protected function getRequestClass(): string { return RoleRequest::class; }
-
     public static function middleware(): array
     {
         return [
-            // Syntax: new Middleware('nama-middleware', only: ['method1', 'method2'])
             new Middleware('can:role-page', only: ['index']),
             new Middleware('can:role-create', only: ['create', 'store']),
             new Middleware('can:role-edit', only: ['edit', 'update']),
@@ -60,36 +52,55 @@ class RoleController extends Controller
         ]);
     }
 
-    protected function beforeStore(array $data): array
+    public function store(RoleRequest $request)
     {
-        $this->tempPermissions = $data['permissions'];
+        $data = $request->validated();
+        $permissions = $data['permissions'];
         unset($data['permissions']);
-        return $data;
+        DB::beginTransaction();
+        try {
+            $role = Role::create($data);
+            $role->givePermissionTo($permissions);
+            ActivityLog::record('role', 'create', "Membuat hak akses: {$role->name}", Role::class, $role->id, $role->name);
+            DB::commit();
+            return redirect()->back()->with('success', 'Data berhasil ditambahkan, Yang Mulia!');
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            return redirect()->back()->withErrors(['message' => 'Gagal menyimpan: ' . $th->getMessage()]);
+        }
     }
-    
 
-    protected function afterStore(Role $model, array $data): void
+    public function update(RoleRequest $request, $id)
     {
-        $model->givePermissionTo($this->tempPermissions);
-        ActivityLog::record('role', 'create', "Membuat hak akses: {$model->name}", Role::class, $model->id, $model->name);
-    }
-
-    protected function beforeUpdate(Role $model, array $data): array
-    {
-        $this->tempPermissions = $data['permissions'];
+        $role = Role::findOrFail($id);
+        $data = $request->validated();
+        $permissions = $data['permissions'];
         unset($data['permissions']);
-        return $data;
+        DB::beginTransaction();
+        try {
+            $role->update($data);
+            $role->syncPermissions($permissions);
+            ActivityLog::record('role', 'update', "Mengubah hak akses: {$role->name}", Role::class, $role->id, $role->name);
+            DB::commit();
+            return redirect()->back()->with('success', 'Data berhasil diperbarui, Yang Mulia!');
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            return redirect()->back()->withErrors(['message' => 'Gagal update: ' . $th->getMessage()]);
+        }
     }
 
-    protected function afterUpdate(Role $model, array $data): void
+    public function destroy($id)
     {
-        $model->syncPermissions($this->tempPermissions);
-        ActivityLog::record('role', 'update', "Mengubah hak akses: {$model->name}", Role::class, $model->id, $model->name);
+        $role = Role::findOrFail($id);
+        DB::beginTransaction();
+        try {
+            $role->delete();
+            ActivityLog::record('role', 'delete', "Menghapus hak akses: {$role->name}", Role::class, $role->id, $role->name);
+            DB::commit();
+            return redirect()->back()->with('success', 'Data berhasil dihapus.');
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            return redirect()->back()->withErrors(['message' => 'Gagal hapus: ' . $th->getMessage()]);
+        }
     }
-
-    protected function afterDestroy(Role $model): void
-    {
-        ActivityLog::record('role', 'delete', "Menghapus hak akses: {$model->name}", Role::class, $model->id, $model->name);
-    }
-
 }

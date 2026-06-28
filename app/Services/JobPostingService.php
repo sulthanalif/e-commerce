@@ -4,48 +4,73 @@ namespace App\Services;
 
 use App\Dto\JobPosting\StoreJobPostingDto;
 use App\Dto\JobPosting\UpdateJobPostingDto;
-use App\Interfaces\JobPostingRepositoryInterface;
 use App\Models\JobPosting;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class JobPostingService
 {
-    public function __construct(
-        private JobPostingRepositoryInterface $repository
-    ) {}
-
     public function paginate(int $perPage = 15, ?string $search = null): LengthAwarePaginator
     {
-        return $this->repository->paginate($perPage, $search);
+        return JobPosting::with('category')
+            ->when($search, fn ($q) => $q->where('title', 'like', "%{$search}%"))
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
     }
 
     public function paginateActive(int $perPage = 12, ?string $categorySlug = null, ?string $employmentType = null): LengthAwarePaginator
     {
-        return $this->repository->paginateActive($perPage, $categorySlug, $employmentType);
+        return JobPosting::with('category')
+            ->active()
+            ->when($categorySlug, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('slug', $categorySlug)))
+            ->when($employmentType, fn ($q) => $q->where('employment_type', $employmentType))
+            ->orderByDesc('published_at')
+            ->paginate($perPage);
     }
 
     public function findById(string $id): ?JobPosting
     {
-        return $this->repository->findById($id);
+        return JobPosting::with('category')->find($id);
     }
 
     public function findBySlug(string $slug): ?JobPosting
     {
-        return $this->repository->findBySlug($slug);
+        return JobPosting::with('category')->where('slug', $slug)->first();
     }
 
     public function store(StoreJobPostingDto $dto): JobPosting
     {
-        return $this->repository->store($dto->toArray());
+        $data         = $dto->toArray();
+        $data['slug'] = $this->uniqueSlug($data['title']);
+        return JobPosting::create($data);
     }
 
     public function update(JobPosting $posting, UpdateJobPostingDto $dto): JobPosting
     {
-        return $this->repository->update($posting, $dto->toArray());
+        $data         = $dto->toArray();
+        $data['slug'] = $this->uniqueSlug($data['title'], $posting->id);
+        $posting->update($data);
+        return $posting->fresh(['category']);
     }
 
     public function delete(JobPosting $posting): void
     {
-        $this->repository->delete($posting);
+        $posting->delete();
+    }
+
+    private function uniqueSlug(string $value, ?string $exceptId = null): string
+    {
+        $base = Str::slug($value);
+        $slug = $base;
+        $i    = 1;
+        while (
+            JobPosting::where('slug', $slug)
+                ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+                ->exists()
+        ) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
     }
 }

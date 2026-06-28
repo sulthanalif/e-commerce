@@ -11,15 +11,18 @@ class ShipperService
 {
     private function baseUrl(): string
     {
+        $fromDb = StoreSetting::get('shipper_base_url', '');
+        if ($fromDb) return rtrim($fromDb, '/');
+
         return rtrim(config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
     }
 
     private function apiKey(): string
     {
-        $fromEnv = config('services.shipper.api_key', '');
-        if ($fromEnv) return $fromEnv;
+        $fromDb = StoreSetting::get('shipper_api_key', '');
+        if ($fromDb) return $fromDb;
 
-        return StoreSetting::get('shipper_api_key', '');
+        return config('services.shipper.api_key', '');
     }
 
     private function normalizePhone(?string $phone): string
@@ -200,10 +203,13 @@ class ShipperService
         }
     }
 
-    public function testConnection(): array
+    public function testConnection(?string $apiKey = null): array
     {
         try {
-            $response = $this->http()->get("{$this->baseUrl()}/logistic", ['limit' => 1]);
+            $http = $apiKey
+                ? Http::withHeaders(['X-API-Key' => $apiKey, 'Content-Type' => 'application/json'])
+                : $this->http();
+            $response = $http->get("{$this->baseUrl()}/logistic", ['limit' => 1]);
 
             if ($response->successful()) {
                 return [

@@ -4,30 +4,27 @@ namespace App\Services;
 
 use App\Dto\Section\PartnerBrandSectionDto;
 use App\Helpers\ImageHandler;
-use App\Interfaces\PartnerBrandSectionRepositoryInterface;
 use App\Models\PartnerBrandSection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 class PartnerBrandSectionService
 {
-    public function __construct(
-        private PartnerBrandSectionRepositoryInterface $repository,
-    ) {}
-
     public function getAll()
     {
-        return $this->repository->getAll();
+        return PartnerBrandSection::with('brand')
+            ->orderBy('start_date', 'desc')
+            ->get();
     }
 
     public function findById(string $id): ?PartnerBrandSection
     {
-        return $this->repository->findById($id);
+        return PartnerBrandSection::find($id);
     }
 
     public function store(PartnerBrandSectionDto $dto): PartnerBrandSection
     {
-        if ($dto->is_active && $this->repository->hasOverlap($dto->start_date, $dto->end_date)) {
+        if ($dto->is_active && $this->hasOverlap($dto->start_date, $dto->end_date)) {
             throw ValidationException::withMessages([
                 'start_date' => 'Jadwal bentrok dengan brand aktif lain pada rentang tanggal tersebut.',
             ]);
@@ -43,18 +40,18 @@ class PartnerBrandSectionService
             );
         }
 
-        return $this->repository->store($data);
+        return PartnerBrandSection::create($data);
     }
 
     public function update(string $id, PartnerBrandSectionDto $dto): PartnerBrandSection
     {
-        if ($dto->is_active && $this->repository->hasOverlap($dto->start_date, $dto->end_date, $id)) {
+        if ($dto->is_active && $this->hasOverlap($dto->start_date, $dto->end_date, $id)) {
             throw ValidationException::withMessages([
                 'start_date' => 'Jadwal bentrok dengan brand aktif lain pada rentang tanggal tersebut.',
             ]);
         }
 
-        $old  = $this->repository->findById($id);
+        $old  = $this->findById($id);
         $data = $dto->toArray();
 
         if ($dto->banner_image instanceof UploadedFile) {
@@ -68,15 +65,28 @@ class PartnerBrandSectionService
             unset($data['banner_image']);
         }
 
-        return $this->repository->update($id, $data);
+        $model = PartnerBrandSection::findOrFail($id);
+        $model->update($data);
+        return $model;
     }
 
     public function delete(string $id): bool
     {
-        $old = $this->repository->findById($id);
+        $old = $this->findById($id);
         if ($old && $old->banner_image) {
             ImageHandler::delete($old->banner_image);
         }
-        return $this->repository->delete($id);
+        return PartnerBrandSection::destroy($id) > 0;
+    }
+
+    private function hasOverlap(string $startDate, string $endDate, ?string $excludeId = null): bool
+    {
+        return PartnerBrandSection::where('is_active', true)
+            ->where(function ($q) use ($startDate, $endDate) {
+                $q->where('start_date', '<=', $endDate)
+                  ->where('end_date', '>=', $startDate);
+            })
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->exists();
     }
 }

@@ -10,6 +10,7 @@ import axios from 'axios'
 
 interface Settings {
     shipper_api_key: string
+    shipper_base_url: string
     shipper_origin_area_id: string
     active_couriers: string[]
     shipping_insurance: boolean
@@ -46,6 +47,7 @@ const flash = computed(() => (page.props as any).flash as { success?: string; er
 
 const form = useForm({
     shipper_api_key: props.settings.shipper_api_key ?? '',
+    shipper_base_url: props.settings.shipper_base_url ?? '',
     shipper_origin_area_id: props.settings.shipper_origin_area_id ?? '',
     active_couriers: props.settings.active_couriers ?? [],
     shipping_insurance: props.settings.shipping_insurance ?? false,
@@ -72,7 +74,7 @@ const testConnection = async () => {
     testingConnection.value = true
     connectionStatus.value  = null
     try {
-        const res = await axios.get(route('admin-settings.shipping.test-connection'))
+        const res = await axios.get(route('admin-settings.shipping.test-connection'), { params: { api_key: form.shipper_api_key } })
         connectionStatus.value = res.data
     } catch {
         connectionStatus.value = { success: false, message: 'Terjadi kesalahan sistem saat mencoba koneksi.' }
@@ -275,6 +277,13 @@ const closeCityDrop = () => { showCityDrop.value = false }
                     </div>
 
                     <div class="space-y-3">
+                        <div class="space-y-1.5">
+                            <Label for="shipper_base_url">Base URL</Label>
+                            <Input id="shipper_base_url" v-model="form.shipper_base_url" placeholder="https://merchant-api.sandbox.shipper.id/v3" />
+                            <p class="text-xs text-gray-400">Sandbox: <code>https://merchant-api-sandbox.shipper.id/v3</code> — Production: <code>https://merchant-api.shipper.id/v3</code></p>
+                            <p v-if="form.errors.shipper_base_url" class="text-xs text-red-500">{{ form.errors.shipper_base_url }}</p>
+                        </div>
+
                         <div class="space-y-1.5">
                             <Label for="shipper_api_key">API Key Shipper</Label>
                             <div class="flex gap-2">

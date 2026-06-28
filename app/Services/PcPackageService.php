@@ -3,46 +3,89 @@
 namespace App\Services;
 
 use App\Helpers\ImageHandler;
-use App\Interfaces\PcPackageRepositoryInterface;
 use App\Models\PcPackage;
+use App\Models\PcPackageItem;
 
 class PcPackageService
 {
-    public function __construct(
-        private PcPackageRepositoryInterface $repository
-    ) {}
-
     public function getAll(string $search = '', int $perPage = 10)
     {
-        return $this->repository->getAll($search, $perPage);
+        return PcPackage::withCount('items')
+            ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
+            ->orderBy('type')
+            ->orderBy('budget_tier')
+            ->orderBy('order')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function findById(string $id): PcPackage
     {
-        return $this->repository->findById($id);
+        return PcPackage::with([
+            'items.sku.product.images',
+            'items.sku.product.brand',
+            'items.sku.attributeValues',
+        ])->findOrFail($id);
     }
 
     public function create(array $data): PcPackage
     {
-        return $this->repository->create($data);
+        $package = PcPackage::create([
+            'name'        => $data['name'],
+            'type'        => $data['type'],
+            'budget_tier' => $data['budget_tier'],
+            'badge'       => $data['badge'] ?? null,
+            'description' => $data['description'] ?? null,
+            'is_active'   => $data['is_active'],
+            'order'       => $data['order'],
+        ]);
+
+        $this->syncItems($package, $data['items'] ?? []);
+
+        return $package;
     }
 
     public function update(PcPackage $package, array $data): PcPackage
     {
-        return $this->repository->update($package, $data);
+        $package->update([
+            'name'        => $data['name'],
+            'type'        => $data['type'],
+            'budget_tier' => $data['budget_tier'],
+            'badge'       => $data['badge'] ?? null,
+            'description' => $data['description'] ?? null,
+            'is_active'   => $data['is_active'],
+            'order'       => $data['order'],
+        ]);
+
+        $this->syncItems($package, $data['items'] ?? []);
+
+        return $package->fresh();
     }
 
     public function delete(PcPackage $package): void
     {
-        $this->repository->delete($package);
+        $package->delete();
     }
 
     public function getAllForBuilder()
     {
-        return $this->repository->getAllForBuilder();
+        return PcPackage::where('is_active', true)
+            ->with([
+                'items.sku' => fn ($q) => $q->with([
+                    'product.images',
+                    'product.brand',
+                    'discountItems' => fn ($dq) => $dq->whereHas('discount', fn ($ddq) => $ddq
+                        ->where('is_active', true)
+                        ->whereDate('start_date', '<=', today())
+                        ->whereDate('end_date', '>=', today())
+                    ),
+                ]),
+            ])
+            ->orderBy('type')
+            ->orderBy('order')
+            ->get();
     }
 
-    // Format packages for the frontend PC Builder
     public function formatForBuilder($packages): array
     {
         return $packages->map(function ($pkg) {
@@ -64,7 +107,7 @@ class PcPackageService
                     'brand'      => $p->brand?->name ?? '',
                     'price'      => $finalPrice,
                     'orig_price' => $di ? $raw : null,
-                    'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pci : '/images/default.jpg',
+                    'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/' . $pci : '/images/default.jpg',
                 ];
             })->keyBy('slot')->toArray();
 
@@ -79,5 +122,20 @@ class PcPackageService
                 'total_price' => collect($components)->sum('price'),
             ];
         })->toArray();
+    }
+
+    private function syncItems(PcPackage $package, array $items): void
+    {
+        $package->items()->delete();
+
+        foreach ($items as $item) {
+            if (empty($item['product_sku_id'])) continue;
+
+            PcPackageItem::create([
+                'package_id'     => $package->id,
+                'product_sku_id' => $item['product_sku_id'],
+                'component_slot' => $item['component_slot'],
+            ]);
+        }
     }
 }

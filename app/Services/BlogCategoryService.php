@@ -2,44 +2,59 @@
 
 namespace App\Services;
 
-use App\Interfaces\BlogCategoryRepositoryInterface;
 use App\Models\BlogCategory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class BlogCategoryService
 {
-    public function __construct(
-        private BlogCategoryRepositoryInterface $repository
-    ) {}
-
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
-        return $this->repository->paginate($perPage);
+        return BlogCategory::orderBy('order')->orderBy('name')->paginate($perPage);
     }
 
     public function all(): Collection
     {
-        return $this->repository->all();
+        return BlogCategory::orderBy('order')->orderBy('name')->get();
     }
 
     public function findById(string $id): ?BlogCategory
     {
-        return $this->repository->findById($id);
+        return BlogCategory::find($id);
     }
 
     public function store(array $data): BlogCategory
     {
-        return $this->repository->store($data);
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['name']);
+        return BlogCategory::create($data);
     }
 
     public function update(BlogCategory $category, array $data): BlogCategory
     {
-        return $this->repository->update($category, $data);
+        $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['name'], $category->id);
+        $category->update($data);
+        return $category->fresh();
     }
 
     public function delete(BlogCategory $category): void
     {
-        $this->repository->delete($category);
+        $category->delete();
+    }
+
+    private function uniqueSlug(string $value, ?string $exceptId = null): string
+    {
+        $base = Str::slug($value);
+        $slug = $base;
+        $i    = 1;
+        while (
+            BlogCategory::where('slug', $slug)
+                ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+                ->exists()
+        ) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
     }
 }

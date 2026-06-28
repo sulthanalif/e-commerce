@@ -3,22 +3,25 @@
 namespace App\Services;
 
 use App\Dto\Pc\GamingPcDto;
-use App\Interfaces\GamingPcRepositoryInterface;
 use App\Models\GamingPc;
 
 class GamingPcService
 {
-    public function __construct(
-        private GamingPcRepositoryInterface $repository
-    ){}
-
-    public function dataGamingPc()
+    public function dataGamingPc(): ?GamingPc
     {
-        return $this->repository->getGamingPcData();
+        return GamingPc::first();
     }
 
     public function update(GamingPcDto $dto): GamingPc
     {
-        return $this->repository->update($dto->toArray());
+        $data   = $dto->toArray();
+        $record = $this->dataGamingPc();
+
+        if ($record) {
+            $record->update($data);
+            return $record->fresh();
+        }
+
+        return GamingPc::create($data);
     }
 }

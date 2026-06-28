@@ -4,36 +4,40 @@ namespace App\Services;
 
 use App\Dto\JobApplication\StoreJobApplicationDto;
 use App\Dto\JobApplication\UpdateJobApplicationDto;
-use App\Interfaces\JobApplicationRepositoryInterface;
 use App\Mail\JobApplicationReceivedMail;
 use App\Mail\JobApplicationStatusUpdatedMail;
 use App\Models\JobApplication;
 use App\Models\StoreSetting;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class JobApplicationService
 {
-    public function __construct(
-        private JobApplicationRepositoryInterface $repository
-    ) {}
-
     public function paginate(int $perPage = 15, ?string $postingId = null, ?string $status = null, ?string $search = null): LengthAwarePaginator
     {
-        return $this->repository->paginate($perPage, $postingId, $status, $search);
+        return JobApplication::with('posting')
+            ->when($postingId, fn ($q) => $q->where('job_posting_id', $postingId))
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($search, fn ($q) => $q->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            }))
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
     }
 
     public function findById(string $id): ?JobApplication
     {
-        return $this->repository->findById($id);
+        return JobApplication::with('posting', 'statusUpdatedBy')->find($id);
     }
 
     public function store(StoreJobApplicationDto $dto): JobApplication
     {
         $cvPath = $dto->cv->store('careers/cvs', 'public');
 
-        $application = $this->repository->store([
+        $application = JobApplication::create([
             'job_posting_id' => $dto->job_posting_id,
             'name'           => $dto->name,
             'email'          => $dto->email,
@@ -56,19 +60,18 @@ class JobApplicationService
         $oldStatus = $application->status;
         $newStatus = $dto->status;
 
-        $updated = $this->repository->update($application, $dto->toArray());
+        $application->update($dto->toArray());
+        $updated = $application->fresh();
 
         if ($newStatus !== $oldStatus) {
-            $this->repository->update($updated, [
+            $updated->update([
                 'status_updated_by' => auth()->id(),
                 'status_updated_at' => now(),
             ]);
             $updated->refresh();
         }
 
-        $isFinalDecision = in_array($newStatus, ['accepted', 'rejected']);
-
-        if ($isFinalDecision && $newStatus !== $oldStatus) {
+        if (in_array($newStatus, ['accepted', 'rejected']) && $newStatus !== $oldStatus) {
             Mail::to($updated->email)->queue(
                 new JobApplicationStatusUpdatedMail($updated->load('posting'))
             );
@@ -79,7 +82,7 @@ class JobApplicationService
 
     public function bulkUpdateStatus(array $ids, string $status, array $extraData = []): void
     {
-        \Illuminate\Support\Facades\DB::transaction(function () use ($ids, $status, $extraData) {
+        DB::transaction(function () use ($ids, $status, $extraData) {
             $applications = JobApplication::whereIn('id', $ids)->get();
 
             foreach ($applications as $application) {
@@ -96,6 +99,6 @@ class JobApplicationService
     public function delete(JobApplication $application): void
     {
         Storage::disk('public')->delete($application->cv_path);
-        $this->repository->delete($application);
+        $application->delete();
     }
 }

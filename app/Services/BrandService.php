@@ -4,58 +4,81 @@ namespace App\Services;
 
 use App\Dto\Brand\BrandDto;
 use App\Helpers\ImageHandler;
-use App\Interfaces\BrandRepositoryInterface;
+use App\Models\Brand;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class BrandService
 {
-    public function __construct(
-        private BrandRepositoryInterface $repository
-    ){}
-
     public function getBrands(?string $search, int $perPage = 10)
     {
-        return $this->repository->getBrands($search, $perPage);
+        return Brand::query()
+            ->when($search, function ($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%");
+            })
+            ->orderBy('order', 'asc')
+            ->paginate($perPage);
     }
 
     public function storeBrand(BrandDto $dto)
     {
-        $slug = Str::slug($dto->name);
+        $slug     = Str::slug($dto->name);
         $logoPath = null;
 
         if ($dto->logo) {
             $logoPath = ImageHandler::upload($dto->logo, 'brands', null, 400);
         }
 
-        return $this->repository->storeBrand($dto, $slug, $logoPath);
+        return DB::transaction(function () use ($dto, $slug, $logoPath) {
+            return Brand::create([
+                'name'        => $dto->name,
+                'slug'        => $slug,
+                'logo'        => $logoPath,
+                'description' => $dto->description,
+                'is_active'   => $dto->is_active,
+                'order'       => $dto->order,
+            ]);
+        });
     }
 
     public function updateBrand(BrandDto $dto, string $id)
     {
-        $brand = $this->repository->findById($id);
-        $slug = Str::slug($dto->name);
+        $brand    = Brand::findOrFail($id);
+        $slug     = Str::slug($dto->name);
         $logoPath = $brand->logo;
 
         if ($dto->logo) {
             $logoPath = ImageHandler::upload($dto->logo, 'brands', $brand->logo, 400);
         }
 
-        return $this->repository->updateBrand($dto, $id, $slug, $logoPath);
+        return DB::transaction(function () use ($dto, $brand, $slug, $logoPath) {
+            $brand->update([
+                'name'        => $dto->name,
+                'slug'        => $slug,
+                'logo'        => $logoPath,
+                'description' => $dto->description,
+                'is_active'   => $dto->is_active,
+                'order'       => $dto->order,
+            ]);
+
+            return $brand;
+        });
     }
 
     public function deleteBrand(string $id)
     {
-        $brand = $this->repository->findById($id);
+        $brand = Brand::findOrFail($id);
 
         if ($brand->logo) {
             ImageHandler::delete($brand->logo);
         }
 
-        return $this->repository->deleteBrand($id);
+        return $brand->delete();
     }
 
     public function getAllBrands()
     {
-        return $this->repository->getAllBrands();
+        return Brand::where('is_active', true)->orderBy('order', 'asc')->get();
     }
 }

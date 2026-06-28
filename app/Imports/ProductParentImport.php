@@ -2,15 +2,19 @@
 
 namespace App\Imports;
 
+use App\Jobs\ProcessProductImages;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductAttribute;
+use App\Traits\GeneratesSkuCode;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class ProductParentImport
 {
+    use GeneratesSkuCode;
+
     public array $errors  = [];
     public int   $created = 0;
     public int   $skipped = 0;
@@ -66,32 +70,53 @@ class ProductParentImport
                 }
             }
 
-            $productCode = ! empty($row['product_code'])
-                ? strtoupper($row['product_code'])
-                : $this->generateProductCode();
+            $productCode = ! empty($row['product_code']) ? strtoupper($row['product_code']) : null;
 
-            if (! empty($row['product_code']) && Product::where('product_code', $productCode)->exists()) {
+            if ($productCode && Product::where('product_code', $productCode)->exists()) {
                 $this->errors[] = "Baris {$line}: Kode produk '{$productCode}' sudah digunakan.";
                 $this->skipped++;
                 continue;
             }
 
-            Product::create([
+            $onlineCode = $this->generateProductBaseCode($brand?->name, $category->name);
+
+            $imageUrls = [];
+            if (! empty($row['image_urls'])) {
+                $imageUrls = array_values(array_filter(array_map('trim', explode(',', $row['image_urls']))));
+            }
+
+            $product = Product::create([
                 'product_code'      => $productCode,
-                'online_code'       => $this->generateOnlineCode(),
+                'online_code'       => $onlineCode,
                 'name'              => $row['name'],
                 'slug'              => $this->makeUniqueSlug($row['name']),
                 'category_id'       => $category->id,
                 'brand_id'          => $brand?->id,
-                'description'       => $row['description'],
+                'description'       => $this->toHtml($row['description']),
                 'short_description' => $row['short_description'] ?? null ?: null,
                 'warranty'          => $row['warranty'] ?? null ?: null,
                 'tags'              => $tags,
                 'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
             ]);
 
+            if ($imageUrls) {
+                $imageIds = [];
+                foreach ($imageUrls as $order => $url) {
+                    $imageIds[] = $product->images()->create(['image_path' => '', 'order' => $order])->id;
+                }
+                ProcessProductImages::dispatch($imageIds, $imageUrls);
+            }
+
             $this->created++;
         }
+    }
+
+    private function toHtml(string $text): string
+    {
+        return implode('', array_map(
+            fn ($p) => '<p>' . htmlspecialchars(trim($p), ENT_QUOTES, 'UTF-8') . '</p>',
+            array_filter(explode("\n", $text)),
+        ));
     }
 
     private function makeUniqueSlug(string $name): string
@@ -106,21 +131,4 @@ class ProductParentImport
         return $slug;
     }
 
-    private function generateProductCode(): string
-    {
-        do {
-            $code = 'PRD-' . strtoupper(Str::random(6));
-        } while (Product::where('product_code', $code)->exists());
-
-        return $code;
-    }
-
-    private function generateOnlineCode(): string
-    {
-        do {
-            $code = 'OL-' . strtoupper(Str::random(8));
-        } while (Product::where('online_code', $code)->exists());
-
-        return $code;
-    }
 }

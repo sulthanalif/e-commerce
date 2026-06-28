@@ -4,7 +4,7 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw, PackageSearch } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw, PackageSearch, ToggleRight, ClipboardList, Trash } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import ConfirmDialog from '@/components/AlertDialog.vue';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import { useDataTable } from '@/composables/useDataTable';
 import { PaginatedResponse } from '@/types';
 import axios from 'axios';
@@ -23,6 +24,7 @@ interface Product {
     name: string;
     slug: string;
     category: string;
+    category_id: string;
     image: string | null;
     min_price: number;
     max_price: number;
@@ -30,13 +32,21 @@ interface Product {
     total_variant: number;
     is_active: boolean;
     brand?: string;
+    brand_id?: string | null;
+    warranty?: string | null;
+    tags?: string[] | null;
 }
 
 const props = defineProps<{
     products: PaginatedResponse<Product>;
+    brands: { id: string; name: string }[];
+    categories: { id: string; name: string }[];
     importErrors?: string[];
     importSummary?: string;
 }>();
+
+const brandOptions    = computed(() => props.brands.map(b => ({ value: b.id, label: b.name })));
+const categoryOptions = computed(() => props.categories.map(c => ({ value: c.id, label: c.name })));
 
 const page             = usePage();
 const authPermissions  = (page.props.auth as any).permissions as Record<string, boolean>;
@@ -235,13 +245,21 @@ const columns: ColumnDef<Product>[] = [
         accessorKey: 'is_active',
         header: 'Status',
         cell: ({ row }) => {
-            const active = row.original.is_active;
-            return h(Badge, {
-                class: active
-                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-100 text-slate-500 border-slate-200',
-                variant: 'outline',
-            }, () => active ? 'Aktif' : 'Draft');
+            const product = row.original;
+            return h('div', { class: 'flex items-center gap-2', onClick: (e: Event) => e.stopPropagation() }, [
+                h('div', { class: 'relative inline-flex h-5 w-9 items-center' }, [
+                    h('input', {
+                        type: 'checkbox',
+                        checked: product.is_active,
+                        disabled: !canEdit.value,
+                        class: 'peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary disabled:cursor-not-allowed disabled:opacity-50',
+                        onChange: () => canEdit.value && toggleStatus(product),
+                    }),
+                    h('span', { class: 'pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4' }),
+                ]),
+                h('span', { class: `text-xs font-medium ${product.is_active ? 'text-emerald-600' : 'text-slate-400'}` },
+                    product.is_active ? 'Aktif' : 'Draft'),
+            ]);
         },
     },
 ];
@@ -265,11 +283,32 @@ const actionList = computed<ActionItem<Product>[]>(() => [
     }] : []),
 ]);
 
+// ─── Field definitions ────────────────────────────────
+const PRODUCT_FIELDS = [
+    { key: 'product_code', label: 'Kode Toko' },
+    { key: 'name',         label: 'Nama' },
+    { key: 'brand_id',     label: 'Brand' },
+    { key: 'category_id',  label: 'Kategori' },
+    { key: 'warranty',     label: 'Garansi' },
+    { key: 'tags',         label: 'Tags' },
+]
+
+const SKU_FIELDS = [
+    { key: 'price',         label: 'Harga (Rp)' },
+    { key: 'stock',         label: 'Stok' },
+    { key: 'weight',        label: 'Berat (g)' },
+    { key: 'warehouse_sku', label: 'SKU Gudang' },
+    { key: 'length',        label: 'Panjang (cm)' },
+    { key: 'width',         label: 'Lebar (cm)' },
+    { key: 'height',        label: 'Tinggi (cm)' },
+]
+
 // ─── Bulk SKU Update ──────────────────────────────────
 interface SkuRow {
     id: string
     product_id: string
     product_name: string
+    product_code: string | null
     sku_code: string
     warehouse_sku: string | null
     price: number
@@ -280,12 +319,14 @@ interface SkuRow {
     height: number | null
 }
 
-const selectedIds       = ref<Set<string>>(new Set())
-const isBulkSkuOpen     = ref(false)
-const bulkSkuLoading    = ref(false)
-const bulkSkuSaving     = ref(false)
-const bulkSkuRows       = ref<SkuRow[]>([])
-const bulkSkuError      = ref<string | null>(null)
+const selectedIds        = ref<Set<string>>(new Set())
+const isBulkSkuOpen      = ref(false)
+const skuStep            = ref<1 | 2>(1)
+const selectedSkuFields  = ref<string[]>([])
+const bulkSkuLoading     = ref(false)
+const bulkSkuSaving      = ref(false)
+const bulkSkuRows        = ref<SkuRow[]>([])
+const bulkSkuError       = ref<string | null>(null)
 
 const toggleSelect = (id: string) => {
     const s = new Set(selectedIds.value)
@@ -300,10 +341,18 @@ const toggleAll = () => {
     }
 }
 
-const openBulkSku = async () => {
-    isBulkSkuOpen.value = true
+const openBulkSku = () => {
+    skuStep.value           = 1
+    selectedSkuFields.value = []
+    bulkSkuError.value      = null
+    bulkSkuRows.value       = []
+    isBulkSkuOpen.value     = true
+}
+
+const proceedSkuStep2 = async () => {
+    skuStep.value        = 2
     bulkSkuLoading.value = true
-    bulkSkuError.value = null
+    bulkSkuError.value   = null
     try {
         const res = await axios.get(route('master.products.bulk-skus'), {
             params: { ids: Array.from(selectedIds.value) },
@@ -338,6 +387,95 @@ const saveBulkSku = async () => {
     }
 }
 
+const toggleStatus = (product: Product) => {
+    router.patch(route('master.products.toggle-status', product.id), {}, { preserveScroll: true });
+};
+
+const bulkStatusLoading = ref(false);
+const bulkToggleStatus = async () => {
+    bulkStatusLoading.value = true;
+    try {
+        await axios.patch(route('master.products.bulk-toggle-status'), { ids: Array.from(selectedIds.value) });
+        selectedIds.value = new Set();
+        router.reload();
+    } finally {
+        bulkStatusLoading.value = false;
+    }
+};
+
+// ─── Bulk Product Update ──────────────────────────────────
+interface ProductRow {
+    id: string
+    product_code: string | null
+    name: string
+    brand_id: string | null
+    category_id: string
+    warranty: string | null
+    tags: string
+}
+
+const isBulkProductOpen      = ref(false)
+const productStep            = ref<1 | 2>(1)
+const selectedProductFields  = ref<string[]>([])
+const bulkProductSaving      = ref(false)
+const bulkProductError       = ref<string | null>(null)
+const bulkProductRows        = ref<ProductRow[]>([])
+
+const openBulkProduct = () => {
+    productStep.value           = 1
+    selectedProductFields.value = []
+    bulkProductError.value      = null
+    isBulkProductOpen.value     = true
+}
+
+const proceedProductStep2 = () => {
+    bulkProductRows.value = props.products.data
+        .filter(p => selectedIds.value.has(p.id))
+        .map(p => ({
+            id:           p.id,
+            product_code: p.product_code ?? null,
+            name:         p.name,
+            brand_id:     p.brand_id ?? null,
+            category_id:  p.category_id ?? '',
+            warranty:     p.warranty ?? null,
+            tags:         p.tags?.join(', ') ?? '',
+        }))
+    productStep.value = 2
+}
+
+const saveBulkProduct = async () => {
+    bulkProductSaving.value = true
+    bulkProductError.value  = null
+    try {
+        await axios.patch(route('master.products.bulk-update'), { products: bulkProductRows.value })
+        isBulkProductOpen.value = false
+        selectedIds.value = new Set()
+        router.reload()
+    } catch (e: any) {
+        bulkProductError.value = e?.response?.data?.message ?? 'Gagal menyimpan perubahan.'
+    } finally {
+        bulkProductSaving.value = false
+    }
+}
+
+// ─── Bulk Delete ──────────────────────────────────────
+const isBulkDeleteOpen   = ref(false)
+const bulkDeleteLoading  = ref(false)
+
+const bulkDestroy = async () => {
+    bulkDeleteLoading.value = true
+    try {
+        await axios.delete(route('master.products.bulk-destroy'), {
+            data: { ids: Array.from(selectedIds.value) },
+        })
+        isBulkDeleteOpen.value = false
+        selectedIds.value = new Set()
+        router.reload()
+    } finally {
+        bulkDeleteLoading.value = false
+    }
+}
+
 const fmtNum = (n: number) => new Intl.NumberFormat('id-ID').format(n)
 
 const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
@@ -354,11 +492,25 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <p class="text-sm text-muted-foreground mt-1">Kelola katalog produk, varian harga, dan stok.</p>
                 </div>
                 <div class="flex items-center gap-2" data-tour="product-action-bar">
-                    <Button v-if="selectedIds.size > 0" variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" data-tour="product-bulk-sku-btn" @click="openBulkSku">
-                        <PackageSearch class="h-4 w-4" />
-                        Update SKU
-                        <Badge class="ml-1 bg-orange-100 text-orange-700 border-orange-200">{{ selectedIds.size }}</Badge>
-                    </Button>
+                    <template v-if="selectedIds.size > 0">
+                        <Button variant="outline" class="gap-2 border-slate-300 text-slate-600 hover:bg-slate-50" :disabled="bulkStatusLoading" @click="bulkToggleStatus">
+                            <ToggleRight class="h-4 w-4" /> Ganti Status
+                            <Badge class="ml-1 bg-slate-100 text-slate-600 border-slate-200">{{ selectedIds.size }}</Badge>
+                        </Button>
+                        <Button v-if="canDelete" variant="outline" class="gap-2 border-destructive/40 text-destructive hover:bg-destructive/5" @click="isBulkDeleteOpen = true">
+                            <Trash class="h-4 w-4" /> Hapus
+                            <Badge class="ml-1 bg-destructive/10 text-destructive border-destructive/20">{{ selectedIds.size }}</Badge>
+                        </Button>
+                        <Button variant="outline" class="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50" @click="openBulkProduct">
+                            <ClipboardList class="h-4 w-4" /> Update Produk
+                            <Badge class="ml-1 bg-blue-100 text-blue-700 border-blue-200">{{ selectedIds.size }}</Badge>
+                        </Button>
+                        <Button variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" data-tour="product-bulk-sku-btn" @click="openBulkSku">
+                            <PackageSearch class="h-4 w-4" />
+                            Update SKU
+                            <Badge class="ml-1 bg-orange-100 text-orange-700 border-orange-200">{{ selectedIds.size }}</Badge>
+                        </Button>
+                    </template>
                     <Button variant="outline" class="gap-2" data-tour="product-import-export" @click="isImportOpen = true">
                         <Upload class="h-4 w-4" /> Import
                     </Button>
@@ -509,6 +661,11 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                             <td class="px-3 py-2 font-mono text-[11px]">attribute_names</td>
                                             <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
                                             <td class="px-3 py-2 text-muted-foreground">Nama atribut varian, pisahkan koma. Contoh: <span class="font-mono bg-muted px-1 rounded">Warna, Ukuran</span>.</td>
+                                        </tr>
+                                        <tr class="hover:bg-muted/20">
+                                            <td class="px-3 py-2 font-mono text-[11px]">image_urls</td>
+                                            <td class="px-3 py-2"><span class="text-muted-foreground">Opsional</span></td>
+                                            <td class="px-3 py-2 text-muted-foreground">URL gambar produk, pisahkan dengan koma untuk beberapa gambar. Contoh: <span class="font-mono bg-muted px-1 rounded">https://...</span>. Gambar diunduh otomatis di background. Format: jpg, png, webp, gif. Maks 10MB/gambar.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -699,18 +856,143 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
             @confirm="onDelete"
         />
 
+        <ConfirmDialog
+            v-model:open="isBulkDeleteOpen"
+            title="Hapus Produk Terpilih?"
+            :description="`${selectedIds.size} produk beserta semua varian dan datanya akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`"
+            confirm-text="Ya, Hapus Semua"
+            variant="destructive"
+            :is-loading="bulkDeleteLoading"
+            @confirm="bulkDestroy"
+        />
+
+        <!-- Bulk Product Update Dialog -->
+        <Dialog v-model:open="isBulkProductOpen">
+            <DialogContent :class="productStep === 1 ? 'max-w-sm' : '!max-w-[95vw] w-[95vw] sm:!max-w-[95vw] max-h-[92vh]'" class="flex flex-col">
+                <DialogHeader class="shrink-0">
+                    <DialogTitle class="flex items-center gap-2">
+                        <ClipboardList class="w-5 h-5 text-blue-500" />
+                        Update Produk — {{ selectedIds.size }} produk dipilih
+                    </DialogTitle>
+                    <DialogDescription>
+                        {{ productStep === 1 ? 'Pilih kolom yang ingin diedit.' : 'Edit nilai untuk setiap produk yang dipilih.' }}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <!-- Step 1: pilih kolom -->
+                <div v-if="productStep === 1" class="mt-4 flex flex-col gap-2">
+                    <label class="flex items-center gap-3 rounded-lg border px-4 py-3 cursor-pointer hover:bg-muted/40 transition-colors border-dashed"
+                        :class="selectedProductFields.length === PRODUCT_FIELDS.length ? 'border-primary bg-primary/5' : 'border-muted'">
+                        <input type="checkbox"
+                            :checked="selectedProductFields.length === PRODUCT_FIELDS.length"
+                            :indeterminate="selectedProductFields.length > 0 && selectedProductFields.length < PRODUCT_FIELDS.length"
+                            class="w-4 h-4 accent-primary"
+                            @change="selectedProductFields = selectedProductFields.length === PRODUCT_FIELDS.length ? [] : PRODUCT_FIELDS.map(f => f.key)" />
+                        <span class="text-sm font-medium text-muted-foreground">Pilih Semua</span>
+                    </label>
+                    <label v-for="f in PRODUCT_FIELDS" :key="f.key"
+                        class="flex items-center gap-3 rounded-lg border px-4 py-3 cursor-pointer hover:bg-muted/40 transition-colors"
+                        :class="selectedProductFields.includes(f.key) ? 'border-primary bg-primary/5' : 'border-muted'">
+                        <input type="checkbox" :value="f.key" v-model="selectedProductFields" class="w-4 h-4 accent-primary" />
+                        <span class="text-sm font-medium">{{ f.label }}</span>
+                    </label>
+                </div>
+
+                <!-- Step 2: tabel edit -->
+                <div v-else class="flex-1 overflow-auto min-h-0 mt-2">
+                    <div v-if="bulkProductError" class="mb-3 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{{ bulkProductError }}</div>
+                    <table class="w-full text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-muted/50 sticky top-0">
+                                <th class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b">Produk</th>
+                                <th v-if="selectedProductFields.includes('product_code')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-48">Kode Toko</th>
+                                <th v-if="selectedProductFields.includes('name')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-80">Nama</th>
+                                <th v-if="selectedProductFields.includes('brand_id')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-40">Brand</th>
+                                <th v-if="selectedProductFields.includes('category_id')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-40">Kategori</th>
+                                <th v-if="selectedProductFields.includes('warranty')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-52">Garansi</th>
+                                <th v-if="selectedProductFields.includes('tags')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-72">Tags</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(row, i) in bulkProductRows" :key="row.id"
+                                :class="['border-b border-muted/60', i % 2 === 0 ? 'bg-white' : 'bg-muted/20']">
+                                <td class="px-3 py-2 text-sm font-medium text-muted-foreground whitespace-nowrap">{{ row.name }}</td>
+                                <td v-if="selectedProductFields.includes('product_code')" class="px-3 py-2">
+                                    <Input v-model="row.product_code" class="h-9 text-sm w-full font-mono" placeholder="Kosong = hapus kode" />
+                                </td>
+                                <td v-if="selectedProductFields.includes('name')" class="px-3 py-2">
+                                    <Input v-model="row.name" class="h-9 text-sm w-full" />
+                                </td>
+                                <td v-if="selectedProductFields.includes('brand_id')" class="px-3 py-2">
+                                    <ComboBox v-model="row.brand_id" :options="brandOptions" placeholder="— Tanpa Brand —" />
+                                </td>
+                                <td v-if="selectedProductFields.includes('category_id')" class="px-3 py-2">
+                                    <ComboBox v-model="row.category_id" :options="categoryOptions" placeholder="Pilih Kategori..." />
+                                </td>
+                                <td v-if="selectedProductFields.includes('warranty')" class="px-3 py-2">
+                                    <Input v-model="row.warranty" class="h-9 text-sm w-full" placeholder="Contoh: 12 Bulan" />
+                                </td>
+                                <td v-if="selectedProductFields.includes('tags')" class="px-3 py-2">
+                                    <Input v-model="row.tags" class="h-9 text-sm w-full" placeholder="gaming, nvidia, ..." />
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="shrink-0 pt-4 border-t flex items-center justify-between gap-3">
+                    <p v-if="productStep === 2" class="text-xs text-muted-foreground">{{ bulkProductRows.length }} produk · Tags pisahkan koma</p>
+                    <p v-else class="text-xs text-muted-foreground">{{ selectedProductFields.length }} kolom dipilih</p>
+                    <div class="flex gap-2">
+                        <Button variant="outline" @click="productStep === 1 ? isBulkProductOpen = false : productStep = 1">
+                            {{ productStep === 1 ? 'Batal' : '← Kembali' }}
+                        </Button>
+                        <Button v-if="productStep === 1" :disabled="selectedProductFields.length === 0" @click="proceedProductStep2">
+                            Lanjutkan →
+                        </Button>
+                        <Button v-else :disabled="bulkProductSaving" class="gap-2" @click="saveBulkProduct">
+                            <RefreshCw v-if="bulkProductSaving" class="w-4 h-4 animate-spin" />
+                            {{ bulkProductSaving ? 'Menyimpan...' : 'Simpan Semua Perubahan' }}
+                        </Button>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+
         <!-- Bulk SKU Update Dialog -->
         <Dialog v-model:open="isBulkSkuOpen">
-            <DialogContent class="!max-w-[95vw] w-[95vw] sm:!max-w-[95vw] max-h-[92vh] flex flex-col">
+            <DialogContent :class="skuStep === 1 ? 'max-w-sm' : '!max-w-[95vw] w-[95vw] sm:!max-w-[95vw] max-h-[92vh]'" class="flex flex-col">
                 <DialogHeader class="shrink-0">
                     <DialogTitle class="flex items-center gap-2">
                         <PackageSearch class="w-5 h-5 text-orange-500" />
                         Update SKU — {{ selectedIds.size }} produk dipilih
                     </DialogTitle>
-                    <DialogDescription>Edit harga, stok, berat, dan dimensi SKU secara massal. Perubahan langsung disimpan.</DialogDescription>
+                    <DialogDescription>
+                        {{ skuStep === 1 ? 'Pilih kolom yang ingin diedit.' : 'Edit nilai untuk setiap SKU.' }}
+                    </DialogDescription>
                 </DialogHeader>
 
-                <div class="flex-1 overflow-auto min-h-0 mt-2">
+                <!-- Step 1: pilih kolom -->
+                <div v-if="skuStep === 1" class="mt-4 flex flex-col gap-2">
+                    <label class="flex items-center gap-3 rounded-lg border px-4 py-3 cursor-pointer hover:bg-muted/40 transition-colors border-dashed"
+                        :class="selectedSkuFields.length === SKU_FIELDS.length ? 'border-primary bg-primary/5' : 'border-muted'">
+                        <input type="checkbox"
+                            :checked="selectedSkuFields.length === SKU_FIELDS.length"
+                            :indeterminate="selectedSkuFields.length > 0 && selectedSkuFields.length < SKU_FIELDS.length"
+                            class="w-4 h-4 accent-primary"
+                            @change="selectedSkuFields = selectedSkuFields.length === SKU_FIELDS.length ? [] : SKU_FIELDS.map(f => f.key)" />
+                        <span class="text-sm font-medium text-muted-foreground">Pilih Semua</span>
+                    </label>
+                    <label v-for="f in SKU_FIELDS" :key="f.key"
+                        class="flex items-center gap-3 rounded-lg border px-4 py-3 cursor-pointer hover:bg-muted/40 transition-colors"
+                        :class="selectedSkuFields.includes(f.key) ? 'border-primary bg-primary/5' : 'border-muted'">
+                        <input type="checkbox" :value="f.key" v-model="selectedSkuFields" class="w-4 h-4 accent-primary" />
+                        <span class="text-sm font-medium">{{ f.label }}</span>
+                    </label>
+                </div>
+
+                <!-- Step 2: tabel edit -->
+                <div v-else class="flex-1 overflow-auto min-h-0 mt-2">
                     <div v-if="bulkSkuLoading" class="flex items-center justify-center py-16 text-muted-foreground text-sm gap-2">
                         <RefreshCw class="w-4 h-4 animate-spin" /> Memuat SKU...
                     </div>
@@ -718,38 +1000,47 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     <table v-else class="w-full text-sm border-collapse">
                         <thead>
                             <tr class="bg-muted/50 sticky top-0">
+                                <th class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Kode Produk</th>
                                 <th class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b">Produk / SKU</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-48">Harga (Rp)</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Stok</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Berat (g)</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">P (cm)</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">L (cm)</th>
-                                <th class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">T (cm)</th>
+                                <th v-if="selectedSkuFields.includes('price')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-48">Harga (Rp)</th>
+                                <th v-if="selectedSkuFields.includes('stock')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Stok</th>
+                                <th v-if="selectedSkuFields.includes('weight')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">Berat (g)</th>
+                                <th v-if="selectedSkuFields.includes('warehouse_sku')" class="text-left px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-36">SKU Gudang</th>
+                                <th v-if="selectedSkuFields.includes('length')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">P (cm)</th>
+                                <th v-if="selectedSkuFields.includes('width')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">L (cm)</th>
+                                <th v-if="selectedSkuFields.includes('height')" class="text-right px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-muted-foreground border-b w-28">T (cm)</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="(sku, i) in bulkSkuRows" :key="sku.id"
                                 :class="['border-b border-muted/60', i % 2 === 0 ? 'bg-white' : 'bg-muted/20']">
                                 <td class="px-3 py-2">
+                                    <span v-if="sku.product_code" class="font-mono text-xs font-bold text-primary bg-primary/5 border border-primary/20 rounded px-1.5 py-0.5">{{ sku.product_code }}</span>
+                                    <span v-else class="text-xs text-muted-foreground">—</span>
+                                </td>
+                                <td class="px-3 py-2">
                                     <p class="font-medium text-sm text-gray-700">{{ sku.product_name }}</p>
                                     <p class="font-mono text-xs font-bold text-primary">{{ sku.sku_code }}</p>
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('price')" class="px-3 py-2">
                                     <InputCurrency v-model="sku.price" class="h-9 text-sm w-full" />
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('stock')" class="px-3 py-2">
                                     <Input v-model.number="sku.stock" type="number" min="0" class="h-9 text-right text-sm w-full" />
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('weight')" class="px-3 py-2">
                                     <Input v-model.number="sku.weight" type="number" min="1" step="0.01" class="h-9 text-right text-sm w-full" />
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('warehouse_sku')" class="px-3 py-2">
+                                    <Input v-model="sku.warehouse_sku" class="h-9 text-sm w-full" placeholder="-" />
+                                </td>
+                                <td v-if="selectedSkuFields.includes('length')" class="px-3 py-2">
                                     <Input v-model.number="sku.length" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('width')" class="px-3 py-2">
                                     <Input v-model.number="sku.width" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="selectedSkuFields.includes('height')" class="px-3 py-2">
                                     <Input v-model.number="sku.height" type="number" min="0" step="0.01" class="h-9 text-right text-sm w-full" placeholder="-" />
                                 </td>
                             </tr>
@@ -758,10 +1049,16 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                 </div>
 
                 <div class="shrink-0 pt-4 border-t flex items-center justify-between gap-3">
-                    <p class="text-xs text-muted-foreground">{{ bulkSkuRows.length }} SKU dari {{ selectedIds.size }} produk</p>
+                    <p v-if="skuStep === 2" class="text-xs text-muted-foreground">{{ bulkSkuRows.length }} SKU dari {{ selectedIds.size }} produk</p>
+                    <p v-else class="text-xs text-muted-foreground">{{ selectedSkuFields.length }} kolom dipilih</p>
                     <div class="flex gap-2">
-                        <Button variant="outline" @click="isBulkSkuOpen = false">Batal</Button>
-                        <Button :disabled="bulkSkuSaving || bulkSkuLoading" class="gap-2" @click="saveBulkSku">
+                        <Button variant="outline" @click="skuStep === 1 ? isBulkSkuOpen = false : skuStep = 1">
+                            {{ skuStep === 1 ? 'Batal' : '← Kembali' }}
+                        </Button>
+                        <Button v-if="skuStep === 1" :disabled="selectedSkuFields.length === 0" @click="proceedSkuStep2">
+                            Lanjutkan →
+                        </Button>
+                        <Button v-else :disabled="bulkSkuSaving || bulkSkuLoading" class="gap-2" @click="saveBulkSku">
                             <RefreshCw v-if="bulkSkuSaving" class="w-4 h-4 animate-spin" />
                             {{ bulkSkuSaving ? 'Menyimpan...' : 'Simpan Semua Perubahan' }}
                         </Button>

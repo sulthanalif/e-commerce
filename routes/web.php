@@ -88,9 +88,13 @@ Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, '
 Route::post('/order/{orderNumber}/reviews', [OrderReviewController::class, 'store'])->name('order.review.store')->middleware('throttle:10,1');
 Route::get('/order/{orderNumber}/qr-image', [CheckoutController::class, 'qrImage'])->name('orders.qr-image');
 
-// Midtrans Webhook (no CSRF — dikecualikan via bootstrap/app.php)
+// Webhooks (no CSRF — dikecualikan via bootstrap/app.php)
 Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])
     ->name('webhooks.midtrans')
+    ->middleware('throttle:60,1');
+
+Route::post('/webhooks/shipper', [\App\Http\Controllers\ShipperWebhookController::class, 'handle'])
+    ->name('webhooks.shipper')
     ->middleware('throttle:60,1');
 
 // Wilayah Indonesia API
@@ -168,6 +172,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
                 Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
                 Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
+                Route::delete('bulk-destroy',         [ProductController::class, 'bulkDestroy'])->name('bulk-destroy');
+                Route::patch('bulk-toggle-status',   [ProductController::class, 'bulkToggleStatus'])->name('bulk-toggle-status');
+                Route::patch('bulk-update',           [ProductController::class, 'bulkUpdateProducts'])->name('bulk-update');
+                Route::patch('{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('toggle-status');
             });
             Route::resource('products', ProductController::class); // ProductController HasMiddleware handles per-action auth
             Route::resource('brands', BrandController::class); // BrandController HasMiddleware handles per-action auth

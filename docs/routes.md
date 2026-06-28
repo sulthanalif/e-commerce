@@ -88,6 +88,12 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | POST | `/master/products/import/parent` | `master.products.import.parent` | `ProductImportController@importParent` |
 | POST | `/master/products/import/sku` | `master.products.import.sku` | `ProductImportController@importSku` |
 | POST | `/master/products/import/prices` | `master.products.import.prices` | `ProductImportController@importPrices` |
+| GET | `/master/products/bulk-skus` | `master.products.bulk-skus` | `ProductController@getSkusForBulkEdit` |
+| PATCH | `/master/products/bulk-skus` | `master.products.bulk-skus-update` | `ProductController@bulkUpdateSkus` |
+| DELETE | `/master/products/bulk-destroy` | `master.products.bulk-destroy` | `ProductController@bulkDestroy` [can:product-delete] |
+| PATCH | `/master/products/bulk-toggle-status` | `master.products.bulk-toggle-status` | `ProductController@bulkToggleStatus` [can:product-edit] |
+| PATCH | `/master/products/bulk-update` | `master.products.bulk-update` | `ProductController@bulkUpdateProducts` [can:product-edit] |
+| PATCH | `/master/products/{product}/toggle-status` | `master.products.toggle-status` | `ProductController@toggleStatus` [can:product-edit] |
 | GET/POST/PUT/DELETE | `/master/brands/*` | `master.brands.*` | `BrandController` |
 | GET | `/master/reviews` | `master.reviews.index` | `ReviewAdminController@index` [can:review-page] |
 | PATCH | `/master/reviews/settings/auto-approve` | `master.reviews.toggle-auto-approve` | `ReviewAdminController@toggleAutoApprove` |

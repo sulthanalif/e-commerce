@@ -9,6 +9,7 @@ use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\ProductService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
@@ -27,8 +28,8 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update']),
-            new Middleware('can:product-delete', only: ['destroy']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts']),
+            new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
 
@@ -37,10 +38,14 @@ class ProductController extends Controller implements HasMiddleware
         $search  = $request->input('search', null);
         $perPage = (int) $request->input('per_page', 10);
 
-        $products = $this->service->getProducts($search, $perPage);
+        $products   = $this->service->getProducts($search, $perPage);
+        $brands     = $this->brandService->getAllBrands()->map(fn ($b) => ['id' => $b->id, 'name' => $b->name]);
+        $categories = $this->categoryService->getParents()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]);
 
         return Inertia::render('master/product/Index', [
-            'products' => $products,
+            'products'   => $products,
+            'brands'     => $brands,
+            'categories' => $categories,
         ]);
     }
 
@@ -60,13 +65,14 @@ class ProductController extends Controller implements HasMiddleware
     public function getSkusForBulkEdit(\Illuminate\Http\Request $request): \Illuminate\Http\JsonResponse
     {
         $ids  = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string']])['ids'];
-        $skus = \App\Models\ProductSku::with('product:id,name')
+        $skus = \App\Models\ProductSku::with('product:id,name,product_code')
             ->whereIn('product_id', $ids)
             ->get()
             ->map(fn ($s) => [
                 'id'           => $s->id,
                 'product_id'   => $s->product_id,
                 'product_name' => $s->product->name ?? '-',
+                'product_code' => $s->product->product_code ?? null,
                 'sku_code'     => $s->sku_code,
                 'warehouse_sku'=> $s->warehouse_sku,
                 'price'        => (float) $s->price,
@@ -204,6 +210,90 @@ class ProductController extends Controller implements HasMiddleware
             Log::error('Error when update product: ' . $th->getMessage());
             return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui produk');
         }
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string', 'exists:products,id']])['ids'];
+
+        foreach ($ids as $id) {
+            $this->service->deleteProduct($id);
+        }
+
+        ActivityLog::record('product', 'bulk_delete', 'Menghapus ' . count($ids) . ' produk sekaligus');
+        return response()->json(['success' => true]);
+    }
+
+    public function toggleStatus(string $id)
+    {
+        $product = Product::findOrFail($id);
+        $product->update(['is_active' => ! $product->is_active]);
+        return back()->with('success', $product->is_active ? 'Produk diaktifkan.' : 'Produk dinonaktifkan.');
+    }
+
+    public function bulkUpdateProducts(Request $request)
+    {
+        $data = $request->validate([
+            'products'                => ['required', 'array'],
+            'products.*.id'           => ['required', 'string', 'exists:products,id'],
+            'products.*.product_code' => ['nullable', 'string', 'max:30'],
+            'products.*.name'         => ['required', 'string', 'max:255'],
+            'products.*.brand_id'     => ['nullable', 'string', 'exists:brands,id'],
+            'products.*.category_id'  => ['nullable', 'string', 'exists:categories,id'],
+            'products.*.warranty'     => ['nullable', 'string', 'max:100'],
+            'products.*.tags'         => ['nullable', 'string'],
+        ]);
+
+        // Cek duplikat product_code dalam satu request
+        $codes = array_filter(array_column($data['products'], 'product_code'));
+        if (count($codes) !== count(array_unique($codes))) {
+            return response()->json(['message' => 'Kode toko tidak boleh duplikat dalam satu batch.'], 422);
+        }
+
+        // Cek uniqueness ke DB (ignore ID produk itu sendiri)
+        $ids = array_column($data['products'], 'id');
+        foreach ($data['products'] as $row) {
+            $code = $row['product_code'] ?? null;
+            if (! $code) continue;
+            if (Product::where('product_code', $code)->whereNotIn('id', [$row['id']])->exists()) {
+                return response()->json(['message' => "Kode toko '{$code}' sudah digunakan produk lain."], 422);
+            }
+        }
+
+        foreach ($data['products'] as $row) {
+            $product = Product::findOrFail($row['id']);
+
+            $slug = $row['name'] !== $product->name
+                ? $this->service->makePublicSlug($row['name'], $product->id)
+                : $product->slug;
+
+            $tags = ! empty($row['tags'])
+                ? array_values(array_filter(array_map('trim', explode(',', $row['tags']))))
+                : null;
+
+            $updates = [
+                'product_code' => $row['product_code'] ?: null,
+                'name'         => $row['name'],
+                'slug'         => $slug,
+                'brand_id'     => $row['brand_id'] ?: null,
+                'warranty'     => $row['warranty'] ?: null,
+                'tags'         => $tags,
+            ];
+            if (! empty($row['category_id'])) {
+                $updates['category_id'] = $row['category_id'];
+            }
+
+            $product->update($updates);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    public function bulkToggleStatus(Request $request)
+    {
+        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string', 'exists:products,id']])['ids'];
+        Product::whereIn('id', $ids)->update(['is_active' => DB::raw('NOT is_active')]);
+        return response()->json(['success' => true]);
     }
 
     public function destroy(string $id)

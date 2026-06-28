@@ -69,12 +69,33 @@ Product (parent)
 ## Import Produk
 
 Tersedia via Excel:
-- **Import Parent** — tambah/update produk parent
-- **Import SKU** — tambah/update SKU
+- **Import Parent** — tambah produk parent. Kolom: `product_code`, `name`, `category`, `brand`, `short_description`, `description`, `warranty`, `tags`, `is_active`, `attribute_names`, `image_urls`
+- **Import SKU** — tambah SKU/varian
 - **Import Prices** — update harga massal
 - **Export Prices** — download harga saat ini ke Excel
 
+Catatan import parent:
+- `description` plain text dikonversi otomatis ke HTML (`<p>`) agar kompatibel dengan Tiptap editor
+- `image_urls` — link gambar dipisah koma, diunduh ke storage via queue (`ProcessProductImages` job). Format: jpg, png, webp, gif. Maks 10MB/gambar.
+- `online_code` di-generate otomatis dengan format `PRD-{BRAND}-{CATEGORY}-{NNNN}` (sama dengan create manual)
+- `product_code` opsional, kosong = null (tidak auto-generate)
+
 Route: `master.products.import.*`, `master.products.export.prices`
+
+---
+
+## Bulk Operations (Index)
+
+Tersedia saat satu atau lebih produk dicentang di tabel:
+
+| Aksi | Keterangan |
+|------|-----------|
+| **Ganti Status** | Toggle `is_active` semua produk terpilih (`NOT is_active`) |
+| **Update Produk** | Edit field produk secara massal — 2 langkah: pilih kolom dulu, lalu edit. Field: Kode Toko, Nama, Brand, Kategori, Garansi, Tags |
+| **Update SKU** | Edit SKU secara massal — 2 langkah: pilih kolom dulu, lalu edit. Field: Harga, Stok, Berat, SKU Gudang, Dimensi |
+| **Hapus** | Hapus produk terpilih beserta semua SKU dan gambar (dengan konfirmasi) |
+
+Toggle status satu produk juga tersedia langsung di kolom Status tabel (tanpa perlu bulk select).
 
 ---
 

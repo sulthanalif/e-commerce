@@ -26,11 +26,23 @@ class HandleInertiaRequests extends Middleware
      *
      * @return array<string, mixed>
      */
+    // ponytail: static per-request cache avoids repeated DB hits inside lazy closures
+    private static ?Appearance $cachedAppearance = null;
+    private static ?array $cachedSettings = null;
+
+    private function appearance(): ?Appearance
+    {
+        return static::$cachedAppearance ??= Appearance::latest()->first();
+    }
+
+    private function settings(): array
+    {
+        return static::$cachedSettings ??= \App\Models\StoreSetting::allAsArray();
+    }
+
     public function share(Request $request): array
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
-
-        $appearance = Appearance::latest()->first();
 
         return [
             ...parent::share($request),
@@ -49,8 +61,10 @@ class HandleInertiaRequests extends Middleware
                 return array_merge($data->toArray(), ['is_currently_online' => $isCurrentlyOnline]);
             },
             'siteFooter'    => fn () => \App\Models\Footer::first(),
-            'footerBrands'  => fn () => \App\Models\Footer::first()?->brand_ids
-                ? \App\Models\Brand::whereIn('id', \App\Models\Footer::first()->brand_ids)
+            'footerBrands'  => function () {
+                $footer = \App\Models\Footer::first();
+                if (! $footer?->brand_ids) return [];
+                return \App\Models\Brand::whereIn('id', $footer->brand_ids)
                     ->where('is_active', true)
                     ->orderBy('order')
                     ->get(['name', 'slug', 'logo'])
@@ -59,11 +73,11 @@ class HandleInertiaRequests extends Middleware
                         'slug' => $b->slug,
                         'logo' => $b->logo ? \Illuminate\Support\Facades\Storage::url($b->logo) : null,
                     ])
-                    ->toArray()
-                : [],
-            'name' => $appearance?->name_app ?? config('app.name'),
-            'icon' => $appearance?->icon_app ? Storage::url($appearance->icon_app) : null,
-            'logo' => $appearance?->logo_app ? Storage::url($appearance->logo_app) : null,
+                    ->toArray();
+            },
+            'name' => fn () => $this->appearance()?->name_app ?? config('app.name'),
+            'icon' => fn () => ($i = $this->appearance()?->icon_app) ? Storage::url($i) : null,
+            'logo' => fn () => ($l = $this->appearance()?->logo_app) ? Storage::url($l) : null,
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
@@ -122,8 +136,8 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
             'storeTax' => fn () => [
-                'enabled'    => filter_var(\App\Models\StoreSetting::get('tax_enabled', '0'), FILTER_VALIDATE_BOOLEAN),
-                'percentage' => (float) \App\Models\StoreSetting::get('tax_percentage', 11),
+                'enabled'    => filter_var($this->settings()['tax_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+                'percentage' => (float) ($this->settings()['tax_percentage'] ?? 11),
             ],
             'aiChatEnabled' => fn () => $this->isAiChatEnabledForUser($request),
         ];
@@ -134,10 +148,10 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         if (!$user) return false;
 
-        $globalEnabled = filter_var(\App\Models\StoreSetting::get('chat_ai_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
-        if (!$globalEnabled) return false;
+        $s = $this->settings();
+        if (!filter_var($s['chat_ai_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN)) return false;
 
-        $rolePerms = json_decode(\App\Models\StoreSetting::get('chat_ai_role_permissions', '{}'), true) ?? [];
+        $rolePerms = json_decode($s['chat_ai_role_permissions'] ?? '{}', true) ?? [];
         $roleName  = $user->roles->first()?->name ?? 'user';
 
         return !empty($rolePerms[$roleName]['enabled']);

@@ -69,13 +69,13 @@
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
             {{-- Frontend base CSS --}}
-            <link rel="stylesheet" href="/fe/assets/css/variables.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/base.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/components.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/layout.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/desktop.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/tablet.css?v=6">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/mobile.css?v=6">
+            <link rel="stylesheet" href="/fe/assets/css/variables.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/base.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/components.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/layout.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/desktop.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/tablet.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/responsive/mobile.css?v=10">
             {{-- Frontend page CSS --}}
             <link rel="stylesheet" href="/fe/assets/css/pages/home.css">
             <link rel="stylesheet" href="/fe/assets/css/pages/shop.css">

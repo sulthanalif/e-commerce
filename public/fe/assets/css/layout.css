@@ -1030,11 +1030,10 @@
   gap                   : var(--jp-space-10);
 }
 
-.jp-footer-brand img {
-  height       : 36px;
+.jp-footer-logo {
+  max-height   : 48px;
   width        : auto;
   margin-bottom: var(--jp-space-4);
-  filter       : brightness(0) invert(1);
 }
 
 .jp-footer-brand-desc {

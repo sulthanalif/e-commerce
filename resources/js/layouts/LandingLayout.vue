@@ -992,10 +992,10 @@ onUnmounted(() => {
                         <Link href="/">
                             <img v-if="siteFooter?.logo"
                                  :src="`/storage/${siteFooter.logo}`"
-                                 alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy">
+                                 alt="Jaya PC" class="jp-footer-logo" loading="lazy">
                             <img v-else
                                  :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'"
-                                 alt="Jaya PC" class="jp-footer-brand img" width="120" height="36" loading="lazy">
+                                 alt="Jaya PC" class="jp-footer-logo" loading="lazy">
                         </Link>
                         <p class="jp-footer-brand-desc">
                             {{ siteFooter?.description ?? 'Toko PC gaming dan office terpercaya di Jakarta. Komponen original, garansi resmi, harga terbaik sejak 2020.' }}

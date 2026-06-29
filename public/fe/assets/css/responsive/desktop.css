@@ -59,7 +59,7 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    min-height : 500px;
+    height : 650px;
   }
 
   .jp-hero-title {
@@ -185,7 +185,7 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    min-height : 520px;
+    height : 650px;
   }
 
 
@@ -248,7 +248,7 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    min-height : 580px;
+    height : 650px;
   }
 
   .jp-hero-title {

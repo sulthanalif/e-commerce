@@ -124,7 +124,7 @@
 /* Satu slide hero */
 .jp-hero-slide {
   position        : relative;
-  min-height      : 520px;
+  height          : 650px;
   display         : flex;
   align-items     : center;
   overflow        : hidden;
@@ -148,12 +148,7 @@
 .jp-hero-slide-overlay {
   position   : absolute;
   inset      : 0;
-  background : linear-gradient(
-    to right,
-    rgba(10, 20, 60, 0.88) 0%,
-    rgba(10, 20, 60, 0.60) 45%,
-    rgba(10, 20, 60, 0.15) 100%
-  );
+  background : transparent;
   z-index    : 1;
 }
 
@@ -162,6 +157,7 @@
   position   : relative;
   z-index    : 2;
   padding    : var(--jp-space-16) 0;
+  margin-left: var(--jp-space-12);
   max-width  : 600px;
 }
 

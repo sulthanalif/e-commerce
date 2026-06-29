@@ -330,9 +330,9 @@ onUnmounted(() => {
 
                 <div v-for="(slide, idx) in slides" :key="idx"
                      :class="['jp-hero-slide', { active: activeSlide === idx }]"
-                     :style="{ display: currentSlide === idx ? 'block' : 'none' }">
+                     :style="{ display: currentSlide === idx ? 'flex' : 'none' }">
                     <div class="jp-hero-slide-bg">
-                        <img :src="slide.image" :alt="slide.alt" width="1920" height="600" :loading="idx === 0 ? 'eager' : 'lazy'">
+                        <img :src="slide.image" :alt="slide.alt" width="2560" height="1440" :loading="idx === 0 ? 'eager' : 'lazy'">
                     </div>
                     <div class="jp-hero-slide-overlay" aria-hidden="true"></div>
                     <div class="jp-container jp-overlay-content">

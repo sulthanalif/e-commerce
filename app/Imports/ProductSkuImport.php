@@ -24,10 +24,10 @@ class ProductSkuImport
             $row = array_map('trim', $row);
 
             $validator = Validator::make($row, [
-                'product_code' => 'required|string',
-                'price'        => 'required|numeric|min:0',
-                'stock'        => 'required|integer|min:0',
-                'weight'       => 'required|numeric|min:1',
+                'online_code' => 'required|string',
+                'price'       => 'required|numeric|min:0',
+                'stock'       => 'required|integer|min:0',
+                'weight'      => 'required|numeric|min:1',
             ]);
 
             if ($validator->fails()) {
@@ -36,12 +36,15 @@ class ProductSkuImport
                 continue;
             }
 
+            // Col A stores "CODE | Name" — extract just the code part
+            $onlineCode = trim(explode('|', $row['online_code'])[0]);
+
             $product = Product::with(['brand', 'category'])
-                ->where('product_code', strtoupper($row['product_code']))
+                ->where('online_code', $onlineCode)
                 ->first();
 
             if (! $product) {
-                $this->errors[] = "Baris {$line}: Produk dengan kode '{$row['product_code']}' tidak ditemukan.";
+                $this->errors[] = "Baris {$line}: Produk dengan kode online '{$onlineCode}' tidak ditemukan.";
                 $this->skipped++;
                 continue;
             }

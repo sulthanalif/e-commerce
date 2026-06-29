@@ -71,7 +71,7 @@ const addFaq = () => form.faq.push({ question: '', answer: '' });
 const removeFaq = (i: number) => form.faq.splice(i, 1);
 
 const submit = () => {
-    form.post(route('landingpage.help-support.update', props.data.id), {
+    form.put(route('landingpage.help-support.update'), {
         preserveScroll: true,
     });
 };

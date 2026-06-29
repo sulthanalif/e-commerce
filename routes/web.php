@@ -327,15 +327,23 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
         Route::prefix('landingpage')->name('landingpage.')->middleware('can:landingpage-page')->group(function () {
-            Route::resource('header', HeaderController::class)->only(['index', 'update']);
-            Route::resource('gaming-pc', GamingPcController::class)->only(['index', 'update']);
-            Route::resource('searching-category', SearchingCategoryController::class)->only(['index', 'update']);
-            Route::resource('featured-section', FeaturedSectionController::class)->only(['index', 'update']);
-            Route::resource('why-choose-us', WhyChooseUsController::class)->only(['index', 'update']);
-            Route::resource('testimonial', TestimonialController::class)->only(['index', 'update']);
-            Route::resource('footer', FooterController::class)->only(['index', 'update']);
+            Route::get('header', [HeaderController::class, 'index'])->name('header.index');
+            Route::put('header', [HeaderController::class, 'update'])->name('header.update');
+            Route::get('gaming-pc', [GamingPcController::class, 'index'])->name('gaming-pc.index');
+            Route::put('gaming-pc', [GamingPcController::class, 'update'])->name('gaming-pc.update');
+            Route::get('searching-category', [SearchingCategoryController::class, 'index'])->name('searching-category.index');
+            Route::put('searching-category', [SearchingCategoryController::class, 'update'])->name('searching-category.update');
+            Route::get('featured-section', [FeaturedSectionController::class, 'index'])->name('featured-section.index');
+            Route::put('featured-section', [FeaturedSectionController::class, 'update'])->name('featured-section.update');
+            Route::get('why-choose-us', [WhyChooseUsController::class, 'index'])->name('why-choose-us.index');
+            Route::put('why-choose-us', [WhyChooseUsController::class, 'update'])->name('why-choose-us.update');
+            Route::get('testimonial', [TestimonialController::class, 'index'])->name('testimonial.index');
+            Route::put('testimonial', [TestimonialController::class, 'update'])->name('testimonial.update');
+            Route::get('footer', [FooterController::class, 'index'])->name('footer.index');
+            Route::put('footer', [FooterController::class, 'update'])->name('footer.update');
             Route::resource('partner-brand', PartnerBrandSectionController::class);
-            Route::resource('help-support', HelpSupportController::class)->only(['index', 'update']);
+            Route::get('help-support', [HelpSupportController::class, 'index'])->name('help-support.index');
+            Route::put('help-support', [HelpSupportController::class, 'update'])->name('help-support.update');
             Route::resource('events', EventController::class)->except(['show']);
             Route::get('affiliate', [AffiliateLandingpageController::class, 'index'])->name('affiliate.index');
             Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');

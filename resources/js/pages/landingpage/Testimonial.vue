@@ -77,7 +77,7 @@ const removeStat = (index: number) => {
 };
 
 const submit = () => {
-    form.post(route('landingpage.testimonial.update', props.data.id), {
+    form.put(route('landingpage.testimonial.update'), {
         preserveScroll: true,
     });
 };

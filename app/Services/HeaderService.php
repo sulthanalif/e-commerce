@@ -11,7 +11,7 @@ class HeaderService
 {
     public function dataHeader()
     {
-        return Header::first();
+        return Header::firstOrCreate([]);
     }
 
     public function update(Header $header, HeaderDto $dto): bool

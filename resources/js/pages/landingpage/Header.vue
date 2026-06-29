@@ -136,7 +136,7 @@ const removeImage = (index: number) => {
 };
 
 const submit = () => {
-    form.post(route('landingpage.header.update', props.header.id), {
+    form.put(route('landingpage.header.update'), {
         preserveScroll: true,
         onSuccess: () => toast.success('Header berhasil diperbarui!')
     });

@@ -118,7 +118,7 @@ const toggleProduct = (id: string) => {
 };
 
 const submit = () => {
-    form.post(route('landingpage.featured-section.update', 1), {
+    form.put(route('landingpage.featured-section.update'), {
         preserveScroll: true,
         onSuccess: () => toast.success('Pengaturan Produk Unggulan berhasil diperbarui! 👑'),
     });

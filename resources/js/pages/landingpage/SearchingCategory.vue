@@ -173,7 +173,7 @@ const faIcon = (icon: string) => {
 const catColors = ['#1d4ed8', '#2563eb']
 
 const submit = () => {
-    form.post(route('landingpage.searching-category.update', props.searchingCategory.id), {
+    form.put(route('landingpage.searching-category.update'), {
         preserveScroll: true,
         onSuccess: () => toast.success('Pengaturan Kategori Utama berhasil diperbarui!'),
     })

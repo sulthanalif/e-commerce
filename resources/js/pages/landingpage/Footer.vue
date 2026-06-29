@@ -113,7 +113,7 @@ const addPolicy = () => form.policy_links.push({ label: '', url: '#' });
 const removePolicy = (i: number) => form.policy_links.splice(i, 1);
 
 const submit = () => {
-    form.post(route('landingpage.footer.update', props.footer.id), { preserveScroll: true });
+    form.put(route('landingpage.footer.update'), { preserveScroll: true });
 };
 
 const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];

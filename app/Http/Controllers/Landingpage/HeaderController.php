@@ -23,10 +23,10 @@ class HeaderController extends Controller
         ]);
     }
 
-    public function update(HeaderRequest $request, Header $header)
+    public function update(HeaderRequest $request)
     {
         try {
-            // Jalankan update melalui service dengan membawa DTO
+            $header = Header::firstOrCreate([]);
             $this->headerService->update($header, $request->toDto());
 
             return redirect()->back()->with('success', 'Berhasil mengupdate tampilan istana, Yang Mulia! 👑');

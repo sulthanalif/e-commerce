@@ -76,7 +76,7 @@ const removeFeature = (index: number) => {
 };
 
 const submit = () => {
-    form.post(route('landingpage.why-choose-us.update', props.data.id), {
+    form.put(route('landingpage.why-choose-us.update'), {
         preserveScroll: true,
     });
 };

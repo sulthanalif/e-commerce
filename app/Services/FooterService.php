@@ -10,7 +10,7 @@ class FooterService
 {
     public function getLatest(): ?Footer
     {
-        return Footer::first();
+        return Footer::firstOrCreate([]);
     }
 
     public function update(FooterDto $dto): Footer

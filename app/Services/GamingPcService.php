@@ -9,7 +9,7 @@ class GamingPcService
 {
     public function dataGamingPc(): ?GamingPc
     {
-        return GamingPc::first();
+        return GamingPc::firstOrCreate([]);
     }
 
     public function update(GamingPcDto $dto): GamingPc

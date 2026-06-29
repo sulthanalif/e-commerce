@@ -9,7 +9,7 @@ class WhyChooseUsService
 {
     public function getLatest(): ?WhyChooseUs
     {
-        return WhyChooseUs::first();
+        return WhyChooseUs::firstOrCreate([]);
     }
 
     public function update(WhyChooseUsDto $dto): WhyChooseUs

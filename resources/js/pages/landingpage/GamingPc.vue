@@ -43,7 +43,7 @@ const addUsage = () => form.usages.push({ id: '', icon: '', label: '' });
 const removeUsage = (index: number) => form.usages.splice(index, 1);
 
 const submit = () => {
-    form.post(route('landingpage.gaming-pc.update', props.gamingPc.id), {
+    form.put(route('landingpage.gaming-pc.update'), {
         preserveScroll: true,
         onSuccess: () => toast.success('Pengaturan PC Configurator berhasil disimpan!'),
     });

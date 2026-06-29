@@ -9,13 +9,13 @@ class SearchingCategoryService
 {
     public function index()
     {
-        return SearchingCategory::first();
+        return SearchingCategory::firstOrCreate([]);
     }
 
     public function update(SearchingCategoryDto $dto): SearchingCategory
     {
         $data   = $dto->toArray();
-        $record = SearchingCategory::first();
+        $record = SearchingCategory::firstOrCreate([]);
 
         if ($record) {
             $record->update($data);

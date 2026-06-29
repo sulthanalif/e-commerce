@@ -9,7 +9,7 @@ class TestimonialService
 {
     public function getLatest(): ?Testimonial
     {
-        return Testimonial::first();
+        return Testimonial::firstOrCreate([]);
     }
 
     public function update(TestimonialDto $dto): Testimonial

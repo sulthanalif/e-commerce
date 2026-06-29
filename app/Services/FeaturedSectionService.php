@@ -11,7 +11,7 @@ class FeaturedSectionService
 {
     public function getLatest(): ?FeaturedSection
     {
-        return FeaturedSection::first();
+        return FeaturedSection::firstOrCreate([]);
     }
 
     public function update(FeaturedSectionDto $dto): FeaturedSection

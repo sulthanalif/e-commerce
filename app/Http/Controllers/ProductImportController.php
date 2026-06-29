@@ -44,13 +44,21 @@ class ProductImportController extends Controller
             'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
-        $rows = $this->parseFile($request->file('file'));
-        if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
+        try {
+            $rows = $this->parseFile($request->file('file'));
+            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
-        $importer = new ProductParentImport();
-        DB::transaction(fn () => $importer->import($rows));
+            $importer = new ProductParentImport();
+            DB::transaction(fn () => $importer->import($rows));
 
-        return $this->importResponse($importer->errors, $importer->created, $importer->skipped, 'produk');
+            $summary = "Import selesai: {$importer->created} produk berhasil dibuat.";
+            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
+
+            return back()->with('success', $summary)->with('import_errors', $importer->errors);
+        } catch (\Throwable $th) {
+            Log::error('Import produk gagal: ' . $th->getMessage(), ['exception' => $th]);
+            return back()->with('error', 'Kesalahan pada sistem saat melakukan import produk.');
+        }
     }
 
     public function importSku(Request $request)
@@ -59,18 +67,21 @@ class ProductImportController extends Controller
             'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
-        $rows = $this->parseFile($request->file('file'));
-        if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
+        try {
+            $rows = $this->parseFile($request->file('file'));
+            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
-        $importer = new ProductSkuImport();
-        DB::transaction(fn () => $importer->import($rows));
+            $importer = new ProductSkuImport();
+            DB::transaction(fn () => $importer->import($rows));
 
-        $summary = "Import SKU selesai: {$importer->created} dibuat, {$importer->updated} diperbarui.";
-        if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
+            $summary = "Import SKU selesai: {$importer->created} dibuat, {$importer->updated} diperbarui.";
+            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
 
-        return back()
-            ->with('import_summary', $summary)
-            ->with('import_errors', $importer->errors);
+            return back()->with('success', $summary)->with('import_errors', $importer->errors);
+        } catch (\Throwable $th) {
+            Log::error('Import SKU gagal: ' . $th->getMessage(), ['exception' => $th]);
+            return back()->with('error', 'Kesalahan pada sistem saat melakukan import SKU.');
+        }
     }
 
     public function importPrices(Request $request)
@@ -79,18 +90,21 @@ class ProductImportController extends Controller
             'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
-        $rows = $this->parseFile($request->file('file'));
-        if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
+        try {
+            $rows = $this->parseFile($request->file('file'));
+            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
-        $importer = new ProductPriceUpdateImport();
-        DB::transaction(fn () => $importer->import($rows));
+            $importer = new ProductPriceUpdateImport();
+            DB::transaction(fn () => $importer->import($rows));
 
-        $summary = "Update harga selesai: {$importer->updated} SKU diperbarui.";
-        if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
+            $summary = "Update harga selesai: {$importer->updated} SKU diperbarui.";
+            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
 
-        return back()
-            ->with('import_summary', $summary)
-            ->with('import_errors', $importer->errors);
+            return back()->with('success', $summary)->with('import_errors', $importer->errors);
+        } catch (\Throwable $th) {
+            Log::error('Import harga gagal: ' . $th->getMessage(), ['exception' => $th]);
+            return back()->with('error', 'Kesalahan pada sistem saat melakukan import harga.');
+        }
     }
 
     // ───────────────────────────────────────────────
@@ -116,13 +130,4 @@ class ProductImportController extends Controller
         return empty($rows) ? null : $rows;
     }
 
-    private function importResponse(array $errors, int $created, int $skipped, string $label)
-    {
-        $summary = "Import selesai: {$created} {$label} berhasil dibuat.";
-        if ($skipped > 0) $summary .= " {$skipped} baris dilewati.";
-
-        return back()
-            ->with('import_summary', $summary)
-            ->with('import_errors', $errors);
-    }
 }

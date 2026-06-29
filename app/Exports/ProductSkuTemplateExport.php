@@ -44,7 +44,7 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
     private function buildRows(): array
     {
         $products = Product::query()
-            ->select('id', 'online_code', 'name')
+            ->select('id', 'online_code', 'name', 'attribute_names')
             ->whereNotNull('online_code')
             ->where('online_code', '!=', '')
             ->with(['skus.attributeValues.attribute'])

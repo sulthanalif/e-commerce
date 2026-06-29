@@ -132,8 +132,9 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
+                'success'       => fn () => $request->session()->get('success'),
+                'error'         => fn () => $request->session()->get('error'),
+                'import_errors' => fn () => $request->session()->get('import_errors'),
             ],
             'storeTax' => fn () => [
                 'enabled'    => filter_var($this->settings()['tax_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),

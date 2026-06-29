@@ -520,15 +520,12 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                 </div>
             </div>
 
-            <!-- Import result alerts -->
-            <div v-if="$page.props.flash?.import_errors?.length" class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-1">
+            <!-- Per-row import errors (system errors and success go to toast via AppLayout) -->
+            <div v-if="($page.props.flash as any)?.import_errors?.length" class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-1">
                 <p class="text-sm font-semibold text-destructive">Beberapa baris dilewati:</p>
                 <ul class="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
-                    <li v-for="(err, i) in $page.props.flash.import_errors" :key="i">{{ err }}</li>
+                    <li v-for="(err, i) in ($page.props.flash as any).import_errors" :key="i">{{ err }}</li>
                 </ul>
-            </div>
-            <div v-if="$page.props.flash?.import_summary" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-                {{ $page.props.flash.import_summary }}
             </div>
 
             <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="product-table">

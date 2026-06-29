@@ -14,6 +14,7 @@ class ProductSkuImport
 
     public array $errors  = [];
     public int   $created = 0;
+    public int   $updated = 0;
     public int   $skipped = 0;
 
     public function import(array $rows): void
@@ -22,6 +23,12 @@ class ProductSkuImport
             $line = $index + 2;
 
             $row = array_map('trim', $row);
+
+            // Skip rows where the user left SKU input columns blank
+            if (empty($row['price']) && empty($row['stock']) && empty($row['weight'])) {
+                $this->skipped++;
+                continue;
+            }
 
             $validator = Validator::make($row, [
                 'online_code' => 'required|string',
@@ -36,7 +43,32 @@ class ProductSkuImport
                 continue;
             }
 
-            // Col A stores "CODE | Name" — extract just the code part
+            // ── UPDATE existing SKU ───────────────────────────────────
+            $skuCode = $row['sku_code'] ?? '';
+            if ($skuCode !== '') {
+                $sku = ProductSku::where('sku_code', $skuCode)->first();
+                if (! $sku) {
+                    $this->errors[] = "Baris {$line}: SKU dengan kode '{$skuCode}' tidak ditemukan.";
+                    $this->skipped++;
+                    continue;
+                }
+
+                $sku->update([
+                    'warehouse_sku' => $row['warehouse_sku'] ?: null,
+                    'price'         => (float) $row['price'],
+                    'stock'         => (int) $row['stock'],
+                    'weight'        => (float) $row['weight'],
+                    'length'        => is_numeric($row['length'] ?? '') ? (float) $row['length'] : null,
+                    'width'         => is_numeric($row['width']  ?? '') ? (float) $row['width']  : null,
+                    'height'        => is_numeric($row['height'] ?? '') ? (float) $row['height'] : null,
+                ]);
+
+                $this->updated++;
+                continue;
+            }
+
+            // ── CREATE new SKU ────────────────────────────────────────
+            // online_code col may store "CODE | Name" (old template format) — extract code part
             $onlineCode = trim(explode('|', $row['online_code'])[0]);
 
             $product = Product::with(['brand', 'category'])
@@ -55,7 +87,6 @@ class ProductSkuImport
                 continue;
             }
 
-            // Kumpulkan variant values dari kolom attribute_N_name / attribute_N_value
             $variantValues = [];
             $attributeMap  = [];
 
@@ -63,13 +94,13 @@ class ProductSkuImport
                 $name  = $row["attribute_{$i}_name"]  ?? '';
                 $value = $row["attribute_{$i}_value"] ?? '';
                 if ($name !== '' && $value !== '') {
-                    $attr = ProductAttribute::firstOrCreate(['name' => $name]);
+                    $attr                   = ProductAttribute::firstOrCreate(['name' => $name]);
                     $variantValues[]        = $value;
-                    $attributeMap[$name] = ['attribute_id' => $attr->id, 'value' => $value];
+                    $attributeMap[$name]    = ['attribute_id' => $attr->id, 'value' => $value];
                 }
             }
 
-            $skuCode = $this->generateUniqueSkuCode(
+            $generatedCode = $this->generateUniqueSkuCode(
                 $product->name,
                 $product->brand?->name,
                 $product->category?->name ?? '',
@@ -78,14 +109,14 @@ class ProductSkuImport
             );
 
             $sku = $product->skus()->create([
-                'sku_code'      => $skuCode,
-                'warehouse_sku' => $row['warehouse_sku'] ?? null ?: null,
+                'sku_code'      => $generatedCode,
+                'warehouse_sku' => $row['warehouse_sku'] ?: null,
                 'price'         => (float) $row['price'],
                 'stock'         => (int) $row['stock'],
                 'weight'        => (float) $row['weight'],
-                'length'        => is_numeric($row['length'] ?? '')  ? (float) $row['length']  : null,
-                'width'         => is_numeric($row['width']  ?? '')  ? (float) $row['width']   : null,
-                'height'        => is_numeric($row['height'] ?? '')  ? (float) $row['height']  : null,
+                'length'        => is_numeric($row['length'] ?? '') ? (float) $row['length']  : null,
+                'width'         => is_numeric($row['width']  ?? '') ? (float) $row['width']   : null,
+                'height'        => is_numeric($row['height'] ?? '') ? (float) $row['height']  : null,
             ]);
 
             foreach ($attributeMap as $entry) {

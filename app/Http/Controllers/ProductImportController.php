@@ -65,7 +65,12 @@ class ProductImportController extends Controller
         $importer = new ProductSkuImport();
         DB::transaction(fn () => $importer->import($rows));
 
-        return $this->importResponse($importer->errors, $importer->created, $importer->skipped, 'SKU');
+        $summary = "Import SKU selesai: {$importer->created} dibuat, {$importer->updated} diperbarui.";
+        if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
+
+        return back()
+            ->with('import_summary', $summary)
+            ->with('import_errors', $importer->errors);
     }
 
     public function importPrices(Request $request)

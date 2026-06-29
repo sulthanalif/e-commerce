@@ -7,20 +7,19 @@ use App\Models\ProductSku;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
-use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 
 class ProductSkuTemplateExport implements WithEvents, WithTitle
 {
-    private array $productData = [];
+    /** @var array<int, array> Each element is one spreadsheet row */
+    private array $rows = [];
 
     public function __construct()
     {
-        $this->productData = $this->loadProductData();
+        $this->rows = $this->buildRows();
     }
 
     public function title(): string
@@ -31,244 +30,222 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
     public function registerEvents(): array
     {
         return [
-            AfterSheet::class => function (AfterSheet $event) {
-                $sheet    = $event->sheet->getDelegate();
-                $workbook = $sheet->getParent();
-
-                $this->buildReferensiSheet($workbook);
-                $this->buildTemplateSheet($sheet);
-
-                $workbook->setActiveSheetIndex(0);
-            },
+            AfterSheet::class => fn (AfterSheet $e) => $this->buildSheet($e->sheet->getDelegate()),
         ];
     }
 
     // ─────────────────────────────────────────────────────────────────
-    // Data loading — only products with an online_code
+    // Build flat row list:
+    //   • Products with NO skus  → 1 blank row (just code + name)
+    //   • Products WITH skus     → 1 row per existing SKU (all data)
+    // No-SKU products listed first so they stand out.
     // ─────────────────────────────────────────────────────────────────
 
-    private function loadProductData(): array
+    private function buildRows(): array
     {
-        return Product::query()
+        $products = Product::query()
             ->select('id', 'online_code', 'name')
             ->whereNotNull('online_code')
             ->where('online_code', '!=', '')
-            ->orderBy('online_code')
-            ->get()
-            ->map(function (Product $p) {
-                $firstSku = ProductSku::with('attributeValues.attribute')
-                    ->where('product_id', $p->id)
-                    ->first();
+            ->with(['skus.attributeValues.attribute'])
+            ->withCount('skus')
+            ->orderByRaw('skus_count ASC')
+            ->orderBy('name')
+            ->get();
 
-                $names = $firstSku
-                    ? $firstSku->attributeValues->map(fn ($av) => $av->attribute->name)->take(4)->toArray()
-                    : [];
+        $rows = [];
 
-                return [
-                    // Combined value shown in dropdown — user can search by code OR name
-                    'combined' => $p->online_code . ' | ' . $p->name,
-                    'code'     => $p->online_code,
-                    'name'     => $p->name,
-                    'attr1'    => $names[0] ?? '',
-                    'attr2'    => $names[1] ?? '',
-                    'attr3'    => $names[2] ?? '',
-                    'attr4'    => $names[3] ?? '',
+        foreach ($products as $product) {
+            if ($product->skus->isEmpty()) {
+                // Blank row for this product — user fills SKU data
+                $rows[] = [
+                    'sku_code'        => '',
+                    'online_code'     => $product->online_code,
+                    'nama_produk'     => $product->name,
+                    'warehouse_sku'   => '',
+                    'price'           => '',
+                    'stock'           => '',
+                    'weight'          => '',
+                    'length'          => '',
+                    'width'           => '',
+                    'height'          => '',
+                    'attribute_1_name'  => '',
+                    'attribute_1_value' => '',
+                    'attribute_2_name'  => '',
+                    'attribute_2_value' => '',
+                    'attribute_3_name'  => '',
+                    'attribute_3_value' => '',
+                    'attribute_4_name'  => '',
+                    'attribute_4_value' => '',
+                    '_is_new' => true,
                 ];
-            })
-            ->toArray();
+                continue;
+            }
+
+            foreach ($product->skus as $sku) {
+                $attrs = $sku->attributeValues
+                    ->map(fn ($av) => ['name' => $av->attribute->name, 'value' => $av->value])
+                    ->values();
+
+                $rows[] = [
+                    'sku_code'          => $sku->sku_code,
+                    'online_code'       => $product->online_code,
+                    'nama_produk'       => $product->name,
+                    'warehouse_sku'     => $sku->warehouse_sku ?? '',
+                    'price'             => $sku->price,
+                    'stock'             => $sku->stock,
+                    'weight'            => $sku->weight,
+                    'length'            => $sku->length ?? '',
+                    'width'             => $sku->width  ?? '',
+                    'height'            => $sku->height ?? '',
+                    'attribute_1_name'  => $attrs[0]['name']  ?? '',
+                    'attribute_1_value' => $attrs[0]['value'] ?? '',
+                    'attribute_2_name'  => $attrs[1]['name']  ?? '',
+                    'attribute_2_value' => $attrs[1]['value'] ?? '',
+                    'attribute_3_name'  => $attrs[2]['name']  ?? '',
+                    'attribute_3_value' => $attrs[2]['value'] ?? '',
+                    'attribute_4_name'  => $attrs[3]['name']  ?? '',
+                    'attribute_4_value' => $attrs[3]['value'] ?? '',
+                    '_is_new' => false,
+                ];
+            }
+        }
+
+        return $rows;
     }
 
     // ─────────────────────────────────────────────────────────────────
-    // Referensi sheet
+    // Columns
+    //
+    // Read-only (grey):
+    //   A  sku_code       — blank = new SKU, filled = update existing
+    //   B  online_code
+    //   C  nama_produk
+    //
+    // User edits:
+    //   D  warehouse_sku
+    //   E  price
+    //   F  stock
+    //   G  weight
+    //   H  length          (optional)
+    //   I  width           (optional)
+    //   J  height          (optional)
+    //   K  attribute_1_name
+    //   L  attribute_1_value
+    //   M  attribute_2_name
+    //   N  attribute_2_value
+    //   O  attribute_3_name
+    //   P  attribute_3_value
+    //   Q  attribute_4_name
+    //   R  attribute_4_value
     // ─────────────────────────────────────────────────────────────────
 
-    private function buildReferensiSheet(Spreadsheet $workbook): void
+    private function buildSheet(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet): void
     {
-        $ref = new Worksheet($workbook, 'Referensi Produk');
-        $workbook->addSheet($ref);
+        $headers = [
+            'A' => 'sku_code',
+            'B' => 'online_code',
+            'C' => 'nama_produk',
+            'D' => 'warehouse_sku',
+            'E' => 'price',
+            'F' => 'stock',
+            'G' => 'weight',
+            'H' => 'length',
+            'I' => 'width',
+            'J' => 'height',
+            'K' => 'attribute_1_name',
+            'L' => 'attribute_1_value',
+            'M' => 'attribute_2_name',
+            'N' => 'attribute_2_value',
+            'O' => 'attribute_3_name',
+            'P' => 'attribute_3_value',
+            'Q' => 'attribute_4_name',
+            'R' => 'attribute_4_value',
+        ];
 
-        $ref->mergeCells('A1:C1');
-        $ref->setCellValue('A1', '🔍 Gunakan Ctrl+F untuk mencari kode atau nama produk');
-        $ref->getStyle('A1')->applyFromArray([
-            'font'      => ['bold' => true, 'color' => ['rgb' => '1E40AF']],
-            'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'DBEAFE']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT],
-        ]);
-        $ref->getRowDimension(1)->setRowHeight(22);
-
-        $ref->setCellValue('A2', 'online_code');
-        $ref->setCellValue('B2', 'nama_produk');
-        $ref->getStyle('A2:B2')->applyFromArray([
+        // ── Header row ────────────────────────────────────────────────
+        foreach ($headers as $col => $label) {
+            $sheet->setCellValue("{$col}1", $label);
+        }
+        $sheet->getStyle('A1:R1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '92400E']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
-
-        $row = 3;
-        foreach ($this->productData as $p) {
-            $ref->setCellValue("A{$row}", $p['code']);
-            $ref->setCellValue("B{$row}", $p['name']);
-            if ($row % 2 === 0) {
-                $ref->getStyle("A{$row}:B{$row}")->applyFromArray([
-                    'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FEF3C7']],
-                ]);
-            }
-            $row++;
-        }
-
-        $ref->getColumnDimension('A')->setWidth(25);
-        $ref->getColumnDimension('B')->setWidth(45);
-        $ref->freezePane('A3');
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // Template SKU sheet
-    //
-    // Col A  : online_code  — dropdown shows "CODE | Nama" combined
-    //                         so user can search by code OR by name
-    // Col B  : nama_produk  — VLOOKUP auto-fill (read-only)
-    // Col C  : warehouse_sku
-    // Col D  : price
-    // Col E  : stock  … and so on
-    //
-    // Hidden ref S–Y:
-    //   S = combined "CODE | Name"  (dropdown source)
-    //   T = online_code             (extract for VLOOKUP)
-    //   U = nama_produk
-    //   V = attr_1_name
-    //   W = attr_2_name
-    //   X = attr_3_name
-    //   Y = attr_4_name
-    // ─────────────────────────────────────────────────────────────────
-
-    private function buildTemplateSheet(Worksheet $sheet): void
-    {
-        // ── Hidden reference data ─────────────────────────────────────
-        $sheet->setCellValue('S1', '_combined');
-        $sheet->setCellValue('T1', '_online_code');
-        $sheet->setCellValue('U1', '_nama_produk');
-        $sheet->setCellValue('V1', '_attr_1');
-        $sheet->setCellValue('W1', '_attr_2');
-        $sheet->setCellValue('X1', '_attr_3');
-        $sheet->setCellValue('Y1', '_attr_4');
-
-        $dataRow = 2;
-        foreach ($this->productData as $p) {
-            $sheet->setCellValue("S{$dataRow}", $p['combined']);
-            $sheet->setCellValue("T{$dataRow}", $p['code']);
-            $sheet->setCellValue("U{$dataRow}", $p['name']);
-            $sheet->setCellValue("V{$dataRow}", $p['attr1']);
-            $sheet->setCellValue("W{$dataRow}", $p['attr2']);
-            $sheet->setCellValue("X{$dataRow}", $p['attr3']);
-            $sheet->setCellValue("Y{$dataRow}", $p['attr4']);
-            $dataRow++;
-        }
-        if ($dataRow === 2) {
-            $sheet->setCellValue('S2', '(Belum ada produk)');
-            $dataRow = 3;
-        }
-        $lastDataRow = max(2, $dataRow - 1);
-
-        // ── Template headers ──────────────────────────────────────────
-        $headers = [
-            'A' => 'online_code',
-            'B' => 'nama_produk',
-            'C' => 'warehouse_sku',
-            'D' => 'price',
-            'E' => 'stock',
-            'F' => 'weight',
-            'G' => 'length',
-            'H' => 'width',
-            'I' => 'height',
-            'J' => 'attribute_1_name',
-            'K' => 'attribute_1_value',
-            'L' => 'attribute_2_name',
-            'M' => 'attribute_2_value',
-            'N' => 'attribute_3_name',
-            'O' => 'attribute_3_value',
-            'P' => 'attribute_4_name',
-            'Q' => 'attribute_4_value',
-        ];
-        foreach ($headers as $col => $header) {
-            $sheet->setCellValue("{$col}1", $header);
-        }
+        $sheet->getRowDimension(1)->setRowHeight(22);
 
         $sheet->getComment('A1')->getText()->createTextRun(
-            "💡 Klik dropdown ▼ untuk pilih produk.\nBisa cari lewat kode online ATAU nama produk — keduanya tampil dalam satu pilihan."
+            "sku_code diisi otomatis untuk SKU yang sudah ada → import akan UPDATE.\n" .
+            "Baris baru (sku_code kosong) → import akan CREATE SKU baru.\n" .
+            "Baris yang kolom E/F/G (price/stock/weight) kosong akan dilewati."
         );
 
-        // ── VLOOKUP formulas ─────────────────────────────────────────
-        // Col A stores "CODE | Name" → look it up in S:Y
-        // S=1(combined), T=2(code), U=3(name), V=4, W=5, X=6, Y=7
-        $vlookupCols = ['B' => 3, 'J' => 4, 'L' => 5, 'N' => 6, 'P' => 7];
-        for ($row = 2; $row <= 201; $row++) {
-            foreach ($vlookupCols as $col => $colIndex) {
-                $sheet->setCellValue(
-                    "{$col}{$row}",
-                    "=IFERROR(VLOOKUP(\$A{$row},\$S:\$Y,{$colIndex},0),\"\")"
-                );
-            }
-        }
+        // ── Data rows ─────────────────────────────────────────────────
+        $excelRow = 2;
+        foreach ($this->rows as $data) {
+            $isNew = $data['_is_new'];
 
-        // ── Dropdown on A2:A201 — combined "CODE | Name" list ─────────
-        $validation = $sheet->getDataValidation('A2:A201');
-        $validation->setType(DataValidation::TYPE_LIST);
-        $validation->setErrorStyle(DataValidation::STYLE_INFORMATION);
-        $validation->setAllowBlank(true);
-        $validation->setShowDropDown(true);
-        $validation->setShowInputMessage(true);
-        $validation->setPromptTitle('Pilih Produk');
-        $validation->setPrompt("Klik ▼ — ketik kode atau nama untuk mencari.");
-        $validation->setShowErrorMessage(false);
-        $validation->setFormula1("\$S\$2:\$S\${$lastDataRow}");
+            $sheet->setCellValue("A{$excelRow}", $data['sku_code']);
+            $sheet->setCellValue("B{$excelRow}", $data['online_code']);
+            $sheet->setCellValue("C{$excelRow}", $data['nama_produk']);
+            $sheet->setCellValue("D{$excelRow}", $data['warehouse_sku']);
+            $sheet->setCellValue("E{$excelRow}", $data['price']);
+            $sheet->setCellValue("F{$excelRow}", $data['stock']);
+            $sheet->setCellValue("G{$excelRow}", $data['weight']);
+            $sheet->setCellValue("H{$excelRow}", $data['length']);
+            $sheet->setCellValue("I{$excelRow}", $data['width']);
+            $sheet->setCellValue("J{$excelRow}", $data['height']);
+            $sheet->setCellValue("K{$excelRow}", $data['attribute_1_name']);
+            $sheet->setCellValue("L{$excelRow}", $data['attribute_1_value']);
+            $sheet->setCellValue("M{$excelRow}", $data['attribute_2_name']);
+            $sheet->setCellValue("N{$excelRow}", $data['attribute_2_value']);
+            $sheet->setCellValue("O{$excelRow}", $data['attribute_3_name']);
+            $sheet->setCellValue("P{$excelRow}", $data['attribute_3_value']);
+            $sheet->setCellValue("Q{$excelRow}", $data['attribute_4_name']);
+            $sheet->setCellValue("R{$excelRow}", $data['attribute_4_value']);
 
-        // ── Styles ────────────────────────────────────────────────────
-        $sheet->getStyle('A1:Q1')->applyFromArray([
-            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '92400E']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
-        ]);
-
-        $sheet->getStyle('A2:A201')->applyFromArray([
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FEF3C7']],
-            'font' => ['bold' => true],
-        ]);
-
-        $sheet->getStyle('B2:B201')->applyFromArray([
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F3F4F6']],
-            'font' => ['color' => ['rgb' => '374151'], 'italic' => true],
-        ]);
-
-        foreach (['J', 'L', 'N', 'P'] as $col) {
-            $sheet->getStyle("{$col}2:{$col}201")->applyFromArray([
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F3F4F6']],
-                'font' => ['color' => ['rgb' => '6B7280'], 'italic' => true],
+            // Read-only columns A–C: always grey
+            $sheet->getStyle("A{$excelRow}:C{$excelRow}")->applyFromArray([
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'E5E7EB']],
+                'font' => ['color' => ['rgb' => '6B7280']],
             ]);
+
+            if ($isNew) {
+                // New product row: highlight input area to draw attention
+                $sheet->getStyle("D{$excelRow}:R{$excelRow}")->applyFromArray([
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FFFBEB']],
+                ]);
+            }
+
+            // Price: number format
+            $sheet->getStyle("E{$excelRow}")->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
+
+            $excelRow++;
         }
 
-        $sheet->getStyle('D2:D201')->applyFromArray([
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'ECFDF5']],
+        $lastRow = max($excelRow - 1, 2);
+
+        // ── Border ────────────────────────────────────────────────────
+        $sheet->getStyle("A1:R{$lastRow}")->applyFromArray([
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color'       => ['rgb' => 'D1D5DB'],
+                ],
+            ],
         ]);
-        $sheet->getStyle('D2:D201')
-            ->getNumberFormat()
-            ->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
         // ── Column widths ─────────────────────────────────────────────
         $widths = [
-            'A' => 40, 'B' => 35, 'C' => 22,
-            'D' => 15, 'E' => 10, 'F' => 10, 'G' => 10, 'H' => 10, 'I' => 10,
-            'J' => 22, 'K' => 20, 'L' => 22, 'M' => 20,
-            'N' => 22, 'O' => 20, 'P' => 22, 'Q' => 20,
+            'A' => 28, 'B' => 16, 'C' => 36,
+            'D' => 22, 'E' => 14, 'F' => 10, 'G' => 10, 'H' => 10, 'I' => 10, 'J' => 10,
+            'K' => 20, 'L' => 18, 'M' => 20, 'N' => 18,
+            'O' => 20, 'P' => 18, 'Q' => 20, 'R' => 18,
         ];
         foreach ($widths as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
-        // Hide reference columns R–Y
-        foreach (['R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y'] as $col) {
-            $sheet->getColumnDimension($col)->setVisible(false);
-        }
-
-        $sheet->freezePane('C2');
+        $sheet->freezePane('D2');
     }
 }

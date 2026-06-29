@@ -64,8 +64,10 @@ class ProductParentImport
                 $tags = array_map('trim', explode(',', $row['tags']));
             }
 
+            $parsedAttrNames = [];
             if (! empty($row['attribute_names'])) {
-                foreach (array_filter(array_map('trim', explode(',', $row['attribute_names']))) as $attrName) {
+                $parsedAttrNames = array_values(array_filter(array_map('trim', explode(',', $row['attribute_names']))));
+                foreach ($parsedAttrNames as $attrName) {
                     ProductAttribute::firstOrCreate(['name' => $attrName]);
                 }
             }
@@ -96,6 +98,7 @@ class ProductParentImport
                 'short_description' => $row['short_description'] ?? null ?: null,
                 'warranty'          => $row['warranty'] ?? null ?: null,
                 'tags'              => $tags,
+                'attribute_names'   => $parsedAttrNames ?: null,
                 'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
             ]);
 

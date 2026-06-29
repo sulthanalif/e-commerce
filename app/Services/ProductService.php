@@ -74,12 +74,15 @@ class ProductService
 
         $attributes = $product->skus->flatMap->attributeValues
             ->groupBy('attribute.name')
-            ->map(function ($values, $name) {
-                return [
-                    'name'   => $name,
-                    'values' => $values->pluck('value')->unique()->values()->toArray(),
-                ];
-            })->values()->toArray();
+            ->map(fn ($values, $name) => [
+                'name'   => $name,
+                'values' => $values->pluck('value')->unique()->values()->toArray(),
+            ])->values()->toArray();
+
+        // If no SKUs yet, fall back to stored attribute_names as empty-value hints
+        if (empty($attributes) && ! empty($product->attribute_names)) {
+            $attributes = array_map(fn ($name) => ['name' => $name, 'values' => []], $product->attribute_names);
+        }
 
         $productData               = $product->toArray();
         $productData['attributes'] = $attributes;

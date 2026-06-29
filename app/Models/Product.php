@@ -22,6 +22,7 @@ class Product extends Model
         'short_description',
         'warranty',
         'tags',
+        'attribute_names',
         'brand_id',
         'is_active',
         'is_featured',
@@ -32,6 +33,7 @@ class Product extends Model
         'is_active'        => 'boolean',
         'is_featured'      => 'boolean',
         'tags'             => 'array',
+        'attribute_names'  => 'array',
         'specifications'   => 'array',
         'performance_data' => 'array',
     ];

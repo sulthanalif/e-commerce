@@ -57,25 +57,26 @@ class ProductSkuTemplateExport implements WithEvents, WithTitle
 
         foreach ($products as $product) {
             if ($product->skus->isEmpty()) {
-                // Blank row for this product — user fills SKU data
+                // Pre-fill attribute name hints from stored attribute_names (set during parent import)
+                $storedAttrs = $product->attribute_names ?? [];
                 $rows[] = [
-                    'sku_code'        => '',
-                    'online_code'     => $product->online_code,
-                    'nama_produk'     => $product->name,
-                    'warehouse_sku'   => '',
-                    'price'           => '',
-                    'stock'           => '',
-                    'weight'          => '',
-                    'length'          => '',
-                    'width'           => '',
-                    'height'          => '',
-                    'attribute_1_name'  => '',
+                    'sku_code'          => '',
+                    'online_code'       => $product->online_code,
+                    'nama_produk'       => $product->name,
+                    'warehouse_sku'     => '',
+                    'price'             => '',
+                    'stock'             => '',
+                    'weight'            => '',
+                    'length'            => '',
+                    'width'             => '',
+                    'height'            => '',
+                    'attribute_1_name'  => $storedAttrs[0] ?? '',
                     'attribute_1_value' => '',
-                    'attribute_2_name'  => '',
+                    'attribute_2_name'  => $storedAttrs[1] ?? '',
                     'attribute_2_value' => '',
-                    'attribute_3_name'  => '',
+                    'attribute_3_name'  => $storedAttrs[2] ?? '',
                     'attribute_3_value' => '',
-                    'attribute_4_name'  => '',
+                    'attribute_4_name'  => $storedAttrs[3] ?? '',
                     'attribute_4_value' => '',
                     '_is_new' => true,
                 ];

@@ -47,12 +47,14 @@ class ProductCombinedImport
             $product = $this->findOrCreateProduct($first, $groupRows);
             if ($product === null) continue; // error already recorded
 
+            $seenInFile = []; // fingerprint → line, for within-file dedup
+
             // Each row in the group → one SKU
             foreach ($groupRows as $row) {
                 $hasSku = ($row['price'] ?? '') !== '' || ($row['stock'] ?? '') !== '' || ($row['weight'] ?? '') !== '';
                 if (! $hasSku) continue;
 
-                $this->createSku($product, $row);
+                $this->createSku($product, $row, $seenInFile);
             }
         }
     }
@@ -154,7 +156,7 @@ class ProductCombinedImport
 
     // ── Create one SKU for the given product ──────────────────────────
 
-    private function createSku(Product $product, array $row): void
+    private function createSku(Product $product, array $row, array &$seenInFile = []): void
     {
         $line = $row['_line'];
 
@@ -181,6 +183,24 @@ class ProductCombinedImport
                 $variantValues[]     = $value;
                 $attributeMap[$name] = ['attribute_id' => $attr->id, 'value' => $value];
             }
+        }
+
+        // ── Duplicate variant check ───────────────────────────────────
+        $fingerprint = $this->variantFingerprint($attributeMap);
+
+        if (isset($seenInFile[$fingerprint])) {
+            $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
+            $this->errors[] = "Baris {$line}: Varian '{$label}' duplikat dalam file (sama dengan baris {$seenInFile[$fingerprint]}).";
+            $this->skipped++;
+            return;
+        }
+        $seenInFile[$fingerprint] = $line;
+
+        if ($this->variantExistsForProduct($product, $fingerprint)) {
+            $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
+            $this->errors[] = "Baris {$line}: Varian '{$label}' sudah ada untuk produk '{$product->name}'.";
+            $this->skipped++;
+            return;
         }
 
         $skuCode = $this->generateUniqueSkuCode(
@@ -210,6 +230,29 @@ class ProductCombinedImport
         }
 
         $this->skus++;
+    }
+
+    private function variantFingerprint(array $attributeMap): string
+    {
+        $parts = [];
+        foreach ($attributeMap as $entry) {
+            $parts[] = $entry['attribute_id'] . ':' . strtolower($entry['value']);
+        }
+        sort($parts);
+        return implode('|', $parts);
+    }
+
+    private function variantExistsForProduct(Product $product, string $fingerprint): bool
+    {
+        foreach ($product->skus()->with('attributeValues')->get() as $sku) {
+            $parts = [];
+            foreach ($sku->attributeValues as $av) {
+                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
+            }
+            sort($parts);
+            if (implode('|', $parts) === $fingerprint) return true;
+        }
+        return false;
     }
 
     private function toHtml(string $text): string

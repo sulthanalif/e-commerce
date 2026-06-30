@@ -81,29 +81,6 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
 
         foreach ($headers as $col => $label) $sheet->setCellValue("{$col}1", $label);
 
-        // ── Example rows ─────────────────────────────────────────────
-        $cat   = $this->categories[0] ?? 'Laptop';
-        $brand = $this->brands[0]     ?? 'ASUS';
-
-        // Row 2 – first variant
-        $sheet->fromArray([
-            'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
-            'Kartu grafis flagship', 'Deskripsi lengkap produk.', '36 Bulan', 'gaming,nvidia',
-            '1',
-            'https://img.example.com/1.jpg', 'https://img.example.com/2.jpg', '', '', '',
-            '', '25000000', '10', '1200', '35', '15', '5',
-            'Warna', 'Hitam', '', '', '', '', '', '',
-        ], null, 'A2');
-
-        // Row 3 – second variant (same product, different color)
-        $sheet->fromArray([
-            'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
-            '', '', '', '', '1',
-            '', '', '', '', '',
-            '', '25000000', '8', '1200', '', '', '',
-            'Warna', 'Putih', '', '', '', '', '', '',
-        ], null, 'A3');
-
         // ── Styles: header row ────────────────────────────────────────
         // Parent header (A–N) = dark blue, SKU header (O–AC) = dark orange
         $sheet->getStyle('A1:N1')->applyFromArray([
@@ -117,21 +94,10 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        // Example rows: light blue background
-        $sheet->getStyle('A2:AC3')->applyFromArray([
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
-        ]);
-
         // Dropdown columns: light yellow
         foreach (['C', 'D', 'I'] as $col) {
             $sheet->getStyle("{$col}2:{$col}501")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FEF3C7']],
-            ]);
-        }
-        // Restore example rows from yellow override
-        foreach (['C', 'D', 'I'] as $col) {
-            $sheet->getStyle("{$col}2:{$col}3")->applyFromArray([
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
             ]);
         }
 
@@ -156,8 +122,8 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         // Number format for price
         $sheet->getStyle('P2:P501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
-        // Border for data area
-        $sheet->getStyle('A1:AC3')->applyFromArray([
+        // Border for header row only
+        $sheet->getStyle('A1:AC1')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
 

@@ -19,6 +19,8 @@ class ProductSkuImport
 
     public function import(array $rows): void
     {
+        $seenInFile = []; // [product_id|fingerprint => line] for within-file dedup
+
         foreach ($rows as $index => $row) {
             $line = $index + 2;
 
@@ -100,6 +102,25 @@ class ProductSkuImport
                 }
             }
 
+            // ── Duplicate variant check ───────────────────────────────
+            $fingerprint = $this->variantFingerprint($attributeMap);
+            $fileKey     = $product->id . '|' . $fingerprint;
+
+            if (isset($seenInFile[$fileKey])) {
+                $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
+                $this->errors[] = "Baris {$line}: Varian '{$label}' duplikat dalam file (sama dengan baris {$seenInFile[$fileKey]}).";
+                $this->skipped++;
+                continue;
+            }
+            $seenInFile[$fileKey] = $line;
+
+            if ($this->variantExistsForProduct($product, $fingerprint)) {
+                $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
+                $this->errors[] = "Baris {$line}: Varian '{$label}' sudah ada untuk produk '{$product->name}'.";
+                $this->skipped++;
+                continue;
+            }
+
             $generatedCode = $this->generateUniqueSkuCode(
                 $product->name,
                 $product->brand?->name,
@@ -128,5 +149,28 @@ class ProductSkuImport
 
             $this->created++;
         }
+    }
+
+    private function variantFingerprint(array $attributeMap): string
+    {
+        $parts = [];
+        foreach ($attributeMap as $entry) {
+            $parts[] = $entry['attribute_id'] . ':' . strtolower($entry['value']);
+        }
+        sort($parts);
+        return implode('|', $parts);
+    }
+
+    private function variantExistsForProduct(\App\Models\Product $product, string $fingerprint): bool
+    {
+        foreach ($product->skus()->with('attributeValues')->get() as $sku) {
+            $parts = [];
+            foreach ($sku->attributeValues as $av) {
+                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
+            }
+            sort($parts);
+            if (implode('|', $parts) === $fingerprint) return true;
+        }
+        return false;
     }
 }

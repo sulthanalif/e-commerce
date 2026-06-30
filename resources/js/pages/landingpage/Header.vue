@@ -378,8 +378,8 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                         </div>
                                         <div class="space-y-0.5 text-[9px] text-muted-foreground leading-relaxed">
                                             <p><span class="font-semibold text-foreground">Format:</span> JPG, PNG, WEBP</p>
-                                            <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">1920×650px</span> — lebar penuh, tinggi banner desktop</p>
-                                            <p><span class="font-semibold text-foreground">Min. lebar:</span> 1280px &bull; Objek penting taruh di tengah (gambar dikrop di mobile)</p>
+                                            <p><span class="font-semibold text-foreground">Rekomendasi:</span> <span class="font-semibold">920×425px</span> — rasio optimal banner</p>
+                                            <p><span class="font-semibold text-foreground">Min. lebar:</span> 920px &bull; Objek penting taruh di tengah</p>
                                         </div>
                                     </div>
                                     <div class="md:col-span-2 space-y-4">

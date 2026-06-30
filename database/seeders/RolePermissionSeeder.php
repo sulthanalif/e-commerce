@@ -136,12 +136,9 @@ class RolePermissionSeeder extends Seeder
         // ── User biasa — tidak perlu permission admin panel ────────────────────
         $uPermissions = [];
 
-        // ── Finance — akses keuangan penuh ────────────────────────────────────
+        // ── Finance — hanya lihat laporan keuangan ────────────────────────────
         $fPermissions = [
             'finance-dashboard',
-            'setting-shipping',
-            'setting-payment',
-            'affiliate-setting',
             'laporan-keuangan',
             'laporan-orders',
         ];

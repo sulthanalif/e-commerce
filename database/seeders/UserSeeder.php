@@ -13,32 +13,33 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $superadmin = User::create([
-            'name' => 'Super Admin',
-            'email' => 'superadmin@gmail.com',
-            'password' => bcrypt('password'),
-            'email_verified_at' => now(),
-        ]);
-
+        $superadmin = User::firstOrCreate(
+            ['email' => 'superadmin@gmail.com'],
+            ['name' => 'Super Admin', 'password' => bcrypt('password'), 'email_verified_at' => now()]
+        );
         $superadmin->assignRole('superadmin');
 
-        $sales = User::create([
-            'name' => 'Sales',
-            'email' => 'sales@gmail.com',
-            'password' => bcrypt('password'),
-            'email_verified_at' => now(),
-        ]);
-
+        $sales = User::firstOrCreate(
+            ['email' => 'sales@gmail.com'],
+            ['name' => 'Sales', 'password' => bcrypt('password'), 'email_verified_at' => now()]
+        );
         $sales->assignRole('sales');
 
-        $user = User::create([
-            'name' => 'Regular User',
-            'email' => 'user@gmail.com',
-            'password' => bcrypt('password'),
-            'email_verified_at' => now(),
-        ]);
-
+        $user = User::firstOrCreate(
+            ['email' => 'user@gmail.com'],
+            ['name' => 'Regular User', 'password' => bcrypt('password'), 'email_verified_at' => now()]
+        );
         $user->assignRole('user');
+
+        $finance = User::firstOrCreate(
+            ['email' => 'finance@gmail.com'],
+            [
+                'name'              => 'Finance',
+                'password'          => bcrypt('password'),
+                'email_verified_at' => now(),
+            ]
+        );
+        $finance->assignRole('finance');
 
         // Create 2 admin users
         // for ($i = 1; $i <= 2; $i++) {

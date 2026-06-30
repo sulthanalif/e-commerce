@@ -682,38 +682,6 @@ const rawFinanceNavItems: NavItemWithPermission[] = [
             },
         ],
     },
-    {
-        title: 'Setelan',
-        href: '#',
-        icon: Settings,
-        isActive: route().current('admin-settings.payment.*') || route().current('admin-settings.shipping.*') || route().current('admin-settings.affiliate.*') || route().current('admin-settings.clipper.*'),
-        items: [
-            {
-                title: 'Pembayaran',
-                href: route('admin-settings.payment.index'),
-                isActive: route().current('admin-settings.payment.*'),
-                permission: 'setting-payment',
-            },
-            {
-                title: 'Pengiriman',
-                href: route('admin-settings.shipping.index'),
-                isActive: route().current('admin-settings.shipping.*'),
-                permission: 'setting-shipping',
-            },
-            {
-                title: 'Fee Affiliate',
-                href: route('admin-settings.affiliate.index'),
-                isActive: route().current('admin-settings.affiliate.*'),
-                permission: 'affiliate-setting',
-            },
-            {
-                title: 'Clipper Rate',
-                href: route('admin-settings.clipper.index'),
-                isActive: route().current('admin-settings.clipper.*'),
-                permission: 'affiliate-setting',
-            },
-        ],
-    },
 ];
 
 const financeNavItems = computed(() => {

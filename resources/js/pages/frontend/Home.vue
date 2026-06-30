@@ -108,17 +108,17 @@ const slides = computed(() => {
     if (props.header?.jumbotron?.length) {
         return props.header.jumbotron.map(j => ({
             image:       j.image ? `/storage/${j.image}` : 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80',
-            alt:         j.title,
-            label:       j.sub_title,
+            alt:         j.title || '',
+            label:       j.sub_title || '',
             labelIcon:   j.label_icon || 'fa-solid fa-bolt',
-            title:       j.title,
+            title:       j.title || '',
             titleAccent: j.title_accent || '',
-            desc:        j.description,
-            cta1: {
-                href: j.button?.link || '/shop',
-                icon: j.button?.icon || 'fa-solid fa-bag-shopping',
-                text: j.button?.text || 'Lihat Produk',
-            },
+            desc:        j.description || '',
+            cta1: j.button?.text ? {
+                href: j.button.link || '/shop',
+                icon: j.button.icon || 'fa-solid fa-bag-shopping',
+                text: j.button.text,
+            } : null,
             cta2: j.button2?.text ? {
                 href:    j.button2.link || '/shop',
                 icon:    j.button2.icon || '',
@@ -337,13 +337,15 @@ onUnmounted(() => {
                     <div class="jp-hero-slide-overlay" aria-hidden="true"></div>
                     <div class="jp-container jp-overlay-content">
                         <div class="jp-hero-content">
-                            <div class="jp-hero-label">
+                            <div v-if="slide.label" class="jp-hero-label">
                                 <i :class="slide.labelIcon" aria-hidden="true"></i> {{ slide.label }}
                             </div>
-                            <h1 class="jp-hero-title">{{ slide.title }}<br><span class="highlight">{{ slide.titleAccent }}</span></h1>
-                            <p class="jp-hero-desc">{{ slide.desc }}</p>
-                            <div class="jp-hero-actions">
-                                <a :href="slide.cta1.href" :class="['jp-btn jp-btn-lg', slide.cta1.icon?.includes('whatsapp') ? 'jp-btn-wa' : 'jp-btn-accent']">
+                            <h1 v-if="slide.title || slide.titleAccent" class="jp-hero-title">
+                                {{ slide.title }}<br v-if="slide.title && slide.titleAccent"><span v-if="slide.titleAccent" class="highlight">{{ slide.titleAccent }}</span>
+                            </h1>
+                            <p v-if="slide.desc" class="jp-hero-desc">{{ slide.desc }}</p>
+                            <div v-if="slide.cta1 || slide.cta2" class="jp-hero-actions">
+                                <a v-if="slide.cta1" :href="slide.cta1.href" :class="['jp-btn jp-btn-lg', slide.cta1.icon?.includes('whatsapp') ? 'jp-btn-wa' : 'jp-btn-accent']">
                                     <i v-if="slide.cta1.icon" :class="slide.cta1.icon" aria-hidden="true"></i>
                                     {{ slide.cta1.text }}
                                 </a>

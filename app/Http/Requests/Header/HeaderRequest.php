@@ -39,14 +39,14 @@ class HeaderRequest extends FormRequest
 
             // Validasi Jumbotron (Array of Objects dengan File/String)
             'jumbotron'                   => 'required|array',
-            'jumbotron.*.title'           => 'required|string',
+            'jumbotron.*.title'           => 'nullable|string',
             'jumbotron.*.title_accent'    => 'nullable|string',
-            'jumbotron.*.sub_title'       => 'required|string',
+            'jumbotron.*.sub_title'       => 'nullable|string',
             'jumbotron.*.label_icon'      => 'nullable|string',
-            'jumbotron.*.description'     => 'required|string',
+            'jumbotron.*.description'     => 'nullable|string',
             // Gambar bisa berupa File (saat upload) atau String (path lama)
             'jumbotron.*.image'           => 'nullable',
-            'jumbotron.*.button'          => 'required|array',
+            'jumbotron.*.button'          => 'nullable|array',
             'jumbotron.*.button.text'     => 'nullable|string',
             'jumbotron.*.button.link'     => 'nullable|string',
             'jumbotron.*.button.icon'     => 'nullable|string',

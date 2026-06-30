@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch, onBeforeUnmount, ref, nextTick } from 'vue'
+import { watch, onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
@@ -83,10 +83,27 @@ const editor = useEditor({
     },
 })
 
+// Sync when modelValue changes externally
 watch(() => props.modelValue, (val) => {
     if (editor.value && editor.value.getHTML() !== val) {
-        editor.value.commands.setContent(val, false)
+        editor.value.commands.setContent(val ?? '', false)
     }
+})
+
+// Ensure initial content is applied once editor is ready (timing gap between setup and onMounted)
+watch(editor, (e) => {
+    if (e && props.modelValue && e.getHTML() !== props.modelValue) {
+        e.commands.setContent(props.modelValue, false)
+    }
+}, { once: true })
+
+// Extra safety: re-apply content after all onMounted hooks have run
+onMounted(() => {
+    nextTick(() => {
+        if (editor.value && props.modelValue && editor.value.getHTML() !== props.modelValue) {
+            editor.value.commands.setContent(props.modelValue, false)
+        }
+    })
 })
 
 onBeforeUnmount(() => editor.value?.destroy())

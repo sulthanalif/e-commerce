@@ -209,9 +209,10 @@ const breadcrumbs = [
 
             <div class="mt-20 max-w-4xl">
                 <h2 class="text-2xl font-black mb-6">Deskripsi Produk</h2>
-                <div class="prose prose-slate max-w-none text-muted-foreground leading-relaxed">
-                    {{ product.description }}
-                </div>
+                <div
+                    class="text-muted-foreground leading-relaxed [&_p]:mb-2 [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-2 [&_h2]:font-bold [&_h2]:text-xl [&_h2]:text-foreground [&_h2]:mt-4 [&_h3]:font-semibold [&_h3]:text-lg [&_h3]:text-foreground [&_h3]:mt-3 [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_strong]:font-semibold [&_a]:text-primary [&_a]:underline"
+                    v-html="product.description"
+                />
             </div>
         </div>
     </AppLayout>

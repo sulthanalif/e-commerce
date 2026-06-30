@@ -230,7 +230,10 @@ const breadcrumbs = [
                         </CardHeader>
                         <CardContent class="space-y-2">
                             <p v-if="product.short_description" class="text-sm font-medium text-slate-700 italic">{{ product.short_description }}</p>
-                            <p class="text-sm text-muted-foreground leading-relaxed line-clamp-6">{{ product.description }}</p>
+                            <div
+                                class="text-sm text-muted-foreground leading-relaxed [&_p]:mb-1 [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5 [&_h2]:font-bold [&_h2]:text-base [&_h3]:font-semibold [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:italic"
+                                v-html="product.description"
+                            />
                         </CardContent>
                     </Card>
 

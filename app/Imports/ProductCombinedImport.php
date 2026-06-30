@@ -208,6 +208,12 @@ class ProductCombinedImport
 
     private function toHtml(string $text): string
     {
+        // If content already contains HTML tags, use as-is (don't double-encode)
+        if (strip_tags($text) !== $text) {
+            return $text;
+        }
+
+        // Plain text — wrap each non-empty line in <p>
         return implode('', array_map(
             fn ($p) => '<p>' . htmlspecialchars(trim($p), ENT_QUOTES, 'UTF-8') . '</p>',
             array_filter(explode("\n", $text)),

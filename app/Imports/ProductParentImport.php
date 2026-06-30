@@ -26,6 +26,10 @@ class ProductParentImport
 
             $row = array_map('trim', $row);
 
+            if (empty($row['name']) && empty($row['category']) && empty($row['description'])) {
+                continue;
+            }
+
             $validator = Validator::make($row, [
                 'name'        => 'required|string|max:255',
                 'category'    => 'required|string',

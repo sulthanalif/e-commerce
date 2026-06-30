@@ -34,14 +34,28 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
 
     private function buildSheet(Worksheet $sheet): void
     {
-        // ── Hidden reference columns for dropdowns ───────────────────
-        // AF = category list, AG = brand list (far right, hidden)
-        $sheet->setCellValue('AF1', '_kategori');
-        $sheet->setCellValue('AG1', '_brand');
-        foreach ($this->categories as $i => $v) $sheet->setCellValue('AF' . ($i + 2), $v);
-        foreach ($this->brands     as $i => $v) $sheet->setCellValue('AG' . ($i + 2), $v);
+        // ── Sheet 2: Reference data for dropdowns ────────────────────
+        $spreadsheet = $sheet->getParent();
+        $refSheet    = new Worksheet($spreadsheet, 'Referensi');
+        $spreadsheet->addSheet($refSheet);
+
+        $refSheet->setCellValue('A1', 'kategori');
+        $refSheet->setCellValue('B1', 'brand');
+        foreach ($this->categories as $i => $v) $refSheet->setCellValue('A' . ($i + 2), $v);
+        foreach ($this->brands     as $i => $v) $refSheet->setCellValue('B' . ($i + 2), $v);
+
+        $refSheet->getStyle('A1:B1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '6B7280']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'F3F4F6']],
+        ]);
+        $refSheet->getColumnDimension('A')->setWidth(30);
+        $refSheet->getColumnDimension('B')->setWidth(30);
+
         $lastCat   = max(2, count($this->categories) + 1);
         $lastBrand = max(2, count($this->brands) + 1);
+
+        // Keep main sheet active
+        $spreadsheet->setActiveSheetIndexByName($sheet->getTitle());
 
         // ── Headers ──────────────────────────────────────────────────
         // PARENT cols A–N  |  SKU cols O–AC
@@ -102,8 +116,8 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         }
 
         // ── Dropdowns ─────────────────────────────────────────────────
-        $this->addDropdown($sheet, 'C2:C501', "\$AF\$2:\$AF\${$lastCat}");
-        $this->addDropdown($sheet, 'D2:D501', "\$AG\$2:\$AG\${$lastBrand}");
+        $this->addDropdown($sheet, 'C2:C501', "Referensi!\$A\$2:\$A\${$lastCat}");
+        $this->addDropdown($sheet, 'D2:D501', "Referensi!\$B\$2:\$B\${$lastBrand}");
         $this->addDropdown($sheet, 'I2:I501', '"1,0"');
 
         // ── Column widths ─────────────────────────────────────────────
@@ -126,10 +140,6 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         $sheet->getStyle('A1:AC1')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
-
-        // Hide reference columns
-        $sheet->getColumnDimension('AF')->setVisible(false);
-        $sheet->getColumnDimension('AG')->setVisible(false);
 
         $sheet->freezePane('B2');
 

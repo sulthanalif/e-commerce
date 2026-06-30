@@ -59,7 +59,8 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : min(600px, 62vh);
+    height     : calc(100vh - var(--jp-navbar-total));
+    min-height : 500px;
   }
 
   .jp-hero-title {
@@ -185,7 +186,8 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : min(650px, 62vh);
+    height     : calc(100vh - var(--jp-navbar-total));
+    min-height : 540px;
   }
 
 
@@ -248,7 +250,8 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : min(740px, 66vh);
+    height     : calc(100vh - var(--jp-navbar-total));
+    min-height : 580px;
   }
 
   .jp-hero-title {

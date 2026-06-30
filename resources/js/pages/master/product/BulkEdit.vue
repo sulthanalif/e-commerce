@@ -12,6 +12,7 @@ import { ArrowLeft, Save, ChevronDown, ChevronUp, X, Upload, RefreshCw, Image as
 import { route } from 'ziggy-js';
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import TagInput from '@/components/forms/TagInput.vue';
+import TiptapEditor from '@/components/ui/tiptap/TiptapEditor.vue';
 
 interface ProductImage { id: string; image_path: string; url: string | null; order: number }
 
@@ -226,8 +227,7 @@ const breadcrumbs = [
                     <!-- Description -->
                     <div class="space-y-1.5">
                         <Label class="text-xs font-semibold">Deskripsi Lengkap</Label>
-                        <Textarea v-model="row.description" rows="5" placeholder="Deskripsi lengkap produk..." class="resize-y font-mono text-xs" />
-                        <p class="text-[11px] text-muted-foreground">HTML diperbolehkan. Untuk edit visual gunakan halaman Edit Produk individual.</p>
+                        <TiptapEditor v-model="row.description" placeholder="Deskripsi lengkap produk..." />
                     </div>
 
                     <!-- Images -->

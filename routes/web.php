@@ -21,6 +21,8 @@ use App\Http\Controllers\Landingpage\WhyChooseUsController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Finance\FinanceDashboardController;
+use App\Http\Controllers\Finance\FinanceReportController;
 use App\Http\Controllers\ManualOrderController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderReviewController;
@@ -135,8 +137,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
 
-    // ── Admin panel routes (hanya superadmin & admin) ─────────────────────────
-    Route::middleware(['role:superadmin|admin'])->group(function () {
+    // ── Admin panel routes (hanya superadmin & admin & finance) ─────────────
+    Route::middleware(['role:superadmin|admin|finance'])->group(function () {
 
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -308,6 +310,24 @@ Route::middleware(['auth', 'active'])->group(function () {
             });
         });
 
+        Route::prefix('finance')->name('finance.')->group(function () {
+            Route::middleware('can:finance-dashboard')->group(function () {
+                Route::get('/', [FinanceDashboardController::class, 'index'])->name('dashboard');
+                Route::get('/kpis', [FinanceDashboardController::class, 'kpis'])->name('kpis');
+                Route::get('/monthly', [FinanceDashboardController::class, 'monthly'])->name('monthly');
+            });
+            Route::middleware('can:laporan-keuangan')->prefix('report')->name('report.')->group(function () {
+                Route::get('/vouchers', [FinanceReportController::class, 'vouchers'])->name('vouchers');
+                Route::get('/discounts', [FinanceReportController::class, 'discounts'])->name('discounts');
+                Route::get('/midtrans', [FinanceReportController::class, 'midtrans'])->name('midtrans');
+                Route::get('/shipper', [FinanceReportController::class, 'shipper'])->name('shipper');
+                Route::get('/fee-toko', [FinanceReportController::class, 'feeToko'])->name('fee-toko');
+                Route::get('/affiliate', [FinanceReportController::class, 'affiliate'])->name('affiliate');
+                Route::get('/clipper', [FinanceReportController::class, 'clipper'])->name('clipper');
+                Route::get('/{type}/export', [FinanceReportController::class, 'export'])->name('export');
+            });
+        });
+
         Route::prefix('settings')->name('admin-settings.')->group(function () {
             Route::middleware('can:chat-ai-setting')->group(function () {
                 Route::get('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'index'])->name('chat-ai.index');
@@ -419,7 +439,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::delete('settings/affiliate/sku-rates/{skuCode}', [AffiliateSettingController::class, 'destroySku'])->name('admin-settings.affiliate.sku-rates.destroy');
             });
 
-            Route::middleware('role:superadmin')->group(function () {
+            Route::middleware('can:affiliate-setting')->group(function () {
                 Route::get('settings/clipper', [ClipperSettingController::class, 'index'])->name('admin-settings.clipper.index');
                 Route::put('settings/clipper', [ClipperSettingController::class, 'update'])->name('admin-settings.clipper.update');
             });

@@ -27,6 +27,7 @@ const userPermissions = computed(() => (page.props.auth as any).permissions as R
 const roleName = computed(() => (page.props.auth as any).roleName as string | undefined);
 const isAffiliate    = computed(() => roleName.value === 'affiliate');
 const isSales        = computed(() => roleName.value === 'sales');
+const isFinance      = computed(() => roleName.value === 'finance');
 const isSuperAdmin   = computed(() => roleName.value === 'superadmin');
 
 const can = (permission: string | string[]) => {
@@ -355,6 +356,87 @@ const rawMainNavItems: NavItemWithPermission[] = [
         ],
     },
     {
+        title: 'Keuangan',
+        href: '#',
+        icon: Banknote,
+        isActive: route().current('finance.*'),
+        permission: ['finance-dashboard', 'laporan-keuangan', 'setting-payment', 'setting-shipping'],
+        items: [
+            {
+                title: 'Dashboard Keuangan',
+                href: route('finance.dashboard'),
+                isActive: route().current('finance.dashboard'),
+                permission: 'finance-dashboard',
+            },
+            {
+                title: 'Voucher Claim',
+                href: route('finance.report.vouchers'),
+                isActive: route().current('finance.report.vouchers'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Diskon Claim',
+                href: route('finance.report.discounts'),
+                isActive: route().current('finance.report.discounts'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Midtrans',
+                href: route('finance.report.midtrans'),
+                isActive: route().current('finance.report.midtrans'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Shipper',
+                href: route('finance.report.shipper'),
+                isActive: route().current('finance.report.shipper'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Fee Toko',
+                href: route('finance.report.fee-toko'),
+                isActive: route().current('finance.report.fee-toko'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Komisi Affiliate',
+                href: route('finance.report.affiliate'),
+                isActive: route().current('finance.report.affiliate'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Clipper',
+                href: route('finance.report.clipper'),
+                isActive: route().current('finance.report.clipper'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Setelan Pembayaran',
+                href: route('admin-settings.payment.index'),
+                isActive: route().current('admin-settings.payment.*'),
+                permission: 'setting-payment',
+            },
+            {
+                title: 'Setelan Pengiriman',
+                href: route('admin-settings.shipping.index'),
+                isActive: route().current('admin-settings.shipping.*'),
+                permission: 'setting-shipping',
+            },
+            {
+                title: 'Fee Affiliate',
+                href: route('admin-settings.affiliate.index'),
+                isActive: route().current('admin-settings.affiliate.*'),
+                permission: 'affiliate-setting',
+            },
+            {
+                title: 'Clipper Rate',
+                href: route('admin-settings.clipper.index'),
+                isActive: route().current('admin-settings.clipper.*'),
+                permission: 'affiliate-setting',
+            },
+        ],
+    },
+    {
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
@@ -541,6 +623,113 @@ const affiliateNavItems: NavItem[] = [
     },
 ];
 
+const rawFinanceNavItems: NavItemWithPermission[] = [
+    {
+        title: 'Dashboard Keuangan',
+        href: route('finance.dashboard'),
+        icon: Banknote,
+        isActive: route().current('finance.dashboard'),
+        permission: 'finance-dashboard',
+    },
+    {
+        title: 'Laporan',
+        href: '#',
+        icon: BarChart2,
+        isActive: route().current('finance.report.*'),
+        permission: 'laporan-keuangan',
+        items: [
+            {
+                title: 'Voucher Claim',
+                href: route('finance.report.vouchers'),
+                isActive: route().current('finance.report.vouchers'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Diskon Claim',
+                href: route('finance.report.discounts'),
+                isActive: route().current('finance.report.discounts'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Midtrans',
+                href: route('finance.report.midtrans'),
+                isActive: route().current('finance.report.midtrans'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Shipper',
+                href: route('finance.report.shipper'),
+                isActive: route().current('finance.report.shipper'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Fee Toko',
+                href: route('finance.report.fee-toko'),
+                isActive: route().current('finance.report.fee-toko'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Komisi Affiliate',
+                href: route('finance.report.affiliate'),
+                isActive: route().current('finance.report.affiliate'),
+                permission: 'laporan-keuangan',
+            },
+            {
+                title: 'Clipper',
+                href: route('finance.report.clipper'),
+                isActive: route().current('finance.report.clipper'),
+                permission: 'laporan-keuangan',
+            },
+        ],
+    },
+    {
+        title: 'Setelan',
+        href: '#',
+        icon: Settings,
+        isActive: route().current('admin-settings.payment.*') || route().current('admin-settings.shipping.*') || route().current('admin-settings.affiliate.*') || route().current('admin-settings.clipper.*'),
+        items: [
+            {
+                title: 'Pembayaran',
+                href: route('admin-settings.payment.index'),
+                isActive: route().current('admin-settings.payment.*'),
+                permission: 'setting-payment',
+            },
+            {
+                title: 'Pengiriman',
+                href: route('admin-settings.shipping.index'),
+                isActive: route().current('admin-settings.shipping.*'),
+                permission: 'setting-shipping',
+            },
+            {
+                title: 'Fee Affiliate',
+                href: route('admin-settings.affiliate.index'),
+                isActive: route().current('admin-settings.affiliate.*'),
+                permission: 'affiliate-setting',
+            },
+            {
+                title: 'Clipper Rate',
+                href: route('admin-settings.clipper.index'),
+                isActive: route().current('admin-settings.clipper.*'),
+                permission: 'affiliate-setting',
+            },
+        ],
+    },
+];
+
+const financeNavItems = computed(() => {
+    return rawFinanceNavItems.map(item => {
+        if (item.items) {
+            const filteredChildren = item.items.filter(child => !child.permission || can(child.permission));
+            return { ...item, items: filteredChildren };
+        }
+        return item;
+    }).filter(item => {
+        if (item.permission && !can(item.permission)) return false;
+        if (item.items) return item.items.length > 0;
+        return true;
+    });
+});
+
 const footerNavItems: NavItem[] = [
     // {
     //     title: 'Github Repo',
@@ -570,7 +759,7 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="isAffiliate ? affiliateNavItems : isSales ? salesNavItems : mainNavItems" />
+            <NavMain :items="isAffiliate ? affiliateNavItems : isSales ? salesNavItems : isFinance ? financeNavItems : mainNavItems" />
         </SidebarContent>
 
         <SidebarFooter>

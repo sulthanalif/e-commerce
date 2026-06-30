@@ -120,6 +120,7 @@ class HandleInertiaRequests extends Middleware
                         'ip-blacklist-delete','ip-blacklist-toggle',
                         'setting-store','setting-shipping','setting-payment',
                         'appearance-edit','career-setting-page','career-setting-edit','chat-ai-setting',
+                        'finance-dashboard','laporan-keuangan',
                     ];
 
                     // One query, flip to O(1) set, then intersect with whitelist.

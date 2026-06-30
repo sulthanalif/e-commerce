@@ -15,8 +15,9 @@ const props = defineProps<{
     };
 }>();
 
-const page  = usePage();
-const flash = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const page      = usePage();
+const flash     = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const isFinance = computed(() => (page.props.auth as any).roleName === 'finance');
 
 const form = useForm({
     clipper_rate_per_thousand: props.settings.clipper_rate_per_thousand,
@@ -60,7 +61,7 @@ const breadcrumbs = [{ title: 'Admin' }, { title: 'Pengaturan Clipper' }];
                 </div>
 
                 <!-- API Keys -->
-                <div class="rounded-xl border bg-card p-5 flex flex-col gap-4">
+                <div v-if="!isFinance" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
                     <h2 class="font-semibold border-b pb-2">API Keys</h2>
                     <div class="flex flex-col gap-1.5">
                         <Label>YouTube Data API v3 Key</Label>

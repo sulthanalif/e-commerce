@@ -44,6 +44,7 @@ const props = defineProps<{
 
 const page = usePage()
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
+const isFinance = computed(() => (page.props.auth as any).roleName === 'finance')
 
 const form = useForm({
     shipper_api_key: props.settings.shipper_api_key ?? '',
@@ -276,7 +277,7 @@ const closeCityDrop = () => { showCityDrop.value = false }
                         </p>
                     </div>
 
-                    <div class="space-y-3">
+                    <div v-if="!isFinance" class="space-y-3">
                         <div class="space-y-1.5">
                             <Label for="shipper_base_url">Base URL</Label>
                             <Input id="shipper_base_url" v-model="form.shipper_base_url" placeholder="https://merchant-api.sandbox.shipper.id/v3" />

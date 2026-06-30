@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { Head, router } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { type BreadcrumbItem } from '@/types';
+import { ref, watch } from 'vue';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import DatePicker from '@/components/ui/date-picker/DatePicker.vue';
+import { Download, Search, X, FileSpreadsheet } from 'lucide-vue-next';
+
+const props = defineProps<{
+    rows: any;
+    summary: { total_shipments: number; total_shipping: number; couriers: string[] };
+    breakdown: { courier: string; tx_count: number; total_shipping: number }[];
+    filters: Record<string, string>;
+}>();
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Keuangan', href: route('finance.dashboard') },
+    { title: 'Laporan Shipper', href: route('finance.report.shipper') },
+];
+
+const form = ref({ ...props.filters });
+watch(() => props.filters, v => { form.value = { ...v }; });
+
+function buildParams() {
+    return Object.fromEntries(Object.entries(form.value).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== '_all'));
+}
+function applyFilter() { router.get(route('finance.report.shipper'), buildParams(), { preserveScroll: true }); }
+function clearFilter() { form.value = {}; router.get(route('finance.report.shipper'), {}); }
+function exportUrl(format: string) {
+    return route('finance.report.export', 'shipper') + '?' + new URLSearchParams({ ...buildParams(), format }).toString();
+}
+function formatRp(v: number) {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);
+}
+</script>
+
+<template>
+    <Head title="Laporan Shipper" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex-1 space-y-6 p-6 pt-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-2xl font-bold">Laporan Shipper</h2>
+                    <p class="text-sm text-muted-foreground">Biaya pengiriman per kurir</p>
+                </div>
+                <div class="flex gap-2">
+                    <a :href="exportUrl('csv')"><Button variant="outline" size="sm"><Download class="mr-2 h-4 w-4" />CSV</Button></a>
+                    <a :href="exportUrl('excel')"><Button variant="outline" size="sm" class="text-green-700 border-green-300 hover:bg-green-50"><FileSpreadsheet class="mr-2 h-4 w-4" />Excel</Button></a>
+                </div>
+            </div>
+
+            <Card><CardContent class="pt-4">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div class="flex flex-col gap-1"><label class="text-xs font-medium">Dari</label><DatePicker v-model="form.date_from" placeholder="Dari tanggal..." /></div>
+                    <div class="flex flex-col gap-1"><label class="text-xs font-medium">Sampai</label><DatePicker v-model="form.date_to" placeholder="Sampai tanggal..." /></div>
+                    <div class="flex flex-col gap-1 min-w-36">
+                        <label class="text-xs font-medium">Kurir</label>
+                        <Select :model-value="form.courier || '_all'" @update:model-value="v => form.courier = v === '_all' ? '' : v">
+                            <SelectTrigger><SelectValue placeholder="Semua Kurir" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="_all">Semua Kurir</SelectItem>
+                                <SelectItem v-for="c in summary.couriers" :key="c" :value="c.toLowerCase()">{{ c }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <Button size="sm" @click="applyFilter"><Search class="mr-1 h-3 w-3" />Filter</Button>
+                        <Button size="sm" variant="ghost" @click="clearFilter"><X class="h-3 w-3" /></Button>
+                    </div>
+                </div>
+            </CardContent></Card>
+
+            <div class="grid gap-4 md:grid-cols-2">
+                <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Total Paket</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold">{{ summary.total_shipments }}</div></CardContent></Card>
+                <Card><CardHeader class="pb-2"><CardTitle class="text-sm">Total Ongkos Kirim</CardTitle></CardHeader><CardContent><div class="text-2xl font-bold">{{ formatRp(summary.total_shipping) }}</div></CardContent></Card>
+            </div>
+
+            <!-- Breakdown per kurir -->
+            <Card>
+                <CardHeader><CardTitle>Breakdown per Kurir</CardTitle></CardHeader>
+                <CardContent class="p-0">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Kurir</TableHead>
+                                <TableHead class="text-right">Paket</TableHead>
+                                <TableHead class="text-right">Total Ongkir</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow v-if="!breakdown.length">
+                                <TableCell colspan="3" class="text-center py-6 text-muted-foreground">Tidak ada data</TableCell>
+                            </TableRow>
+                            <TableRow v-for="b in breakdown" :key="b.courier">
+                                <TableCell class="font-bold">{{ b.courier }}</TableCell>
+                                <TableCell class="text-right">{{ b.tx_count }}</TableCell>
+                                <TableCell class="text-right font-semibold">{{ formatRp(b.total_shipping) }}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <!-- Detail -->
+            <Card><CardContent class="p-0">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>No. Order</TableHead>
+                            <TableHead>Kurir</TableHead>
+                            <TableHead>Layanan</TableHead>
+                            <TableHead>AWB</TableHead>
+                            <TableHead class="text-right">Ongkir</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Tanggal</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-if="!rows.data.length">
+                            <TableCell colspan="7" class="text-center py-8 text-muted-foreground">Tidak ada data</TableCell>
+                        </TableRow>
+                        <TableRow v-for="r in rows.data" :key="r.id">
+                            <TableCell class="font-mono text-xs">{{ r.order_number }}</TableCell>
+                            <TableCell class="font-bold text-xs">{{ r.courier }}</TableCell>
+                            <TableCell class="text-xs">{{ r.courier_service ?? '-' }}</TableCell>
+                            <TableCell class="font-mono text-xs text-muted-foreground">{{ r.shipper_awb ?? '-' }}</TableCell>
+                            <TableCell class="text-right font-semibold">{{ formatRp(r.shipping_cost) }}</TableCell>
+                            <TableCell class="text-xs capitalize">{{ r.status }}</TableCell>
+                            <TableCell class="text-xs text-muted-foreground">{{ r.created_at }}</TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+                <div v-if="rows.last_page > 1" class="flex items-center justify-between px-4 py-3 border-t text-sm">
+                    <span class="text-muted-foreground">{{ rows.from }}–{{ rows.to }} dari {{ rows.total }}</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <template v-for="link in rows.links" :key="link.label">
+                            <button v-if="link.url" @click="router.get(link.url,{},{preserveScroll:true})"
+                                :class="['inline-flex items-center justify-center rounded-md border px-2 h-8 text-xs font-medium transition-colors', link.active ? 'bg-primary text-primary-foreground border-primary' : 'border-input bg-background hover:bg-accent']"
+                                v-html="link.label" />
+                            <span v-else class="inline-flex items-center justify-center rounded-md border border-input px-2 h-8 text-xs font-medium opacity-50 cursor-not-allowed" v-html="link.label" />
+                        </template>
+                    </div>
+                </div>
+            </CardContent></Card>
+        </div>
+    </AppLayout>
+</template>

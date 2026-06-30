@@ -22,7 +22,9 @@ readonly class HeaderDto
 
         $this->hot_sale = $data['hot_sale'];
 
-        $this->navbar = collect($data['navbar']);
+        $this->navbar = collect($data['navbar'])->map(fn ($nav) => array_merge($nav, [
+            'is_sale' => (bool) ($nav['is_sale'] ?? false),
+        ]));
         $this->jumbotron = collect($data['jumbotron']);
         $this->footer = collect($data['footer']);
     }

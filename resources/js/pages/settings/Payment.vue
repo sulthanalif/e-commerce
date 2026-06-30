@@ -56,6 +56,7 @@ const props = defineProps<{
 
 const page = usePage()
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string })
+const isFinance = computed(() => (page.props.auth as any).roleName === 'finance')
 
 const showServerKey = ref(false)
 
@@ -230,7 +231,7 @@ const submit = () => {
                     </div>
 
                     <!-- Merchant ID -->
-                    <div class="space-y-1.5">
+                    <div v-if="!isFinance" class="space-y-1.5">
                         <Label>Merchant ID <span class="text-xs text-gray-400">(untuk referensi, tersedia di dashboard Midtrans)</span></Label>
                         <Input
                             v-model="form.midtrans_merchant_id"
@@ -256,7 +257,7 @@ const submit = () => {
                     </div>
 
                     <!-- Server Key -->
-                    <div class="space-y-1.5">
+                    <div v-if="!isFinance" class="space-y-1.5">
                         <Label>Server Key <span class="text-xs text-gray-400">(rahasia — jangan bagikan)</span></Label>
                         <div class="flex gap-2">
                             <Input
@@ -273,7 +274,7 @@ const submit = () => {
                     </div>
 
                     <!-- Client Key -->
-                    <div class="space-y-1.5">
+                    <div v-if="!isFinance" class="space-y-1.5">
                         <Label>Client Key <span class="text-xs text-gray-400">(aman untuk ditampilkan di frontend)</span></Label>
                         <Input
                             v-model="form.midtrans_client_key"
@@ -284,7 +285,7 @@ const submit = () => {
                     </div>
 
                     <!-- Test Connection -->
-                    <div class="pt-1">
+                    <div v-if="!isFinance" class="pt-1">
                         <Button
                             type="button"
                             variant="outline"

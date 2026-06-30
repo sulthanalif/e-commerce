@@ -14,6 +14,7 @@ class RolePermissionSeeder extends Seeder
         $a  = Role::firstOrCreate(['name' => 'admin',      'guard_name' => 'web']);
         $s  = Role::firstOrCreate(['name' => 'sales',      'guard_name' => 'web']);
         $u  = Role::firstOrCreate(['name' => 'user',       'guard_name' => 'web']);
+        $f  = Role::firstOrCreate(['name' => 'finance',    'guard_name' => 'web']);
 
         // ── Superadmin — semua akses ───────────────────────────────────────────
         $saPermissions = [
@@ -135,7 +136,17 @@ class RolePermissionSeeder extends Seeder
         // ── User biasa — tidak perlu permission admin panel ────────────────────
         $uPermissions = [];
 
-        $allPermissions = array_unique(array_merge($saPermissions, $aPermissions, $sPermissions, $uPermissions));
+        // ── Finance — akses keuangan penuh ────────────────────────────────────
+        $fPermissions = [
+            'finance-dashboard',
+            'setting-shipping',
+            'setting-payment',
+            'affiliate-setting',
+            'laporan-keuangan',
+            'laporan-orders',
+        ];
+
+        $allPermissions = array_unique(array_merge($saPermissions, $aPermissions, $sPermissions, $uPermissions, $fPermissions));
         foreach ($allPermissions as $permission) {
             Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
         }
@@ -144,5 +155,6 @@ class RolePermissionSeeder extends Seeder
         $a->syncPermissions($aPermissions);
         $s->syncPermissions($sPermissions);
         $u->syncPermissions($uPermissions);
+        $f->syncPermissions($fPermissions);
     }
 }

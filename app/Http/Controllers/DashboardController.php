@@ -21,6 +21,7 @@ class DashboardController extends Controller
             'superadmin' => $this->superadminDashboard(),
             'admin'      => $this->adminDashboard(),
             'sales'      => redirect()->route('sales-dashboard.index'),
+            'finance'    => redirect()->route('finance.dashboard'),
             default      => Inertia::render('Dashboard', ['role' => $role]),
         };
     }

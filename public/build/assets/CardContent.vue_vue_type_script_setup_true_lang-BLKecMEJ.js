@@ -1,0 +1,1 @@
+import{c as o}from"./index-BEQcV2Dl.js";import{d as n,a as t,G as r,n as c,u as l,o as p}from"./app-DldZ_MmK.js";const i=n({__name:"CardContent",props:{class:{}},setup(s){const a=s;return(e,m)=>(p(),t("div",{"data-slot":"card-content",class:c(l(o)("px-6",a.class))},[r(e.$slots,"default")],2))}});export{i as _};

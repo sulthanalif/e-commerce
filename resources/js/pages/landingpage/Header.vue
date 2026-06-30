@@ -136,9 +136,11 @@ const removeImage = (index: number) => {
 };
 
 const submit = () => {
-    form.put(route('landingpage.header.update'), {
+    form.post(route('landingpage.header.update'), {
+        forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => toast.success('Header berhasil diperbarui!')
+        onSuccess: () => toast.success('Header berhasil diperbarui!'),
+        onError:   () => toast.error('Gagal menyimpan, cek kembali isian form.'),
     });
 };
 

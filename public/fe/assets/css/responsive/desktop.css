@@ -58,11 +58,6 @@
    * 🖼️ HERO
    * ────────────────────────────────────────── */
 
-  .jp-hero-slide {
-    height     : min(calc(100vh - var(--jp-navbar-total)), 700px);
-    min-height : 500px;
-  }
-
   .jp-hero-title {
     font-size : var(--jp-text-4xl);
   }
@@ -185,11 +180,6 @@
    * 🖼️ HERO
    * ────────────────────────────────────────── */
 
-  .jp-hero-slide {
-    height     : min(calc(100vh - var(--jp-navbar-total)), 760px);
-    min-height : 540px;
-  }
-
 
   /* ──────────────────────────────────────────
    * 🛍️ PRODUCT GRID
@@ -248,11 +238,6 @@
   /* ──────────────────────────────────────────
    * 🖼️ HERO
    * ────────────────────────────────────────── */
-
-  .jp-hero-slide {
-    height     : min(calc(100vh - var(--jp-navbar-total)), 800px);
-    min-height : 580px;
-  }
 
   .jp-hero-title {
     font-size : clamp(3.75rem, 4.5vw, 4.5rem);

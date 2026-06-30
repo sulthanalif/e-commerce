@@ -521,8 +521,8 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             <Trash class="h-4 w-4" /> Hapus
                             <Badge class="ml-1 bg-destructive/10 text-destructive border-destructive/20">{{ selectedIds.size }}</Badge>
                         </Button>
-                        <Button variant="outline" class="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50" @click="openBulkProduct">
-                            <ClipboardList class="h-4 w-4" /> Update Produk
+                        <Button variant="outline" class="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50" @click="router.get(route('master.products.bulk-edit'), { ids: Array.from(selectedIds) })">
+                            <ClipboardList class="h-4 w-4" /> Edit Produk
                             <Badge class="ml-1 bg-blue-100 text-blue-700 border-blue-200">{{ selectedIds.size }}</Badge>
                         </Button>
                         <Button variant="outline" class="gap-2 border-orange-300 text-orange-700 hover:bg-orange-50" data-tour="product-bulk-sku-btn" @click="openBulkSku">

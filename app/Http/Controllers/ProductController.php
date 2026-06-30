@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ImageHandler;
 use App\Http\Requests\Product\StoreProductRequest;
 use App\Models\ActivityLog;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Services\BrandService;
 use App\Services\CategoryService;
 use App\Services\ProductService;
@@ -28,7 +30,7 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkEditPage', 'deleteProductImage', 'addProductImage']),
             new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
@@ -200,6 +202,63 @@ class ProductController extends Controller implements HasMiddleware
             ->toArray();
     }
 
+    public function bulkEditPage(Request $request)
+    {
+        $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'string'])['ids'];
+
+        $products = Product::whereIn('id', $ids)
+            ->with(['images' => fn ($q) => $q->orderBy('order')])
+            ->get()
+            ->map(fn ($p) => [
+                'id'                => $p->id,
+                'product_code'      => $p->product_code,
+                'online_code'       => $p->online_code,
+                'name'              => $p->name,
+                'category_id'       => (string) $p->category_id,
+                'brand_id'          => $p->brand_id ? (string) $p->brand_id : null,
+                'short_description' => $p->short_description ?? '',
+                'description'       => $p->description ?? '',
+                'warranty'          => $p->warranty ?? '',
+                'tags'              => $p->tags ?? [],
+                'is_active'         => (bool) $p->is_active,
+                'images'            => $p->images->map(fn ($img) => [
+                    'id'         => $img->id,
+                    'image_path' => $img->image_path,
+                    'url'        => $img->image_path ? asset('storage/' . $img->image_path) : null,
+                    'order'      => $img->order,
+                ]),
+            ]);
+
+        return Inertia::render('master/product/BulkEdit', [
+            'products'     => $products,
+            'categories'   => $this->categoryService->getParents()->map(fn ($c) => ['id' => (string) $c->id, 'name' => $c->name]),
+            'brands'       => $this->brandService->getAllBrands()->map(fn ($b) => ['id' => (string) $b->id, 'name' => $b->name]),
+            'existingTags' => $this->getExistingTags(),
+        ]);
+    }
+
+    public function deleteProductImage(Request $request, string $image)
+    {
+        $img = ProductImage::findOrFail($image);
+        ImageHandler::delete($img->image_path);
+        $img->delete();
+        return response()->json(['success' => true]);
+    }
+
+    public function addProductImage(Request $request, Product $product)
+    {
+        $request->validate(['image' => 'required|file|mimes:jpg,jpeg,png,gif,webp|max:10240']);
+        $path  = ImageHandler::upload($request->file('image'), 'products');
+        $order = ($product->images()->max('order') ?? -1) + 1;
+        $img   = $product->images()->create(['image_path' => $path, 'order' => $order]);
+        return response()->json([
+            'id'         => $img->id,
+            'image_path' => $path,
+            'url'        => asset('storage/' . $path),
+            'order'      => $order,
+        ]);
+    }
+
     public function update(StoreProductRequest $request, string $id)
     {
         try {
@@ -234,14 +293,17 @@ class ProductController extends Controller implements HasMiddleware
     public function bulkUpdateProducts(Request $request)
     {
         $data = $request->validate([
-            'products'                => ['required', 'array'],
-            'products.*.id'           => ['required', 'string', 'exists:products,id'],
-            'products.*.product_code' => ['nullable', 'string', 'max:30'],
-            'products.*.name'         => ['required', 'string', 'max:255'],
-            'products.*.brand_id'     => ['nullable', 'string', 'exists:brands,id'],
-            'products.*.category_id'  => ['nullable', 'string', 'exists:categories,id'],
-            'products.*.warranty'     => ['nullable', 'string', 'max:100'],
-            'products.*.tags'         => ['nullable', 'string'],
+            'products'                        => ['required', 'array'],
+            'products.*.id'                   => ['required', 'string', 'exists:products,id'],
+            'products.*.product_code'         => ['nullable', 'string', 'max:30'],
+            'products.*.name'                 => ['required', 'string', 'max:255'],
+            'products.*.brand_id'             => ['nullable', 'string', 'exists:brands,id'],
+            'products.*.category_id'          => ['nullable', 'string', 'exists:categories,id'],
+            'products.*.warranty'             => ['nullable', 'string', 'max:100'],
+            'products.*.tags'                 => ['nullable', 'string'],
+            'products.*.short_description'    => ['nullable', 'string'],
+            'products.*.description'          => ['nullable', 'string'],
+            'products.*.is_active'            => ['nullable', 'boolean'],
         ]);
 
         // Cek duplikat product_code dalam satu request
@@ -272,12 +334,15 @@ class ProductController extends Controller implements HasMiddleware
                 : null;
 
             $updates = [
-                'product_code' => $row['product_code'] ?: null,
-                'name'         => $row['name'],
-                'slug'         => $slug,
-                'brand_id'     => $row['brand_id'] ?: null,
-                'warranty'     => $row['warranty'] ?: null,
-                'tags'         => $tags,
+                'product_code'      => $row['product_code'] ?: null,
+                'name'              => $row['name'],
+                'slug'              => $slug,
+                'brand_id'          => $row['brand_id'] ?: null,
+                'warranty'          => $row['warranty'] ?: null,
+                'tags'              => $tags,
+                'short_description' => $row['short_description'] ?: null,
+                'description'       => $row['description'] ?: null,
+                'is_active'         => $row['is_active'] ?? $product->is_active,
             ];
             if (! empty($row['category_id'])) {
                 $updates['category_id'] = $row['category_id'];

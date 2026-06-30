@@ -178,6 +178,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::delete('bulk-destroy',         [ProductController::class, 'bulkDestroy'])->name('bulk-destroy');
                 Route::patch('bulk-toggle-status',   [ProductController::class, 'bulkToggleStatus'])->name('bulk-toggle-status');
                 Route::patch('bulk-update',           [ProductController::class, 'bulkUpdateProducts'])->name('bulk-update');
+                Route::get('bulk-edit',               [ProductController::class, 'bulkEditPage'])->name('bulk-edit');
+                Route::delete('images/{image}',       [ProductController::class, 'deleteProductImage'])->name('images.delete');
+                Route::post('{product}/images',       [ProductController::class, 'addProductImage'])->name('images.add');
                 Route::patch('{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('toggle-status');
             });
             Route::resource('products', ProductController::class); // ProductController HasMiddleware handles per-action auth

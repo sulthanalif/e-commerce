@@ -59,30 +59,33 @@ class ProcessProductImages implements ShouldQueue
         $dir = storage_path('app/pending');
         if (! is_dir($dir)) mkdir($dir, 0755, true);
 
-        $response = \Illuminate\Support\Facades\Http::timeout(30)
-            ->withOptions(['stream' => true])
-            ->get($url);
+        // sink writes directly to disk — avoids loading entire body into memory
+        // and sidesteps stream-consumed issues with repeated Http calls
+        $tmp = $dir . '/' . \Illuminate\Support\Str::random(20) . '.tmp';
+
+        $response = \Illuminate\Support\Facades\Http::timeout(60)->sink($tmp)->get($url);
 
         if (! $response->successful()) {
+            @unlink($tmp);
             throw new \RuntimeException("Gagal download: HTTP {$response->status()} — {$url}");
         }
 
-        $contentType = $response->header('Content-Type') ?? '';
-        $allowed     = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-        $mime        = strtolower(explode(';', $contentType)[0]);
+        if (filesize($tmp) > 10 * 1024 * 1024) {
+            @unlink($tmp);
+            throw new \RuntimeException("Ukuran gambar melebihi 10MB: {$url}");
+        }
+
+        // Detect MIME from file content (more reliable than Content-Type header)
+        $mime    = mime_content_type($tmp) ?: '';
+        $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
         if (! in_array($mime, $allowed)) {
+            @unlink($tmp);
             throw new \RuntimeException("Tipe file tidak didukung: {$mime}");
         }
 
         $ext  = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$mime] ?? 'jpg';
         $path = $dir . '/' . \Illuminate\Support\Str::random(20) . '.' . $ext;
-
-        file_put_contents($path, $response->body());
-
-        if (filesize($path) > 10 * 1024 * 1024) {
-            @unlink($path);
-            throw new \RuntimeException("Ukuran gambar melebihi 10MB: {$url}");
-        }
+        rename($tmp, $path);
 
         return $path;
     }

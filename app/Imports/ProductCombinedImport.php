@@ -133,13 +133,19 @@ class ProductCombinedImport
         ]);
 
         // Queue image downloads if URLs provided
-        if (! empty($row['image_urls'])) {
-            $urls    = array_values(array_filter(array_map('trim', explode(',', $row['image_urls']))));
-            $imgIds  = [];
+        $urls = array_values(array_filter(array_map('trim', [
+            $row['image_url_1'] ?? '',
+            $row['image_url_2'] ?? '',
+            $row['image_url_3'] ?? '',
+            $row['image_url_4'] ?? '',
+            $row['image_url_5'] ?? '',
+        ])));
+        if ($urls) {
+            $imgIds = [];
             foreach ($urls as $order => $url) {
                 $imgIds[] = $product->images()->create(['image_path' => '', 'order' => $order])->id;
             }
-            if ($imgIds) ProcessProductImages::dispatch($imgIds, $urls);
+            ProcessProductImages::dispatch($imgIds, $urls);
         }
 
         $this->products++;

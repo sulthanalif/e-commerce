@@ -35,50 +35,53 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
     private function buildSheet(Worksheet $sheet): void
     {
         // ── Hidden reference columns for dropdowns ───────────────────
-        // AB = category list, AC = brand list
-        $sheet->setCellValue('AB1', '_kategori');
-        $sheet->setCellValue('AC1', '_brand');
-        foreach ($this->categories as $i => $v) $sheet->setCellValue('AB' . ($i + 2), $v);
-        foreach ($this->brands     as $i => $v) $sheet->setCellValue('AC' . ($i + 2), $v);
+        // AF = category list, AG = brand list (far right, hidden)
+        $sheet->setCellValue('AF1', '_kategori');
+        $sheet->setCellValue('AG1', '_brand');
+        foreach ($this->categories as $i => $v) $sheet->setCellValue('AF' . ($i + 2), $v);
+        foreach ($this->brands     as $i => $v) $sheet->setCellValue('AG' . ($i + 2), $v);
         $lastCat   = max(2, count($this->categories) + 1);
         $lastBrand = max(2, count($this->brands) + 1);
 
         // ── Headers ──────────────────────────────────────────────────
-        // PARENT cols A–K  |  SKU cols L–Z (no sku_code / online_code — auto-generated)
+        // PARENT cols A–N  |  SKU cols O–AC
         $headers = [
             // parent
-            'A' => 'product_code',       // user's own store code (optional; groups multi-SKU rows)
-            'B' => 'name',               // REQUIRED
-            'C' => 'category',           // REQUIRED, dropdown
-            'D' => 'brand',              // optional, dropdown
-            'E' => 'short_description',
-            'F' => 'description',
-            'G' => 'warranty',
-            'H' => 'tags',
-            'I' => 'is_active',
-            'J' => 'image_urls',         // comma-separated URLs
+            'A'  => 'product_code',
+            'B'  => 'name',
+            'C'  => 'category',
+            'D'  => 'brand',
+            'E'  => 'short_description',
+            'F'  => 'description',
+            'G'  => 'warranty',
+            'H'  => 'tags',
+            'I'  => 'is_active',
+            'J'  => 'image_url_1',
+            'K'  => 'image_url_2',
+            'L'  => 'image_url_3',
+            'M'  => 'image_url_4',
+            'N'  => 'image_url_5',
             // SKU
-            'K' => 'warehouse_sku',
-            'L' => 'price',              // REQUIRED for SKU
-            'M' => 'stock',
-            'N' => 'weight',
-            'O' => 'length',
-            'P' => 'width',
-            'Q' => 'height',
-            'R' => 'attribute_1_name',
-            'S' => 'attribute_1_value',
-            'T' => 'attribute_2_name',
-            'U' => 'attribute_2_value',
-            'V' => 'attribute_3_name',
-            'W' => 'attribute_3_value',
-            'X' => 'attribute_4_name',
-            'Y' => 'attribute_4_value',
+            'O'  => 'warehouse_sku',
+            'P'  => 'price',
+            'Q'  => 'stock',
+            'R'  => 'weight',
+            'S'  => 'length',
+            'T'  => 'width',
+            'U'  => 'height',
+            'V'  => 'attribute_1_name',
+            'W'  => 'attribute_1_value',
+            'X'  => 'attribute_2_name',
+            'Y'  => 'attribute_2_value',
+            'Z'  => 'attribute_3_name',
+            'AA' => 'attribute_3_value',
+            'AB' => 'attribute_4_name',
+            'AC' => 'attribute_4_value',
         ];
 
         foreach ($headers as $col => $label) $sheet->setCellValue("{$col}1", $label);
 
         // ── Example rows ─────────────────────────────────────────────
-        // Product with 2 SKU variants (same product_code → grouped)
         $cat   = $this->categories[0] ?? 'Laptop';
         $brand = $this->brands[0]     ?? 'ASUS';
 
@@ -86,7 +89,8 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         $sheet->fromArray([
             'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
             'Kartu grafis flagship', 'Deskripsi lengkap produk.', '36 Bulan', 'gaming,nvidia',
-            '1', 'https://img.example.com/1.jpg',
+            '1',
+            'https://img.example.com/1.jpg', 'https://img.example.com/2.jpg', '', '', '',
             '', '25000000', '10', '1200', '35', '15', '5',
             'Warna', 'Hitam', '', '', '', '', '', '',
         ], null, 'A2');
@@ -94,32 +98,33 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         // Row 3 – second variant (same product, different color)
         $sheet->fromArray([
             'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
-            '', '', '', '', '1', '',
+            '', '', '', '', '1',
+            '', '', '', '', '',
             '', '25000000', '8', '1200', '', '', '',
             'Warna', 'Putih', '', '', '', '', '', '',
         ], null, 'A3');
 
         // ── Styles: header row ────────────────────────────────────────
-        // Parent header (A–J) = dark blue, SKU header (K–Y) = dark orange
-        $sheet->getStyle('A1:J1')->applyFromArray([
+        // Parent header (A–N) = dark blue, SKU header (O–AC) = dark orange
+        $sheet->getStyle('A1:N1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        $sheet->getStyle('K1:Y1')->applyFromArray([
+        $sheet->getStyle('O1:AC1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '92400E']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
         // Example rows: light blue background
-        $sheet->getStyle('A2:Y3')->applyFromArray([
+        $sheet->getStyle('A2:AC3')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
         ]);
 
         // Dropdown columns: light yellow
         foreach (['C', 'D', 'I'] as $col) {
-            $sheet->getStyle("{$col}2:{$col}201")->applyFromArray([
+            $sheet->getStyle("{$col}2:{$col}501")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'FEF3C7']],
             ]);
         }
@@ -131,40 +136,41 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         }
 
         // ── Dropdowns ─────────────────────────────────────────────────
-        $this->addDropdown($sheet, 'C2:C501', "\$AB\$2:\$AB\${$lastCat}");
-        $this->addDropdown($sheet, 'D2:D501', "\$AC\$2:\$AC\${$lastBrand}");
+        $this->addDropdown($sheet, 'C2:C501', "\$AF\$2:\$AF\${$lastCat}");
+        $this->addDropdown($sheet, 'D2:D501', "\$AG\$2:\$AG\${$lastBrand}");
         $this->addDropdown($sheet, 'I2:I501', '"1,0"');
 
         // ── Column widths ─────────────────────────────────────────────
         $widths = [
-            'A' => 14, 'B' => 35, 'C' => 20, 'D' => 18,
-            'E' => 35, 'F' => 45, 'G' => 20, 'H' => 22,
-            'I' => 11, 'J' => 50,
-            'K' => 20, 'L' => 14, 'M' => 10, 'N' => 10,
-            'O' => 10, 'P' => 10, 'Q' => 10,
-            'R' => 18, 'S' => 18, 'T' => 18, 'U' => 18,
-            'V' => 18, 'W' => 18, 'X' => 18, 'Y' => 18,
+            'A'  => 14, 'B'  => 35, 'C'  => 20, 'D'  => 18,
+            'E'  => 35, 'F'  => 45, 'G'  => 20, 'H'  => 22,
+            'I'  => 11,
+            'J'  => 35, 'K'  => 35, 'L'  => 35, 'M'  => 35, 'N'  => 35,
+            'O'  => 20, 'P'  => 14, 'Q'  => 10, 'R'  => 10,
+            'S'  => 10, 'T'  => 10, 'U'  => 10,
+            'V'  => 18, 'W'  => 18, 'X'  => 18, 'Y'  => 18,
+            'Z'  => 18, 'AA' => 18, 'AB' => 18, 'AC' => 18,
         ];
         foreach ($widths as $col => $width) $sheet->getColumnDimension($col)->setWidth($width);
 
         // Number format for price
-        $sheet->getStyle('L2:L501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
+        $sheet->getStyle('P2:P501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
         // Border for data area
-        $sheet->getStyle('A1:Y3')->applyFromArray([
+        $sheet->getStyle('A1:AC3')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
 
         // Hide reference columns
-        $sheet->getColumnDimension('AB')->setVisible(false);
-        $sheet->getColumnDimension('AC')->setVisible(false);
+        $sheet->getColumnDimension('AF')->setVisible(false);
+        $sheet->getColumnDimension('AG')->setVisible(false);
 
         $sheet->freezePane('B2');
 
-        // Note in header row about grouping
         $sheet->getComment('A1')->getText()->createTextRun(
             "product_code (opsional): diisi untuk mengelompokkan beberapa baris SKU ke satu produk.\n" .
             "Baris dengan product_code/name yang sama = produk yang sama, setiap baris = satu varian SKU.\n" .
+            "image_url_1–5: URL gambar produk (urutan kiri→kanan). Kosongkan yang tidak dipakai.\n" .
             "online_code dan sku_code di-generate otomatis oleh sistem."
         );
     }

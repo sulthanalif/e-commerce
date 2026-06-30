@@ -6,7 +6,6 @@ use App\Jobs\ProcessProductImages;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductAttribute;
 use App\Traits\GeneratesSkuCode;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -70,14 +69,6 @@ class ProductParentImport
                 $tags = array_map('trim', explode(',', $row['tags']));
             }
 
-            $parsedAttrNames = [];
-            if (! empty($row['attribute_names'])) {
-                $parsedAttrNames = array_values(array_filter(array_map('trim', explode(',', $row['attribute_names']))));
-                foreach ($parsedAttrNames as $attrName) {
-                    ProductAttribute::firstOrCreate(['name' => $attrName]);
-                }
-            }
-
             $productCode = ! empty($row['product_code']) ? strtoupper($row['product_code']) : null;
 
             if ($productCode && Product::where('product_code', $productCode)->exists()) {
@@ -104,7 +95,6 @@ class ProductParentImport
                 'short_description' => $row['short_description'] ?? null ?: null,
                 'warranty'          => $row['warranty'] ?? null ?: null,
                 'tags'              => $tags,
-                'attribute_names'   => $parsedAttrNames ?: null,
                 'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
             ]);
 

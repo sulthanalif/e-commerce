@@ -44,7 +44,7 @@ class ProductCombinedImport
         foreach ($groups as $groupRows) {
             $first = $groupRows[0];
 
-            $product = $this->findOrCreateProduct($first);
+            $product = $this->findOrCreateProduct($first, $groupRows);
             if ($product === null) continue; // error already recorded
 
             // Each row in the group → one SKU
@@ -59,7 +59,7 @@ class ProductCombinedImport
 
     // ── Find existing product (by product_code or name) or create new ─
 
-    private function findOrCreateProduct(array $row): ?Product
+    private function findOrCreateProduct(array $row, array $groupRows = []): ?Product
     {
         $line = $row['_line'];
 
@@ -96,11 +96,16 @@ class ProductCombinedImport
             ? array_values(array_filter(array_map('trim', explode(',', $row['tags']))))
             : null;
 
+        // Collect unique attribute names from all SKU rows in this group
         $attrNames = [];
-        if (! empty($row['attribute_names'])) {
-            $attrNames = array_values(array_filter(array_map('trim', explode(',', $row['attribute_names']))));
-            foreach ($attrNames as $n) ProductAttribute::firstOrCreate(['name' => $n]);
+        foreach ($groupRows as $r) {
+            for ($i = 1; $i <= 4; $i++) {
+                $n = trim($r["attribute_{$i}_name"] ?? '');
+                if ($n !== '') $attrNames[] = $n;
+            }
         }
+        $attrNames = array_values(array_unique($attrNames));
+        foreach ($attrNames as $n) ProductAttribute::firstOrCreate(['name' => $n]);
 
         $productCode = ! empty($row['product_code']) ? strtoupper($row['product_code']) : null;
         if ($productCode && Product::where('product_code', $productCode)->exists()) {

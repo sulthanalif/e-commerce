@@ -56,24 +56,23 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
             'G' => 'warranty',
             'H' => 'tags',
             'I' => 'is_active',
-            'J' => 'attribute_names',    // comma-separated hint e.g. "Warna,RAM"
-            'K' => 'image_urls',         // comma-separated URLs
+            'J' => 'image_urls',         // comma-separated URLs
             // SKU
-            'L' => 'warehouse_sku',
-            'M' => 'price',              // REQUIRED for SKU
-            'N' => 'stock',
-            'O' => 'weight',
-            'P' => 'length',
-            'Q' => 'width',
-            'R' => 'height',
-            'S' => 'attribute_1_name',
-            'T' => 'attribute_1_value',
-            'U' => 'attribute_2_name',
-            'V' => 'attribute_2_value',
-            'W' => 'attribute_3_name',
-            'X' => 'attribute_3_value',
-            'Y' => 'attribute_4_name',
-            'Z' => 'attribute_4_value',
+            'K' => 'warehouse_sku',
+            'L' => 'price',              // REQUIRED for SKU
+            'M' => 'stock',
+            'N' => 'weight',
+            'O' => 'length',
+            'P' => 'width',
+            'Q' => 'height',
+            'R' => 'attribute_1_name',
+            'S' => 'attribute_1_value',
+            'T' => 'attribute_2_name',
+            'U' => 'attribute_2_value',
+            'V' => 'attribute_3_name',
+            'W' => 'attribute_3_value',
+            'X' => 'attribute_4_name',
+            'Y' => 'attribute_4_value',
         ];
 
         foreach ($headers as $col => $label) $sheet->setCellValue("{$col}1", $label);
@@ -87,7 +86,7 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         $sheet->fromArray([
             'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
             'Kartu grafis flagship', 'Deskripsi lengkap produk.', '36 Bulan', 'gaming,nvidia',
-            '1', 'Warna', 'https://img.example.com/1.jpg',
+            '1', 'https://img.example.com/1.jpg',
             '', '25000000', '10', '1200', '35', '15', '5',
             'Warna', 'Hitam', '', '', '', '', '', '',
         ], null, 'A2');
@@ -95,26 +94,26 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         // Row 3 – second variant (same product, different color)
         $sheet->fromArray([
             'GPU-001', 'ROG Strix RTX 4090', $cat, $brand,
-            '', '', '', '', '1', '', '',
+            '', '', '', '', '1', '',
             '', '25000000', '8', '1200', '', '', '',
             'Warna', 'Putih', '', '', '', '', '', '',
         ], null, 'A3');
 
         // ── Styles: header row ────────────────────────────────────────
-        // Parent header (A–K) = dark blue, SKU header (L–Z) = dark orange
-        $sheet->getStyle('A1:K1')->applyFromArray([
+        // Parent header (A–J) = dark blue, SKU header (K–Y) = dark orange
+        $sheet->getStyle('A1:J1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        $sheet->getStyle('L1:Z1')->applyFromArray([
+        $sheet->getStyle('K1:Y1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '92400E']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
         // Example rows: light blue background
-        $sheet->getStyle('A2:Z3')->applyFromArray([
+        $sheet->getStyle('A2:Y3')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
         ]);
 
@@ -140,19 +139,19 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
         $widths = [
             'A' => 14, 'B' => 35, 'C' => 20, 'D' => 18,
             'E' => 35, 'F' => 45, 'G' => 20, 'H' => 22,
-            'I' => 11, 'J' => 22, 'K' => 50,
-            'L' => 20, 'M' => 14, 'N' => 10, 'O' => 10,
-            'P' => 10, 'Q' => 10, 'R' => 10,
-            'S' => 18, 'T' => 18, 'U' => 18, 'V' => 18,
-            'W' => 18, 'X' => 18, 'Y' => 18, 'Z' => 18,
+            'I' => 11, 'J' => 50,
+            'K' => 20, 'L' => 14, 'M' => 10, 'N' => 10,
+            'O' => 10, 'P' => 10, 'Q' => 10,
+            'R' => 18, 'S' => 18, 'T' => 18, 'U' => 18,
+            'V' => 18, 'W' => 18, 'X' => 18, 'Y' => 18,
         ];
         foreach ($widths as $col => $width) $sheet->getColumnDimension($col)->setWidth($width);
 
         // Number format for price
-        $sheet->getStyle('M2:M501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
+        $sheet->getStyle('L2:L501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
         // Border for data area
-        $sheet->getStyle('A1:Z3')->applyFromArray([
+        $sheet->getStyle('A1:Y3')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
 

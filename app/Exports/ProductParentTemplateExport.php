@@ -76,8 +76,7 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
             'G' => 'warranty',
             'H' => 'tags',
             'I' => 'is_active',
-            'J' => 'attribute_names',
-            'K' => 'image_urls',
+            'J' => 'image_urls',
         ];
 
         foreach ($headers as $col => $header) {
@@ -94,8 +93,7 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
         $sheet->setCellValue('G2', '36 Bulan Resmi ASUS');
         $sheet->setCellValue('H2', 'gaming, nvidia, flagship');
         $sheet->setCellValue('I2', '1');
-        $sheet->setCellValue('J2', 'Warna');
-        $sheet->setCellValue('K2', 'https://example.com/img1.jpg, https://example.com/img2.jpg');
+        $sheet->setCellValue('J2', 'https://example.com/img1.jpg, https://example.com/img2.jpg');
 
         // ── Data validations (same-sheet references — universally compatible) ──
 
@@ -110,13 +108,13 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
 
         // ── Styles ──────────────────────────────────────────────────────
 
-        $sheet->getStyle('A1:K1')->applyFromArray([
+        $sheet->getStyle('A1:J1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        $sheet->getStyle('A2:K2')->applyFromArray([
+        $sheet->getStyle('A2:J2')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
         ]);
 
@@ -135,7 +133,7 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
         $widths = [
             'A' => 15, 'B' => 35, 'C' => 20, 'D' => 20,
             'E' => 40, 'F' => 50, 'G' => 22, 'H' => 25,
-            'I' => 12, 'J' => 25, 'K' => 60,
+            'I' => 12, 'J' => 60,
         ];
         foreach ($widths as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);

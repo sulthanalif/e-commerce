@@ -169,12 +169,12 @@ body {
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height     : 420px;
+    height     : min(420px, 58vh);
     align-items: flex-end;
   }
 
   .jp-hero-slide-overlay {
-    background : transparent;
+    background : linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.08) 100%);
   }
 
   .jp-hero-content {

@@ -59,7 +59,7 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : 650px;
+    height : min(600px, 62vh);
   }
 
   .jp-hero-title {
@@ -185,7 +185,7 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : 650px;
+    height : min(650px, 62vh);
   }
 
 
@@ -248,15 +248,15 @@
    * ────────────────────────────────────────── */
 
   .jp-hero-slide {
-    height : 650px;
+    height : min(740px, 66vh);
   }
 
   .jp-hero-title {
-    font-size : var(--jp-text-5xl);
+    font-size : clamp(3.75rem, 4.5vw, 4.5rem);
   }
 
   .jp-hero-content {
-    max-width : 640px;
+    max-width : 680px;
   }
 
   .jp-hero-stat-number {

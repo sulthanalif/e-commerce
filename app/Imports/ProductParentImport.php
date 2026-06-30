@@ -48,19 +48,21 @@ class ProductParentImport
                 continue;
             }
 
-            $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'])])->first();
-            if (! $category) {
-                $this->errors[] = "Baris {$line}: Kategori '{$row['category']}' tidak ditemukan.";
-                $this->skipped++;
-                continue;
-            }
+            $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'])])->first()
+                ?? Category::create([
+                    'name'      => $row['category'],
+                    'slug'      => $this->makeUniqueSlug($row['category'], Category::class),
+                    'is_active' => true,
+                ]);
 
             $brand = null;
             if (! empty($row['brand'])) {
-                $brand = Brand::whereRaw('LOWER(name) = ?', [strtolower($row['brand'])])->first();
-                if (! $brand) {
-                    $this->errors[] = "Baris {$line}: Brand '{$row['brand']}' tidak ditemukan, produk tetap dibuat tanpa brand.";
-                }
+                $brand = Brand::whereRaw('LOWER(name) = ?', [strtolower($row['brand'])])->first()
+                    ?? Brand::create([
+                        'name'      => $row['brand'],
+                        'slug'      => $this->makeUniqueSlug($row['brand'], Brand::class),
+                        'is_active' => true,
+                    ]);
             }
 
             $tags = null;
@@ -126,12 +128,12 @@ class ProductParentImport
         ));
     }
 
-    private function makeUniqueSlug(string $name): string
+    private function makeUniqueSlug(string $name, string $model = Product::class): string
     {
         $base = Str::slug($name);
         $slug = $base;
         $i    = 2;
-        while (Product::where('slug', $slug)->exists()) {
+        while ($model::where('slug', $slug)->exists()) {
             $slug = "{$base}-{$i}";
             $i++;
         }

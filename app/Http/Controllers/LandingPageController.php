@@ -211,9 +211,14 @@ class LandingPageController extends Controller
             'featured'          => $this->featuredService->getLatest(), // Pengaturan section (title/subtitle)
             'featured_products' => function () {
                 $featured = $this->featuredService->getLatest();
-                
+
+                // Section dinonaktifkan — jangan tampilkan produk apapun
+                if (! $featured || ! $featured->is_active) {
+                    return collect();
+                }
+
                 $query = Product::query();
-                if ($featured && ! empty($featured->product_ids)) {
+                if (! empty($featured->product_ids)) {
                     $query->whereIn('id', $featured->product_ids);
                 } else {
                     $query->where('is_featured', true);

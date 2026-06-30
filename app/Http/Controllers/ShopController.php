@@ -188,6 +188,9 @@ class ShopController extends Controller
             $media = collect([['src' => '/images/default.jpg', 'alt' => $p->name, 'isVideo' => false]]);
         }
 
+        // Selalu tambahkan gambar ketentuan sebagai image terakhir
+        $media->push(['src' => '/images/ketentuan.jpeg', 'alt' => 'Ketentuan', 'isVideo' => false]);
+
         $thumbs   = $media->toArray();
         $firstSku = $p->skus->first();
         $keySpecs = [];

@@ -2,6 +2,7 @@
 
 namespace App\Traits;
 
+use App\Models\Product;
 use App\Models\ProductSku;
 
 trait GeneratesSkuCode
@@ -21,15 +22,16 @@ trait GeneratesSkuCode
         $category = $this->skuSlug($categoryName);
         $prefix   = "PRD-{$brand}-{$category}-";
 
-        // Find the highest sequence already used for this brand+category
-        $last = ProductSku::where('sku_code', 'like', $prefix . '%')
-            ->orderBy('sku_code', 'desc')
-            ->value('sku_code');
+        // ponytail: query products.online_code, not product_skus.sku_code —
+        // parent products have no SKUs yet when first imported, so SKU table
+        // always returns null and the sequence resets to 0001 every time.
+        $last = Product::where('online_code', 'like', $prefix . '%')
+            ->orderBy('online_code', 'desc')
+            ->value('online_code');
 
         $nextNum = 1;
         if ($last) {
-            // Sequence is always the 4 chars immediately after the prefix
-            $remainder = substr($last, strlen($prefix)); // e.g. "0003-FE" or "0003"
+            $remainder = substr($last, strlen($prefix)); // e.g. "0003"
             $nextNum   = (int) substr($remainder, 0, 4) + 1;
         }
 

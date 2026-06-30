@@ -49,7 +49,7 @@ class ProductCombinedImport
 
             // Each row in the group → one SKU
             foreach ($groupRows as $row) {
-                $hasSku = ! empty($row['price']) || ! empty($row['stock']) || ! empty($row['weight']);
+                $hasSku = ($row['price'] ?? '') !== '' || ($row['stock'] ?? '') !== '' || ($row['weight'] ?? '') !== '';
                 if (! $hasSku) continue;
 
                 $this->createSku($product, $row);
@@ -152,7 +152,7 @@ class ProductCombinedImport
     {
         $line = $row['_line'];
 
-        if (empty($row['price']) || empty($row['stock']) || empty($row['weight'])) {
+        if (($row['price'] ?? '') === '' || ($row['stock'] ?? '') === '' || ($row['weight'] ?? '') === '') {
             $this->errors[] = "Baris {$line}: price, stock, dan weight wajib diisi untuk membuat SKU.";
             $this->skipped++;
             return;

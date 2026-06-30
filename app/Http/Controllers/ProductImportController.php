@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ProductCombinedTemplateExport;
 use App\Exports\ProductParentTemplateExport;
 use App\Exports\ProductPriceExport;
 use App\Exports\ProductSkuTemplateExport;
+use App\Imports\ProductCombinedImport;
 use App\Imports\ProductParentImport;
 use App\Imports\ProductPriceUpdateImport;
 use App\Imports\ProductSkuImport;
@@ -18,6 +20,11 @@ class ProductImportController extends Controller
     // ───────────────────────────────────────────────
     // Template Downloads
     // ───────────────────────────────────────────────
+
+    public function templateCombined()
+    {
+        return Excel::download(new ProductCombinedTemplateExport(), 'template_produk_lengkap.xlsx');
+    }
 
     public function templateParent()
     {
@@ -38,6 +45,29 @@ class ProductImportController extends Controller
     // ───────────────────────────────────────────────
     // Import Handlers
     // ───────────────────────────────────────────────
+
+    public function importCombined(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
+        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
+
+        try {
+            $rows = $this->parseFile($request->file('file'));
+            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
+
+            $importer = new ProductCombinedImport();
+            DB::transaction(fn () => $importer->import($rows));
+
+            $summary = "Import selesai: {$importer->products} produk dibuat, {$importer->skus} SKU dibuat.";
+            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
+
+            return back()->with('success', $summary)->with('import_errors', $importer->errors);
+        } catch (\Throwable $th) {
+            Log::error('Import gabungan gagal: ' . $th->getMessage(), ['exception' => $th]);
+            return back()->with('error', 'Kesalahan pada sistem saat melakukan import.');
+        }
+    }
 
     public function importParent(Request $request)
     {

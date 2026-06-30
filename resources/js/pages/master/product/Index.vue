@@ -83,19 +83,28 @@ const onDelete = () => {
 
 // ─── Import ───────────────────────────────────
 const isImportOpen      = ref(false);
-const importTab         = ref<'parent' | 'sku' | 'prices'>('parent');
+const importTab         = ref<'combined' | 'parent' | 'sku' | 'prices'>('combined');
 
+const combinedForm      = useForm({ file: null as File | null });
 const parentForm        = useForm({ file: null as File | null });
 const skuForm           = useForm({ file: null as File | null });
+const combinedFileRef   = ref<HTMLInputElement | null>(null);
 const parentFileRef     = ref<HTMLInputElement | null>(null);
 const skuFileRef        = ref<HTMLInputElement | null>(null);
 const priceFileRef      = ref<HTMLInputElement | null>(null);
 
+const combinedFileName  = ref('');
 const parentFileName    = ref('');
 const skuFileName       = ref('');
 const priceFileName     = ref('');
 
 const priceForm         = useForm({ file: null as File | null });
+
+const onCombinedFile = (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0] ?? null;
+    combinedForm.file      = file;
+    combinedFileName.value = file?.name ?? '';
+};
 
 const onParentFile = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0] ?? null;
@@ -113,6 +122,17 @@ const onPriceFile = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0] ?? null;
     priceForm.file      = file;
     priceFileName.value = file?.name ?? '';
+};
+
+const submitCombined = () => {
+    combinedForm.post(route('master.products.import.combined'), {
+        forceFormData: true,
+        onSuccess: () => {
+            isImportOpen.value     = false;
+            combinedForm.reset();
+            combinedFileName.value = '';
+        },
+    });
 };
 
 const submitParent = () => {
@@ -557,17 +577,53 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
 
                 <Tabs v-model="importTab" class="mt-2 flex flex-col min-h-0 flex-1">
                     <TabsList class="w-full shrink-0">
-                        <TabsTrigger value="parent" class="flex-1">Produk</TabsTrigger>
-                        <TabsTrigger value="sku" class="flex-1">SKU / Varian</TabsTrigger>
+                        <TabsTrigger value="combined" class="flex-1">Produk + SKU</TabsTrigger>
+                        <TabsTrigger value="parent" class="flex-1">Produk Saja</TabsTrigger>
+                        <TabsTrigger value="sku" class="flex-1">SKU Saja</TabsTrigger>
                         <TabsTrigger value="prices" class="flex-1">Update Harga</TabsTrigger>
                     </TabsList>
+
+                    <!-- Tab Combined -->
+                    <TabsContent value="combined" class="flex flex-col gap-4 mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+                        <div class="rounded-lg border bg-green-50 border-green-200 p-3 text-xs text-green-800 space-y-1">
+                            <p class="font-semibold">Import Produk + SKU Sekaligus ✓ Rekomendasi</p>
+                            <p>Satu file untuk semua: data produk dan semua varian SKU. Baris dengan <code class="bg-green-100 px-1 rounded">product_code</code> atau nama yang sama otomatis dikelompokkan sebagai satu produk multi-varian.</p>
+                            <p><code class="bg-green-100 px-1 rounded">online_code</code> dan <code class="bg-green-100 px-1 rounded">sku_code</code> di-generate otomatis — tidak perlu diisi.</p>
+                        </div>
+
+                        <div class="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 p-3">
+                            <div class="flex-1">
+                                <p class="text-xs font-semibold text-green-800">Langkah 1 — Download Template</p>
+                                <p class="text-[11px] text-green-700 mt-0.5">Template berisi semua kolom: produk + SKU dalam satu sheet.</p>
+                            </div>
+                            <a :href="route('master.products.import.template-combined')"
+                               class="flex items-center gap-1.5 text-xs font-semibold text-green-800 bg-white border border-green-300 rounded-lg px-3 py-2 hover:bg-green-50 transition-colors whitespace-nowrap">
+                                <Download class="w-3.5 h-3.5" /> Download Template
+                            </a>
+                        </div>
+                        <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wider -mb-1">Langkah 2 — Import file yang sudah diisi</p>
+                        <div>
+                            <label class="flex items-center justify-center gap-2 border-2 border-dashed border-muted-foreground/20 rounded-lg p-6 cursor-pointer hover:bg-muted/30 transition-colors"
+                                   @click="combinedFileRef?.click()">
+                                <Upload class="w-5 h-5 text-muted-foreground" />
+                                <span class="text-sm text-muted-foreground">
+                                    {{ combinedFileName || 'Pilih file .xlsx / .csv ...' }}
+                                </span>
+                            </label>
+                            <input ref="combinedFileRef" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="onCombinedFile" />
+                        </div>
+                        <Button class="w-full gap-2 shrink-0" :disabled="!combinedForm.file || combinedForm.processing" @click="submitCombined">
+                            <Upload class="w-4 h-4" />
+                            {{ combinedForm.processing ? 'Mengimpor...' : 'Import Produk + SKU' }}
+                        </Button>
+                    </TabsContent>
 
                     <!-- Tab Parent -->
                     <TabsContent value="parent" class="flex flex-col gap-4 mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
                         <div class="rounded-lg border bg-blue-50 border-blue-200 p-3 text-xs text-blue-700 space-y-1">
                             <p class="font-semibold">Template Produk (Parent)</p>
                             <p>Berisi data utama produk: nama, kategori, brand, deskripsi, garansi, dimensi, dan nama atribut.</p>
-                            <p class="italic">⚠ Jalankan import ini sebelum import SKU.</p>
+                            <p class="italic">⚠ Gunakan tab "Produk + SKU" untuk import sekaligus.</p>
                         </div>
 
                         <div class="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">

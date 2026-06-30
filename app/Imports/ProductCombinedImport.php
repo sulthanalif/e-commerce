@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Imports;
+
+use App\Jobs\ProcessProductImages;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductAttribute;
+use App\Models\ProductSku;
+use App\Traits\GeneratesSkuCode;
+use Illuminate\Support\Str;
+
+class ProductCombinedImport
+{
+    use GeneratesSkuCode;
+
+    public array $errors       = [];
+    public int   $products     = 0;
+    public int   $skus         = 0;
+    public int   $skipped      = 0;
+
+    public function import(array $rows): void
+    {
+        // ── Group rows by product_code (if filled) else by name ───────
+        $groups = [];
+        foreach ($rows as $index => $rawRow) {
+            $row = array_map('trim', $rawRow);
+            $row['_line'] = $index + 2;
+
+            if (empty($row['name'])) {
+                $this->skipped++;
+                continue;
+            }
+
+            $key = ! empty($row['product_code'])
+                ? 'code:' . strtolower($row['product_code'])
+                : 'name:' . strtolower($row['name']);
+
+            $groups[$key][] = $row;
+        }
+
+        // ── Process each product group ────────────────────────────────
+        foreach ($groups as $groupRows) {
+            $first = $groupRows[0];
+
+            $product = $this->findOrCreateProduct($first);
+            if ($product === null) continue; // error already recorded
+
+            // Each row in the group → one SKU
+            foreach ($groupRows as $row) {
+                $hasSku = ! empty($row['price']) || ! empty($row['stock']) || ! empty($row['weight']);
+                if (! $hasSku) continue;
+
+                $this->createSku($product, $row);
+            }
+        }
+    }
+
+    // ── Find existing product (by product_code or name) or create new ─
+
+    private function findOrCreateProduct(array $row): ?Product
+    {
+        $line = $row['_line'];
+
+        // Check existing by product_code first, then by name
+        $existing = null;
+        if (! empty($row['product_code'])) {
+            $existing = Product::where('product_code', strtoupper($row['product_code']))->first();
+        }
+        if (! $existing) {
+            $existing = Product::whereRaw('LOWER(name) = ?', [strtolower($row['name'])])->first();
+        }
+
+        if ($existing) return $existing;
+
+        // ── Create parent ─────────────────────────────────────────────
+        $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'] ?? '')])->first()
+            ?? (! empty($row['category'])
+                ? Category::create(['name' => $row['category'], 'slug' => $this->uniqueSlug($row['category'], Category::class), 'is_active' => true])
+                : null);
+
+        if (! $category) {
+            $this->errors[] = "Baris {$line}: Kolom 'category' wajib diisi.";
+            $this->skipped++;
+            return null;
+        }
+
+        $brand = null;
+        if (! empty($row['brand'])) {
+            $brand = Brand::whereRaw('LOWER(name) = ?', [strtolower($row['brand'])])->first()
+                ?? Brand::create(['name' => $row['brand'], 'slug' => $this->uniqueSlug($row['brand'], Brand::class), 'is_active' => true]);
+        }
+
+        $tags = ! empty($row['tags'])
+            ? array_values(array_filter(array_map('trim', explode(',', $row['tags']))))
+            : null;
+
+        $attrNames = [];
+        if (! empty($row['attribute_names'])) {
+            $attrNames = array_values(array_filter(array_map('trim', explode(',', $row['attribute_names']))));
+            foreach ($attrNames as $n) ProductAttribute::firstOrCreate(['name' => $n]);
+        }
+
+        $productCode = ! empty($row['product_code']) ? strtoupper($row['product_code']) : null;
+        if ($productCode && Product::where('product_code', $productCode)->exists()) {
+            // Already caught by existing check above; shouldn't reach here
+            $this->errors[] = "Baris {$line}: Kode toko '{$productCode}' sudah digunakan.";
+            $this->skipped++;
+            return null;
+        }
+
+        $onlineCode = $this->generateProductBaseCode($brand?->name, $category->name);
+
+        $product = Product::create([
+            'product_code'      => $productCode,
+            'online_code'       => $onlineCode,
+            'name'              => $row['name'],
+            'slug'              => $this->uniqueSlug($row['name'], Product::class),
+            'category_id'       => $category->id,
+            'brand_id'          => $brand?->id,
+            'description'       => ! empty($row['description']) ? $this->toHtml($row['description']) : null,
+            'short_description' => $row['short_description'] ?: null,
+            'warranty'          => $row['warranty'] ?: null,
+            'tags'              => $tags,
+            'attribute_names'   => $attrNames ?: null,
+            'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
+        ]);
+
+        // Queue image downloads if URLs provided
+        if (! empty($row['image_urls'])) {
+            $urls    = array_values(array_filter(array_map('trim', explode(',', $row['image_urls']))));
+            $imgIds  = [];
+            foreach ($urls as $order => $url) {
+                $imgIds[] = $product->images()->create(['image_path' => '', 'order' => $order])->id;
+            }
+            if ($imgIds) ProcessProductImages::dispatch($imgIds, $urls);
+        }
+
+        $this->products++;
+        return $product;
+    }
+
+    // ── Create one SKU for the given product ──────────────────────────
+
+    private function createSku(Product $product, array $row): void
+    {
+        $line = $row['_line'];
+
+        if (empty($row['price']) || empty($row['stock']) || empty($row['weight'])) {
+            $this->errors[] = "Baris {$line}: price, stock, dan weight wajib diisi untuk membuat SKU.";
+            $this->skipped++;
+            return;
+        }
+
+        if (! empty($row['warehouse_sku']) && ProductSku::where('warehouse_sku', $row['warehouse_sku'])->exists()) {
+            $this->errors[] = "Baris {$line}: SKU Gudang '{$row['warehouse_sku']}' sudah digunakan.";
+            $this->skipped++;
+            return;
+        }
+
+        $variantValues = [];
+        $attributeMap  = [];
+
+        for ($i = 1; array_key_exists("attribute_{$i}_name", $row); $i++) {
+            $name  = $row["attribute_{$i}_name"]  ?? '';
+            $value = $row["attribute_{$i}_value"] ?? '';
+            if ($name !== '' && $value !== '') {
+                $attr                = ProductAttribute::firstOrCreate(['name' => $name]);
+                $variantValues[]     = $value;
+                $attributeMap[$name] = ['attribute_id' => $attr->id, 'value' => $value];
+            }
+        }
+
+        $skuCode = $this->generateUniqueSkuCode(
+            $product->name,
+            $product->brand?->name,
+            $product->category?->name ?? '',
+            $variantValues,
+            $product->online_code,
+        );
+
+        $sku = $product->skus()->create([
+            'sku_code'      => $skuCode,
+            'warehouse_sku' => $row['warehouse_sku'] ?: null,
+            'price'         => (float) $row['price'],
+            'stock'         => (int)   $row['stock'],
+            'weight'        => (float) $row['weight'],
+            'length'        => is_numeric($row['length'] ?? '') ? (float) $row['length'] : null,
+            'width'         => is_numeric($row['width']  ?? '') ? (float) $row['width']  : null,
+            'height'        => is_numeric($row['height'] ?? '') ? (float) $row['height'] : null,
+        ]);
+
+        foreach ($attributeMap as $entry) {
+            $sku->attributeValues()->create([
+                'attribute_id' => $entry['attribute_id'],
+                'value'        => $entry['value'],
+            ]);
+        }
+
+        $this->skus++;
+    }
+
+    private function toHtml(string $text): string
+    {
+        return implode('', array_map(
+            fn ($p) => '<p>' . htmlspecialchars(trim($p), ENT_QUOTES, 'UTF-8') . '</p>',
+            array_filter(explode("\n", $text)),
+        ));
+    }
+
+    private function uniqueSlug(string $name, string $model): string
+    {
+        $base = Str::slug($name);
+        $slug = $base;
+        $i    = 2;
+        while ($model::where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
+    }
+}

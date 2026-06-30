@@ -165,9 +165,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
             Route::resource('categories', CategoryController::class); // CategoryController HasMiddleware handles per-action auth
             Route::prefix('products')->name('products.')->group(function () {
+                Route::get('import/template-combined',[ProductImportController::class, 'templateCombined'])->name('import.template-combined');
                 Route::get('import/template-parent', [ProductImportController::class, 'templateParent'])->name('import.template-parent');
                 Route::get('import/template-sku',    [ProductImportController::class, 'templateSku'])->name('import.template-sku');
                 Route::get('export/prices',          [ProductImportController::class, 'exportPrices'])->name('export.prices');
+                Route::post('import/combined',       [ProductImportController::class, 'importCombined'])->name('import.combined');
                 Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
                 Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
                 Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');

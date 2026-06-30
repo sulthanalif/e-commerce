@@ -160,6 +160,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::patch('ip-blacklists/{ip_blacklist}/toggle-active', [\App\Http\Controllers\IpBlacklistController::class, 'toggleActive'])
                 ->name('ip-blacklists.toggle-active')
                 ->middleware('can:ip-blacklist-toggle');
+            Route::get('error-logs', [\App\Http\Controllers\ErrorLogController::class, 'index'])
+                ->name('error-logs.index');
         });
 
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {

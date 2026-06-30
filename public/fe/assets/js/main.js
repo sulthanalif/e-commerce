@@ -318,23 +318,8 @@
    * ────────────────────────────────────────── */
 
   function initActiveNavLink() {
-    const currentPath = window.location.pathname.split('/').pop() || 'index.html';
-
-    $('.jp-nav-link, .jp-mobile-nav-link, .jp-footer-links a').each(function () {
-      const href = $(this).attr('href');
-      if (!href) return;
-
-      const linkPath = href.split('/').pop();
-      if (linkPath === currentPath) {
-        $(this).addClass('active');
-
-        // Jika link ada di dalam dropdown, tambahkan active ke parent juga
-        const $parentLink = $(this).closest('.jp-nav-item').find('> .jp-nav-link');
-        if ($parentLink.length && !$parentLink.hasClass('active')) {
-          $parentLink.addClass('active');
-        }
-      }
-    });
+    // ponytail: active state is now managed by Vue (LandingLayout.vue isNavActive)
+    // keeping this as a no-op so call sites don't break
   }
 
 

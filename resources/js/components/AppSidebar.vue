@@ -25,8 +25,9 @@ const page = usePage();
 
 const userPermissions = computed(() => (page.props.auth as any).permissions as Record<string, boolean> || {});
 const roleName = computed(() => (page.props.auth as any).roleName as string | undefined);
-const isAffiliate = computed(() => roleName.value === 'affiliate');
-const isSales     = computed(() => roleName.value === 'sales');
+const isAffiliate    = computed(() => roleName.value === 'affiliate');
+const isSales        = computed(() => roleName.value === 'sales');
+const isSuperAdmin   = computed(() => roleName.value === 'superadmin');
 
 const can = (permission: string | string[]) => {
     if (Array.isArray(permission)) {
@@ -38,6 +39,7 @@ const can = (permission: string | string[]) => {
 
 interface NavItemWithPermission extends NavItem {
     permission?: string | string[];
+    superadminOnly?: boolean;
 }
 
 const rawMainNavItems: NavItemWithPermission[] = [
@@ -356,7 +358,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
-        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*') || route().current('ip-blacklists.*'),
+        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*') || route().current('ip-blacklists.*') || route().current('error-logs.*'),
         permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page', 'ip-blacklist-page'],
         dataTour: 'access-nav',
         items: [
@@ -393,6 +395,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('ip-blacklists.*'),
                 permission: 'ip-blacklist-page',
                 dataTour: 'access-nav-ip-blacklist',
+            },
+            {
+                title: 'Log Error',
+                href: route('error-logs.index'),
+                isActive: route().current('error-logs.*'),
+                superadminOnly: true,
             },
         ],
     },
@@ -460,6 +468,7 @@ const mainNavItems = computed(() => {
     return rawMainNavItems.map(item => {
         if (item.items) {
             const filteredChildren = item.items.filter(child => {
+                if (child.superadminOnly && !isSuperAdmin.value) return false;
                 return !child.permission || can(child.permission);
             });
 

@@ -48,6 +48,17 @@ const siteFooter = computed(() => (page.props as any).siteFooter as {
 
 const siteLogo = computed(() => (page.props as any).logo as string | null)
 
+// ─── Active nav link ──────────────────────────────────────────────────────────
+const isNavActive = (href: string): boolean => {
+    try {
+        const target  = new URL(href, window.location.origin)
+        const current = new URL(page.url, window.location.origin)
+        return target.pathname === current.pathname
+    } catch {
+        return false
+    }
+}
+
 // ─── Navbar Search ────────────────────────────────────────────────────────────
 const navSearchQuery  = ref('')
 const mobileSearchQuery = ref('')
@@ -416,7 +427,7 @@ onUnmounted(() => {
                                 </div>
                             </template>
                             <Link v-else :href="nav.link"
-                                  :class="['jp-nav-link', { sale: nav.is_sale }]"
+                                  :class="['jp-nav-link', { sale: nav.is_sale, active: !nav.is_sale && isNavActive(nav.link) }]"
                                   role="menuitem">
                                 <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>
                                 {{ nav.title }}
@@ -425,22 +436,22 @@ onUnmounted(() => {
                     </template>
                     <template v-else>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=gaming" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Gaming PC <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link href="/shop?cat=gaming" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Gaming PC <i class="fa-solid fa-chevron-down"></i></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=prebuilt" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Pre-Built PC <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link href="/shop?cat=prebuilt" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Pre-Built PC <i class="fa-solid fa-chevron-down"></i></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=office" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link href="/shop?cat=office" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=aksesoris" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">Aksesoris <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link href="/shop?cat=aksesoris" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Aksesoris <i class="fa-solid fa-chevron-down"></i></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
                             <Link href="/shop?filter=sale" class="jp-nav-link sale" role="menuitem"><i class="fa-solid fa-fire"></i> On Sale</Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/blog" class="jp-nav-link" role="menuitem">Blog</Link>
+                            <Link href="/blog" :class="['jp-nav-link', { active: isNavActive('/blog') }]" role="menuitem">Blog</Link>
                         </li>
                     </template>
                 </ul>

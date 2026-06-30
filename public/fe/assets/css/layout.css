@@ -124,7 +124,7 @@
 /* Satu slide hero */
 .jp-hero-slide {
   position        : relative;
-  height          : calc(100vh - var(--jp-navbar-total));
+  height          : min(calc(100vh - var(--jp-navbar-total)), 800px);
   min-height      : 480px;
   display         : flex;
   align-items     : center;

@@ -207,27 +207,46 @@ class ProductController extends Controller implements HasMiddleware
         $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'string'])['ids'];
 
         $products = Product::whereIn('id', $ids)
-            ->with(['images' => fn ($q) => $q->orderBy('order')])
+            ->with([
+                'images'                              => fn ($q) => $q->orderBy('order'),
+                'skus.attributeValues.attribute',
+            ])
             ->get()
-            ->map(fn ($p) => [
-                'id'                => $p->id,
-                'product_code'      => $p->product_code,
-                'online_code'       => $p->online_code,
-                'name'              => $p->name,
-                'category_id'       => (string) $p->category_id,
-                'brand_id'          => $p->brand_id ? (string) $p->brand_id : null,
-                'short_description' => $p->short_description ?? '',
-                'description'       => $p->description ?? '',
-                'warranty'          => $p->warranty ?? '',
-                'tags'              => $p->tags ?? [],
-                'is_active'         => (bool) $p->is_active,
-                'images'            => $p->images->map(fn ($img) => [
-                    'id'         => $img->id,
-                    'image_path' => $img->image_path,
-                    'url'        => $img->image_path ? asset('storage/' . $img->image_path) : null,
-                    'order'      => $img->order,
-                ]),
-            ]);
+            ->map(function ($p) {
+                $attrs = $p->skus->flatMap->attributeValues
+                    ->groupBy('attribute.name')
+                    ->map(fn ($vals, $name) => [
+                        'name'   => $name,
+                        'values' => $vals->pluck('value')->unique()->values()->toArray(),
+                    ])->values()->toArray();
+
+                if (empty($attrs) && ! empty($p->attribute_names)) {
+                    $attrs = array_map(fn ($n) => ['name' => $n, 'values' => []], $p->attribute_names);
+                }
+
+                return [
+                    'id'                => $p->id,
+                    'product_code'      => $p->product_code,
+                    'online_code'       => $p->online_code,
+                    'name'              => $p->name,
+                    'category_id'       => (string) $p->category_id,
+                    'brand_id'          => $p->brand_id ? (string) $p->brand_id : null,
+                    'short_description' => $p->short_description ?? '',
+                    'description'       => $p->description ?? '',
+                    'warranty'          => $p->warranty ?? '',
+                    'tags'              => $p->tags ?? [],
+                    'is_active'         => (bool) $p->is_active,
+                    'specifications'    => $p->specifications ?? [],
+                    'performance_data'  => $p->performance_data ?? ['gaming' => [], 'office' => [], 'editing' => []],
+                    'attributes'        => $attrs,
+                    'images'            => $p->images->map(fn ($img) => [
+                        'id'         => $img->id,
+                        'image_path' => $img->image_path,
+                        'url'        => $img->image_path ? asset('storage/' . $img->image_path) : null,
+                        'order'      => $img->order,
+                    ]),
+                ];
+            });
 
         return Inertia::render('master/product/BulkEdit', [
             'products'     => $products,
@@ -293,17 +312,25 @@ class ProductController extends Controller implements HasMiddleware
     public function bulkUpdateProducts(Request $request)
     {
         $data = $request->validate([
-            'products'                        => ['required', 'array'],
-            'products.*.id'                   => ['required', 'string', 'exists:products,id'],
-            'products.*.product_code'         => ['nullable', 'string', 'max:30'],
-            'products.*.name'                 => ['required', 'string', 'max:255'],
-            'products.*.brand_id'             => ['nullable', 'string', 'exists:brands,id'],
-            'products.*.category_id'          => ['nullable', 'string', 'exists:categories,id'],
-            'products.*.warranty'             => ['nullable', 'string', 'max:100'],
-            'products.*.tags'                 => ['nullable', 'string'],
-            'products.*.short_description'    => ['nullable', 'string'],
-            'products.*.description'          => ['nullable', 'string'],
-            'products.*.is_active'            => ['nullable', 'boolean'],
+            'products'                                     => ['required', 'array'],
+            'products.*.id'                                => ['required', 'string', 'exists:products,id'],
+            'products.*.product_code'                      => ['nullable', 'string', 'max:30'],
+            'products.*.name'                              => ['required', 'string', 'max:255'],
+            'products.*.brand_id'                          => ['nullable', 'string', 'exists:brands,id'],
+            'products.*.category_id'                       => ['nullable', 'string', 'exists:categories,id'],
+            'products.*.warranty'                          => ['nullable', 'string', 'max:100'],
+            'products.*.tags'                              => ['nullable', 'string'],
+            'products.*.short_description'                 => ['nullable', 'string'],
+            'products.*.description'                       => ['nullable', 'string'],
+            'products.*.is_active'                         => ['nullable', 'boolean'],
+            'products.*.specifications'                    => ['nullable', 'array'],
+            'products.*.specifications.*.section'          => ['nullable', 'string', 'max:255'],
+            'products.*.specifications.*.rows'             => ['nullable', 'array'],
+            'products.*.specifications.*.rows.*.label'     => ['nullable', 'string', 'max:255'],
+            'products.*.specifications.*.rows.*.value'     => ['nullable', 'string', 'max:1000'],
+            'products.*.performance_data'                  => ['nullable', 'array'],
+            'products.*.attribute_names'                   => ['nullable', 'array'],
+            'products.*.attribute_names.*'                 => ['nullable', 'string', 'max:100'],
         ]);
 
         // Cek duplikat product_code dalam satu request
@@ -333,6 +360,10 @@ class ProductController extends Controller implements HasMiddleware
                 ? array_values(array_filter(array_map('trim', explode(',', $row['tags']))))
                 : null;
 
+            $attrNames = ! empty($row['attribute_names'])
+                ? array_values(array_filter(array_map('trim', $row['attribute_names'])))
+                : null;
+
             $updates = [
                 'product_code'      => $row['product_code'] ?: null,
                 'name'              => $row['name'],
@@ -343,6 +374,9 @@ class ProductController extends Controller implements HasMiddleware
                 'short_description' => $row['short_description'] ?: null,
                 'description'       => $row['description'] ?: null,
                 'is_active'         => $row['is_active'] ?? $product->is_active,
+                'specifications'    => ! empty($row['specifications']) ? $row['specifications'] : null,
+                'performance_data'  => ! empty($row['performance_data']) ? $row['performance_data'] : null,
+                'attribute_names'   => $attrNames,
             ];
             if (! empty($row['category_id'])) {
                 $updates['category_id'] = $row['category_id'];

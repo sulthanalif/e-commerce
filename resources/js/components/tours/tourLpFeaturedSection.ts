@@ -7,7 +7,7 @@ export const lpFeaturedSectionTour: TourDefinition = {
     icon: 'Layers',
     routeName: 'landingpage.featured-section.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-featured-section-page',
     steps: [
         {
             element: '[data-tour="lp-featured-section-config"]',

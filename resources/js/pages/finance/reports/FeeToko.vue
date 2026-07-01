@@ -20,11 +20,13 @@ const props = defineProps<{
     };
     monthly: { month: number; total_tax: number; total_service_fee: number; tx_count: number }[];
     filters: Record<string, string>;
+    baseRoute: string;
+    parentCrumb: { title: string; href: string };
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Keuangan', href: route('finance.dashboard') },
-    { title: 'Fee Toko', href: route('finance.report.fee-toko') },
+    { title: props.parentCrumb.title, href: props.parentCrumb.href },
+    { title: 'Fee Toko', href: route(`${props.baseRoute}.fee-toko`) },
 ];
 
 const form = ref({ ...props.filters });
@@ -33,10 +35,10 @@ watch(() => props.filters, v => { form.value = { ...v }; });
 function buildParams() {
     return Object.fromEntries(Object.entries(form.value).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
-function applyFilter() { router.get(route('finance.report.fee-toko'), buildParams(), { preserveScroll: true }); }
-function clearFilter() { form.value = {}; router.get(route('finance.report.fee-toko'), {}); }
+function applyFilter() { router.get(route(`${props.baseRoute}.fee-toko`), buildParams(), { preserveScroll: true }); }
+function clearFilter() { form.value = {}; router.get(route(`${props.baseRoute}.fee-toko`), {}); }
 function exportUrl(format: string) {
-    return route('finance.report.export', 'fee-toko') + '?' + new URLSearchParams({ ...buildParams(), format }).toString();
+    return route(`${props.baseRoute}.export`, 'fee-toko') + '?' + new URLSearchParams({ ...buildParams(), format }).toString();
 }
 function formatRp(v: number) {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);

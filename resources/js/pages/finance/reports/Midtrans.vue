@@ -15,11 +15,13 @@ const props = defineProps<{
     summary: { total_tx: number; total_revenue: number; payment_types: string[] };
     breakdown: { type: string; tx_count: number; total: number }[];
     filters: Record<string, string>;
+    baseRoute: string;
+    parentCrumb: { title: string; href: string };
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Keuangan', href: route('finance.dashboard') },
-    { title: 'Laporan Midtrans', href: route('finance.report.midtrans') },
+    { title: props.parentCrumb.title, href: props.parentCrumb.href },
+    { title: 'Laporan Midtrans', href: route(`${props.baseRoute}.midtrans`) },
 ];
 
 const form = ref({ ...props.filters });
@@ -28,10 +30,10 @@ watch(() => props.filters, v => { form.value = { ...v }; });
 function buildParams() {
     return Object.fromEntries(Object.entries(form.value).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== '_all'));
 }
-function applyFilter() { router.get(route('finance.report.midtrans'), buildParams(), { preserveScroll: true }); }
-function clearFilter() { form.value = {}; router.get(route('finance.report.midtrans'), {}); }
+function applyFilter() { router.get(route(`${props.baseRoute}.midtrans`), buildParams(), { preserveScroll: true }); }
+function clearFilter() { form.value = {}; router.get(route(`${props.baseRoute}.midtrans`), {}); }
 function exportUrl(format: string) {
-    return route('finance.report.export', 'midtrans') + '?' + new URLSearchParams({ ...buildParams(), format }).toString();
+    return route(`${props.baseRoute}.export`, 'midtrans') + '?' + new URLSearchParams({ ...buildParams(), format }).toString();
 }
 function formatRp(v: number) {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);

@@ -7,7 +7,7 @@ export const lpWhyChooseUsTour: TourDefinition = {
     icon: 'ThumbsUp',
     routeName: 'landingpage.why-choose-us.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-why-choose-us-page',
     steps: [
         {
             element: '[data-tour="lp-why-choose-us-header"]',

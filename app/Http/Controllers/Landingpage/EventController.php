@@ -19,6 +19,7 @@ class EventController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
+            new Middleware('can:landingpage-event-page',   only: ['index']),
             new Middleware('can:landingpage-event-create', only: ['create', 'store']),
             new Middleware('can:landingpage-event-edit',   only: ['edit', 'update']),
             new Middleware('can:landingpage-event-delete', only: ['destroy']),

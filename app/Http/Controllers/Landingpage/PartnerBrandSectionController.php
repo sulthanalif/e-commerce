@@ -8,14 +8,26 @@ use App\Http\Requests\Section\PartnerBrandSectionRequest;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Services\PartnerBrandSectionService;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class PartnerBrandSectionController extends Controller
+class PartnerBrandSectionController extends Controller implements HasMiddleware
 {
     public function __construct(
         private PartnerBrandSectionService $service,
     ) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-partner-brand-page', only: ['index']),
+            new Middleware('can:landingpage-partner-brand-create', only: ['create', 'store']),
+            new Middleware('can:landingpage-partner-brand-edit', only: ['edit', 'update']),
+            new Middleware('can:landingpage-partner-brand-delete', only: ['destroy']),
+        ];
+    }
 
     public function index()
     {

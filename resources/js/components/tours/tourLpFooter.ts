@@ -7,7 +7,7 @@ export const lpFooterTour: TourDefinition = {
     icon: 'PanelBottom',
     routeName: 'landingpage.footer.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-footer-page',
     steps: [
         {
             element: '[data-tour="lp-footer-info"]',

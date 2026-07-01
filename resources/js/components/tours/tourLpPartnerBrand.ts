@@ -7,7 +7,7 @@ export const lpPartnerBrandTour: TourDefinition = {
     icon: 'Building2',
     routeName: 'landingpage.partner-brand.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-partner-brand-page',
     steps: [
         {
             element: '[data-tour="lp-partner-brand-table"]',

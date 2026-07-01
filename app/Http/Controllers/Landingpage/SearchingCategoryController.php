@@ -8,13 +8,23 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Services\SearchingCategoryService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 
-class SearchingCategoryController extends Controller
+class SearchingCategoryController extends Controller implements HasMiddleware
 {
     public function __construct(
         private SearchingCategoryService $service
     ){}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-searching-category-page', only: ['index']),
+            new Middleware('can:landingpage-searching-category-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

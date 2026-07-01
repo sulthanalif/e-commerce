@@ -195,15 +195,13 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('reviews/bulk-destroy', [ReviewAdminController::class, 'bulkDestroy'])->name('reviews.bulk-destroy')->middleware('can:review-delete');
             Route::patch('reviews/{id}/approve', [ReviewAdminController::class, 'approve'])->name('reviews.approve')->middleware('can:review-approve');
             Route::delete('reviews/{id}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy')->middleware('can:review-delete');
-            Route::middleware('role:superadmin')->group(function () {
-                Route::resource('pc-packages', PcPackageController::class)->except(['show']);
-                Route::resource('pc-compatibility', PcCompatibilityController::class)
-                    ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
-                    ->parameters(['pc-compatibility' => 'pcCompatibility']);
-            });
+            Route::resource('pc-packages', PcPackageController::class)->except(['show']); // PcPackageController HasMiddleware handles per-action auth
+            Route::resource('pc-compatibility', PcCompatibilityController::class)
+                ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+                ->parameters(['pc-compatibility' => 'pcCompatibility']); // PcCompatibilityController HasMiddleware handles per-action auth
         });
 
-        Route::resource('discounts', DiscountController::class)->middleware(['throttle:60,1', 'role:superadmin']);
+        Route::resource('discounts', DiscountController::class)->middleware(['throttle:60,1']); // DiscountController HasMiddleware handles per-action auth
 
         Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
             Route::middleware('can:voucher-page')->group(function () {
@@ -283,6 +281,18 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('/reviews',        [ReportController::class, 'reviews'])->name('reviews');
                 Route::get('/reviews/export', [ReportController::class, 'exportReviews'])->name('reviews.export');
             });
+            // Laporan finance untuk admin/superadmin — route terpisah dari dashboard role finance ('finance.report.*'),
+            // sama-sama pakai FinanceReportController & halaman Vue yang sama (lihat routeContext()).
+            // Permission dipisah per-menu (bukan satu 'laporan-keuangan' bundel) supaya bisa di-assign satu-satu di hak akses.
+            Route::prefix('finance')->name('finance.')->group(function () {
+                Route::get('/discounts', [FinanceReportController::class, 'discounts'])->name('discounts')->middleware('can:laporan-keuangan-diskon');
+                Route::get('/midtrans',  [FinanceReportController::class, 'midtrans'])->name('midtrans')->middleware('can:laporan-keuangan-midtrans');
+                Route::get('/shipper',   [FinanceReportController::class, 'shipper'])->name('shipper')->middleware('can:laporan-keuangan-shipper');
+                Route::get('/fee-toko',  [FinanceReportController::class, 'feeToko'])->name('fee-toko')->middleware('can:laporan-keuangan-fee-toko');
+                Route::get('/affiliate', [FinanceReportController::class, 'affiliate'])->name('affiliate')->middleware('can:laporan-keuangan-affiliate');
+                Route::get('/clipper',   [FinanceReportController::class, 'clipper'])->name('clipper')->middleware('can:laporan-keuangan-clipper');
+                Route::get('/{type}/export', [FinanceReportController::class, 'export'])->name('export'); // auth per-type di dalam method
+            });
         });
 
         Route::prefix('settings')->name('admin-settings.')->middleware('throttle:60,1')->group(function () {
@@ -353,7 +363,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('upload-image', [BlogPostController::class, 'uploadImage'])->name('upload-image');
         });
 
-        Route::prefix('landingpage')->name('landingpage.')->middleware('can:landingpage-page')->group(function () {
+        Route::prefix('landingpage')->name('landingpage.')->group(function () {
             Route::get('header', [HeaderController::class, 'index'])->name('header.index');
             Route::put('header', [HeaderController::class, 'update'])->name('header.update');
             Route::get('gaming-pc', [GamingPcController::class, 'index'])->name('gaming-pc.index');

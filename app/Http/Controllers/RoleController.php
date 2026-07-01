@@ -89,9 +89,16 @@ class RoleController extends Controller
         }
     }
 
+    private const PROTECTED_ROLES = ['superadmin', 'admin', 'sales', 'affiliate', 'user', 'finance'];
+
     public function destroy($id)
     {
         $role = Role::findOrFail($id);
+
+        if (in_array($role->name, self::PROTECTED_ROLES, true)) {
+            return redirect()->back()->withErrors(['message' => 'Role bawaan sistem tidak bisa dihapus.']);
+        }
+
         DB::beginTransaction();
         try {
             $role->delete();

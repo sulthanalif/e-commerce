@@ -15,11 +15,13 @@ const props = defineProps<{
     withdrawSummary: { total_withdrawals: number; total_amount: number; total_paid: number; total_paid_amount: number };
     withdrawRows: any;
     filters: Record<string, string>;
+    baseRoute: string;
+    parentCrumb: { title: string; href: string };
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Keuangan', href: route('finance.dashboard') },
-    { title: 'Laporan Komisi Affiliate', href: route('finance.report.affiliate') },
+    { title: props.parentCrumb.title, href: props.parentCrumb.href },
+    { title: 'Laporan Komisi Affiliate', href: route(`${props.baseRoute}.affiliate`) },
 ];
 
 const form = ref({ ...props.filters });
@@ -29,9 +31,9 @@ function buildParams() {
     return Object.fromEntries(Object.entries(form.value).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
 
-function applyFilter() { router.get(route('finance.report.affiliate'), buildParams(), { preserveState: true }); }
-function reset() { form.value = {}; router.get(route('finance.report.affiliate'), {}, { preserveState: true }); }
-function doExport() { window.location.href = route('finance.report.export', { type: 'affiliate', ...buildParams() }); }
+function applyFilter() { router.get(route(`${props.baseRoute}.affiliate`), buildParams(), { preserveState: true }); }
+function reset() { form.value = {}; router.get(route(`${props.baseRoute}.affiliate`), {}, { preserveState: true }); }
+function doExport() { window.location.href = route(`${props.baseRoute}.export`, { type: 'affiliate', ...buildParams() }); }
 
 function rupiah(n: number) { return 'Rp ' + Number(n ?? 0).toLocaleString('id-ID'); }
 </script>

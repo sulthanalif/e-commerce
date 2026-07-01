@@ -14,7 +14,9 @@ import Spinner from '@/components/ui/spinner/Spinner.vue';
 import {
     ArrowLeft, LayoutGrid, Package, Star, Globe, BookOpen,
     Briefcase, ShoppingBag, BarChart2, Users, Scissors,
-    ShieldCheck, Settings, Info,
+    ShieldCheck, Settings, Info, Cpu, Puzzle, Tag,
+    PanelTop, Handshake, Gamepad2, Search, Sparkles, Award,
+    MessageSquareQuote, PanelBottom, LifeBuoy, CalendarDays,
 } from 'lucide-vue-next';
 
 interface Permission { id: string | number; name: string }
@@ -29,10 +31,10 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: isEdit.value ? 'Edit' : 'Tambah', href: '#' },
 ];
 
-// ── Sections ─────────────────────────────────────────────────────────────────
+// ── Sections — satu section per menu utama di sidebar ──────────────────────────
 const permissionSections = [
     {
-        label: 'Umum',
+        label: 'Dashboard',
         groups: [
             {
                 label: 'Dashboard',
@@ -43,10 +45,10 @@ const permissionSections = [
         ],
     },
     {
-        label: 'Konten & Toko',
+        label: 'Katalog',
         groups: [
             {
-                label: 'Katalog',
+                label: 'Produk & Kategori',
                 icon: Package,
                 description: 'Kategori, produk, dan brand',
                 permissions: [
@@ -56,20 +58,131 @@ const permissionSections = [
                 ],
             },
             {
+                label: 'Paket PC Builder',
+                icon: Cpu,
+                description: 'Paket rakitan PC siap beli',
+                permissions: ['pc-package-page','pc-package-create','pc-package-edit','pc-package-delete'],
+            },
+            {
+                label: 'Kompatibilitas PC',
+                icon: Puzzle,
+                description: 'Aturan kecocokan antar komponen',
+                permissions: ['pc-compatibility-page','pc-compatibility-create','pc-compatibility-edit','pc-compatibility-delete'],
+            },
+            {
+                label: 'Diskon',
+                icon: Tag,
+                description: 'Diskon dan promo produk',
+                permissions: ['discount-page','discount-create','discount-edit','discount-delete'],
+            },
+            {
                 label: 'Ulasan Produk',
                 icon: Star,
                 description: 'Moderasi ulasan dari pembeli',
                 permissions: ['review-page','review-approve','review-delete'],
             },
+        ],
+    },
+    {
+        label: 'Halaman Depan',
+        groups: [
             {
-                label: 'Halaman Depan',
-                icon: Globe,
-                description: 'Banner, event, dan konten landing page',
+                label: 'Header & Navigasi',
+                icon: PanelTop,
+                description: 'Logo, menu, dan navigasi atas',
+                permissions: ['landingpage-header-page','landingpage-header-edit'],
+            },
+            {
+                label: 'Partner Brand',
+                icon: Handshake,
+                description: 'Jadwal banner partner brand',
                 permissions: [
-                    'landingpage-page',
-                    'landingpage-event-create','landingpage-event-edit','landingpage-event-delete',
+                    'landingpage-partner-brand-page','landingpage-partner-brand-create',
+                    'landingpage-partner-brand-edit','landingpage-partner-brand-delete',
                 ],
             },
+            {
+                label: 'Banner Gaming PC',
+                icon: Gamepad2,
+                description: 'Banner promosi gaming PC',
+                permissions: ['landingpage-gaming-pc-page','landingpage-gaming-pc-edit'],
+            },
+            {
+                label: 'Telusuri Kategori',
+                icon: Search,
+                description: 'Kategori pencarian di beranda',
+                permissions: ['landingpage-searching-category-page','landingpage-searching-category-edit'],
+            },
+            {
+                label: 'Produk Unggulan',
+                icon: Sparkles,
+                description: 'Produk pilihan di beranda',
+                permissions: ['landingpage-featured-section-page','landingpage-featured-section-edit'],
+            },
+            {
+                label: 'Keunggulan Kami',
+                icon: Award,
+                description: 'Poin keunggulan toko',
+                permissions: ['landingpage-why-choose-us-page','landingpage-why-choose-us-edit'],
+            },
+            {
+                label: 'Testimonial',
+                icon: MessageSquareQuote,
+                description: 'Testimoni dan statistik pelanggan',
+                permissions: ['landingpage-testimonial-page','landingpage-testimonial-edit'],
+            },
+            {
+                label: 'Footer',
+                icon: PanelBottom,
+                description: 'Tautan dan info footer',
+                permissions: ['landingpage-footer-page','landingpage-footer-edit'],
+            },
+            {
+                label: 'Help & Support',
+                icon: LifeBuoy,
+                description: 'FAQ dan kontak bantuan',
+                permissions: ['landingpage-help-support-page','landingpage-help-support-edit'],
+            },
+            {
+                label: 'Event & Promo',
+                icon: CalendarDays,
+                description: 'Event dan promo landing page',
+                permissions: ['landingpage-event-page','landingpage-event-create','landingpage-event-edit','landingpage-event-delete'],
+            },
+            {
+                label: 'Halaman Affiliate',
+                icon: Users,
+                description: 'Konten landing page program affiliate',
+                permissions: ['affiliate-landing-page'],
+            },
+        ],
+    },
+    {
+        label: 'Affiliate',
+        note: 'Permission ini untuk mengelola affiliate & clipper dari sisi admin. Role "affiliate" memiliki dashboard tersendiri dan tidak memerlukan permission di sini.',
+        groups: [
+            {
+                label: 'Affiliate',
+                icon: Users,
+                description: 'Kelola anggota, persetujuan, komisi, dan penarikan',
+                permissions: [
+                    'affiliate-page','affiliate-approve',
+                    'affiliate-commission-page','affiliate-commission-approve',
+                    'affiliate-withdrawal-page','affiliate-withdrawal-approve',
+                    'affiliate-setting',
+                ],
+            },
+            {
+                label: 'Clipper',
+                icon: Scissors,
+                description: 'Review, setujui, dan bayar submission video',
+                permissions: ['clipper-page','clipper-approve'],
+            },
+        ],
+    },
+    {
+        label: 'Blog',
+        groups: [
             {
                 label: 'Blog',
                 icon: BookOpen,
@@ -84,7 +197,22 @@ const permissionSections = [
         ],
     },
     {
-        label: 'Operasional',
+        label: 'Karir',
+        groups: [
+            {
+                label: 'Karir',
+                icon: Briefcase,
+                description: 'Lowongan kerja dan lamaran masuk',
+                permissions: [
+                    'job-category-page','job-category-create','job-category-edit','job-category-delete',
+                    'job-posting-page','job-posting-create','job-posting-edit','job-posting-delete',
+                    'job-application-page','job-application-edit','job-application-delete',
+                ],
+            },
+        ],
+    },
+    {
+        label: 'Transaksi',
         groups: [
             {
                 label: 'Transaksi',
@@ -96,6 +224,11 @@ const permissionSections = [
                     'voucher-page','voucher-create','voucher-edit','voucher-delete',
                 ],
             },
+        ],
+    },
+    {
+        label: 'Laporan',
+        groups: [
             {
                 label: 'Laporan',
                 icon: BarChart2,
@@ -104,46 +237,14 @@ const permissionSections = [
                     'laporan-page',
                     'laporan-orders','laporan-products','laporan-vouchers','laporan-points',
                     'laporan-sales','laporan-stock','laporan-applications','laporan-reviews',
-                ],
-            },
-            {
-                label: 'Karir',
-                icon: Briefcase,
-                description: 'Lowongan kerja, lamaran, dan setelan karir',
-                permissions: [
-                    'job-category-page','job-category-create','job-category-edit','job-category-delete',
-                    'job-posting-page','job-posting-create','job-posting-edit','job-posting-delete',
-                    'job-application-page','job-application-edit','job-application-delete',
-                    'career-setting-page','career-setting-edit',
+                    'laporan-keuangan-diskon','laporan-keuangan-midtrans','laporan-keuangan-shipper',
+                    'laporan-keuangan-fee-toko','laporan-keuangan-affiliate','laporan-keuangan-clipper',
                 ],
             },
         ],
     },
     {
-        label: 'Program Mitra',
-        note: 'Permission ini untuk mengelola affiliate & clipper dari sisi admin. Role "affiliate" memiliki dashboard tersendiri dan tidak memerlukan permission di sini.',
-        groups: [
-            {
-                label: 'Affiliate',
-                icon: Users,
-                description: 'Kelola anggota, persetujuan, komisi, dan penarikan',
-                permissions: [
-                    'affiliate-page','affiliate-approve',
-                    'affiliate-commission-page','affiliate-commission-approve',
-                    'affiliate-withdrawal-page','affiliate-withdrawal-approve',
-                    'affiliate-setting','affiliate-landing-page',
-                ],
-            },
-            {
-                label: 'Clipper',
-                icon: Scissors,
-                description: 'Review, setujui, dan bayar submission video',
-                permissions: ['clipper-page','clipper-approve'],
-            },
-        ],
-    },
-    {
-        label: 'Sistem',
+        label: 'Manajemen Akses',
         variant: 'warning' as const,
         note: 'Permission sensitif — berikan hanya ke role yang benar-benar memerlukan akses penuh ke sistem.',
         groups: [
@@ -160,12 +261,18 @@ const permissionSections = [
                     'ip-blacklist-toggle','ip-blacklist-delete',
                 ],
             },
+        ],
+    },
+    {
+        label: 'Setelan',
+        groups: [
             {
-                label: 'Setelan Sistem',
+                label: 'Setelan',
                 icon: Settings,
-                description: 'Profil toko, pengiriman, pembayaran, dan tampilan',
+                description: 'Profil toko, pengiriman, pembayaran, karir, dan tampilan',
                 permissions: [
                     'setting-store','setting-shipping','setting-payment',
+                    'career-setting-page','career-setting-edit',
                     'chat-ai-setting','appearance-edit',
                 ],
             },
@@ -192,6 +299,9 @@ const permissionLabels: Record<string, string> = {
     'category-page': 'Lihat Kategori', 'category-create': 'Tambah', 'category-edit': 'Edit', 'category-delete': 'Hapus',
     'product-page': 'Lihat Produk', 'product-create': 'Tambah', 'product-edit': 'Edit', 'product-delete': 'Hapus',
     'brand-page': 'Lihat Brand', 'brand-create': 'Tambah', 'brand-edit': 'Edit', 'brand-delete': 'Hapus',
+    'pc-package-page': 'Lihat Paket', 'pc-package-create': 'Tambah', 'pc-package-edit': 'Edit', 'pc-package-delete': 'Hapus',
+    'pc-compatibility-page': 'Lihat Aturan', 'pc-compatibility-create': 'Tambah', 'pc-compatibility-edit': 'Edit', 'pc-compatibility-delete': 'Hapus',
+    'discount-page': 'Lihat Diskon', 'discount-create': 'Tambah', 'discount-edit': 'Edit', 'discount-delete': 'Hapus',
     // Ulasan
     'review-page': 'Lihat Ulasan', 'review-approve': 'Setujui', 'review-delete': 'Hapus',
     // Transaksi
@@ -205,8 +315,22 @@ const permissionLabels: Record<string, string> = {
     'laporan-vouchers': 'Voucher', 'laporan-points': 'Poin Pelanggan',
     'laporan-sales': 'Performa Sales', 'laporan-stock': 'Stok Produk',
     'laporan-applications': 'Lamaran Kerja', 'laporan-reviews': 'Ulasan Produk',
+    // Laporan Keuangan (admin)
+    'laporan-keuangan-diskon': 'Diskon Claim', 'laporan-keuangan-midtrans': 'Midtrans',
+    'laporan-keuangan-shipper': 'Shipper', 'laporan-keuangan-fee-toko': 'Fee Toko',
+    'laporan-keuangan-affiliate': 'Komisi Affiliate', 'laporan-keuangan-clipper': 'Komisi Clipper',
     // Halaman Depan
-    'landingpage-page': 'Akses', 'landingpage-event-create': 'Tambah Event',
+    'landingpage-header-page': 'Lihat', 'landingpage-header-edit': 'Edit',
+    'landingpage-partner-brand-page': 'Lihat', 'landingpage-partner-brand-create': 'Tambah',
+    'landingpage-partner-brand-edit': 'Edit', 'landingpage-partner-brand-delete': 'Hapus',
+    'landingpage-gaming-pc-page': 'Lihat', 'landingpage-gaming-pc-edit': 'Edit',
+    'landingpage-searching-category-page': 'Lihat', 'landingpage-searching-category-edit': 'Edit',
+    'landingpage-featured-section-page': 'Lihat', 'landingpage-featured-section-edit': 'Edit',
+    'landingpage-why-choose-us-page': 'Lihat', 'landingpage-why-choose-us-edit': 'Edit',
+    'landingpage-testimonial-page': 'Lihat', 'landingpage-testimonial-edit': 'Edit',
+    'landingpage-footer-page': 'Lihat', 'landingpage-footer-edit': 'Edit',
+    'landingpage-help-support-page': 'Lihat', 'landingpage-help-support-edit': 'Edit',
+    'landingpage-event-page': 'Lihat', 'landingpage-event-create': 'Tambah Event',
     'landingpage-event-edit': 'Edit Event', 'landingpage-event-delete': 'Hapus Event',
     // Blog
     'blog-page': 'Lihat Blog', 'blog-post-create': 'Tambah Post', 'blog-post-edit': 'Edit Post', 'blog-post-delete': 'Hapus Post',

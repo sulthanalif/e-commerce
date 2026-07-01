@@ -10,21 +10,34 @@ use App\Models\ClipperSubmission;
 use App\Models\Order;
 use App\Models\VoucherUsage;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controllers\HasMiddleware;
-use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class FinanceReportController extends Controller implements HasMiddleware
+class FinanceReportController extends Controller
 {
-    public static function middleware(): array
+    // Dashboard role finance ('finance.report.*') pakai satu permission bundel ('laporan-keuangan'),
+    // menu Laporan admin/superadmin ('reports.finance.*') pakai permission per-menu — lihat routes/web.php.
+    // Map ini cuma dipakai export() karena satu route generik menangani semua tipe laporan.
+    private const ADMIN_EXPORT_PERMISSIONS = [
+        'discounts' => 'laporan-keuangan-diskon',
+        'midtrans'  => 'laporan-keuangan-midtrans',
+        'shipper'   => 'laporan-keuangan-shipper',
+        'fee-toko'  => 'laporan-keuangan-fee-toko',
+        'affiliate' => 'laporan-keuangan-affiliate',
+        'clipper'   => 'laporan-keuangan-clipper',
+    ];
+
+    private function routeContext(): array
     {
+        $fromFinanceDashboard = str_starts_with(request()->route()->getName(), 'finance.report.');
+
         return [
-            new Middleware('can:laporan-keuangan', only: [
-                'vouchers', 'discounts', 'midtrans', 'shipper', 'feeToko', 'affiliate', 'clipper', 'export',
-            ]),
+            'baseRoute'   => $fromFinanceDashboard ? 'finance.report' : 'reports.finance',
+            'parentCrumb' => $fromFinanceDashboard
+                ? ['title' => 'Keuangan', 'href' => route('finance.dashboard')]
+                : ['title' => 'Laporan', 'href' => route('reports.orders')],
         ];
     }
 
@@ -113,6 +126,7 @@ class FinanceReportController extends Controller implements HasMiddleware
                 'total_discount'     => (float) ($summary->total_discount ?? 0),
             ],
             'filters' => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -165,6 +179,7 @@ class FinanceReportController extends Controller implements HasMiddleware
             'summary'   => $summary,
             'breakdown' => $breakdown,
             'filters'   => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -217,6 +232,7 @@ class FinanceReportController extends Controller implements HasMiddleware
             'summary'   => $summary,
             'breakdown' => $breakdown,
             'filters'   => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -279,6 +295,7 @@ class FinanceReportController extends Controller implements HasMiddleware
             ],
             'monthly' => $monthly,
             'filters' => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -372,6 +389,7 @@ class FinanceReportController extends Controller implements HasMiddleware
                 'paid_amount' => (float) ($withdrawSummary->paid_amount ?? 0),
             ],
             'filters' => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -429,6 +447,7 @@ class FinanceReportController extends Controller implements HasMiddleware
                 'paid_amount'   => (float) ($summary->paid_amount ?? 0),
             ],
             'filters' => $filters,
+            ...$this->routeContext(),
         ]);
     }
 
@@ -436,6 +455,10 @@ class FinanceReportController extends Controller implements HasMiddleware
 
     public function export(Request $request, string $type)
     {
+        if (str_starts_with(request()->route()->getName(), 'reports.finance.')) {
+            abort_unless($request->user()->can(self::ADMIN_EXPORT_PERMISSIONS[$type] ?? ''), 403);
+        }
+
         $filters = $request->only(['date_from', 'date_to']);
         $format  = $request->query('format', 'csv');
 

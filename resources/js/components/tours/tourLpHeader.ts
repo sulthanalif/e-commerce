@@ -7,7 +7,7 @@ export const lpHeaderTour: TourDefinition = {
     icon: 'Globe',
     routeName: 'landingpage.header.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-header-page',
     steps: [
         {
             element: '[data-tour="lp-header-contact"]',

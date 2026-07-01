@@ -10,12 +10,24 @@ use App\Models\Product;
 use App\Models\ProductSku;
 use App\Services\PcPackageService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
-class PcPackageController extends Controller
+class PcPackageController extends Controller implements HasMiddleware
 {
     public function __construct(private PcPackageService $service) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:pc-package-page', only: ['index']),
+            new Middleware('can:pc-package-create', only: ['create', 'store']),
+            new Middleware('can:pc-package-edit', only: ['edit', 'update']),
+            new Middleware('can:pc-package-delete', only: ['destroy']),
+        ];
+    }
 
     // Frontend: public PC Builder page
     public function builderIndex()

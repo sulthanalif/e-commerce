@@ -7,7 +7,7 @@ export const lpSearchingCategoryTour: TourDefinition = {
     icon: 'Search',
     routeName: 'landingpage.searching-category.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-searching-category-page',
     steps: [
         {
             element: '[data-tour="lp-searching-category-form"]',

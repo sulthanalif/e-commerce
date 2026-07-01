@@ -7,7 +7,7 @@ export const lpHelpSupportTour: TourDefinition = {
     icon: 'LifeBuoy',
     routeName: 'landingpage.help-support.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-help-support-page',
     steps: [
         {
             element: '[data-tour="lp-help-support-header"]',

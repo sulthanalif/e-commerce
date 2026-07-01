@@ -55,6 +55,7 @@ export interface ActionItem<T> {
   icon?: Component
   class?: string
   onClick: (row: T) => void
+  hidden?: (row: T) => boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -105,15 +106,17 @@ const tableColumns = computed(() => {
             h(DropdownMenuContent, { align: 'end' }, () => [
               h(DropdownMenuLabel, () => 'Aksi'),
               h(DropdownMenuSeparator),
-              ...props.actionList!.map(action =>
-                h(DropdownMenuItem, {
-                  class: action.class,
-                  onClick: () => action.onClick(row.original),
-                }, () => [
-                  action.icon ? h(action.icon, { class: 'mr-2 h-4 w-4' }) : null,
-                  action.label,
-                ])
-              ),
+              ...props.actionList!
+                .filter(action => !action.hidden?.(row.original))
+                .map(action =>
+                  h(DropdownMenuItem, {
+                    class: action.class,
+                    onClick: () => action.onClick(row.original),
+                  }, () => [
+                    action.icon ? h(action.icon, { class: 'mr-2 h-4 w-4' }) : null,
+                    action.label,
+                  ])
+                ),
             ]),
           ],
         }),

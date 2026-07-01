@@ -7,14 +7,24 @@ use App\Http\Requests\Header\HeaderRequest;
 use App\Models\Header;
 use App\Services\HeaderService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class HeaderController extends Controller
+class HeaderController extends Controller implements HasMiddleware
 {
     public function __construct(
         private HeaderService $headerService,
     ){}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-header-page', only: ['index']),
+            new Middleware('can:landingpage-header-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

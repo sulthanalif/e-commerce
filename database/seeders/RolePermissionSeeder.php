@@ -41,12 +41,24 @@ class RolePermissionSeeder extends Seeder
             'category-page', 'category-create', 'category-edit', 'category-delete',
             'product-page', 'product-create', 'product-edit', 'product-delete',
             'brand-page', 'brand-create', 'brand-edit', 'brand-delete',
+            'pc-package-page', 'pc-package-create', 'pc-package-edit', 'pc-package-delete',
+            'pc-compatibility-page', 'pc-compatibility-create', 'pc-compatibility-edit', 'pc-compatibility-delete',
+            'discount-page', 'discount-create', 'discount-edit', 'discount-delete',
 
             // Ulasan
             'review-page', 'review-approve', 'review-delete',
 
             // Halaman depan
-            'landingpage-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
+            'landingpage-header-page', 'landingpage-header-edit',
+            'landingpage-partner-brand-page', 'landingpage-partner-brand-create', 'landingpage-partner-brand-edit', 'landingpage-partner-brand-delete',
+            'landingpage-gaming-pc-page', 'landingpage-gaming-pc-edit',
+            'landingpage-searching-category-page', 'landingpage-searching-category-edit',
+            'landingpage-featured-section-page', 'landingpage-featured-section-edit',
+            'landingpage-why-choose-us-page', 'landingpage-why-choose-us-edit',
+            'landingpage-testimonial-page', 'landingpage-testimonial-edit',
+            'landingpage-footer-page', 'landingpage-footer-edit',
+            'landingpage-help-support-page', 'landingpage-help-support-edit',
+            'landingpage-event-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
 
             // Blog
             'blog-page',
@@ -67,6 +79,8 @@ class RolePermissionSeeder extends Seeder
             'laporan-page',
             'laporan-orders', 'laporan-products', 'laporan-vouchers', 'laporan-points',
             'laporan-sales', 'laporan-stock', 'laporan-applications', 'laporan-reviews',
+            'laporan-keuangan-diskon', 'laporan-keuangan-midtrans', 'laporan-keuangan-shipper',
+            'laporan-keuangan-fee-toko', 'laporan-keuangan-affiliate', 'laporan-keuangan-clipper',
 
             // Affiliate (admin)
             'affiliate-page', 'affiliate-approve',
@@ -94,7 +108,16 @@ class RolePermissionSeeder extends Seeder
             'review-page', 'review-approve', 'review-delete',
 
             // Halaman depan
-            'landingpage-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
+            'landingpage-header-page', 'landingpage-header-edit',
+            'landingpage-partner-brand-page', 'landingpage-partner-brand-create', 'landingpage-partner-brand-edit', 'landingpage-partner-brand-delete',
+            'landingpage-gaming-pc-page', 'landingpage-gaming-pc-edit',
+            'landingpage-searching-category-page', 'landingpage-searching-category-edit',
+            'landingpage-featured-section-page', 'landingpage-featured-section-edit',
+            'landingpage-why-choose-us-page', 'landingpage-why-choose-us-edit',
+            'landingpage-testimonial-page', 'landingpage-testimonial-edit',
+            'landingpage-footer-page', 'landingpage-footer-edit',
+            'landingpage-help-support-page', 'landingpage-help-support-edit',
+            'landingpage-event-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
 
             // Blog
             'blog-page',

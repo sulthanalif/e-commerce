@@ -7,7 +7,7 @@ export const lpEventsTour: TourDefinition = {
     icon: 'CalendarDays',
     routeName: 'landingpage.events.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-event-page',
     steps: [
         {
             element: '[data-tour="lp-events-table"]',

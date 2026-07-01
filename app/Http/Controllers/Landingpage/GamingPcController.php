@@ -6,14 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Pc\GamingPcRequest;
 use App\Services\GamingPcService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class GamingPcController extends Controller
+class GamingPcController extends Controller implements HasMiddleware
 {
     public function __construct(
         private GamingPcService $service,
     ){}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-gaming-pc-page', only: ['index']),
+            new Middleware('can:landingpage-gaming-pc-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

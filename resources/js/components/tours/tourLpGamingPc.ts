@@ -7,7 +7,7 @@ export const lpGamingPcTour: TourDefinition = {
     icon: 'Gamepad2',
     routeName: 'landingpage.gaming-pc.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-gaming-pc-page',
     steps: [
         {
             element: '[data-tour="lp-gaming-pc-form"]',

@@ -5,12 +5,22 @@ namespace App\Http\Controllers\Landingpage;
 use App\Http\Controllers\Controller;
 use App\Services\HelpSupportService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class HelpSupportController extends Controller
+class HelpSupportController extends Controller implements HasMiddleware
 {
     public function __construct(private HelpSupportService $service) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-help-support-page', only: ['index']),
+            new Middleware('can:landingpage-help-support-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

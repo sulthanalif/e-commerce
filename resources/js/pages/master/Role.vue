@@ -36,6 +36,9 @@ const canCreate = computed(() => !!authPermissions['role-create']);
 const canEdit = computed(() => !!authPermissions['role-edit']);
 const canDelete = computed(() => !!authPermissions['role-delete']);
 
+const PROTECTED_ROLES = ['superadmin', 'admin', 'sales', 'affiliate', 'user', 'finance'];
+const isProtectedRole = (role: Role) => PROTECTED_ROLES.includes(role.name);
+
 const deleteForm = useForm({ id: '', name: '' });
 const isDeleteOpen = ref(false);
 const isDeleteLoading = ref(false);
@@ -96,6 +99,7 @@ const actionList: ActionItem<Role>[] = [
         icon: Trash,
         class: 'text-red-600 focus:text-red-600',
         onClick: (role: Role) => openDeleteAlert(role),
+        hidden: (role: Role) => isProtectedRole(role),
     }] : []),
 ];
 

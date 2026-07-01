@@ -9,14 +9,26 @@ use App\Models\ActivityLog;
 use App\Models\ProductSku;
 use App\Services\DiscountService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class DiscountController extends Controller
+class DiscountController extends Controller implements HasMiddleware
 {
     public function __construct(
         private DiscountService $service
     ) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:discount-page', only: ['index']),
+            new Middleware('can:discount-create', only: ['create', 'store']),
+            new Middleware('can:discount-edit', only: ['edit', 'update']),
+            new Middleware('can:discount-delete', only: ['destroy']),
+        ];
+    }
 
     public function index(Request $request)
     {

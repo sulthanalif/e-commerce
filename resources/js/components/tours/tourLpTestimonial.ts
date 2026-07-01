@@ -7,7 +7,7 @@ export const lpTestimonialTour: TourDefinition = {
     icon: 'MessageSquare',
     routeName: 'landingpage.testimonial.index',
     category: 'landingpage',
-    permission: 'landingpage-page',
+    permission: 'landingpage-testimonial-page',
     steps: [
         {
             element: '[data-tour="lp-testimonial-header"]',

@@ -7,15 +7,25 @@ use App\Http\Requests\Section\FeaturedSectionRequest;
 use App\Models\Product;
 use App\Services\CategoryService;
 use App\Services\FeaturedSectionService;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class FeaturedSectionController extends Controller
+class FeaturedSectionController extends Controller implements HasMiddleware
 {
     public function __construct(
         private FeaturedSectionService $service,
         private CategoryService $categoryService
     ) {}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-featured-section-page', only: ['index']),
+            new Middleware('can:landingpage-featured-section-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

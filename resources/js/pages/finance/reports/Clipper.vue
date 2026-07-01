@@ -13,11 +13,13 @@ const props = defineProps<{
     summary: { total_submissions: number; total_views: number; total_payment: number };
     rows: any;
     filters: Record<string, string>;
+    baseRoute: string;
+    parentCrumb: { title: string; href: string };
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Keuangan', href: route('finance.dashboard') },
-    { title: 'Laporan Clipper', href: route('finance.report.clipper') },
+    { title: props.parentCrumb.title, href: props.parentCrumb.href },
+    { title: 'Laporan Clipper', href: route(`${props.baseRoute}.clipper`) },
 ];
 
 const form = ref({ ...props.filters });
@@ -27,9 +29,9 @@ function buildParams() {
     return Object.fromEntries(Object.entries(form.value).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
 
-function applyFilter() { router.get(route('finance.report.clipper'), buildParams(), { preserveState: true }); }
-function reset() { form.value = {}; router.get(route('finance.report.clipper'), {}, { preserveState: true }); }
-function doExport() { window.location.href = route('finance.report.export', { type: 'clipper', ...buildParams() }); }
+function applyFilter() { router.get(route(`${props.baseRoute}.clipper`), buildParams(), { preserveState: true }); }
+function reset() { form.value = {}; router.get(route(`${props.baseRoute}.clipper`), {}, { preserveState: true }); }
+function doExport() { window.location.href = route(`${props.baseRoute}.export`, { type: 'clipper', ...buildParams() }); }
 
 function rupiah(n: number) { return 'Rp ' + Number(n ?? 0).toLocaleString('id-ID'); }
 function num(n: number) { return Number(n ?? 0).toLocaleString('id-ID'); }

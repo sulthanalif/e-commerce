@@ -7,15 +7,25 @@ use App\Http\Requests\Footer\FooterRequest;
 use App\Services\BrandService;
 use App\Services\FooterService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-class FooterController extends Controller
+class FooterController extends Controller implements HasMiddleware
 {
     public function  __construct(
         private FooterService $footerService,
         private BrandService $brandService
     ){}
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:landingpage-footer-page', only: ['index']),
+            new Middleware('can:landingpage-footer-edit', only: ['update']),
+        ];
+    }
 
     public function index()
     {

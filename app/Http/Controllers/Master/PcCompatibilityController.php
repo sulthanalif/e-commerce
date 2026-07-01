@@ -6,10 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Models\PcCompatibilityRule;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 
-class PcCompatibilityController extends Controller
+class PcCompatibilityController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:pc-compatibility-page', only: ['index']),
+            new Middleware('can:pc-compatibility-create', only: ['create', 'store']),
+            new Middleware('can:pc-compatibility-edit', only: ['edit', 'update']),
+            new Middleware('can:pc-compatibility-delete', only: ['destroy']),
+        ];
+    }
+
     public function index()
     {
         $rules = PcCompatibilityRule::orderBy('slot_a')->orderBy('name')->get();

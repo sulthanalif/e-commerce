@@ -149,6 +149,7 @@ class HandleInertiaRequests extends Middleware
                 'success'       => fn () => $request->session()->get('success'),
                 'error'         => fn () => $request->session()->get('error'),
                 'import_errors' => fn () => $request->session()->get('import_errors'),
+                'import_id'     => fn () => $request->session()->get('import_id'),
             ],
             'storeTax' => fn () => [
                 'enabled'    => filter_var($this->settings()['tax_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),

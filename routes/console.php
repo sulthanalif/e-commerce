@@ -10,3 +10,10 @@ Artisan::command('inspire', function () {
 
 Schedule::command('shipper:sync')->hourly();
 Schedule::command('orders:auto-cancel')->hourly();
+
+// Piggybacks on the same cron entry running `schedule:run` — processes queued
+// jobs (product import, image download, etc.) every minute without needing a
+// separate always-on `queue:work` daemon on shared hosting.
+Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=1')
+    ->everyMinute()
+    ->withoutOverlapping();

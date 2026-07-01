@@ -6,13 +6,9 @@ use App\Exports\ProductCombinedTemplateExport;
 use App\Exports\ProductParentTemplateExport;
 use App\Exports\ProductPriceExport;
 use App\Exports\ProductSkuTemplateExport;
-use App\Imports\ProductCombinedImport;
-use App\Imports\ProductParentImport;
-use App\Imports\ProductPriceUpdateImport;
-use App\Imports\ProductSkuImport;
+use App\Jobs\ProcessProductImportJob;
+use App\Models\ProductImport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductImportController extends Controller
@@ -43,143 +39,64 @@ class ProductImportController extends Controller
     }
 
     // ───────────────────────────────────────────────
-    // Import Handlers
+    // Import Handlers — file diterima lalu diproses di background job,
+    // supaya import ratusan/ribuan baris tidak kena timeout request HTTP.
     // ───────────────────────────────────────────────
 
     public function importCombined(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
-        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
-
-        try {
-            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
-
-            $rows = $this->parseFile($request->file('file'));
-            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
-
-            $importer = new ProductCombinedImport();
-            $this->chunkedImport($importer, $rows);
-
-            $summary = "Import selesai: {$importer->products} produk dibuat, {$importer->skus} SKU dibuat.";
-            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
-
-            return back()->with('success', $summary)->with('import_errors', $importer->errors);
-        } catch (\Throwable $th) {
-            Log::error('Import gabungan gagal: ' . $th->getMessage(), ['exception' => $th]);
-            return back()->with('error', 'Kesalahan pada sistem saat melakukan import.');
-        }
+        return $this->queueImport($request, 'combined');
     }
 
     public function importParent(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
-        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
-
-        try {
-            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
-
-            $rows = $this->parseFile($request->file('file'));
-            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
-
-            $importer = new ProductParentImport();
-            $this->chunkedImport($importer, $rows);
-
-            $summary = "Import selesai: {$importer->created} produk berhasil dibuat.";
-            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
-
-            return back()->with('success', $summary)->with('import_errors', $importer->errors);
-        } catch (\Throwable $th) {
-            Log::error('Import produk gagal: ' . $th->getMessage(), ['exception' => $th]);
-            return back()->with('error', 'Kesalahan pada sistem saat melakukan import produk.');
-        }
+        return $this->queueImport($request, 'parent');
     }
 
     public function importSku(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
-        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
-
-        try {
-            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
-
-            $rows = $this->parseFile($request->file('file'));
-            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
-
-            $importer = new ProductSkuImport();
-            $this->chunkedImport($importer, $rows);
-
-            $summary = "Import SKU selesai: {$importer->created} dibuat, {$importer->updated} diperbarui.";
-            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
-
-            return back()->with('success', $summary)->with('import_errors', $importer->errors);
-        } catch (\Throwable $th) {
-            Log::error('Import SKU gagal: ' . $th->getMessage(), ['exception' => $th]);
-            return back()->with('error', 'Kesalahan pada sistem saat melakukan import SKU.');
-        }
+        return $this->queueImport($request, 'sku');
     }
 
     public function importPrices(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
-        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
+        return $this->queueImport($request, 'prices');
+    }
 
-        try {
-            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
+    public function importStatus(string $id)
+    {
+        $import = ProductImport::where('id', $id)
+            ->where('user_id', request()->user()->id)
+            ->firstOrFail();
 
-            $rows = $this->parseFile($request->file('file'));
-            if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
-
-            $importer = new ProductPriceUpdateImport();
-            $this->chunkedImport($importer, $rows);
-
-            $summary = "Update harga selesai: {$importer->updated} SKU diperbarui.";
-            if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
-
-            return back()->with('success', $summary)->with('import_errors', $importer->errors);
-        } catch (\Throwable $th) {
-            Log::error('Import harga gagal: ' . $th->getMessage(), ['exception' => $th]);
-            return back()->with('error', 'Kesalahan pada sistem saat melakukan import harga.');
-        }
+        return response()->json([
+            'status'  => $import->status,
+            'summary' => $import->summary,
+            'errors'  => $import->errors ?? [],
+        ]);
     }
 
     // ───────────────────────────────────────────────
     // Helpers
     // ───────────────────────────────────────────────
 
-    /**
-     * Commit every chunk in its own transaction instead of one giant
-     * transaction for the whole file — if a later chunk hits the server's
-     * execution time limit, rows already imported stay saved instead of
-     * being rolled back entirely.
-     */
-    private function chunkedImport(object $importer, array $rows, int $chunkSize = 200): void
+    private function queueImport(Request $request, string $type)
     {
-        foreach (array_chunk($rows, $chunkSize) as $chunk) {
-            DB::transaction(fn () => $importer->import($chunk));
-        }
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:5120',
+        ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
+
+        $path = $request->file('file')->store('imports');
+
+        $import = ProductImport::create([
+            'user_id'   => $request->user()->id,
+            'type'      => $type,
+            'status'    => 'queued',
+            'file_path' => $path,
+        ]);
+
+        ProcessProductImportJob::dispatch($import->id);
+
+        return back()->with('import_id', $import->id);
     }
-
-    private function parseFile(\Illuminate\Http\UploadedFile $file): ?array
-    {
-        $allRows = Excel::toArray([], $file);
-        $sheet   = $allRows[0] ?? [];
-
-        if (count($sheet) <= 1) return null;
-
-        $headers = array_map('trim', $sheet[0]);
-        $rows    = [];
-        foreach (array_slice($sheet, 1) as $row) {
-            if (count($row) !== count($headers)) continue;
-            $mapped = array_combine($headers, array_map(fn ($v) => trim((string) $v), $row));
-            if (empty(array_filter($mapped))) continue;
-            $rows[] = $mapped;
-        }
-
-        return empty($rows) ? null : $rows;
-    }
-
 }

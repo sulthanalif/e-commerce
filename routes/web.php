@@ -177,6 +177,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('import/parent',         [ProductImportController::class, 'importParent'])->name('import.parent');
                 Route::post('import/sku',            [ProductImportController::class, 'importSku'])->name('import.sku');
                 Route::post('import/prices',         [ProductImportController::class, 'importPrices'])->name('import.prices');
+                Route::get('import/status/{id}',     [ProductImportController::class, 'importStatus'])->name('import.status');
                 Route::get('bulk-skus',              [ProductController::class, 'getSkusForBulkEdit'])->name('bulk-skus');
                 Route::patch('bulk-skus',            [ProductController::class, 'bulkUpdateSkus'])->name('bulk-skus-update');
                 Route::delete('bulk-destroy',         [ProductController::class, 'bulkDestroy'])->name('bulk-destroy');

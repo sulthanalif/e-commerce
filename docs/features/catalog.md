@@ -69,6 +69,7 @@ Product (parent)
 ## Import Produk
 
 Tersedia via Excel:
+- **Import Combined** — produk + SKU sekaligus dalam satu file (`ProductCombinedImport`)
 - **Import Parent** — tambah produk parent. Kolom: `product_code`, `name`, `category`, `brand`, `short_description`, `description`, `warranty`, `tags`, `is_active`, `attribute_names`, `image_urls`
 - **Import SKU** — tambah SKU/varian
 - **Import Prices** — update harga massal
@@ -79,8 +80,17 @@ Catatan import parent:
 - `image_urls` — link gambar dipisah koma, diunduh ke storage via queue (`ProcessProductImages` job). Format: jpg, png, webp, gif. Maks 10MB/gambar.
 - `online_code` di-generate otomatis dengan format `PRD-{BRAND}-{CATEGORY}-{NNNN}` (sama dengan create manual)
 - `product_code` opsional, kosong = null (tidak auto-generate)
+- Kategori/brand dicocokkan case-insensitive by name sebelum membuat baru (tidak duplikat kalau beda kapitalisasi)
 
-Route: `master.products.import.*`, `master.products.export.prices`
+**Arsitektur: async via queue job** (bukan sinkron dalam request HTTP) — file besar (ratusan/ribuan baris) tadinya bikin request timeout. Sekarang:
+1. `ProductImportController::queueImport()` cuma simpan file ke `storage/app/imports/` + bikin row `ProductImport` (status `queued`) + dispatch `ProcessProductImportJob`.
+2. Job jalan di background: parse file, proses per-chunk 200 baris (tiap chunk commit transaksi sendiri, supaya progres tidak hilang kalau macet di tengah), lalu update row `ProductImport` jadi `done`/`failed` + `summary` + `errors`.
+3. Frontend (`master/product/Index.vue`) polling endpoint `master.products.import.status/{id}` tiap 2.5 detik sampai selesai, baru tampilkan toast hasil + daftar baris yang dilewati.
+4. Worker queue numpang di scheduler yang sudah ada (`routes/console.php`): `Schedule::command('queue:work --stop-when-empty ...')->everyMinute()` — jadi cukup satu cron `schedule:run` di server, tidak perlu daemon `queue:work` terpisah.
+
+N+1 query juga sudah dioptimasi di `ProductCombinedImport`/`ProductSkuImport` (preload kategori/brand/attribute/SKU existing sekali di awal, bukan query per baris) — lihat `tests/Feature/ProductImportPerformanceTest.php`.
+
+Route: `master.products.import.*` (termasuk `import.status/{id}`), `master.products.export.prices`
 
 ---
 

@@ -16,6 +16,7 @@ import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import { useDataTable } from '@/composables/useDataTable';
 import { PaginatedResponse } from '@/types';
 import axios from 'axios';
+import { toast } from 'vue-sonner';
 
 interface Product {
     id: string;
@@ -100,6 +101,44 @@ const priceFileName     = ref('');
 
 const priceForm         = useForm({ file: null as File | null });
 
+// ─── Async import status polling ──────────────
+// Import file diproses di background job (bisa ratusan/ribuan baris tanpa
+// kena timeout request), jadi hasilnya dicek berkala, bukan langsung dari
+// response submit.
+const isImportProcessing = ref(false);
+const importRowErrors    = ref<string[]>([]);
+
+const pollImportStatus = (importId: string) => {
+    isImportProcessing.value = true;
+    importRowErrors.value    = [];
+
+    const check = async () => {
+        try {
+            const { data } = await axios.get(route('master.products.import.status', importId));
+
+            if (data.status === 'queued' || data.status === 'processing') {
+                setTimeout(check, 2500);
+                return;
+            }
+
+            isImportProcessing.value = false;
+            importRowErrors.value    = data.errors ?? [];
+
+            if (data.status === 'done') {
+                toast.success(data.summary ?? 'Import selesai.');
+                router.reload({ only: ['products'] });
+            } else {
+                toast.error(data.summary ?? 'Import gagal diproses.');
+            }
+        } catch {
+            isImportProcessing.value = false;
+            toast.error('Gagal memeriksa status import.');
+        }
+    };
+
+    check();
+};
+
 const onCombinedFile = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0] ?? null;
     combinedForm.file      = file;
@@ -124,13 +163,20 @@ const onPriceFile = (e: Event) => {
     priceFileName.value = file?.name ?? '';
 };
 
+const onImportQueued = () => {
+    const importId = (page.props.flash as any)?.import_id;
+    isImportOpen.value = false;
+    toast.info('File diterima, import sedang diproses di background...');
+    if (importId) pollImportStatus(importId);
+};
+
 const submitCombined = () => {
     combinedForm.post(route('master.products.import.combined'), {
         forceFormData: true,
         onSuccess: () => {
-            isImportOpen.value     = false;
             combinedForm.reset();
             combinedFileName.value = '';
+            onImportQueued();
         },
     });
 };
@@ -139,9 +185,9 @@ const submitParent = () => {
     parentForm.post(route('master.products.import.parent'), {
         forceFormData: true,
         onSuccess: () => {
-            isImportOpen.value = false;
             parentForm.reset();
             parentFileName.value = '';
+            onImportQueued();
         },
     });
 };
@@ -150,9 +196,9 @@ const submitSku = () => {
     skuForm.post(route('master.products.import.sku'), {
         forceFormData: true,
         onSuccess: () => {
-            isImportOpen.value = false;
             skuForm.reset();
             skuFileName.value = '';
+            onImportQueued();
         },
     });
 };
@@ -161,9 +207,9 @@ const submitPrices = () => {
     priceForm.post(route('master.products.import.prices'), {
         forceFormData: true,
         onSuccess: () => {
-            isImportOpen.value = false;
             priceForm.reset();
             priceFileName.value = '';
+            onImportQueued();
         },
     });
 };
@@ -540,11 +586,17 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                 </div>
             </div>
 
-            <!-- Per-row import errors (system errors and success go to toast via AppLayout) -->
-            <div v-if="($page.props.flash as any)?.import_errors?.length" class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-1">
+            <!-- Import sedang diproses di background -->
+            <div v-if="isImportProcessing" class="rounded-lg border border-primary/30 bg-primary/5 p-4 flex items-center gap-2">
+                <RefreshCw class="h-4 w-4 animate-spin text-primary" />
+                <p class="text-sm font-medium text-primary">Import sedang diproses di background, hasilnya akan muncul otomatis...</p>
+            </div>
+
+            <!-- Per-row import errors -->
+            <div v-if="importRowErrors.length" class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 space-y-1">
                 <p class="text-sm font-semibold text-destructive">Beberapa baris dilewati:</p>
                 <ul class="text-xs text-destructive/80 space-y-0.5 list-disc list-inside">
-                    <li v-for="(err, i) in ($page.props.flash as any).import_errors" :key="i">{{ err }}</li>
+                    <li v-for="(err, i) in importRowErrors" :key="i">{{ err }}</li>
                 </ul>
             </div>
 

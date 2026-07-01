@@ -43,6 +43,14 @@ const selectedSku = computed((): ProductSkuData | null => {
     return match ?? skus[0]
 })
 
+// SKU habis stok tetap tampil tapi tidak bisa dipilih (hanya saat produk punya >1 varian)
+const isVariantValueOutOfStock = (attrName: string, val: string) => {
+    const skus = props.product?.skus ?? []
+    const candidate = { ...selectedAttrs.value, [attrName]: val }
+    const matches = skus.filter(sku => sku.attributes.every(attr => candidate[attr.name] === attr.value))
+    return matches.length > 0 && matches.every(sku => (sku.stock ?? 0) <= 0)
+}
+
 const displayImage = computed(() =>
     selectedSku.value?.image ?? props.product?.image ?? '/images/default.jpg'
 )
@@ -153,10 +161,12 @@ const handleAddToCart = () => {
                                     v-for="val in values"
                                     :key="val"
                                     type="button"
-                                    :class="['atc-vbtn', { 'atc-vbtn--active': selectedAttrs[attrName] === val }]"
+                                    :class="['atc-vbtn', { 'atc-vbtn--active': selectedAttrs[attrName] === val, 'atc-vbtn--disabled': isVariantValueOutOfStock(attrName, val) }]"
+                                    :disabled="isVariantValueOutOfStock(attrName, val)"
                                     @click="selectedAttrs[attrName] = val"
                                 >
                                     {{ val }}
+                                    <span v-if="isVariantValueOutOfStock(attrName, val)" class="atc-vbtn-sold">Habis</span>
                                 </button>
                             </div>
                         </div>
@@ -423,6 +433,25 @@ const handleAddToCart = () => {
     color: var(--jp-primary, #2563eb);
     font-weight: 700;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.atc-vbtn--disabled {
+    cursor: not-allowed;
+    opacity: .5;
+    text-decoration: line-through;
+}
+
+.atc-vbtn--disabled:hover {
+    border-color: #e2e8f0;
+    color: #374151;
+}
+
+.atc-vbtn-sold {
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #dc2626;
 }
 
 /* ── Stok ── */

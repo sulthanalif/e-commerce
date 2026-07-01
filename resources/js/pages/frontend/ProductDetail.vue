@@ -230,6 +230,14 @@ const selectedSku = computed(() => {
     return skus.find(sku => sku.attributes.every(attr => selectedAttrs.value[attr.name] === attr.value)) ?? skus[0]
 })
 
+// SKU habis stok tetap tampil tapi tidak bisa dipilih (hanya saat produk punya >1 varian)
+const isVariantValueOutOfStock = (attrName: string, val: string) => {
+    const skus = product.skus ?? []
+    const candidate = { ...selectedAttrs.value, [attrName]: val }
+    const matches = skus.filter(sku => sku.attributes.every(attr => candidate[attr.name] === attr.value))
+    return matches.length > 0 && matches.every(sku => (sku.stock ?? 0) <= 0)
+}
+
 const displayPrice = computed(() => selectedSku.value?.price ?? product.price)
 const displayOriginalPrice = computed(() =>
     selectedSku.value
@@ -630,11 +638,13 @@ onUnmounted(() => {
                                         <button
                                             v-for="val in values"
                                             :key="val"
-                                            :class="['jp-variant-btn', { 'jp-variant-btn--active': selectedAttrs[attrName] === val }]"
+                                            :class="['jp-variant-btn', { 'jp-variant-btn--active': selectedAttrs[attrName] === val, 'jp-variant-btn--disabled': isVariantValueOutOfStock(attrName, val) }]"
                                             type="button"
+                                            :disabled="isVariantValueOutOfStock(attrName, val)"
                                             @click="selectedAttrs[attrName] = val"
                                         >
                                             {{ val }}
+                                            <span v-if="isVariantValueOutOfStock(attrName, val)" class="jp-variant-btn-sold">Habis</span>
                                         </button>
                                     </div>
                                 </div>
@@ -1398,6 +1408,25 @@ onUnmounted(() => {
     background: var(--jp-primary-subtle, rgba(37,99,235,.08));
     color: var(--jp-primary, #2563eb);
     font-weight: var(--jp-fw-bold, 700);
+}
+
+.jp-variant-btn--disabled {
+    cursor: not-allowed;
+    opacity: .5;
+    text-decoration: line-through;
+}
+
+.jp-variant-btn--disabled:hover {
+    border-color: var(--jp-border-color, #e5e7eb);
+    color: var(--jp-gray-700, #374151);
+}
+
+.jp-variant-btn-sold {
+    display: block;
+    font-size: 10px;
+    font-weight: var(--jp-fw-bold, 700);
+    text-decoration: none;
+    color: var(--jp-danger, #dc2626);
 }
 
 .jp-variant-stock-warn {

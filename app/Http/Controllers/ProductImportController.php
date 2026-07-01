@@ -53,11 +53,13 @@ class ProductImportController extends Controller
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
         try {
+            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
+
             $rows = $this->parseFile($request->file('file'));
             if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
             $importer = new ProductCombinedImport();
-            DB::transaction(fn () => $importer->import($rows));
+            $this->chunkedImport($importer, $rows);
 
             $summary = "Import selesai: {$importer->products} produk dibuat, {$importer->skus} SKU dibuat.";
             if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
@@ -76,11 +78,13 @@ class ProductImportController extends Controller
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
         try {
+            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
+
             $rows = $this->parseFile($request->file('file'));
             if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
             $importer = new ProductParentImport();
-            DB::transaction(fn () => $importer->import($rows));
+            $this->chunkedImport($importer, $rows);
 
             $summary = "Import selesai: {$importer->created} produk berhasil dibuat.";
             if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
@@ -99,11 +103,13 @@ class ProductImportController extends Controller
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
         try {
+            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
+
             $rows = $this->parseFile($request->file('file'));
             if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
             $importer = new ProductSkuImport();
-            DB::transaction(fn () => $importer->import($rows));
+            $this->chunkedImport($importer, $rows);
 
             $summary = "Import SKU selesai: {$importer->created} dibuat, {$importer->updated} diperbarui.";
             if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
@@ -122,11 +128,13 @@ class ProductImportController extends Controller
         ], ['file.mimes' => 'Format file harus xlsx, xls, atau csv.']);
 
         try {
+            set_time_limit(0); // ponytail: best-effort — some shared hosts ignore this, chunked commits below are the real safety net
+
             $rows = $this->parseFile($request->file('file'));
             if ($rows === null) return back()->with('error', 'File kosong atau hanya berisi header.');
 
             $importer = new ProductPriceUpdateImport();
-            DB::transaction(fn () => $importer->import($rows));
+            $this->chunkedImport($importer, $rows);
 
             $summary = "Update harga selesai: {$importer->updated} SKU diperbarui.";
             if ($importer->skipped > 0) $summary .= " {$importer->skipped} baris dilewati.";
@@ -141,6 +149,19 @@ class ProductImportController extends Controller
     // ───────────────────────────────────────────────
     // Helpers
     // ───────────────────────────────────────────────
+
+    /**
+     * Commit every chunk in its own transaction instead of one giant
+     * transaction for the whole file — if a later chunk hits the server's
+     * execution time limit, rows already imported stay saved instead of
+     * being rolled back entirely.
+     */
+    private function chunkedImport(object $importer, array $rows, int $chunkSize = 200): void
+    {
+        foreach (array_chunk($rows, $chunkSize) as $chunk) {
+            DB::transaction(fn () => $importer->import($chunk));
+        }
+    }
 
     private function parseFile(\Illuminate\Http\UploadedFile $file): ?array
     {

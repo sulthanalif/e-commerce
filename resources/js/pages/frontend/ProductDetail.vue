@@ -237,7 +237,6 @@ const displayOriginalPrice = computed(() =>
         : (product.originalPrice ?? null)
 )
 const displaySkuId   = computed(() => selectedSku.value?.id       ?? product.sku_id)
-const displaySkuCode = computed(() => selectedSku.value?.sku_code ?? product.sku)
 const displayStock   = computed(() => selectedSku.value?.stock    ?? 0)
 const maxQty         = computed(() => Math.min(10, Math.max(1, displayStock.value || 10)))
 const isOutOfStock   = computed(() => (selectedSku.value?.stock ?? 1) <= 0)
@@ -580,7 +579,6 @@ onUnmounted(() => {
                                     v-if="displayDiscountLabel || product.badge"
                                     :class="['jp-badge', displayDiscountLabel ? 'jp-badge-sale' : badgeClass(product.badgeType)]"
                                 >{{ displayDiscountLabel ?? product.badge }}</span>
-                                <span class="jp-product-sku">SKU: {{ displaySkuCode }}</span>
                             </div>
 
                             <h1 class="jp-product-title">{{ product.name }}</h1>

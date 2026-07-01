@@ -122,7 +122,7 @@ const skuLabel = (productId: string, skuId?: string): string => {
     if (!skuId) return ''
     const sku = getProductSkus(productId).find(s => s.id === skuId)
     if (!sku) return ''
-    return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
+    return sku.attributes.map(a => a.value).join(' / ')
 }
 const {
     productVoucher, shippingVoucher, productDiscount, shippingDiscount, isFreeShipping,

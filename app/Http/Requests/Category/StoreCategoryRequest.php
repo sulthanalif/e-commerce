@@ -16,10 +16,17 @@ class StoreCategoryRequest extends FormRequest
     {
         return [
             'parent_id' => 'nullable|exists:categories,id',
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:categories,name',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
             'icon' => 'nullable|string|max:255',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'name.unique' => 'Kategori dengan nama ini sudah ada.',
         ];
     }
 

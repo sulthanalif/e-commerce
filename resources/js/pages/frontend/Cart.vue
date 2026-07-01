@@ -57,7 +57,7 @@ async function syncStock() {
 const skuLabel = (productId: string, skuId: string): string => {
     const sku = getProductSkus(productId).find(s => s.id === skuId)
     if (!sku) return ''
-    return sku.attributes.map(a => a.value).join(' / ') || sku.sku_code
+    return sku.attributes.map(a => a.value).join(' / ')
 }
 
 const hasVariants = (productId: string) => getProductSkus(productId).length >= 1
@@ -264,7 +264,7 @@ const stars = (rating: number) => {
                                                         >
                                                             <i class="fa-solid fa-check jp-variant-option-check"></i>
                                                             <span class="jp-variant-option-text">
-                                                                {{ sku.attributes.map(a => a.value).join(' / ') || sku.sku_code }}
+                                                                {{ sku.attributes.map(a => a.value).join(' / ') }}
                                                             </span>
                                                             <span v-if="sku.stock <= 0" class="jp-variant-option-badge jp-variant-option-badge--sold">Habis</span>
                                                             <span v-else-if="sku.stock <= 5" class="jp-variant-option-badge jp-variant-option-badge--low">Sisa {{ sku.stock }}</span>

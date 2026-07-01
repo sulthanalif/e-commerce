@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { goBack } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import InputCurrency from '@/components/ui/input/InputCurrency.vue';
@@ -452,7 +453,7 @@ const breadcrumbs = [
                     <Button v-if="!isEdit" variant="ghost" type="button" @click="resetForm">
                         <RotateCcw class="w-4 h-4 mr-2" /> Reset Form
                     </Button>
-                    <Button variant="outline" type="button" @click="router.get(route('master.products.index'))">
+                    <Button variant="outline" type="button" @click="goBack(route('master.products.index'))">
                         <ArrowLeft class="w-4 h-4 mr-2" /> Kembali
                     </Button>
                     <Button type="submit" :disabled="form.processing" class="shadow-lg shadow-primary/20" data-tour="product-form-submit">

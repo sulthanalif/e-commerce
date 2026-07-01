@@ -20,6 +20,16 @@ class ProductCombinedImport
     public int   $skus         = 0;
     public int   $skipped      = 0;
 
+    // ponytail: in-memory caches so hundreds of rows don't fire a query each —
+    // preloaded once in preload(), then read/written in place during the loop.
+    private array $categoryCache        = [];
+    private array $brandCache           = [];
+    private array $attributeCache       = [];
+    private array $existingProductsByCode = [];
+    private array $existingProductsByName = [];
+    private array $variantFingerprints  = []; // product_id => [fingerprint => true]
+    private array $warehouseSkuSet      = []; // warehouse_sku => true
+
     public function import(array $rows): void
     {
         // ── Group rows by product_code (if filled) else by name ───────
@@ -40,6 +50,8 @@ class ProductCombinedImport
             $groups[$key][] = $row;
         }
 
+        $this->preload($groups);
+
         // ── Process each product group ────────────────────────────────
         foreach ($groups as $groupRows) {
             $first = $groupRows[0];
@@ -59,6 +71,65 @@ class ProductCombinedImport
         }
     }
 
+    // ── Preload lookups once per import instead of once per row ───────
+
+    private function preload(array $groups): void
+    {
+        $this->categoryCache  = Category::all()->keyBy(fn ($c) => strtolower($c->name))->all();
+        $this->brandCache     = Brand::all()->keyBy(fn ($b) => strtolower($b->name))->all();
+        $this->attributeCache = ProductAttribute::all()->keyBy('name')->all();
+
+        $codes         = [];
+        $names         = [];
+        $warehouseSkus = [];
+
+        foreach ($groups as $groupRows) {
+            $first = $groupRows[0];
+            if (! empty($first['product_code'])) $codes[] = strtoupper($first['product_code']);
+            $names[] = strtolower($first['name']);
+
+            foreach ($groupRows as $row) {
+                if (! empty($row['warehouse_sku'])) $warehouseSkus[] = $row['warehouse_sku'];
+            }
+        }
+
+        $products = ($codes || $names)
+            ? Product::with(['brand', 'category', 'skus.attributeValues'])
+                ->where(function ($q) use ($codes, $names) {
+                    if ($codes) $q->whereIn('product_code', array_unique($codes));
+                    if ($names) $q->orWhereRaw('LOWER(name) IN (' . implode(',', array_fill(0, count(array_unique($names)), '?')) . ')', array_values(array_unique($names)));
+                })
+                ->get()
+            : collect();
+
+        foreach ($products as $product) {
+            if ($product->product_code) $this->existingProductsByCode[$product->product_code] = $product;
+            $this->existingProductsByName[strtolower($product->name)] = $product;
+            $this->variantFingerprints[$product->id] = $this->fingerprintSet($product->skus);
+        }
+
+        if ($warehouseSkus) {
+            $this->warehouseSkuSet = array_fill_keys(
+                ProductSku::whereIn('warehouse_sku', array_unique($warehouseSkus))->pluck('warehouse_sku')->all(),
+                true
+            );
+        }
+    }
+
+    private function fingerprintSet(iterable $skus): array
+    {
+        $set = [];
+        foreach ($skus as $sku) {
+            $parts = [];
+            foreach ($sku->attributeValues as $av) {
+                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
+            }
+            sort($parts);
+            $set[implode('|', $parts)] = true;
+        }
+        return $set;
+    }
+
     // ── Find existing product (by product_code or name) or create new ─
 
     private function findOrCreateProduct(array $row, array $groupRows = []): ?Product
@@ -68,19 +139,21 @@ class ProductCombinedImport
         // Check existing by product_code first, then by name
         $existing = null;
         if (! empty($row['product_code'])) {
-            $existing = Product::where('product_code', strtoupper($row['product_code']))->first();
+            $existing = $this->existingProductsByCode[strtoupper($row['product_code'])] ?? null;
         }
         if (! $existing) {
-            $existing = Product::whereRaw('LOWER(name) = ?', [strtolower($row['name'])])->first();
+            $existing = $this->existingProductsByName[strtolower($row['name'])] ?? null;
         }
 
         if ($existing) return $existing;
 
         // ── Create parent ─────────────────────────────────────────────
-        $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'] ?? '')])->first()
-            ?? (! empty($row['category'])
-                ? Category::create(['name' => $row['category'], 'slug' => $this->uniqueSlug($row['category'], Category::class), 'is_active' => true])
-                : null);
+        $categoryKey = strtolower($row['category'] ?? '');
+        $category    = $this->categoryCache[$categoryKey] ?? null;
+        if (! $category && ! empty($row['category'])) {
+            $category = Category::create(['name' => $row['category'], 'slug' => $this->uniqueSlug($row['category'], Category::class), 'is_active' => true]);
+            $this->categoryCache[$categoryKey] = $category;
+        }
 
         if (! $category) {
             $this->errors[] = "Baris {$line}: Kolom 'category' wajib diisi.";
@@ -90,8 +163,12 @@ class ProductCombinedImport
 
         $brand = null;
         if (! empty($row['brand'])) {
-            $brand = Brand::whereRaw('LOWER(name) = ?', [strtolower($row['brand'])])->first()
-                ?? Brand::create(['name' => $row['brand'], 'slug' => $this->uniqueSlug($row['brand'], Brand::class), 'is_active' => true]);
+            $brandKey = strtolower($row['brand']);
+            $brand    = $this->brandCache[$brandKey] ?? null;
+            if (! $brand) {
+                $brand = Brand::create(['name' => $row['brand'], 'slug' => $this->uniqueSlug($row['brand'], Brand::class), 'is_active' => true]);
+                $this->brandCache[$brandKey] = $brand;
+            }
         }
 
         $tags = ! empty($row['tags'])
@@ -107,7 +184,11 @@ class ProductCombinedImport
             }
         }
         $attrNames = array_values(array_unique($attrNames));
-        foreach ($attrNames as $n) ProductAttribute::firstOrCreate(['name' => $n]);
+        foreach ($attrNames as $n) {
+            if (! isset($this->attributeCache[$n])) {
+                $this->attributeCache[$n] = ProductAttribute::firstOrCreate(['name' => $n]);
+            }
+        }
 
         $productCode = ! empty($row['product_code']) ? strtoupper($row['product_code']) : null;
         if ($productCode && Product::where('product_code', $productCode)->exists()) {
@@ -133,6 +214,9 @@ class ProductCombinedImport
             'attribute_names'   => $attrNames ?: null,
             'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
         ]);
+        // Avoid a lazy-load query per SKU row later (createSku reads brand/category name).
+        $product->setRelation('category', $category);
+        $product->setRelation('brand', $brand);
 
         // Queue image downloads if URLs provided
         $urls = array_values(array_filter(array_map('trim', [
@@ -166,7 +250,7 @@ class ProductCombinedImport
             return;
         }
 
-        if (! empty($row['warehouse_sku']) && ProductSku::where('warehouse_sku', $row['warehouse_sku'])->exists()) {
+        if (! empty($row['warehouse_sku']) && isset($this->warehouseSkuSet[$row['warehouse_sku']])) {
             $this->errors[] = "Baris {$line}: SKU Gudang '{$row['warehouse_sku']}' sudah digunakan.";
             $this->skipped++;
             return;
@@ -179,7 +263,10 @@ class ProductCombinedImport
             $name  = $row["attribute_{$i}_name"]  ?? '';
             $value = $row["attribute_{$i}_value"] ?? '';
             if ($name !== '' && $value !== '') {
-                $attr                = ProductAttribute::firstOrCreate(['name' => $name]);
+                if (! isset($this->attributeCache[$name])) {
+                    $this->attributeCache[$name] = ProductAttribute::firstOrCreate(['name' => $name]);
+                }
+                $attr                = $this->attributeCache[$name];
                 $variantValues[]     = $value;
                 $attributeMap[$name] = ['attribute_id' => $attr->id, 'value' => $value];
             }
@@ -196,12 +283,13 @@ class ProductCombinedImport
         }
         $seenInFile[$fingerprint] = $line;
 
-        if ($this->variantExistsForProduct($product, $fingerprint)) {
+        if (isset($this->variantFingerprints[$product->id][$fingerprint])) {
             $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
             $this->errors[] = "Baris {$line}: Varian '{$label}' sudah ada untuk produk '{$product->name}'.";
             $this->skipped++;
             return;
         }
+        $this->variantFingerprints[$product->id][$fingerprint] = true;
 
         $skuCode = $this->generateUniqueSkuCode(
             $product->name,
@@ -229,6 +317,10 @@ class ProductCombinedImport
             ]);
         }
 
+        if (! empty($row['warehouse_sku'])) {
+            $this->warehouseSkuSet[$row['warehouse_sku']] = true;
+        }
+
         $this->skus++;
     }
 
@@ -240,19 +332,6 @@ class ProductCombinedImport
         }
         sort($parts);
         return implode('|', $parts);
-    }
-
-    private function variantExistsForProduct(Product $product, string $fingerprint): bool
-    {
-        foreach ($product->skus()->with('attributeValues')->get() as $sku) {
-            $parts = [];
-            foreach ($sku->attributeValues as $av) {
-                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
-            }
-            sort($parts);
-            if (implode('|', $parts) === $fingerprint) return true;
-        }
-        return false;
     }
 
     private function toHtml(string $text): string

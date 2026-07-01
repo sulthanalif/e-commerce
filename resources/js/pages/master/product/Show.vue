@@ -2,6 +2,7 @@
 import { h, computed } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { goBack } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -75,7 +76,7 @@ const breadcrumbs = [
             <!-- Header -->
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div class="flex items-center gap-4">
-                    <Button variant="outline" size="icon" @click="router.get(route('master.products.index'))">
+                    <Button variant="outline" size="icon" @click="goBack(route('master.products.index'))">
                         <ArrowLeft class="w-4 h-4" />
                     </Button>
                     <div>

@@ -17,8 +17,18 @@ class ProductSkuImport
     public int   $updated = 0;
     public int   $skipped = 0;
 
+    // ponytail: preloaded once in preload(), read/written in place during the loop
+    // so hundreds of rows don't each fire their own attribute/product/SKU queries.
+    private array $attributeCache      = [];
+    private array $productByOnlineCode = [];
+    private array $skuBySkuCode        = [];
+    private array $variantFingerprints = []; // product_id => [fingerprint => true]
+    private array $warehouseSkuSet     = []; // warehouse_sku => true
+
     public function import(array $rows): void
     {
+        $this->preload($rows);
+
         $seenInFile = []; // [product_id|fingerprint => line] for within-file dedup
 
         foreach ($rows as $index => $row) {
@@ -48,7 +58,7 @@ class ProductSkuImport
             // ── UPDATE existing SKU ───────────────────────────────────
             $skuCode = $row['sku_code'] ?? '';
             if ($skuCode !== '') {
-                $sku = ProductSku::where('sku_code', $skuCode)->first();
+                $sku = $this->skuBySkuCode[$skuCode] ?? null;
                 if (! $sku) {
                     $this->errors[] = "Baris {$line}: SKU dengan kode '{$skuCode}' tidak ditemukan.";
                     $this->skipped++;
@@ -73,9 +83,7 @@ class ProductSkuImport
             // online_code col may store "CODE | Name" (old template format) — extract code part
             $onlineCode = trim(explode('|', $row['online_code'])[0]);
 
-            $product = Product::with(['brand', 'category'])
-                ->where('online_code', $onlineCode)
-                ->first();
+            $product = $this->productByOnlineCode[$onlineCode] ?? null;
 
             if (! $product) {
                 $this->errors[] = "Baris {$line}: Produk dengan kode online '{$onlineCode}' tidak ditemukan.";
@@ -83,7 +91,7 @@ class ProductSkuImport
                 continue;
             }
 
-            if (! empty($row['warehouse_sku']) && ProductSku::where('warehouse_sku', $row['warehouse_sku'])->exists()) {
+            if (! empty($row['warehouse_sku']) && isset($this->warehouseSkuSet[$row['warehouse_sku']])) {
                 $this->errors[] = "Baris {$line}: SKU Gudang '{$row['warehouse_sku']}' sudah digunakan.";
                 $this->skipped++;
                 continue;
@@ -96,7 +104,10 @@ class ProductSkuImport
                 $name  = $row["attribute_{$i}_name"]  ?? '';
                 $value = $row["attribute_{$i}_value"] ?? '';
                 if ($name !== '' && $value !== '') {
-                    $attr                   = ProductAttribute::firstOrCreate(['name' => $name]);
+                    if (! isset($this->attributeCache[$name])) {
+                        $this->attributeCache[$name] = ProductAttribute::firstOrCreate(['name' => $name]);
+                    }
+                    $attr                   = $this->attributeCache[$name];
                     $variantValues[]        = $value;
                     $attributeMap[$name]    = ['attribute_id' => $attr->id, 'value' => $value];
                 }
@@ -114,12 +125,13 @@ class ProductSkuImport
             }
             $seenInFile[$fileKey] = $line;
 
-            if ($this->variantExistsForProduct($product, $fingerprint)) {
+            if (isset($this->variantFingerprints[$product->id][$fingerprint])) {
                 $label = $variantValues ? implode(', ', $variantValues) : '(tanpa varian)';
                 $this->errors[] = "Baris {$line}: Varian '{$label}' sudah ada untuk produk '{$product->name}'.";
                 $this->skipped++;
                 continue;
             }
+            $this->variantFingerprints[$product->id][$fingerprint] = true;
 
             $generatedCode = $this->generateUniqueSkuCode(
                 $product->name,
@@ -147,8 +159,72 @@ class ProductSkuImport
                 ]);
             }
 
+            if (! empty($row['warehouse_sku'])) {
+                $this->warehouseSkuSet[$row['warehouse_sku']] = true;
+            }
+
             $this->created++;
         }
+    }
+
+    // ── Preload lookups once per import instead of once per row ───────
+
+    private function preload(array $rows): void
+    {
+        $this->attributeCache = ProductAttribute::all()->keyBy('name')->all();
+
+        $onlineCodes   = [];
+        $skuCodes      = [];
+        $warehouseSkus = [];
+
+        foreach ($rows as $row) {
+            $row = array_map('trim', $row);
+
+            if (($row['sku_code'] ?? '') !== '') {
+                $skuCodes[] = $row['sku_code'];
+            } elseif (! empty($row['online_code'])) {
+                $onlineCodes[] = trim(explode('|', $row['online_code'])[0]);
+            }
+
+            if (! empty($row['warehouse_sku'])) $warehouseSkus[] = $row['warehouse_sku'];
+        }
+
+        if ($onlineCodes) {
+            $this->productByOnlineCode = Product::with(['brand', 'category', 'skus.attributeValues'])
+                ->whereIn('online_code', array_unique($onlineCodes))
+                ->get()
+                ->keyBy('online_code')
+                ->all();
+
+            foreach ($this->productByOnlineCode as $product) {
+                $this->variantFingerprints[$product->id] = $this->fingerprintSet($product->skus);
+            }
+        }
+
+        if ($skuCodes) {
+            $this->skuBySkuCode = ProductSku::whereIn('sku_code', array_unique($skuCodes))->get()->keyBy('sku_code')->all();
+        }
+
+        if ($warehouseSkus) {
+            $this->warehouseSkuSet = array_fill_keys(
+                ProductSku::whereIn('warehouse_sku', array_unique($warehouseSkus))->pluck('warehouse_sku')->all(),
+                true
+            );
+        }
+    }
+
+    private function fingerprintSet(iterable $skus): array
+    {
+        $set = [];
+        foreach ($skus as $sku) {
+            $parts = [];
+            foreach ($sku->attributeValues as $av) {
+                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
+            }
+            sort($parts);
+            $set[implode('|', $parts)] = true;
+        }
+        return $set;
     }
 
     private function variantFingerprint(array $attributeMap): string
@@ -159,18 +235,5 @@ class ProductSkuImport
         }
         sort($parts);
         return implode('|', $parts);
-    }
-
-    private function variantExistsForProduct(\App\Models\Product $product, string $fingerprint): bool
-    {
-        foreach ($product->skus()->with('attributeValues')->get() as $sku) {
-            $parts = [];
-            foreach ($sku->attributeValues as $av) {
-                $parts[] = $av->attribute_id . ':' . strtolower($av->value);
-            }
-            sort($parts);
-            if (implode('|', $parts) === $fingerprint) return true;
-        }
-        return false;
     }
 }

@@ -1,4 +1,4 @@
-import { InertiaLinkProps } from '@inertiajs/vue3';
+import { InertiaLinkProps, router } from '@inertiajs/vue3';
 import { Updater } from '@tanstack/vue-table';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -17,6 +17,19 @@ export function urlIsActive(
 
 export function toUrl(href: NonNullable<InertiaLinkProps['href']>) {
     return typeof href === 'string' ? href : href?.url;
+}
+
+/**
+ * Kembali ke halaman sebelumnya (mempertahankan page/filter list via browser
+ * history), fallback ke `fallbackHref` kalau halaman ini dibuka langsung
+ * (refresh/bookmark) tanpa riwayat dari dalam app.
+ */
+export function goBack(fallbackHref: string) {
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        router.get(fallbackHref);
+    }
 }
 
 export function valueUpdater<T extends Updater<any>>(

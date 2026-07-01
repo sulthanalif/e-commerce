@@ -54,10 +54,10 @@ const selectJob = (j: ClipperJob) => {
 
 const cancelSubmit = () => { selectedJob.value = null; form.reset(); };
 
-// ponytail: inline detection — youtube/vimeo have API fetch, others need manual proof
+// ponytail: inline detection — only youtube has API fetch (ClipperService::fetchStats), others need manual proof
 const needsProof = computed(() => {
     const url = form.video_url.toLowerCase();
-    return url.length > 0 && !url.includes('youtube.com') && !url.includes('youtu.be') && !url.includes('vimeo.com');
+    return url.length > 0 && !url.includes('youtube.com') && !url.includes('youtu.be');
 });
 
 const isExpiringSoon = (raw: string) => {

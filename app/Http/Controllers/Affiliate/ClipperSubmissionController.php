@@ -87,7 +87,7 @@ class ClipperSubmissionController extends Controller
             'safety_status'    => $safety['status'],
             'status'           => 'pending',
             'proof_screenshot' => $screenshot,
-            'view_count'       => in_array($platform, ['youtube', 'vimeo']) ? 0 : (int) ($request->submitted_view_count ?? 0),
+            'view_count'       => $platform === 'youtube' ? 0 : (int) ($request->submitted_view_count ?? 0),
         ]);
 
         if ($platform === 'youtube' && $videoId) {

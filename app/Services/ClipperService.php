@@ -124,7 +124,7 @@ class ClipperService
             $ageDays  = $this->videoAgeDays($item['snippet']['publishedAt'] ?? null);
             $risks    = $this->detectRisks($views, $likes, $ageDays);
 
-            return compact('views', 'likes', 'ageDays', 'risks');
+            return ['views' => $views, 'likes' => $likes, 'age_days' => $ageDays, 'risks' => $risks];
         } catch (\Throwable) {
         }
 
@@ -158,7 +158,7 @@ class ClipperService
             return null;
         }
         try {
-            return (int) now()->diffInDays(\Carbon\Carbon::parse($publishedAt));
+            return (int) now()->diffInDays(\Carbon\Carbon::parse($publishedAt), true);
         } catch (\Throwable) {
             return null;
         }

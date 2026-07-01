@@ -120,7 +120,7 @@ class OrderService
         return \Illuminate\Support\Facades\DB::transaction(function () use ($payload, $userId) {
             $cartItems = $payload['cart_items'];
             // Validasi & harga dilakukan dengan Pessimistic Locking (lockForUpdate)
-            $validated = $this->repository->lockAndValidateItems($cartItems);
+            $validated = $this->lockAndValidateItems($cartItems);
 
             $subtotal     = $validated['subtotal'];
             $shippingCost = (float) ($payload['shipping_cost'] ?? 0);

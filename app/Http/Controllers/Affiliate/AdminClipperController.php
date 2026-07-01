@@ -178,6 +178,8 @@ class AdminClipperController extends Controller
         $request->validate(['admin_notes' => 'required|string|max:500']);
 
         $s = ClipperSubmission::with('affiliate.user')->findOrFail($id);
+        abort_if($s->status === 'rejected' || $s->payment_status === 'paid', 422, 'Submission ini sudah final dan tidak bisa ditolak.');
+
         $s->update(['status' => 'rejected', 'admin_notes' => $request->admin_notes]);
 
         ActivityLog::record('clipper', 'reject', "Reject submission ID: {$id}", ClipperSubmission::class, $id);

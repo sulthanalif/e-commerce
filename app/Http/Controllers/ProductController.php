@@ -40,14 +40,21 @@ class ProductController extends Controller implements HasMiddleware
         $search  = $request->input('search', null);
         $perPage = (int) $request->input('per_page', 10);
 
-        $products   = $this->service->getProducts($search, $perPage);
+        $products   = $this->service->getProducts(
+            $search,
+            $perPage,
+            $request->input('category_id', null),
+            $request->input('brand_id', null),
+            $request->input('status', null),
+        );
         $brands     = $this->brandService->getAllBrands()->map(fn ($b) => ['id' => $b->id, 'name' => $b->name]);
-        $categories = $this->categoryService->getParents()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]);
+        $categories = $this->categoryService->getFirstLevelChildren()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]);
 
         return Inertia::render('master/product/Index', [
             'products'   => $products,
             'brands'     => $brands,
             'categories' => $categories,
+            'filters'    => $request->only(['search', 'category_id', 'brand_id', 'status']),
         ]);
     }
 

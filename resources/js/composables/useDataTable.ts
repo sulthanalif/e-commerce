@@ -34,9 +34,14 @@ export function useDataTable({ routeName, componentKey }: DataTableOptions) {
         updateData({ search, page: 1 });
     }, 500);
 
+    const handleFilterChange = (filters: Record<string, string | null>) => {
+        updateData({ ...filters, page: 1 });
+    };
+
     return {
         handlePageChange,
         handlePerPageChange,
         handleSearchChange,
+        handleFilterChange,
     };
 }

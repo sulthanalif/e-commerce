@@ -56,6 +56,12 @@ class CategoryService
         return Category::with('parent')->get();
     }
 
+    // Kategori level 1: punya parent, tapi parent-nya sendiri tidak punya parent.
+    public function getFirstLevelChildren()
+    {
+        return Category::whereHas('parent', fn ($q) => $q->whereNull('parent_id'))->get();
+    }
+
     public function storeCategory(StoreCategoryDto $dto)
     {
         $slug = Str::slug($dto->name);

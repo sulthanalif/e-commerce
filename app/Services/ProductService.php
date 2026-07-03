@@ -24,7 +24,7 @@ class ProductService
         private ImageHandler $imageHandler,
     ) {}
 
-    public function getProducts(?string $search, int $perPage)
+    public function getProducts(?string $search, int $perPage, ?string $categoryId = null, ?string $brandId = null, ?string $status = null)
     {
         return Product::query()
             ->with(['category', 'skus', 'brand', 'images' => fn ($q) => $q->orderBy('order')])
@@ -37,6 +37,9 @@ class ProductService
                       ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$search}%"));
                 });
             })
+            ->when($categoryId, fn ($query, $categoryId) => $query->where('category_id', $categoryId))
+            ->when($brandId, fn ($query, $brandId) => $query->where('brand_id', $brandId))
+            ->when($status, fn ($query, $status) => $query->where('is_active', $status === 'active'))
             ->latest()
             ->paginate($perPage)
             ->through(fn ($product) => [

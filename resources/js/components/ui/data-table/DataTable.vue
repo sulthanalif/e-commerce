@@ -167,6 +167,8 @@ const totalPages = computed(() => Math.ceil(props.total / props.perPage))
         </div>
       </slot>
 
+      <slot name="filters" />
+
       <div class="ml-auto">
         <DropdownMenu>
           <DropdownMenuTrigger as-child>

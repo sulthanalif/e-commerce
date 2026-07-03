@@ -4,9 +4,10 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw, PackageSearch, ToggleRight, ClipboardList, Trash } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Image as ImageIcon, Box, ExternalLink, Download, Upload, RefreshCw, PackageSearch, ToggleRight, ClipboardList, Trash, X } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,7 @@ const props = defineProps<{
     products: PaginatedResponse<Product>;
     brands: { id: string; name: string }[];
     categories: { id: string; name: string }[];
+    filters?: { search?: string; category_id?: string; brand_id?: string; status?: string };
     importErrors?: string[];
     importSummary?: string;
 }>();
@@ -49,13 +51,33 @@ const props = defineProps<{
 const brandOptions    = computed(() => props.brands.map(b => ({ value: b.id, label: b.name })));
 const categoryOptions = computed(() => props.categories.map(c => ({ value: c.id, label: c.name })));
 
+// ─── Filter ───────────────────────────────────
+const filterCategory = ref<string | null>(props.filters?.category_id ?? null);
+const filterBrand     = ref<string | null>(props.filters?.brand_id ?? null);
+const filterStatus    = ref<string | null>(props.filters?.status ?? null);
+
+const hasActiveFilters = computed(() => !!(filterCategory.value || filterBrand.value || filterStatus.value));
+
+const applyFilters = () => handleFilterChange({
+    category_id: filterCategory.value,
+    brand_id: filterBrand.value,
+    status: filterStatus.value,
+});
+
+const resetFilters = () => {
+    filterCategory.value = null;
+    filterBrand.value    = null;
+    filterStatus.value   = null;
+    applyFilters();
+};
+
 const page             = usePage();
 const authPermissions  = (page.props.auth as any).permissions as Record<string, boolean>;
 const canCreate        = computed(() => !!authPermissions['product-create']);
 const canEdit          = computed(() => !!authPermissions['product-edit']);
 const canDelete        = computed(() => !!authPermissions['product-delete']);
 
-const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
+const { handlePageChange, handlePerPageChange, handleSearchChange, handleFilterChange } = useDataTable({
     routeName: 'master.products.index',
     componentKey: 'products',
 });
@@ -613,7 +635,40 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                     @page-change="handlePageChange"
                     @per-page-change="handlePerPageChange"
                     @search-change="handleSearchChange"
-                />
+                >
+                    <template #filters>
+                        <div class="w-44">
+                            <ComboBox
+                                v-model="filterCategory"
+                                :options="categoryOptions"
+                                placeholder="Semua Kategori"
+                                search-placeholder="Cari kategori..."
+                                @update:model-value="applyFilters"
+                            />
+                        </div>
+                        <div class="w-44">
+                            <ComboBox
+                                v-model="filterBrand"
+                                :options="brandOptions"
+                                placeholder="Semua Brand"
+                                search-placeholder="Cari brand..."
+                                @update:model-value="applyFilters"
+                            />
+                        </div>
+                        <Select :model-value="filterStatus ?? undefined" @update:model-value="val => { filterStatus = val as string; applyFilters(); }">
+                            <SelectTrigger class="h-9 w-36">
+                                <SelectValue placeholder="Semua Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="active">Aktif</SelectItem>
+                                <SelectItem value="draft">Draft</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Button v-if="hasActiveFilters" variant="ghost" size="sm" class="gap-1.5 h-9 text-muted-foreground" @click="resetFilters">
+                            <X class="h-3.5 w-3.5" /> Reset Filter
+                        </Button>
+                    </template>
+                </DataTable>
             </div>
         </div>
 

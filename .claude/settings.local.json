@@ -113,7 +113,11 @@
       "Bash(xargs ls -la)",
       "Bash(xargs cat)",
       "Bash(grep -n 'commission_rate.*null\\\\|null.*commission_rate\\\\|$rate.*null' /Users/apple/Projects/e-commerce/app/Http/Controllers/OrderController.php)",
-      "Bash(awk -F\"'\" '{print $2}')"
+      "Bash(awk -F\"'\" '{print $2}')",
+      "Bash(cat /tmp/artisan-serve.log 2>&1 | tail -30)",
+      "Read(//private/tmp/**)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://127.0.0.1:8123/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://127.0.0.1:8124/)"
     ]
   }
 }

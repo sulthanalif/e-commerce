@@ -39,6 +39,8 @@ PcPackage
 
 **Halaman publik:** `/pc-builder` → `PcPackageController@builderIndex`
 
+Konten hero, "Cara Kerja", dan FAQ di halaman ini dikelola terpisah lewat `PcBuilderSection` — lihat [landing-page.md](landing-page.md#pc-builder-section).
+
 ---
 
 ## Compatibility Rules

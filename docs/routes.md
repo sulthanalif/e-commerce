@@ -12,7 +12,8 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | GET | `/shop` | `shop` | `ShopController@index` |
 | GET | `/product/{id}` | `product.detail` | `ShopController@show` |
 | POST | `/product/{id}/reviews` | `product.review.store` | `ProductReviewController@store` [throttle:5,1] |
-| GET | `/cart` | `cart` | Inertia render |
+| GET | `/cart` | `cart` | `ShopController@cart` |
+| POST | `/products/stock-status` | `products.stock-status` | `ShopController@stockStatus` |
 | GET | `/checkout` | `checkout` | `CheckoutController@index` |
 | POST | `/checkout` | `checkout.store` | `CheckoutController@store` |
 | GET | `/checkout/vouchers` | `checkout.vouchers` | `CheckoutController@availableVouchers` |
@@ -155,7 +156,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 
 ### Landing Page CMS
 Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
-`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `events`, `affiliate`
+`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `pc-builder-section`, `events`, `affiliate`
 
 ### Affiliate (Admin)
 | Method | URL | Route Name |

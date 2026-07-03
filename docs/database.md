@@ -458,6 +458,7 @@ Aturan kompatibilitas komponen PC.
 | help_supports | HelpSupport | Info bantuan + jam operasional |
 | events | Event | Event promo |
 | affiliate_sections | AffiliateSection | Konten landing affiliate |
+| pc_builder_sections | PcBuilderSection | Hero, Cara Kerja, FAQ di halaman publik `/pc-builder` |
 | appearances | Appearance | Setting tampilan global |
 
 ---

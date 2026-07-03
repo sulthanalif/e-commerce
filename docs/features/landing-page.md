@@ -19,6 +19,7 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 | Footer | `Landingpage/FooterController.php` | `Footer.php` | `landingpage/Footer.vue` |
 | Partner Brand | `Landingpage/PartnerBrandSectionController.php` | `PartnerBrandSection.php` | `landingpage/PartnerBrand.vue` |
 | Help & Support | `Landingpage/HelpSupportController.php` | `HelpSupport.php` | `landingpage/HelpSupport.vue` |
+| PC Builder (hero/cara kerja/FAQ) | `Landingpage/PcBuilderSectionController.php` | `PcBuilderSection.php` | `landingpage/PcBuilderSection.vue` |
 | Event Promo | `Landingpage/EventController.php` | `Event.php` | `landingpage/Events.vue` |
 | Affiliate Section | `Landingpage/AffiliateLandingpageController.php` | `AffiliateSection.php` | `landingpage/Affiliate.vue` |
 
@@ -40,6 +41,7 @@ GET/PUT /landingpage/testimonial            → landingpage.testimonial.*
 GET/PUT /landingpage/footer                 → landingpage.footer.*
 CRUD    /landingpage/partner-brand          → landingpage.partner-brand.*
 GET/PUT /landingpage/help-support           → landingpage.help-support.*
+GET/PUT /landingpage/pc-builder-section     → landingpage.pc-builder-section.*
 CRUD    /landingpage/events                 → landingpage.events.*
 GET/PUT /landingpage/affiliate              → landingpage.affiliate.*
 ```
@@ -73,6 +75,16 @@ GET/PUT /landingpage/affiliate              → landingpage.affiliate.*
 ## Partner Brand Section
 
 Berbeda dari section lain — full CRUD karena bisa ada banyak partner brand.
+
+---
+
+## PC Builder Section
+
+Beda dari section lain di file ini — bukan dikonsumsi oleh `Welcome.vue`, tapi oleh halaman publik `/pc-builder` (`PcPackageController@builderIndex`, lihat [pc-builder.md](pc-builder.md)). Isinya:
+
+- `hero_badge`, `hero_title`, `hero_desc` — hero di atas halaman
+- `how_it_works` (JSON array `{title, desc}`) — section "Cara Kerja"
+- `faq` (JSON array `{question, answer}`) — section FAQ
 
 ---
 

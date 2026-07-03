@@ -50,6 +50,8 @@ const selectedValues = computed({
 
 const { contains } = useFilter({ sensitivity: 'base' })
 
+const labelFor = (value: unknown) => props.options.find(opt => opt.value === value)?.label ?? String(value)
+
 // Filter opsi berdasarkan pencarian
 const filteredOptions = computed(() =>
   searchTerm.value === ''
@@ -57,9 +59,25 @@ const filteredOptions = computed(() =>
     : props.options.filter(option => contains(option.label, searchTerm.value))
 )
 
-// Buka dropdown saat mengetik
+// Render bertahap 10 per scroll, biar list panjang (ratusan produk) gak sekaligus di-render semua
+const PAGE_SIZE = 10
+const visibleCount = ref(PAGE_SIZE)
+const visibleOptions = computed(() => filteredOptions.value.slice(0, visibleCount.value))
+
+const onListScroll = (e: Event) => {
+  const el = e.target as HTMLElement
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
+    visibleCount.value = Math.min(visibleCount.value + PAGE_SIZE, filteredOptions.value.length)
+  }
+}
+
+// Reset window tiap kali pencarian berubah atau dropdown dibuka ulang
 watch(searchTerm, (val) => {
+  visibleCount.value = PAGE_SIZE
   if (val) open.value = true
+})
+watch(open, (val) => {
+  if (val) visibleCount.value = PAGE_SIZE
 })
 </script>
 
@@ -71,16 +89,16 @@ watch(searchTerm, (val) => {
       multiple
     >
       <PopoverAnchor class="block w-full">
-        <TagsInput v-slot="{ modelValue: tags }" v-model="selectedValues" class="flex flex-wrap gap-1 w-full border rounded-md px-3 py-2 bg-background min-h-[40px]">
-          
-          <TagsInputItem 
-            v-for="itemValue in tags" 
-            :key="itemValue.toString()" 
+        <TagsInput v-slot="{ modelValue: tags }" v-model="selectedValues" :display-value="labelFor" class="flex flex-wrap gap-1 w-full border rounded-md px-3 py-2 bg-background min-h-[40px]">
+
+          <TagsInputItem
+            v-for="itemValue in tags"
+            :key="itemValue.toString()"
             :value="itemValue"
             class="flex items-center gap-1 bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded text-sm"
           >
             <TagsInputItemText>
-                {{ options.find(opt => opt.value === itemValue)?.label || itemValue }}
+                {{ labelFor(itemValue) }}
             </TagsInputItemText>
             <TagsInputItemDelete class="cursor-pointer p-0.5 hover:bg-destructive/20 rounded">
                 <X class="w-3 h-3" />
@@ -109,14 +127,14 @@ watch(searchTerm, (val) => {
         align="start"
         @open-auto-focus.prevent
       >
-        <ListboxContent class="max-h-[200px] overflow-y-auto p-1">
-            
+        <ListboxContent class="max-h-[200px] overflow-y-auto p-1" @scroll="onListScroll">
+
           <div v-if="filteredOptions.length === 0" class="py-6 text-center text-sm text-muted-foreground">
             {{ emptyText }}
           </div>
 
           <ListboxItem
-            v-for="option in filteredOptions"
+            v-for="option in visibleOptions"
             :key="option.value"
             :value="option.value"
             class="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
@@ -129,6 +147,10 @@ watch(searchTerm, (val) => {
                 </ListboxItemIndicator>
             </div>
           </ListboxItem>
+
+          <p v-if="visibleOptions.length < filteredOptions.length" class="py-1.5 text-center text-xs text-muted-foreground">
+            Scroll untuk memuat lebih banyak... ({{ visibleOptions.length }}/{{ filteredOptions.length }})
+          </p>
         </ListboxContent>
       </PopoverContent>
     </ListboxRoot>

@@ -19,7 +19,6 @@ class DatabaseSeeder extends Seeder
             BrandSeeder::class,
             ProductSeeder::class,
             PcPackageSeeder::class,
-            PcCompatibilitySeeder::class,
             DiscountSeeder::class,
             LandingpageSeeder::class,
             PartnerBrandSectionSeeder::class,

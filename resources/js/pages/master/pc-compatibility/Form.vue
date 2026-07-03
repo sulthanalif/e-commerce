@@ -1,96 +1,154 @@
 <script setup lang="ts">
+import { ref, computed, watch } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
 import Input from '@/components/ui/input/Input.vue'
 import Label from '@/components/ui/label/Label.vue'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
 import InputError from '@/components/InputError.vue'
+import SelectTags from '@/components/ui/select-tags/SelectTags.vue'
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { ArrowLeft, ArrowRight, Info, Loader2, ShieldCheck } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, ShieldCheck, Search, Package, RefreshCw } from 'lucide-vue-next'
 
-interface Rule {
-    id: string
-    name: string
-    slot_a: string
-    attribute_a: string
-    slot_b: string
-    attribute_b: string
-    is_active: boolean
-    notes: string | null
+interface Slot {
+    key: string
+    label: string
+    icon: string
+    category: string
 }
 
-interface SpecSuggestion {
-    label: string
-    value: string
-    attribute: string
+interface SlotProduct {
+    id: string
+    name: string
+    product_code: string | null
+    category_name: string
 }
 
 const props = defineProps<{
-    rule?: Rule
-    specSuggestions: Record<string, SpecSuggestion[]>
+    slots: Slot[]
+    slotProducts: SlotProduct[]
+    anchor?: SlotProduct
+    compatibleIds?: string[]
+    configuredIds?: string[]
 }>()
 
-const isEdit = !!props.rule
+const isEdit = computed(() => !!props.anchor)
 
-const SLOT_OPTIONS = [
-    { value: 'cpu',     label: 'CPU' },
-    { value: 'gpu',     label: 'GPU' },
-    { value: 'mobo',    label: 'Motherboard' },
-    { value: 'ram',     label: 'RAM' },
-    { value: 'ssd',     label: 'Storage (SSD/HDD)' },
-    { value: 'psu',     label: 'PSU' },
-    { value: 'case',    label: 'PC Case' },
-    { value: 'cooling', label: 'CPU Cooler' },
-]
+// --- Anchor product (only chosen in create mode; fixed in edit mode) ---
+const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null)
 
-const SLOT_ICONS: Record<string, string> = {
-    cpu: '🧠', gpu: '🖥️', mobo: '📋', ram: '💾',
-    ssd: '💿', psu: '⚡', case: '📦', cooling: '❄️',
-}
+const anchorSlot = computed(() =>
+    props.slots.find(s => s.category === selectedAnchor.value?.category_name) ?? null
+)
 
-const slotLabel = (key: string) => SLOT_OPTIONS.find(s => s.value === key)?.label ?? key
-const slotIcon  = (key: string) => SLOT_ICONS[key] ?? '🔩'
+const otherSlots = computed(() =>
+    props.slots.filter(s => s.key !== anchorSlot.value?.key)
+)
 
-const suggestionsFor = (slot: string) => props.specSuggestions[slot] ?? []
+// --- Anchor picker (step 1, create mode only) ---
+const anchorSlotFilter = ref<string | null>(null)
+const anchorQuery       = ref('')
 
-const form = useForm({
-    name:        props.rule?.name        ?? '',
-    slot_a:      props.rule?.slot_a      ?? 'cpu',
-    attribute_a: props.rule?.attribute_a ?? '',
-    slot_b:      props.rule?.slot_b      ?? 'mobo',
-    attribute_b: props.rule?.attribute_b ?? '',
-    is_active:   props.rule?.is_active   ?? true,
-    notes:       props.rule?.notes       ?? '',
+const configuredIdSet = computed(() => new Set(props.configuredIds ?? []))
+
+// Produk yang sudah punya kompatibilitas gak muncul di sini — harus diubah lewat "Edit" di index,
+// biar gak ke-overwrite gak sengaja lewat alur "create".
+const anchorMatches = computed(() => {
+    const slot = props.slots.find(s => s.key === anchorSlotFilter.value)
+    const q    = anchorQuery.value.trim().toLowerCase()
+    return props.slotProducts.filter(p => {
+        if (configuredIdSet.value.has(p.id)) return false
+        if (slot && p.category_name !== slot.category) return false
+        if (q && !p.name.toLowerCase().includes(q) && !(p.product_code ?? '').toLowerCase().includes(q)) return false
+        return true
+    })
 })
 
+// Render bertahap 10 per scroll, sama seperti SelectTags, biar list panjang gak sekaligus di-render semua
+const ANCHOR_PAGE_SIZE = 10
+const anchorVisibleCount = ref(ANCHOR_PAGE_SIZE)
+const anchorCandidates = computed(() => anchorMatches.value.slice(0, anchorVisibleCount.value))
+
+const onAnchorListScroll = (e: Event) => {
+    const el = e.target as HTMLElement
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
+        anchorVisibleCount.value = Math.min(anchorVisibleCount.value + ANCHOR_PAGE_SIZE, anchorMatches.value.length)
+    }
+}
+
+watch([anchorSlotFilter, anchorQuery], () => { anchorVisibleCount.value = ANCHOR_PAGE_SIZE })
+
+const pickAnchor = (p: SlotProduct) => {
+    selectedAnchor.value = p
+    selectedIds.value    = []
+}
+
+const changeAnchor = () => {
+    selectedAnchor.value = null
+    selectedIds.value    = []
+}
+
+// --- Compatible products per slot ---
+const selectedIds = ref<string[]>(props.compatibleIds ?? [])
+
+const optionsForSlot = (slotKey: string) => {
+    const slot = props.slots.find(s => s.key === slotKey)
+    if (!slot) return []
+    return props.slotProducts
+        .filter(p => p.category_name === slot.category)
+        .map(p => ({ value: p.id, label: p.product_code ? `${p.name} (${p.product_code})` : p.name }))
+}
+
+const slotIdSet = (slotKey: string) => {
+    const slot = props.slots.find(s => s.key === slotKey)
+    if (!slot) return new Set<string>()
+    return new Set(props.slotProducts.filter(p => p.category_name === slot.category).map(p => p.id))
+}
+
+const valuesForSlot = (slotKey: string): string[] => {
+    const ids = slotIdSet(slotKey)
+    return selectedIds.value.filter(id => ids.has(id))
+}
+
+const setValuesForSlot = (slotKey: string, values: string[]) => {
+    const ids   = slotIdSet(slotKey)
+    const rest  = selectedIds.value.filter(id => !ids.has(id))
+    selectedIds.value = [...rest, ...values]
+}
+
+const totalSelected = computed(() => selectedIds.value.length)
+
+// --- Form ---
+const form = useForm({
+    anchor_id:       props.anchor?.id ?? '',
+    compatible_ids:  props.compatibleIds ?? [] as string[],
+})
+
+watch(selectedAnchor, (a) => { form.anchor_id = a?.id ?? '' })
+watch(selectedIds, (v) => { form.compatible_ids = v }, { deep: true })
+
 const onSubmit = () => {
-    if (isEdit) {
-        form.put(route('master.pc-compatibility.update', props.rule!.id), {
-            preserveScroll: true,
-        })
+    if (isEdit.value) {
+        form.put(route('master.pc-compatibility.update', props.anchor!.id), { preserveScroll: true })
     } else {
-        form.post(route('master.pc-compatibility.store'), {
-            preserveScroll: true,
-        })
+        form.post(route('master.pc-compatibility.store'), { preserveScroll: true })
     }
 }
 
 const breadcrumbs = [
-    { title: 'Kompatibilitas PC', href: route('master.pc-compatibility.index') },
-    { title: isEdit ? 'Edit Aturan' : 'Tambah Aturan' },
+    { title: 'Kompatibilitas Produk', href: route('master.pc-compatibility.index') },
+    { title: isEdit.value ? 'Edit' : 'Atur Kompatibilitas' },
 ]
 </script>
 
 <template>
-    <Head :title="isEdit ? 'Edit Aturan Kompatibilitas' : 'Tambah Aturan Kompatibilitas'" />
+    <Head :title="isEdit ? 'Edit Kompatibilitas' : 'Atur Kompatibilitas'" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-6 p-6 max-w-3xl mx-auto w-full">
 
-            <!-- Page Header -->
+            <!-- Back + Title -->
             <div class="flex items-center gap-3">
                 <Link :href="route('master.pc-compatibility.index')">
                     <Button variant="ghost" size="sm" class="gap-1.5 text-muted-foreground">
@@ -100,161 +158,89 @@ const breadcrumbs = [
                 <div class="h-5 w-px bg-slate-200" />
                 <h1 class="text-xl font-bold text-primary flex items-center gap-2">
                     <ShieldCheck class="w-5 h-5" />
-                    {{ isEdit ? 'Edit Aturan Kompatibilitas' : 'Tambah Aturan Kompatibilitas' }}
+                    {{ isEdit ? 'Edit Kompatibilitas' : 'Atur Kompatibilitas' }}
                 </h1>
             </div>
 
-            <form @submit.prevent="onSubmit" class="flex flex-col gap-5">
+            <!-- Step 1: pilih anchor (create mode only, belum pilih) -->
+            <div v-if="!selectedAnchor" data-tour="pc-compatibility-anchor-picker" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih Produk</p>
 
-                <!-- Card: Nama & Status -->
-                <div data-tour="pc-compatibility-form" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Informasi Aturan</p>
-
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="grid gap-1.5">
-                        <Label class="text-xs font-semibold">Nama Aturan</Label>
-                        <Input v-model="form.name" placeholder="Contoh: AM5 CPU ↔ AM5 Motherboard" />
-                        <InputError :message="form.errors.name" />
+                        <Label class="text-xs font-semibold">Komponen</Label>
+                        <Select v-model="anchorSlotFilter">
+                            <SelectTrigger>
+                                <SelectValue placeholder="Semua komponen" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="s in slots" :key="s.key" :value="s.key">
+                                    {{ s.icon }} {{ s.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
-
                     <div class="grid gap-1.5">
-                        <Label class="text-xs font-semibold">
-                            Catatan <span class="font-normal text-muted-foreground">(Opsional)</span>
+                        <Label class="text-xs font-semibold">Cari Produk</Label>
+                        <div class="relative">
+                            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input v-model="anchorQuery" placeholder="Cari nama atau kode produk..." class="pl-9" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded-lg divide-y max-h-72 overflow-y-auto" @scroll="onAnchorListScroll">
+                    <button v-for="p in anchorCandidates" :key="p.id" type="button"
+                            class="w-full text-left px-3 py-2.5 hover:bg-muted/50 transition-colors flex items-center gap-2"
+                            @click="pickAnchor(p)">
+                        <Package class="w-4 h-4 text-muted-foreground shrink-0" />
+                        <div class="min-w-0">
+                            <div class="text-sm font-medium truncate">{{ p.name }}</div>
+                            <div class="text-xs text-muted-foreground">{{ p.product_code }} &bull; {{ p.category_name }}</div>
+                        </div>
+                    </button>
+                    <p v-if="!anchorCandidates.length" class="px-3 py-6 text-center text-xs text-muted-foreground">
+                        Tidak ada produk ditemukan.
+                    </p>
+                    <p v-else-if="anchorCandidates.length < anchorMatches.length" class="py-1.5 text-center text-xs text-muted-foreground">
+                        Scroll untuk memuat lebih banyak... ({{ anchorCandidates.length }}/{{ anchorMatches.length }})
+                    </p>
+                </div>
+            </div>
+
+            <!-- Step 2: atur kompatibilitas per komponen lain -->
+            <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-5">
+
+                <div class="rounded-xl border bg-white shadow-sm p-5 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Terpilih</p>
+                        <p class="font-semibold flex items-center gap-1.5">
+                            {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">{{ selectedAnchor.product_code }} &bull; {{ selectedAnchor.category_name }}</p>
+                    </div>
+                    <Button v-if="!isEdit" type="button" variant="outline" size="sm" class="gap-1.5" @click="changeAnchor">
+                        <RefreshCw class="w-3.5 h-3.5" /> Ganti Produk
+                    </Button>
+                </div>
+                <InputError :message="form.errors.anchor_id" />
+
+                <div data-tour="pc-compatibility-slots" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        Kompatibel Dengan ({{ totalSelected }} produk dipilih)
+                    </p>
+
+                    <div v-for="slot in otherSlots" :key="slot.key" class="grid gap-1.5">
+                        <Label class="text-xs font-semibold flex items-center gap-1.5">
+                            {{ slot.icon }} {{ slot.label }}
                         </Label>
-                        <Textarea v-model="form.notes" rows="2"
-                                  placeholder="Keterangan tambahan mengenai aturan ini..." class="text-xs" />
-                        <InputError :message="form.errors.notes" />
-                    </div>
-
-                    <div class="flex items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2.5">
-                        <Switch :checked="form.is_active"
-                                @update:checked="(v: boolean) => form.is_active = v" />
-                        <div>
-                            <p class="text-xs font-semibold">{{ form.is_active ? 'Aktif' : 'Non-aktif' }}</p>
-                            <p class="text-[11px] text-muted-foreground">
-                                {{ form.is_active ? 'Aturan ini digunakan untuk validasi kompatibilitas.' : 'Aturan ini diabaikan saat validasi.' }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Info box -->
-                <div class="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-                    <Info class="h-4 w-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                        Pilih tipe komponen terlebih dahulu, lalu klik salah satu
-                        <strong>chip spesifikasi</strong> di bawah untuk mengisi atribut secara otomatis.
-                        Sistem akan mencocokkan produk berdasarkan atribut ini.
-                    </span>
-                </div>
-
-                <!-- Card: Komponen A -->
-                <div class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Komponen A</p>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="grid gap-1.5">
-                            <Label class="text-xs font-semibold">Tipe Komponen</Label>
-                            <Select v-model="form.slot_a">
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Pilih tipe..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem v-for="s in SLOT_OPTIONS" :key="s.value" :value="s.value">
-                                        {{ slotIcon(s.value) }} {{ s.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <InputError :message="form.errors.slot_a" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label class="text-xs font-semibold">Atribut / Nilai</Label>
-                            <Input v-model="form.attribute_a"
-                                   :placeholder="suggestionsFor(form.slot_a)[0]?.attribute ?? 'Pilih dari chip di bawah...'" />
-                            <InputError :message="form.errors.attribute_a" />
-                        </div>
-                    </div>
-
-                    <!-- Suggestion chips slot A -->
-                    <div v-if="suggestionsFor(form.slot_a).length" class="flex flex-col gap-2">
-                        <p class="text-xs text-muted-foreground font-medium flex items-center gap-1">
-                            <Info class="h-3.5 w-3.5" />
-                            Spesifikasi dari produk {{ slotLabel(form.slot_a) }} yang tersedia di database:
-                        </p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button
-                                v-for="s in suggestionsFor(form.slot_a)"
-                                :key="s.attribute"
-                                type="button"
-                                class="spec-chip"
-                                :class="form.attribute_a === s.attribute ? 'spec-chip-active' : ''"
-                                @click="form.attribute_a = s.attribute"
-                            >
-                                <span class="spec-chip-label">{{ s.label }}</span>
-                                <span class="spec-chip-sep">:</span>
-                                <span class="spec-chip-value">{{ s.value }}</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Arrow divider -->
-                <div class="flex items-center justify-center gap-3 text-sm text-muted-foreground font-medium">
-                    <div class="h-px flex-1 bg-border" />
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border bg-muted/30">
-                        <ArrowRight class="h-4 w-4" />
-                        <span>harus cocok dengan</span>
-                        <ArrowRight class="h-4 w-4" />
-                    </div>
-                    <div class="h-px flex-1 bg-border" />
-                </div>
-
-                <!-- Card: Komponen B -->
-                <div class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Komponen B</p>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="grid gap-1.5">
-                            <Label class="text-xs font-semibold">Tipe Komponen</Label>
-                            <Select v-model="form.slot_b">
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Pilih tipe..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem v-for="s in SLOT_OPTIONS" :key="s.value" :value="s.value">
-                                        {{ slotIcon(s.value) }} {{ s.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <InputError :message="form.errors.slot_b" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label class="text-xs font-semibold">Atribut / Nilai</Label>
-                            <Input v-model="form.attribute_b"
-                                   :placeholder="suggestionsFor(form.slot_b)[0]?.attribute ?? 'Pilih dari chip di bawah...'" />
-                            <InputError :message="form.errors.attribute_b" />
-                        </div>
-                    </div>
-
-                    <!-- Suggestion chips slot B -->
-                    <div v-if="suggestionsFor(form.slot_b).length" class="flex flex-col gap-2">
-                        <p class="text-xs text-muted-foreground font-medium flex items-center gap-1">
-                            <Info class="h-3.5 w-3.5" />
-                            Spesifikasi dari produk {{ slotLabel(form.slot_b) }} yang tersedia di database:
-                        </p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button
-                                v-for="s in suggestionsFor(form.slot_b)"
-                                :key="s.attribute"
-                                type="button"
-                                class="spec-chip"
-                                :class="form.attribute_b === s.attribute ? 'spec-chip-active' : ''"
-                                @click="form.attribute_b = s.attribute"
-                            >
-                                <span class="spec-chip-label">{{ s.label }}</span>
-                                <span class="spec-chip-sep">:</span>
-                                <span class="spec-chip-value">{{ s.value }}</span>
-                            </button>
-                        </div>
+                        <SelectTags
+                            :model-value="valuesForSlot(slot.key)"
+                            @update:model-value="(v) => setValuesForSlot(slot.key, v)"
+                            :options="optionsForSlot(slot.key)"
+                            :placeholder="`Pilih produk ${slot.label}...`"
+                            :empty-text="`Belum ada produk di kategori ${slot.category}.`"
+                        />
                     </div>
                 </div>
 
@@ -265,53 +251,10 @@ const breadcrumbs = [
                     </Link>
                     <Button type="submit" :disabled="form.processing" class="gap-2 bg-blue-600 hover:bg-blue-700 font-bold uppercase tracking-widest text-xs">
                         <Loader2 v-if="form.processing" class="h-3.5 w-3.5 animate-spin" />
-                        {{ isEdit ? 'Simpan Perubahan' : 'Tambah Aturan' }}
+                        {{ isEdit ? 'Simpan Perubahan' : 'Simpan Kompatibilitas' }}
                     </Button>
                 </div>
-
             </form>
         </div>
     </AppLayout>
 </template>
-
-<style scoped>
-.spec-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.3125rem 0.625rem;
-    border-radius: 6px;
-    border: 1.5px solid #e2e8f0;
-    background: #fff;
-    cursor: pointer;
-    font-size: 0.75rem;
-    line-height: 1.4;
-    transition: border-color 0.12s, background 0.12s;
-    text-align: left;
-}
-
-.spec-chip:hover {
-    border-color: #93c5fd;
-    background: #eff6ff;
-}
-
-.spec-chip-active {
-    border-color: #3b82f6 !important;
-    background: #dbeafe !important;
-}
-
-.spec-chip-label {
-    font-weight: 700;
-    color: #475569;
-    flex-shrink: 0;
-}
-
-.spec-chip-sep {
-    color: #94a3b8;
-    flex-shrink: 0;
-}
-
-.spec-chip-value {
-    color: #1e293b;
-}
-</style>

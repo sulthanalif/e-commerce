@@ -63,6 +63,12 @@ class Product extends Model
         return $this->belongsTo(Brand::class);
     }
 
+    public function compatibleProducts()
+    {
+        return $this->belongsToMany(self::class, 'product_compatibilities', 'product_id', 'compatible_product_id')
+            ->withTimestamps();
+    }
+
     public function discountItems()
     {
         return $this->hasManyThrough(DiscountItem::class, ProductSku::class, 'product_id', 'product_sku_id');

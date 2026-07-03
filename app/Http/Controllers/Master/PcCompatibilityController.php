@@ -3,15 +3,27 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
-use App\Models\PcCompatibilityRule;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class PcCompatibilityController extends Controller implements HasMiddleware
 {
+    // Same slots as the PC Package builder, so compatibility is set the same way a package is built.
+    private const SLOTS = [
+        'cpu'     => ['label' => 'Processor (CPU)',      'icon' => '🧠', 'category' => 'CPU'],
+        'mobo'    => ['label' => 'Motherboard',          'icon' => '📋', 'category' => 'MOBO'],
+        'ram'     => ['label' => 'RAM',                  'icon' => '💾', 'category' => 'RAM'],
+        'ssd'     => ['label' => 'Storage (SSD/HDD)',    'icon' => '💿', 'category' => 'STORAGE'],
+        'gpu'     => ['label' => 'Graphics Card (GPU)',  'icon' => '🖥️', 'category' => 'GPU'],
+        'psu'     => ['label' => 'Power Supply (PSU)',   'icon' => '⚡', 'category' => 'PSU'],
+        'case'    => ['label' => 'PC Case',              'icon' => '📦', 'category' => 'PC CASE'],
+        'cooling' => ['label' => 'CPU Cooler',           'icon' => '❄️', 'category' => 'COOLING'],
+    ];
+
     public static function middleware(): array
     {
         return [
@@ -22,104 +34,142 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $rules = PcCompatibilityRule::orderBy('slot_a')->orderBy('name')->get();
+        $search  = $request->string('search')->toString();
+        $perPage = (int) $request->input('per_page', 10);
 
         return Inertia::render('master/pc-compatibility/Index', [
-            'rules' => $rules,
+            'configuredProducts' => $this->configuredProductsPayload($search, $perPage),
         ]);
     }
 
     public function create()
     {
         return Inertia::render('master/pc-compatibility/Form', [
-            'specSuggestions' => $this->specSuggestions(),
+            'slots'         => $this->slotsPayload(),
+            'slotProducts'  => $this->slotProductsPayload(),
+            'configuredIds' => DB::table('product_compatibilities')->pluck('product_id')->unique()->values(),
         ]);
     }
 
-    public function edit(PcCompatibilityRule $pcCompatibility)
+    public function edit(Product $product)
     {
         return Inertia::render('master/pc-compatibility/Form', [
-            'rule'            => $pcCompatibility,
-            'specSuggestions' => $this->specSuggestions(),
+            'slots'         => $this->slotsPayload(),
+            'slotProducts'  => $this->slotProductsPayload(),
+            'anchor'        => $this->productPayload($product),
+            'compatibleIds' => $product->compatibleProducts()->pluck('products.id'),
         ]);
-    }
-
-    private function specSuggestions(): array
-    {
-        $slotCategoryMap = [
-            'cpu'     => 'CPU',
-            'gpu'     => 'GPU',
-            'mobo'    => 'MOBO',
-            'ram'     => 'RAM',
-            'ssd'     => 'STORAGE',
-            'psu'     => 'PSU',
-            'case'    => 'PC CASE',
-            'cooling' => 'COOLING',
-        ];
-
-        $result = [];
-        foreach ($slotCategoryMap as $slot => $categoryName) {
-            $result[$slot] = Product::whereHas('category', fn ($q) => $q->where('name', $categoryName))
-                ->pluck('specifications')
-                ->filter()
-                ->flatMap(fn ($specs) => collect($specs)->flatMap(fn ($section) => $section['rows'] ?? []))
-                ->filter(fn ($row) => !empty($row['label']) && !empty($row['value']))
-                ->map(fn ($row) => [
-                    'label'     => $row['label'],
-                    'value'     => $row['value'],
-                    'attribute' => mb_strtolower($row['label']) . ': ' . $row['value'],
-                ])
-                ->unique('attribute')
-                ->values()
-                ->toArray();
-        }
-
-        return $result;
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'        => 'required|string|max:150',
-            'slot_a'      => 'required|string|max:30',
-            'attribute_a' => 'required|string|max:100',
-            'slot_b'      => 'required|string|max:30',
-            'attribute_b' => 'required|string|max:100',
-            'is_active'   => 'required|boolean',
-            'notes'       => 'nullable|string',
+            'anchor_id'          => ['required', 'string', 'exists:products,id'],
+            'compatible_ids'     => ['array'],
+            'compatible_ids.*'   => ['string', 'exists:products,id'],
         ]);
 
-        PcCompatibilityRule::create($data);
+        $this->syncPairs($data['anchor_id'], $data['compatible_ids'] ?? []);
 
         return redirect()->route('master.pc-compatibility.index')
-            ->with('success', 'Aturan kompatibilitas berhasil ditambahkan.');
+            ->with('success', 'Kompatibilitas produk berhasil disimpan.');
     }
 
-    public function update(Request $request, PcCompatibilityRule $pcCompatibility)
+    public function update(Request $request, Product $product)
     {
         $data = $request->validate([
-            'name'        => 'required|string|max:150',
-            'slot_a'      => 'required|string|max:30',
-            'attribute_a' => 'required|string|max:100',
-            'slot_b'      => 'required|string|max:30',
-            'attribute_b' => 'required|string|max:100',
-            'is_active'   => 'required|boolean',
-            'notes'       => 'nullable|string',
+            'compatible_ids'   => ['array'],
+            'compatible_ids.*' => ['string', 'exists:products,id'],
         ]);
 
-        $pcCompatibility->update($data);
+        $this->syncPairs($product->id, $data['compatible_ids'] ?? []);
 
         return redirect()->route('master.pc-compatibility.index')
-            ->with('success', 'Aturan kompatibilitas berhasil diperbarui.');
+            ->with('success', 'Kompatibilitas produk berhasil diperbarui.');
     }
 
-    public function destroy(PcCompatibilityRule $pcCompatibility)
+    public function destroy(Product $product)
     {
-        $pcCompatibility->delete();
+        DB::table('product_compatibilities')
+            ->where('product_id', $product->id)
+            ->orWhere('compatible_product_id', $product->id)
+            ->delete();
 
         return redirect()->route('master.pc-compatibility.index')
-            ->with('success', 'Aturan kompatibilitas berhasil dihapus.');
+            ->with('success', 'Kompatibilitas produk berhasil dihapus.');
+    }
+
+    private function syncPairs(string $anchorId, array $ids): void
+    {
+        $ids = array_values(array_unique(array_diff($ids, [$anchorId])));
+
+        DB::table('product_compatibilities')
+            ->where('product_id', $anchorId)
+            ->orWhere('compatible_product_id', $anchorId)
+            ->delete();
+
+        $now  = now();
+        $rows = [];
+        foreach ($ids as $id) {
+            // Only the anchor's own row is "primary" — the mirror row exists purely so lookups work from either side.
+            $rows[] = ['product_id' => $anchorId, 'compatible_product_id' => $id, 'is_primary' => true, 'created_at' => $now, 'updated_at' => $now];
+            $rows[] = ['product_id' => $id, 'compatible_product_id' => $anchorId, 'is_primary' => false, 'created_at' => $now, 'updated_at' => $now];
+        }
+        if (! empty($rows)) {
+            DB::table('product_compatibilities')->insert($rows);
+        }
+    }
+
+    // Only products that were explicitly set up as the anchor (primary side) — not every product
+    // pulled in as someone else's compatible pair, otherwise one setup fans out into many rows.
+    private function configuredProductsPayload(string $search, int $perPage)
+    {
+        $anchorIds = DB::table('product_compatibilities')->where('is_primary', true)->distinct()->pluck('product_id');
+
+        return Product::whereIn('id', $anchorIds)
+            ->with('category:id,name')
+            ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
+            ->orderBy('name')
+            ->paginate($perPage)
+            ->withQueryString()
+            ->through(function ($p) {
+                $count = DB::table('product_compatibilities')->where('product_id', $p->id)->where('is_primary', true)->count();
+                return array_merge($this->productPayload($p), ['compatible_count' => $count]);
+            });
+    }
+
+    private function slotsPayload(): array
+    {
+        return collect(self::SLOTS)
+            ->map(fn ($slot, $key) => ['key' => $key, ...$slot])
+            ->values()
+            ->toArray();
+    }
+
+    // All products belonging to any of the PC-builder slot categories, loaded upfront (same as the package builder form).
+    private function slotProductsPayload(): array
+    {
+        $categoryNames = collect(self::SLOTS)->pluck('category')->values()->toArray();
+
+        return Product::where('is_active', true)
+            ->whereHas('category', fn ($q) => $q->whereIn('name', $categoryNames))
+            ->with('category:id,name')
+            ->orderBy('name')
+            ->get(['id', 'name', 'product_code', 'category_id'])
+            ->map(fn ($p) => $this->productPayload($p))
+            ->values()
+            ->toArray();
+    }
+
+    private function productPayload(Product $product): array
+    {
+        return [
+            'id'            => $product->id,
+            'name'          => $product->name,
+            'product_code'  => $product->product_code,
+            'category_name' => $product->category?->name ?? '-',
+        ];
     }
 }

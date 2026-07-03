@@ -29,14 +29,7 @@ interface SkuOption {
     variant: string
     image_url: string | null
     specs: SpecRow[]
-}
-
-interface CompatibilityRule {
-    name: string
-    slot_a: string
-    attribute_a: string
-    slot_b: string
-    attribute_b: string
+    compatible_product_ids: string[]
 }
 
 interface PackageItem {
@@ -59,7 +52,6 @@ interface ExistingPackage {
 const props = defineProps<{
     products: SkuOption[]
     package?: ExistingPackage
-    rules?: CompatibilityRule[]
 }>()
 
 const isEdit = computed(() => !!props.package)
@@ -117,58 +109,6 @@ const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
         : props.products
 }
 
-// Smart options: further filtered by compatibility rules based on already-selected slots
-const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
-    const base = baseOptionsForSlot(slotKey)
-    if (!props.rules?.length) return base
-
-    // Collect the expected attributes for THIS slot from all rules whose OTHER slot is already filled
-    const applicableAttrs: string[] = []
-    for (const rule of props.rules) {
-        const isSlotA   = rule.slot_a === slotKey
-        const isSlotB   = rule.slot_b === slotKey
-        if (!isSlotA && !isSlotB) continue
-
-        const otherSlot = isSlotA ? rule.slot_b : rule.slot_a
-        const otherSku  = selectedSku(otherSlot)
-        if (!otherSku) continue
-
-        const otherAttr = isSlotA ? rule.attribute_b : rule.attribute_a
-        const thisAttr  = isSlotA ? rule.attribute_a : rule.attribute_b
-
-        // Other slot is filled AND satisfies this rule → apply filter to this slot
-        if (specMatchesAttribute(otherSku.specs, otherAttr)) {
-            applicableAttrs.push(thisAttr)
-        }
-    }
-
-    if (!applicableAttrs.length) return base
-
-    // Keep products that satisfy ANY applicable attribute (OR logic)
-    return base.filter(sku => applicableAttrs.some(attr => specMatchesAttribute(sku.specs, attr)))
-}
-
-// Returns a hint label when a slot's options are being filtered by compatibility
-const slotFilterHint = (slotKey: string): string | null => {
-    if (!props.rules?.length) return null
-    for (const rule of props.rules) {
-        const isSlotA   = rule.slot_a === slotKey
-        const isSlotB   = rule.slot_b === slotKey
-        if (!isSlotA && !isSlotB) continue
-
-        const otherSlot = isSlotA ? rule.slot_b : rule.slot_a
-        const otherSku  = selectedSku(otherSlot)
-        if (!otherSku) continue
-
-        const otherAttr = isSlotA ? rule.attribute_b : rule.attribute_a
-        if (specMatchesAttribute(otherSku.specs, otherAttr)) {
-            const otherLabel = SLOTS.find(s => s.key === otherSlot)?.label ?? otherSlot
-            return `Disesuaikan dengan ${otherLabel}: ${otherSku.name}`
-        }
-    }
-    return null
-}
-
 const selectedSku = (slot: string): SkuOption | undefined => {
     const item = form.items.find(i => i.component_slot === slot)
     if (!item?.product_sku_id) return undefined
@@ -180,67 +120,62 @@ const setSku = (slot: string, skuId: string | null) => {
     if (item) item.product_sku_id = skuId
 }
 
-// Compatibility warning logic
-// Rule attribute format: "key: value" — matches spec label contains key AND spec value contains expected
-const specMatchesAttribute = (specs: SpecRow[], attribute: string): boolean => {
-    const colonIdx = attribute.indexOf(':')
-    if (colonIdx === -1) {
-        const expected = attribute.trim().toLowerCase()
-        return specs.some(s => s.value.toLowerCase().includes(expected))
+const otherSelectedSkus = (slotKey: string) =>
+    SLOTS.filter(s => s.key !== slotKey)
+        .map(s => ({ slot: s, sku: selectedSku(s.key) }))
+        .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
+
+// Smart options: further filtered by explicit compatible-product pairs of already-selected slots
+const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
+    const base = baseOptionsForSlot(slotKey)
+
+    const withPairs = otherSelectedSkus(slotKey).filter(o => o.sku.compatible_product_ids.length > 0)
+    if (!withPairs.length) return base
+
+    const allowed  = new Set(withPairs.flatMap(o => o.sku.compatible_product_ids))
+    const filtered = base.filter(sku => allowed.has(sku.product_id))
+
+    // Other product's pairs don't concern this slot's category at all — don't over-filter
+    return filtered.length ? filtered : base
+}
+
+// Returns a hint label when a slot's options are being filtered by compatibility
+const slotFilterHint = (slotKey: string): string | null => {
+    const base = baseOptionsForSlot(slotKey)
+    for (const { slot, sku } of otherSelectedSkus(slotKey)) {
+        if (!sku.compatible_product_ids.length) continue
+        if (base.some(b => sku.compatible_product_ids.includes(b.product_id))) {
+            return `Disesuaikan dengan ${slot.label}: ${sku.name}`
+        }
     }
-    const key      = attribute.slice(0, colonIdx).trim().toLowerCase()
-    const expected = attribute.slice(colonIdx + 1).trim().toLowerCase()
-    return specs.some(s =>
-        s.label.toLowerCase().includes(key) &&
-        s.value.toLowerCase().includes(expected)
-    )
+    return null
 }
 
 interface CompatWarning {
-    slotA: string
-    labelA: string
-    slotB: string
-    labelB: string
-    skuNameA: string
-    skuNameB: string
-    options: string   // human-readable list of acceptable rule options
+    slot: string
+    label: string
+    skuName: string
 }
 
+// Warn when a filled slot declares specific compatible products, but none of them
+// are among the other currently selected components.
 const compatibilityWarnings = computed((): CompatWarning[] => {
-    if (!props.rules?.length) return []
-
-    // Group rules by (slot_a, slot_b) — one group = one slot pair check
-    const groups = new Map<string, CompatibilityRule[]>()
-    for (const rule of props.rules) {
-        const key = `${rule.slot_a}|${rule.slot_b}`
-        if (!groups.has(key)) groups.set(key, [])
-        groups.get(key)!.push(rule)
-    }
+    const filled = SLOTS
+        .map(s => ({ slot: s, sku: selectedSku(s.key) }))
+        .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
 
     const warnings: CompatWarning[] = []
+    for (const { slot, sku } of filled) {
+        if (!sku.compatible_product_ids.length) continue
+        const others = filled.filter(f => f.slot.key !== slot.key)
+        if (!others.length) continue
 
-    for (const [key, rules] of groups.entries()) {
-        const [slotA, slotB] = key.split('|')
-        const skuA = selectedSku(slotA)
-        const skuB = selectedSku(slotB)
-        if (!skuA || !skuB) continue
-
-        // Compatible if ANY rule in this group is fully satisfied by both products
-        const isCompatible = rules.some(rule =>
-            specMatchesAttribute(skuA.specs, rule.attribute_a) &&
-            specMatchesAttribute(skuB.specs, rule.attribute_b)
+        const hasMatch = others.some(o =>
+            sku.compatible_product_ids.includes(o.sku.product_id) ||
+            o.sku.compatible_product_ids.includes(sku.product_id)
         )
-
-        if (!isCompatible) {
-            warnings.push({
-                slotA,
-                slotB,
-                labelA:   SLOTS.find(s => s.key === slotA)?.label ?? slotA,
-                labelB:   SLOTS.find(s => s.key === slotB)?.label ?? slotB,
-                skuNameA: skuA.name,
-                skuNameB: skuB.name,
-                options:  rules.map(r => `${r.attribute_a} ↔ ${r.attribute_b}`).join(' | '),
-            })
+        if (!hasMatch) {
+            warnings.push({ slot: slot.key, label: slot.label, skuName: sku.name })
         }
     }
     return warnings
@@ -248,7 +183,12 @@ const compatibilityWarnings = computed((): CompatWarning[] => {
 
 // Slots that have an active compatibility warning
 const slotsWithWarning = computed(() =>
-    new Set(compatibilityWarnings.value.flatMap(w => [w.slotA, w.slotB]))
+    new Set(compatibilityWarnings.value.map(w => w.slot))
+)
+
+// Whether any currently selected component actually has compatibility pairs recorded
+const hasCompatibilityData = computed(() =>
+    SLOTS.some(s => (selectedSku(s.key)?.compatible_product_ids.length ?? 0) > 0)
 )
 
 const totalPrice = computed(() =>
@@ -451,29 +391,15 @@ const onSubmit = () => {
                             </p>
                             <div v-for="(w, i) in compatibilityWarnings" :key="i"
                                  class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs">
-                                <p class="font-bold text-amber-800 mb-1.5 flex items-center gap-1">
+                                <p class="font-bold text-amber-800 flex items-center gap-1">
                                     <AlertTriangle class="w-3 h-3 flex-shrink-0" />
-                                    {{ w.labelA }} ↔ {{ w.labelB }} tidak kompatibel
+                                    {{ w.label }}: <span class="italic font-normal">{{ w.skuName }}</span> tidak terdaftar cocok dengan komponen lain yang dipilih
                                 </p>
-                                <div class="flex flex-col gap-1 text-amber-700 pl-4">
-                                    <span>
-                                        <span class="font-semibold">{{ w.labelA }}:</span>
-                                        <span class="italic"> {{ w.skuNameA }}</span>
-                                    </span>
-                                    <span>
-                                        <span class="font-semibold">{{ w.labelB }}:</span>
-                                        <span class="italic"> {{ w.skuNameB }}</span>
-                                    </span>
-                                    <span class="mt-1 text-amber-600">
-                                        Harus memenuhi salah satu pasangan atribut:
-                                        <code class="rounded bg-amber-100 px-1 font-mono">{{ w.options }}</code>
-                                    </span>
-                                </div>
                             </div>
                         </div>
 
                         <!-- All compatible -->
-                        <div v-else-if="props.rules?.length && filledSlots >= 2"
+                        <div v-else-if="hasCompatibilityData && filledSlots >= 2"
                              class="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
                             <CheckCircle2 class="w-4 h-4 flex-shrink-0" />
                             Semua komponen yang dipilih lolos pengecekan kompatibilitas.

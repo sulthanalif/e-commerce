@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
-use App\Models\PcCompatibilityRule;
 use App\Models\PcPackage;
 use App\Models\Product;
 use App\Models\ProductSku;
@@ -57,7 +56,6 @@ class PcPackageController extends Controller implements HasMiddleware
     {
         return Inertia::render('master/pc-packages/Form', [
             'products' => $this->productOptions(),
-            'rules'    => $this->compatibilityRules(),
         ]);
     }
 
@@ -96,7 +94,6 @@ class PcPackageController extends Controller implements HasMiddleware
         return Inertia::render('master/pc-packages/Form', [
             'package'  => array_merge($package->toArray(), ['items' => $items]),
             'products' => $this->productOptions(),
-            'rules'    => $this->compatibilityRules(),
         ]);
     }
 
@@ -152,7 +149,7 @@ class PcPackageController extends Controller implements HasMiddleware
     private function productOptions(): array
     {
         return Product::where('is_active', true)
-            ->with(['brand', 'category', 'skus.attributeValues', 'skus.image', 'images'])
+            ->with(['brand', 'category', 'skus.attributeValues', 'skus.image', 'images', 'compatibleProducts:id'])
             ->get()
             ->flatMap(fn ($p) => $p->skus->map(fn ($sku) => [
                 'id'         => $sku->id,
@@ -170,15 +167,9 @@ class PcPackageController extends Controller implements HasMiddleware
                     ->map(fn ($row) => ['label' => $row['label'] ?? '', 'value' => $row['value'] ?? ''])
                     ->values()
                     ->toArray(),
+                'compatible_product_ids' => $p->compatibleProducts->pluck('id')->values()->toArray(),
             ]))
             ->values()
-            ->toArray();
-    }
-
-    private function compatibilityRules(): array
-    {
-        return PcCompatibilityRule::where('is_active', true)
-            ->get(['name', 'slot_a', 'attribute_a', 'slot_b', 'attribute_b'])
             ->toArray();
     }
 }

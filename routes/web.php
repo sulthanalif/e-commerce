@@ -201,7 +201,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('pc-packages', PcPackageController::class)->except(['show']); // PcPackageController HasMiddleware handles per-action auth
             Route::resource('pc-compatibility', PcCompatibilityController::class)
                 ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
-                ->parameters(['pc-compatibility' => 'pcCompatibility']); // PcCompatibilityController HasMiddleware handles per-action auth
+                ->parameters(['pc-compatibility' => 'product']); // PcCompatibilityController HasMiddleware handles per-action auth
         });
 
         Route::resource('discounts', DiscountController::class)->middleware(['throttle:60,1']); // DiscountController HasMiddleware handles per-action auth

@@ -203,6 +203,28 @@ const sidebarBrands = computed(() => {
     return [] as { value: string; label: string; count: number }[]
 })
 
+// ─── Sidebar list limiting ("Lihat Semua") — selected items are
+// pinned to the front so they stay visible within the initial slice ───
+const SIDEBAR_LIST_LIMIT = 10
+const categoriesExpanded = ref(false)
+const brandsExpanded = ref(false)
+
+const pinSelectedFirst = <T extends { value: string }>(list: T[], selected: string[]): T[] => {
+    if (selected.length === 0) return list
+    const selectedSet = new Set(selected)
+    return [...list.filter(i => selectedSet.has(i.value)), ...list.filter(i => !selectedSet.has(i.value))]
+}
+
+const orderedCategories = computed(() => pinSelectedFirst(sidebarCategories.value, selectedCategories.value))
+const orderedBrands = computed(() => pinSelectedFirst(sidebarBrands.value, selectedBrands.value))
+
+const visibleCategories = computed(() =>
+    categoriesExpanded.value ? orderedCategories.value : orderedCategories.value.slice(0, SIDEBAR_LIST_LIMIT)
+)
+const visibleBrands = computed(() =>
+    brandsExpanded.value ? orderedBrands.value : orderedBrands.value.slice(0, SIDEBAR_LIST_LIMIT)
+)
+
 // ─── Computed ─────────────────────────────────────────────────
 const filteredProducts = computed(() => {
     let list = [...allProducts.value]
@@ -263,13 +285,14 @@ const activeFilterCount = computed(() => {
 const pageNumbers = computed(() => {
     const pages: (number | '...')[] = []
     const total = totalPages.value
-    if (total <= 7) {
+    const delta = 3
+    if (total <= delta * 2 + 5) {
         for (let i = 1; i <= total; i++) pages.push(i)
     } else {
         pages.push(1)
-        if (currentPage.value > 3) pages.push('...')
-        for (let i = Math.max(2, currentPage.value - 1); i <= Math.min(total - 1, currentPage.value + 1); i++) pages.push(i)
-        if (currentPage.value < total - 2) pages.push('...')
+        if (currentPage.value > delta + 2) pages.push('...')
+        for (let i = Math.max(2, currentPage.value - delta); i <= Math.min(total - 1, currentPage.value + delta); i++) pages.push(i)
+        if (currentPage.value < total - delta - 1) pages.push('...')
         pages.push(total)
     }
     return pages
@@ -305,6 +328,9 @@ const handleAddToCart = (p: Product) => {
     if (!p.skus?.length) return
     modalProduct.value = { id: p.id, name: p.name, brand: p.brand, image: p.image, skus: p.skus }
 }
+
+const isOutOfStock = (p: Product) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
 
 const handleToggleWishlist = (p: Product) => {
     toggleWishlist({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })
@@ -489,7 +515,7 @@ const badgeClass = (type?: string) => {
                                 </div>
                                 <div class="jp-filter-body">
                                     <label
-                                        v-for="cat in sidebarCategories"
+                                        v-for="cat in visibleCategories"
                                         :key="cat.value"
                                         class="jp-filter-checkbox-wrap"
                                     >
@@ -503,6 +529,15 @@ const badgeClass = (type?: string) => {
                                         <label>{{ cat.label }}</label>
                                         <span class="jp-filter-count">{{ cat.count }}</span>
                                     </label>
+                                    <button
+                                        v-if="orderedCategories.length > SIDEBAR_LIST_LIMIT"
+                                        type="button"
+                                        class="jp-sidebar-reset"
+                                        style="margin-top:6px;"
+                                        @click="categoriesExpanded = !categoriesExpanded"
+                                    >
+                                        {{ categoriesExpanded ? 'Sembunyikan' : `Lihat Semua (${orderedCategories.length})` }}
+                                    </button>
                                 </div>
                             </div>
 
@@ -514,7 +549,7 @@ const badgeClass = (type?: string) => {
                                 </div>
                                 <div class="jp-filter-body">
                                     <label
-                                        v-for="brand in sidebarBrands"
+                                        v-for="brand in visibleBrands"
                                         :key="brand.value"
                                         class="jp-filter-checkbox-wrap"
                                     >
@@ -528,6 +563,15 @@ const badgeClass = (type?: string) => {
                                         <label>{{ brand.label }}</label>
                                         <span class="jp-filter-count">{{ brand.count }}</span>
                                     </label>
+                                    <button
+                                        v-if="orderedBrands.length > SIDEBAR_LIST_LIMIT"
+                                        type="button"
+                                        class="jp-sidebar-reset"
+                                        style="margin-top:6px;"
+                                        @click="brandsExpanded = !brandsExpanded"
+                                    >
+                                        {{ brandsExpanded ? 'Sembunyikan' : `Lihat Semua (${orderedBrands.length})` }}
+                                    </button>
                                 </div>
                             </div>
 
@@ -684,8 +728,13 @@ const badgeClass = (type?: string) => {
                                             </div>
                                         </div>
                                         <div class="jp-product-card-footer">
-                                            <button class="jp-btn-cart" :disabled="!p.sku_id" :title="!p.sku_id ? 'Produk tidak tersedia' : ''" @click="handleAddToCart(p)">
-                                                <i class="fa-solid fa-bag-shopping"></i> Beli
+                                            <button
+                                                class="jp-btn-cart"
+                                                :disabled="!p.sku_id || isOutOfStock(p)"
+                                                :title="!p.sku_id ? 'Produk tidak tersedia' : (isOutOfStock(p) ? 'Stok habis' : '')"
+                                                @click="handleAddToCart(p)"
+                                            >
+                                                <i class="fa-solid fa-bag-shopping"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli' }}
                                             </button>
                                         </div>
                                     </article>

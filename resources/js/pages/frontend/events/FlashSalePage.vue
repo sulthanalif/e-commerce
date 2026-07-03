@@ -74,6 +74,9 @@ const fmtPrice = (n: number) =>
 
 const discPct = (p: Product) =>
     p.discount_type === 'percentage' && p.discount_value ? p.discount_value : null
+
+const isOutOfStock = (p: Product) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
 </script>
 
 <template>
@@ -254,9 +257,10 @@ const discPct = (p: Product) =>
                             <button
                                 class="jp-btn-cart w-100 justify-content-center py-2"
                                 :style="`background:${btnColor}; color:${btnTextColor}`"
-                                :disabled="!p.skus?.length"
+                                :disabled="isOutOfStock(p)"
+                                :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-cart-plus me-1"></i> Beli Sekarang
+                                <i class="fa-solid fa-cart-plus me-1"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli Sekarang' }}
                             </button>
                         </div>
                     </article>

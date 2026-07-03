@@ -6,6 +6,23 @@ import { useCart, type CartItem } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 import { useVoucher } from '@/composables/useVoucher'
 
+interface RecommendedProduct {
+    id: string
+    name: string
+    brand: string
+    price: number
+    originalPrice?: number | null
+    image: string
+    specs: string[]
+    rating: number
+    reviews: number
+    badge?: string | null
+    badgeType?: string | null
+    inStock: boolean
+}
+
+const props = defineProps<{ recommendedProducts?: RecommendedProduct[] }>()
+
 const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem, getProductSkus, changeVariant, saveProductSkus, refreshSkuPrices } = useCart()
 
 // ─── Real-time stock sync ─────────────────────────────────────
@@ -122,17 +139,12 @@ const storeTax = computed(() => (page.props as any).storeTax as { enabled: boole
 const grandTotal = computed(() => Math.max(0, totalPrice.value))
 
 // ─── Recommended Products ─────────────────────────────────────
-const recomProducts = [
-    { id: 'rtx4070-super', name: 'RTX 4070 Super 12GB GDDR6X', brand: 'NVIDIA GeForce', price: 7200000, originalPrice: 8500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['12GB GDDR6X', '7168 Cores'], badge: 'Best Seller', badgeType: 'hot', rating: 5.0, reviews: 203 },
-    { id: 'ryzen7-7800x3d', name: 'AMD Ryzen 7 7800X3D 8-Core AM5', brand: 'AMD', price: 4200000, image: 'https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400&q=80&auto=format&fit=crop', specs: ['8 Core', '5.0GHz', '3D V-Cache'], badge: 'Terbaru', badgeType: 'new', rating: 5.0, reviews: 156 },
-    { id: 'corsair-ddr5-32gb', name: 'Corsair Vengeance 32GB DDR5 6000MHz', brand: 'Corsair', price: 1450000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['32GB DDR5', '6000MHz'], rating: 4.8, reviews: 88 },
-    { id: 'samsung-980pro-1tb', name: 'Samsung 980 Pro NVMe SSD 1TB PCIe 4.0', brand: 'Samsung', price: 1800000, image: 'https://jayapc.com/wp-content/uploads/2025/02/ginee_20250217134749871_5468887168.jpeg', specs: ['1TB NVMe', 'PCIe 4.0', '7 GB/s'], badge: 'Best Seller', badgeType: 'hot', rating: 4.9, reviews: 201 },
-]
+const recomProducts = props.recommendedProducts ?? []
 
 // ─── Helpers ─────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
 
-const badgeClass = (type?: string) => {
+const badgeClass = (type?: string | null) => {
     const map: Record<string, string> = { flagship: 'jp-badge-flagship', sale: 'jp-badge-sale', new: 'jp-badge-new', hot: 'jp-badge-hot', value: 'jp-badge-value' }
     return type ? (map[type] ?? 'jp-badge-new') : ''
 }
@@ -441,7 +453,7 @@ const stars = (rating: number) => {
             </section>
 
             <!-- Recommended Products -->
-            <section class="jp-section-surface jp-section-sm" aria-labelledby="jpRecomTitle">
+            <section v-if="recomProducts.length" class="jp-section-surface jp-section-sm" aria-labelledby="jpRecomTitle">
                 <div class="jp-container">
                     <div class="jp-section-header">
                         <div class="jp-section-header-left">
@@ -486,8 +498,13 @@ const stars = (rating: number) => {
                                     </div>
                                 </div>
                                 <div class="jp-product-card-footer">
-                                    <button class="jp-btn-cart" @click="addItem({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
-                                        <i class="fa-solid fa-bag-shopping"></i> Beli
+                                    <button
+                                        class="jp-btn-cart"
+                                        :disabled="!p.inStock"
+                                        :title="!p.inStock ? 'Stok habis' : ''"
+                                        @click="addItem({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })"
+                                    >
+                                        <i class="fa-solid fa-bag-shopping"></i> {{ p.inStock ? 'Beli' : 'Stok Habis' }}
                                     </button>
                                 </div>
                             </article>

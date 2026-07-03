@@ -41,6 +41,9 @@ const fmtPrice = (n: number) =>
 const discPct = (p: Product) =>
     p.discount_type === 'percentage' && p.discount_value ? p.discount_value : null
 
+const isOutOfStock = (p: Product) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
+
 // Decorative dots
 const dots = Array.from({ length: 18 }).map((_, i) => ({
     id: i,
@@ -229,9 +232,10 @@ const dots = Array.from({ length: 18 }).map((_, i) => ({
                             <button
                                 class="jp-btn-cart w-100 justify-content-center py-3 shadow-sm"
                                 :style="`background:${btnColor}; color:${btnTextColor}`"
-                                :disabled="!p.skus?.length"
+                                :disabled="isOutOfStock(p)"
+                                :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-bag-shopping me-1"></i> Keranjang
+                                <i class="fa-solid fa-bag-shopping me-1"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Keranjang' }}
                             </button>
                         </div>
                     </article>

@@ -16,7 +16,7 @@ import {
     Briefcase, ShoppingBag, BarChart2, Users, Scissors,
     ShieldCheck, Settings, Info, Cpu, Puzzle, Tag,
     PanelTop, Handshake, Gamepad2, Search, Sparkles, Award,
-    MessageSquareQuote, PanelBottom, LifeBuoy, CalendarDays,
+    MessageSquareQuote, PanelBottom, LifeBuoy, CalendarDays, ListChecks,
 } from 'lucide-vue-next';
 
 interface Permission { id: string | number; name: string }
@@ -142,6 +142,12 @@ const permissionSections = [
                 icon: LifeBuoy,
                 description: 'FAQ dan kontak bantuan',
                 permissions: ['landingpage-help-support-page','landingpage-help-support-edit'],
+            },
+            {
+                label: 'PC Builder',
+                icon: ListChecks,
+                description: 'Cara kerja dan FAQ halaman rakit PC',
+                permissions: ['landingpage-pc-builder-page','landingpage-pc-builder-edit'],
             },
             {
                 label: 'Event & Promo',
@@ -330,6 +336,7 @@ const permissionLabels: Record<string, string> = {
     'landingpage-testimonial-page': 'Lihat', 'landingpage-testimonial-edit': 'Edit',
     'landingpage-footer-page': 'Lihat', 'landingpage-footer-edit': 'Edit',
     'landingpage-help-support-page': 'Lihat', 'landingpage-help-support-edit': 'Edit',
+    'landingpage-pc-builder-page': 'Lihat', 'landingpage-pc-builder-edit': 'Edit',
     'landingpage-event-page': 'Lihat', 'landingpage-event-create': 'Tambah Event',
     'landingpage-event-edit': 'Edit Event', 'landingpage-event-delete': 'Hapus Event',
     // Blog

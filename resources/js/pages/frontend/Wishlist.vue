@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, onMounted, watch } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
@@ -13,6 +14,25 @@ const moveToCart = (item: { id: string; name: string; price: number; image: stri
     addItem({ id: item.id, name: item.name, price: item.price, image: item.image, brand: item.brand })
     removeItem(item.id)
 }
+
+// Wishlist is cached in localStorage without stock data, so fetch current stock on load.
+const inStockIds = ref<Set<string> | null>(null)
+const isOutOfStock = (id: string) => inStockIds.value !== null && !inStockIds.value.has(id)
+
+const fetchStockStatus = async () => {
+    if (items.value.length === 0) return
+    const res = await fetch('/products/stock-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '' },
+        body: JSON.stringify({ product_ids: items.value.map(i => i.id) }),
+    })
+    if (!res.ok) return
+    const { in_stock } = await res.json()
+    inStockIds.value = new Set(in_stock)
+}
+
+onMounted(fetchStockStatus)
+watch(() => items.value.length, fetchStockStatus)
 </script>
 
 <template>
@@ -97,10 +117,12 @@ const moveToCart = (item: { id: string; name: string; price: number; image: stri
                                         <button
                                             class="jp-btn-cart"
                                             style="flex:1;"
+                                            :disabled="isOutOfStock(item.id)"
                                             :aria-label="`Tambah ${item.name} ke keranjang`"
+                                            :title="isOutOfStock(item.id) ? 'Stok habis' : ''"
                                             @click="moveToCart(item)"
                                         >
-                                            <i class="fa-solid fa-bag-shopping"></i> Beli
+                                            <i class="fa-solid fa-bag-shopping"></i> {{ isOutOfStock(item.id) ? 'Stok Habis' : 'Beli' }}
                                         </button>
                                         <button
                                             class="jp-btn jp-btn-ghost jp-btn-sm"

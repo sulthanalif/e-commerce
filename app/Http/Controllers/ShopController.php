@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
+use App\Models\ProductSku;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -324,10 +325,72 @@ class ShopController extends Controller
                     'reviews'       => 0,
                     'badge'         => $rpBadge,
                     'badgeType'     => $rpBadgeType,
+                    'inStock'       => $rp->skus->sum('stock') > 0,
                 ];
             });
 
         return Inertia::render('frontend/ProductDetail', compact('product', 'relatedProducts'));
+    }
+
+    // Frontend: cart page, with a random sample of featured products as recommendations
+    public function cart()
+    {
+        $this->initEventLabels();
+        $activeDiscount = $this->activeDiscountConstraint();
+
+        $recommendedProducts = Product::where('is_active', true)
+            ->where('is_featured', true)
+            ->with([
+                'images', 'brand',
+                'skus' => fn ($q) => $q->with(['attributeValues', 'discountItems' => $activeDiscount]),
+            ])
+            ->inRandomOrder()
+            ->limit(4)
+            ->get()
+            ->map(function ($p) {
+                $minPrice = (float) $p->skus->min('price');
+                [$discItem, $discounted, , $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
+                $badge = null;
+                $badgeType = null;
+                if ($discItem && $discountLabel) {
+                    $badgeType = 'sale';
+                    $badge     = $discountLabel;
+                } else {
+                    $badgeType = 'flagship';
+                    $badge     = 'Unggulan';
+                }
+                $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
+
+                return [
+                    'id'            => $p->id,
+                    'name'          => $p->name,
+                    'brand'         => $p->brand?->name ?? '',
+                    'price'         => $discounted ?? $minPrice,
+                    'originalPrice' => $discounted ? $bestOriginal : null,
+                    'image'         => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
+                    'specs'         => $specs,
+                    'rating'        => 0,
+                    'reviews'       => 0,
+                    'badge'         => $badge,
+                    'badgeType'     => $badgeType,
+                    'inStock'       => $p->skus->sum('stock') > 0,
+                ];
+            });
+
+        return Inertia::render('frontend/Cart', compact('recommendedProducts'));
+    }
+
+    // Product IDs from a set that still have stock in any SKU — used by client-side lists (e.g. wishlist) that only cache product data locally.
+    public function stockStatus(Request $request)
+    {
+        $request->validate(['product_ids' => 'required|array|max:100', 'product_ids.*' => 'string']);
+
+        $inStock = ProductSku::whereIn('product_id', $request->product_ids)
+            ->where('stock', '>', 0)
+            ->distinct()
+            ->pluck('product_id');
+
+        return response()->json(['in_stock' => $inStock]);
     }
 
     private function censorEmail(string $email): string

@@ -58,6 +58,7 @@ interface RelatedProduct {
     reviews: number
     badge?: string | null
     badgeType?: string | null
+    inStock: boolean
 }
 
 const props = defineProps<{
@@ -144,10 +145,10 @@ const defaultProduct: ProductData = {
 }
 
 const defaultRelatedProducts: RelatedProduct[] = [
-    { id: 'rtx4080-super', name: 'RTX 4080 Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 14500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '10240 Cores'], rating: 5.0, reviews: 54 },
-    { id: 'rtx4070ti-super', name: 'RTX 4070 Ti Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '8448 Cores'], badge: '-8%', badgeType: 'sale', rating: 5.0, reviews: 127 },
-    { id: 'rx7900-xtx', name: 'Radeon RX 7900 XTX 24GB GDDR6', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6', '6144 Cores'], rating: 4.7, reviews: 62 },
-    { id: 'rtx4060ti-16gb', name: 'RTX 4060 Ti 16GB GDDR6', brand: 'NVIDIA GeForce', price: 6500000, originalPrice: 7500000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6', '4352 Cores'], badge: 'Value Pick', badgeType: 'value', rating: 4.7, reviews: 59 },
+    { id: 'rtx4080-super', name: 'RTX 4080 Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 14500000, image: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '10240 Cores'], rating: 5.0, reviews: 54, inStock: true },
+    { id: 'rtx4070ti-super', name: 'RTX 4070 Ti Super 16GB GDDR6X', brand: 'NVIDIA GeForce', price: 11500000, originalPrice: 12500000, image: 'https://images.unsplash.com/photo-1622473590773-f588134b6ce7?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6X', '8448 Cores'], badge: '-8%', badgeType: 'sale', rating: 5.0, reviews: 127, inStock: true },
+    { id: 'rx7900-xtx', name: 'Radeon RX 7900 XTX 24GB GDDR6', brand: 'AMD Radeon', price: 14200000, image: 'https://images.unsplash.com/photo-1555617981-dac3880eac6e?w=400&q=80&auto=format&fit=crop', specs: ['24GB GDDR6', '6144 Cores'], rating: 4.7, reviews: 62, inStock: true },
+    { id: 'rtx4060ti-16gb', name: 'RTX 4060 Ti 16GB GDDR6', brand: 'NVIDIA GeForce', price: 6500000, originalPrice: 7500000, image: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&q=80&auto=format&fit=crop', specs: ['16GB GDDR6', '4352 Cores'], badge: 'Value Pick', badgeType: 'value', rating: 4.7, reviews: 59, inStock: true },
 ]
 
 // ─── Use props or fallback to defaults ────────────────────────
@@ -1141,8 +1142,13 @@ onUnmounted(() => {
                                         </div>
                                     </div>
                                     <div class="jp-product-card-footer">
-                                        <button class="jp-btn-cart" @click="addToCart({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
-                                            <i class="fa-solid fa-bag-shopping"></i> Beli
+                                        <button
+                                            class="jp-btn-cart"
+                                            :disabled="!p.inStock"
+                                            :title="!p.inStock ? 'Stok habis' : ''"
+                                            @click="addToCart({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })"
+                                        >
+                                            <i class="fa-solid fa-bag-shopping"></i> {{ p.inStock ? 'Beli' : 'Stok Habis' }}
                                         </button>
                                     </div>
                                 </article>

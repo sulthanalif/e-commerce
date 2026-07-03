@@ -91,11 +91,11 @@ const clear = () => emit('select', null)
             </div>
             <div class="sku-price">{{ fmt(selectedSku.price) }}</div>
             <div class="sku-actions">
-                <button class="btn-change" @click="openModal" title="Ganti komponen">
+                <button type="button" class="btn-change" @click="openModal" title="Ganti komponen">
                     <RefreshCw class="w-3.5 h-3.5" />
                     <span>Ganti</span>
                 </button>
-                <button class="btn-remove" @click="clear" title="Hapus komponen">
+                <button type="button" class="btn-remove" @click="clear" title="Hapus komponen">
                     <X class="w-3.5 h-3.5" />
                 </button>
             </div>
@@ -107,7 +107,7 @@ const clear = () => emit('select', null)
                 ⚠ Komponen ini wajib dipilih.
             </p>
             <div class="btn-pick-group">
-                <button class="btn-pick" @click="openModal">
+                <button type="button" class="btn-pick" @click="openModal">
                     <Plus class="w-4 h-4" />
                     Pilih Komponen
                 </button>

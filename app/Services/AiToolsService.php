@@ -92,6 +92,7 @@ class AiToolsService
         'footers'                  => 'landingpage-footer-page',
         'headers'                  => 'landingpage-header-page',
         'help_supports'            => 'landingpage-help-support-page',
+        'pc_builder_sections'      => 'landingpage-pc-builder-page',
         'appearances'              => 'appearance-edit',
         'activity_logs'            => 'activity-log-page',
     ];

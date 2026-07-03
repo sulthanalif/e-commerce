@@ -11,6 +11,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
 use App\Http\Controllers\Landingpage\EventController;
 use App\Http\Controllers\Landingpage\HelpSupportController;
+use App\Http\Controllers\Landingpage\PcBuilderSectionController;
 use App\Http\Controllers\Landingpage\FooterController;
 use App\Http\Controllers\Landingpage\PartnerBrandSectionController;
 use App\Http\Controllers\Landingpage\GamingPcController;
@@ -72,7 +73,7 @@ Route::get('/', [LandingPageController::class, 'index'])
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/product/{id}', [ShopController::class, 'show'])->name('product.detail');
 Route::post('/product/{id}/reviews', [ProductReviewController::class, 'store'])->name('product.review.store')->middleware('throttle:5,1');
-Route::get('/cart', fn() => Inertia::render('frontend/Cart'))->name('cart');
+Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 Route::get('/checkout/vouchers', [CheckoutController::class, 'availableVouchers'])->name('checkout.vouchers');
@@ -113,6 +114,7 @@ Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail')
 Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
 Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
+Route::post('/products/stock-status', [ShopController::class, 'stockStatus'])->name('products.stock-status');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, 'show'])->name('event.show');
 
@@ -382,6 +384,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::resource('partner-brand', PartnerBrandSectionController::class);
             Route::get('help-support', [HelpSupportController::class, 'index'])->name('help-support.index');
             Route::put('help-support', [HelpSupportController::class, 'update'])->name('help-support.update');
+            Route::get('pc-builder-section', [PcBuilderSectionController::class, 'index'])->name('pc-builder-section.index');
+            Route::put('pc-builder-section', [PcBuilderSectionController::class, 'update'])->name('pc-builder-section.update');
             Route::resource('events', EventController::class)->except(['show']);
             Route::get('affiliate', [AffiliateLandingpageController::class, 'index'])->name('affiliate.index');
             Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');

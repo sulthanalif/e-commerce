@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -71,7 +72,7 @@
             {{-- Frontend base CSS --}}
             <link rel="stylesheet" href="/fe/assets/css/variables.css?v=10">
             <link rel="stylesheet" href="/fe/assets/css/base.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/components.css?v=10">
+            <link rel="stylesheet" href="/fe/assets/css/components.css?v=11">
             <link rel="stylesheet" href="/fe/assets/css/layout.css?v=10">
             <link rel="stylesheet" href="/fe/assets/css/responsive/desktop.css?v=10">
             <link rel="stylesheet" href="/fe/assets/css/responsive/tablet.css?v=10">
@@ -82,7 +83,7 @@
             <link rel="stylesheet" href="/fe/assets/css/pages/blog.css">
             <link rel="stylesheet" href="/fe/assets/css/pages/cart.css">
             <link rel="stylesheet" href="/fe/assets/css/pages/about.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/pc-builder.css">
+            <link rel="stylesheet" href="/fe/assets/css/pages/pc-builder.css?v=2">
             <link rel="stylesheet" href="/fe/assets/css/product.css">
         @endif
 

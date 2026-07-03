@@ -112,7 +112,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'landingpage-header-page', 'landingpage-partner-brand-page', 'landingpage-gaming-pc-page',
             'landingpage-searching-category-page', 'landingpage-featured-section-page',
             'landingpage-why-choose-us-page', 'landingpage-testimonial-page', 'landingpage-footer-page',
-            'landingpage-help-support-page', 'landingpage-event-page', 'affiliate-landing-page',
+            'landingpage-help-support-page', 'landingpage-pc-builder-page', 'landingpage-event-page', 'affiliate-landing-page',
         ],
         items: [
             {
@@ -168,6 +168,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.help-support.index'),
                 isActive: route().current('landingpage.help-support.*'),
                 permission: 'landingpage-help-support-page',
+            },
+            {
+                title: 'PC Builder',
+                href: route('landingpage.pc-builder-section.index'),
+                isActive: route().current('landingpage.pc-builder-section.*'),
+                permission: 'landingpage-pc-builder-page',
             },
             {
                 title: 'Event & Promo',

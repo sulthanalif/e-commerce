@@ -25,7 +25,25 @@ interface DbPackage {
     total_price: number
 }
 
-const props = defineProps<{ packages?: DbPackage[] }>()
+interface HowItWorksStep {
+    title: string
+    desc: string
+}
+
+interface FaqItem {
+    question: string
+    answer: string
+}
+
+interface BuilderSection {
+    hero_badge: string
+    hero_title: string
+    hero_desc: string | null
+    how_it_works: HowItWorksStep[]
+    faq: FaqItem[]
+}
+
+const props = defineProps<{ packages?: DbPackage[]; section?: BuilderSection }>()
 
 const { addItem } = useCart()
 
@@ -67,12 +85,11 @@ const kebutuhanList = [
     { key: 'workstation', icon: 'fa-solid fa-server',    title: 'Workstation',    price: 'Prioritas: Core & VRAM',      desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',                    chips: ['CAD / BIM','ML / AI','Simulasi'] },
 ]
 
-const faqs = [
-    { q: 'Apakah rekomendasi ini bisa disesuaikan?',          a: 'Tentu! Rekomendasi ini adalah titik awal. Kamu bisa konsultasikan via WhatsApp untuk penyesuaian berdasarkan game spesifik, preferensi brand, atau komponen yang sudah kamu miliki. Tim kami akan memberi saran yang paling sesuai.' },
-    { q: 'Apakah harga sudah termasuk biaya rakit?',          a: 'Biaya perakitan GRATIS untuk semua pembelian komponen di Jaya PC. Estimasi waktu perakitan 1-3 hari kerja tergantung antrian dan kompleksitas build. Tim teknisi kami berpengalaman dan menggunakan standar profesional.' },
-    { q: 'Bagaimana jika saya sudah punya beberapa komponen?',a: 'Konsultasikan via WhatsApp dengan menyebutkan komponen yang sudah kamu miliki (misal: RAM sudah ada, atau case sudah ada). Kami akan merekomendasikan komponen yang kompatibel dan melengkapi build-mu secara optimal.' },
-    { q: 'Apakah ada garansi untuk PC rakitan?',              a: 'Setiap komponen mendapat garansi resmi dari distributor masing-masing brand (bukan garansi toko). Jika ada masalah dalam 3 hari pertama, klaim langsung ke kami. Kami juga memberikan garansi perakitan — jika ada masalah akibat kesalahan rakit, kami perbaiki gratis.' },
-]
+const faqs = computed(() =>
+    (props.section?.faq ?? []).map(f => ({ q: f.question, a: f.answer }))
+)
+
+const howItWorksSteps = computed(() => props.section?.how_it_works ?? [])
 
 // ─── Find matching package from DB ───────────────────────────
 const currentPackage = computed(() => {
@@ -145,11 +162,11 @@ const toggleFaq = (idx: number) => {
                     <div class="jp-builder-hero-inner">
                         <div class="jp-badge jp-badge-new" style="margin:0 auto var(--jp-space-4);width:fit-content;">
                             <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
-                            PC Configurator Gratis
+                            {{ section?.hero_badge }}
                         </div>
-                        <h1 class="jp-builder-hero-title">Rakit PC<br><span class="accent">Impianmu</span></h1>
+                        <h1 class="jp-builder-hero-title">{{ section?.hero_title }}</h1>
                         <p class="jp-builder-hero-desc">
-                            Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik dengan harga kompetitif &amp; garansi resmi distributor. Gratis, tanpa tekanan.
+                            {{ section?.hero_desc }}
                         </p>
                         <div class="jp-builder-hero-badges">
                             <span class="jp-builder-hero-badge"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi</span>
@@ -362,25 +379,11 @@ const toggleFaq = (idx: number) => {
                         <h2 class="jp-section-title" id="jpHowTitle">Semudah <span class="accent">3 Langkah</span></h2>
                     </div>
                     <div class="jp-configurator-steps" style="max-width:600px;margin:0 auto;" aria-label="Langkah-langkah konfigurasi">
-                        <div class="jp-config-step">
-                            <div class="jp-config-step-number" aria-hidden="true">01</div>
+                        <div class="jp-config-step" v-for="(step, idx) in howItWorksSteps" :key="idx">
+                            <div class="jp-config-step-number" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</div>
                             <div class="jp-config-step-content">
-                                <div class="jp-config-step-title">Pilih Budget &amp; Kebutuhan</div>
-                                <p class="jp-config-step-desc">Tentukan budget yang tersedia dan untuk apa PC akan digunakan — gaming, kreator konten, office, atau workstation profesional.</p>
-                            </div>
-                        </div>
-                        <div class="jp-config-step">
-                            <div class="jp-config-step-number" aria-hidden="true">02</div>
-                            <div class="jp-config-step-content">
-                                <div class="jp-config-step-title">Dapatkan Rekomendasi Komponen</div>
-                                <p class="jp-config-step-desc">Tim ahli kami merekomendasikan kombinasi komponen terbaik yang dioptimalkan untuk budget dan kebutuhanmu — GPU, CPU, RAM, SSD, dan lainnya.</p>
-                            </div>
-                        </div>
-                        <div class="jp-config-step">
-                            <div class="jp-config-step-number" aria-hidden="true">03</div>
-                            <div class="jp-config-step-content">
-                                <div class="jp-config-step-title">Order &amp; Kami Rakit Gratis</div>
-                                <p class="jp-config-step-desc">Tambahkan ke keranjang dan checkout, atau konsultasikan via WhatsApp untuk custom build. Kami rakit PC-mu secara gratis oleh teknisi profesional.</p>
+                                <div class="jp-config-step-title">{{ step.title }}</div>
+                                <p class="jp-config-step-desc">{{ step.desc }}</p>
                             </div>
                         </div>
                     </div>

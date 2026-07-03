@@ -56,6 +56,9 @@ const dateRange = computed(() => {
     if (props.event.end_date) return `s.d. ${fmt(props.event.end_date)}`
     return null
 })
+
+const isOutOfStock = (p: Product) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
 </script>
 
 <template>
@@ -250,9 +253,10 @@ const dateRange = computed(() => {
                                 class="jp-btn-cart w-100 justify-content-center shadow-lg rounded-3"
                                 style="padding-top:1rem; padding-bottom:1rem"
                                 :style="`background:${btnColor}; color:${btnTextColor}`"
-                                :disabled="!p.skus?.length"
+                                :disabled="isOutOfStock(p)"
+                                :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-cart-shopping me-1"></i> Tambah Keranjang
+                                <i class="fa-solid fa-cart-shopping me-1"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Tambah Keranjang' }}
                             </button>
                         </div>
                     </article>

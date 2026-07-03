@@ -307,3 +307,9 @@
   .jp-builder-progress-step-label { display: none; }
   .jp-builder-progress-divider    { width: 32px; }
 }
+
+/* about.css sets .jp-faq-answer{display:none} but never defines the .active reveal rule,
+   so Vue's v-show (which just removes the inline display:none) has nothing to fall back to. */
+.jp-faq-item.active .jp-faq-answer {
+  display: block;
+}

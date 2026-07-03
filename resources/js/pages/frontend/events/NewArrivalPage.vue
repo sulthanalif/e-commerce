@@ -47,6 +47,9 @@ const stats = computed(() => [
     { val: '100%', unit: 'Original' },
     { val: '1 Hari', unit: 'Pengiriman' },
 ])
+
+const isOutOfStock = (p: Product) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
 </script>
 
 <template>
@@ -257,11 +260,12 @@ const stats = computed(() => [
                                 class="jp-btn w-100 justify-content-center rounded-3 border-2"
                                 style="padding-top:1rem; padding-bottom:1rem; font-size:10px; letter-spacing:0.2em"
                                 :style="`border-color:${btnColor}; color:${btnColor}`"
-                                :disabled="!p.skus?.length"
+                                :disabled="isOutOfStock(p)"
+                                :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                 @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=btnColor; el.style.color=btnTextColor }"
                                 @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background=''; el.style.color=btnColor }"
                                 @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: '', image: p.image, skus: p.skus })">
-                                <i class="fa-solid fa-bag-shopping me-1"></i> Beli Sekarang
+                                <i class="fa-solid fa-bag-shopping me-1"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli Sekarang' }}
                             </button>
                         </div>
                     </article>

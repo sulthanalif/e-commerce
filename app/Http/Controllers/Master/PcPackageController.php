@@ -8,6 +8,7 @@ use App\Models\PcCompatibilityRule;
 use App\Models\PcPackage;
 use App\Models\Product;
 use App\Models\ProductSku;
+use App\Services\PcBuilderSectionService;
 use App\Services\PcPackageService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -17,7 +18,10 @@ use Inertia\Inertia;
 
 class PcPackageController extends Controller implements HasMiddleware
 {
-    public function __construct(private PcPackageService $service) {}
+    public function __construct(
+        private PcPackageService $service,
+        private PcBuilderSectionService $sectionService,
+    ) {}
 
     public static function middleware(): array
     {
@@ -34,8 +38,9 @@ class PcPackageController extends Controller implements HasMiddleware
     {
         $raw      = $this->service->getAllForBuilder();
         $packages = $this->service->formatForBuilder($raw);
+        $section  = $this->sectionService->getOrCreate();
 
-        return Inertia::render('frontend/PcBuilder', compact('packages'));
+        return Inertia::render('frontend/PcBuilder', compact('packages', 'section'));
     }
 
     public function index(Request $request)

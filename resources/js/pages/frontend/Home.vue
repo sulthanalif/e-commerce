@@ -4,6 +4,17 @@ import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useWishlist } from '@/composables/useWishlist'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import { Navigation } from 'swiper/modules'
+import 'swiper/css'
+import 'swiper/css/navigation'
+
+const categorySliderBreakpoints = {
+    0:   { slidesPerView: 4, spaceBetween: 8 },
+    576: { slidesPerView: 4, spaceBetween: 12 },
+    768: { slidesPerView: 6, spaceBetween: 12 },
+    992: { slidesPerView: 8, spaceBetween: 16 },
+}
 
 // ─── Props from LandingPageController ────────────────────────
 const props = defineProps<{
@@ -302,6 +313,8 @@ const updateEventCountdown = () => {
 // ─── Helpers ─────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
 const fmtSold = (n: number) => n > 100 ? `${Math.floor(n / 50) * 50}+` : String(n)
+const isOutOfStock = (p: { skus?: { stock: number }[] }) =>
+    !p.skus?.length || p.skus.every(s => (s.stock ?? 0) <= 0)
 
 onMounted(() => {
     activateSlide(0)
@@ -528,9 +541,10 @@ onUnmounted(() => {
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        :disabled="!p.skus?.length"
+                                        :disabled="isOutOfStock(p)"
+                                        :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                         @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: partnerBrand.brand_name, image: p.image, skus: p.skus })">
-                                    <i class="fa-solid fa-bag-shopping"></i> Beli
+                                    <i class="fa-solid fa-bag-shopping"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli' }}
                                 </button>
                             </div>
                         </article>
@@ -562,9 +576,11 @@ onUnmounted(() => {
                         <span style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-wider);color:var(--jp-gray-500);">{{ group.name }}</span>
                     </div>
 
-                    <!-- 8-column card grid -->
-                    <div class="jp-category-grid" role="list">
-                        <div v-for="child in group.children" :key="child.id" role="listitem">
+                    <!-- Slider kartu kategori -->
+                    <swiper class="jp-category-slider" role="list"
+                            :modules="[Navigation]" :navigation="true"
+                            :slides-per-view="4" :breakpoints="categorySliderBreakpoints">
+                        <swiper-slide v-for="child in group.children" :key="child.id" role="listitem">
                             <Link :href="`/shop?cat=${child.slug}`" class="jp-category-card"
                                   :style="gi === 1 ? 'border-color:rgba(37,99,235,.15);' : ''">
                                 <div class="jp-category-card-img"
@@ -576,8 +592,8 @@ onUnmounted(() => {
                                 </div>
                                 <span class="jp-category-card-name">{{ child.name }}</span>
                             </Link>
-                        </div>
-                    </div>
+                        </swiper-slide>
+                    </swiper>
                 </template>
 
                 <!-- ══════════════════════════════════════
@@ -590,9 +606,11 @@ onUnmounted(() => {
                         <span style="font-size:var(--jp-text-xs);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-wider);color:var(--jp-gray-500);">Brand</span>
                     </div>
 
-                    <!-- 8-column card grid -->
-                    <div class="jp-category-grid" role="list">
-                        <div v-for="brand in props.brands" :key="brand.id" role="listitem">
+                    <!-- Slider kartu brand -->
+                    <swiper class="jp-category-slider" role="list"
+                            :modules="[Navigation]" :navigation="true"
+                            :slides-per-view="4" :breakpoints="categorySliderBreakpoints">
+                        <swiper-slide v-for="brand in props.brands" :key="brand.id" role="listitem">
                             <Link :href="`/shop?brand=${brand.slug}`" class="jp-category-card">
                                 <div class="jp-category-card-img"
                                      style="border-radius:var(--jp-radius-lg);display:flex;align-items:center;justify-content:center;background:var(--jp-primary-subtle);">
@@ -602,8 +620,8 @@ onUnmounted(() => {
                                 </div>
                                 <span class="jp-category-card-name">{{ brand.name }}</span>
                             </Link>
-                        </div>
-                    </div>
+                        </swiper-slide>
+                    </swiper>
                 </template>
             </div>
         </section>
@@ -683,9 +701,10 @@ onUnmounted(() => {
                             </div>
                             <div class="jp-product-card-footer">
                                 <button class="jp-btn-cart"
-                                        :disabled="!p.skus?.length"
+                                        :disabled="isOutOfStock(p)"
+                                        :title="isOutOfStock(p) ? 'Stok habis' : ''"
                                         @click="p.skus?.length && (modalProduct = { id: p.id, name: p.name, brand: p.category, image: p.image, skus: p.skus })">
-                                    <i class="fa-solid fa-bag-shopping"></i> Beli
+                                    <i class="fa-solid fa-bag-shopping"></i> {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli' }}
                                 </button>
                             </div>
                         </article>
@@ -889,3 +908,27 @@ onUnmounted(() => {
 
     <AddToCartModal :product="modalProduct" @close="modalProduct = null" />
 </template>
+
+<style>
+.jp-category-slider { padding: 4px 40px; }
+.jp-category-slider .jp-category-card { min-height: 160px; justify-content: flex-start; }
+.jp-category-slider .jp-category-card-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; min-height: 2.4em;
+}
+.jp-category-slider .swiper-button-next,
+.jp-category-slider .swiper-button-prev {
+    width: 32px !important; height: 32px !important; margin-top: -16px !important;
+    border-radius: 50%; background: var(--jp-white); box-shadow: var(--jp-shadow-md);
+    color: var(--jp-primary);
+}
+.jp-category-slider .swiper-button-next svg,
+.jp-category-slider .swiper-button-prev svg { display: none; }
+.jp-category-slider .swiper-button-next::after,
+.jp-category-slider .swiper-button-prev::after {
+    font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 13px; line-height: 1;
+}
+.jp-category-slider .swiper-button-next::after { content: "\f054"; }
+.jp-category-slider .swiper-button-prev::after { content: "\f053"; }
+.jp-category-slider .swiper-button-disabled { display: none !important; }
+</style>

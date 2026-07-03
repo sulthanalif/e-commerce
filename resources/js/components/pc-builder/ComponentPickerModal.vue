@@ -79,7 +79,7 @@ const close = () => {
                         </div>
                         <div class="header-right">
                             <span class="header-count">{{ filtered.length }} produk</span>
-                            <button class="btn-close-modal" @click="close">
+                            <button type="button" class="btn-close-modal" @click="close">
                                 <X class="w-5 h-5" />
                             </button>
                         </div>
@@ -109,11 +109,13 @@ const close = () => {
                             <SlidersHorizontal class="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             <div class="brand-chips">
                                 <button
+                                    type="button"
                                     class="brand-chip"
                                     :class="{ active: !selectedBrand }"
                                     @click="selectedBrand = ''"
                                 >Semua</button>
                                 <button
+                                    type="button"
                                     v-for="brand in brands"
                                     :key="brand"
                                     class="brand-chip"
@@ -134,6 +136,7 @@ const close = () => {
 
                         <div v-else class="product-grid">
                             <button
+                                type="button"
                                 v-for="sku in filtered"
                                 :key="sku.id"
                                 class="product-card"

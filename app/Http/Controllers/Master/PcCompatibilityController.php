@@ -15,13 +15,13 @@ class PcCompatibilityController extends Controller implements HasMiddleware
     // Same slots as the PC Package builder, so compatibility is set the same way a package is built.
     private const SLOTS = [
         'cpu'     => ['label' => 'Processor (CPU)',      'icon' => '🧠', 'category' => 'CPU'],
-        'mobo'    => ['label' => 'Motherboard',          'icon' => '📋', 'category' => 'MOBO'],
+        'mobo'    => ['label' => 'Motherboard',          'icon' => '📋', 'category' => 'MOTHERBOARD'],
         'ram'     => ['label' => 'RAM',                  'icon' => '💾', 'category' => 'RAM'],
         'ssd'     => ['label' => 'Storage (SSD/HDD)',    'icon' => '💿', 'category' => 'STORAGE'],
         'gpu'     => ['label' => 'Graphics Card (GPU)',  'icon' => '🖥️', 'category' => 'GPU'],
-        'psu'     => ['label' => 'Power Supply (PSU)',   'icon' => '⚡', 'category' => 'PSU'],
+        'psu'     => ['label' => 'Power Supply (PSU)',   'icon' => '⚡', 'category' => 'PSU & UPS'],
         'case'    => ['label' => 'PC Case',              'icon' => '📦', 'category' => 'PC CASE'],
-        'cooling' => ['label' => 'CPU Cooler',           'icon' => '❄️', 'category' => 'COOLING'],
+        'cooling' => ['label' => 'CPU Cooler',           'icon' => '❄️', 'category' => 'KIPAS & HEATSINK'],
     ];
 
     public static function middleware(): array

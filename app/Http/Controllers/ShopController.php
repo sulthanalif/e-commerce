@@ -177,7 +177,7 @@ class ShopController extends Controller
             default      => $query->latest('products.created_at'),
         };
 
-        $products = $query->paginate(12)->withQueryString()->through(function ($p) {
+        $products = $query->paginate(16)->withQueryString()->through(function ($p) {
             $minPrice = (float) $p->skus->min('price');
             [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
             $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];

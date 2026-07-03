@@ -70,6 +70,7 @@ const props = defineProps<{
         min_price: number
         best_original_price?: number | null
         category_id?: string | null
+        is_pinned?: boolean
         discount_type?: 'percentage' | 'fixed' | null
         discount_value?: number | null
         discounted_price?: number | null
@@ -156,13 +157,33 @@ const startAutoplay = () => { autoplayTimer = setInterval(nextSlide, 5000) }
 const stopAutoplay = () => { if (autoplayTimer) clearInterval(autoplayTimer) }
 
 // ─── Featured Products Tabs ───────────────────────────────────
-const activeFeaturedTab = ref<number | 'all'>('all')
+const activeFeaturedTab = ref<string | 'all'>('all')
+
+const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr]
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    }
+    return copy
+}
+
+// Tab "Semua": produk yang di-pin tampil duluan, sisanya diacak — dihitung
+// sekali per page load (computed hanya jalan ulang kalau props-nya berubah)
+const allTabProducts = computed(() => {
+    if (!props.featured_products?.length) return []
+    const maxDisplay = props.featured?.max_display ?? 8
+    const pinned = props.featured_products.filter(p => p.is_pinned)
+    const rest = shuffle(props.featured_products.filter(p => !p.is_pinned))
+    return [...pinned, ...rest].slice(0, maxDisplay)
+})
 
 const filteredFeaturedProducts = computed(() => {
     if (!props.featured_products?.length) return []
-    const maxDisplay = props.featured?.max_display ?? 8
-    if (activeFeaturedTab.value === 'all') return props.featured_products.slice(0, maxDisplay)
-    return props.featured_products.filter(p => p.category_id === activeFeaturedTab.value)
+    if (activeFeaturedTab.value === 'all') return allTabProducts.value
+    return props.featured_products
+        .filter(p => p.category_id === activeFeaturedTab.value)
+        .sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned))
 })
 
 watch(() => props.tab_categories, (cats) => {

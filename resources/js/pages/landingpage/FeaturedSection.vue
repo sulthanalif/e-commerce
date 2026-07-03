@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
     Save, Layout, Settings, Eye, EyeOff,
-    ListFilter, MousePointer2, Package, Search, X as CloseIcon
+    ListFilter, MousePointer2, Package, Search, X as CloseIcon, Pin
 } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 
@@ -33,6 +33,7 @@ interface FeaturedSectionData {
     button_link: string;
     category_ids: string[];
     product_ids: string[];
+    pinned_product_ids: string[];
     max_display: number;
     is_active: boolean;
 }
@@ -44,6 +45,9 @@ const props = defineProps<{
 }>();
 
 const searchQuery = ref('');
+
+// Lookup O(1) — katalog bisa ribuan produk, jangan di-scan linear tiap tile render
+const productById = computed(() => new Map(props.products.map(p => [p.id, p])));
 
 // Filter products based on search query AND selected categories in Filter Tab
 const filteredProducts = computed(() => {
@@ -86,6 +90,7 @@ const form = useForm({
     button_link: props.featuredSection?.button_link ?? '/products',
     category_ids: props.featuredSection?.category_ids ?? [],
     product_ids: props.featuredSection?.product_ids ?? [],
+    pinned_product_ids: props.featuredSection?.pinned_product_ids ?? [],
     max_display: props.featuredSection?.max_display ?? 8,
     is_active: props.featuredSection?.is_active ?? true,
 });
@@ -97,24 +102,76 @@ const toggleCategory = (id: string) => {
         currentIds.push(id);
     } else {
         currentIds.splice(index, 1);
-        // Otomatis hapus centang produk yang termasuk dalam kategori yang di-uncheck
-        form.product_ids = form.product_ids.filter(pid => {
-            const product = props.products.find(p => p.id === pid);
-            return product?.category_id !== id;
-        });
+        // Otomatis hapus centang produk (dan pin-nya) yang termasuk dalam kategori yang di-uncheck
+        form.product_ids = form.product_ids.filter(pid => productById.value.get(pid)?.category_id !== id);
+        form.pinned_product_ids = form.pinned_product_ids.filter(pid => productById.value.get(pid)?.category_id !== id);
     }
     form.category_ids = currentIds;
 };
 
-const isOverLimit = computed(() => form.product_ids.length > form.max_display);
-const remainingLimit = computed(() => form.max_display - form.product_ids.length);
+// Limit sekarang berlaku PER KATEGORI, bukan total keseluruhan pilihan.
+// Dihitung sekali per perubahan product_ids (bukan per tile) — katalog bisa ribuan produk.
+const categoryCounts = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const id of form.product_ids) {
+        const categoryId = productById.value.get(id)?.category_id;
+        if (categoryId) counts[categoryId] = (counts[categoryId] ?? 0) + 1;
+    }
+    return counts;
+});
 
-const toggleProduct = (id: string) => {
+const categorySelectedCount = (catId: string) => categoryCounts.value[catId] ?? 0;
+const isCategoryLocked = (catId: string) => categorySelectedCount(catId) >= form.max_display;
+
+// Katalog bisa 600+ produk per kategori — render semuanya sekaligus bikin
+// ribuan DOM node dan tiap klik jadi berat. Batasi tampilan awal per kategori,
+// produk yang sudah dipilih tetap dipin ke depan biar nggak "hilang" dari slice.
+const PRODUCT_LIST_LIMIT = 20;
+const expandedCategories = ref<Set<string>>(new Set());
+
+const toggleExpandCategory = (catId: string) => {
+    const next = new Set(expandedCategories.value);
+    next.has(catId) ? next.delete(catId) : next.add(catId);
+    expandedCategories.value = next;
+};
+
+const visibleProductsByCategory = computed(() => {
+    // max_display divalidasi max 20 (sama dengan PRODUCT_LIST_LIMIT), tapi ambil yang
+    // lebih besar biar produk yang sudah dipilih nggak pernah ketutup slice awal.
+    const sliceSize = Math.max(PRODUCT_LIST_LIMIT, form.max_display);
+    const result: Record<string, Product[]> = {};
+    for (const [catId, catProducts] of Object.entries(groupedProducts.value)) {
+        if (expandedCategories.value.has(catId) || catProducts.length <= sliceSize) {
+            result[catId] = catProducts;
+            continue;
+        }
+        const selected = catProducts.filter(p => form.product_ids.includes(p.id));
+        const rest = catProducts.filter(p => !form.product_ids.includes(p.id));
+        result[catId] = [...selected, ...rest].slice(0, sliceSize);
+    }
+    return result;
+});
+
+const toggleProduct = (product: Product) => {
+    const id = product.id;
     const currentIds = [...form.product_ids];
+    const index = currentIds.indexOf(id);
+    if (index === -1) {
+        if (isCategoryLocked(product.category_id)) return;
+        currentIds.push(id);
+    } else {
+        currentIds.splice(index, 1);
+        form.pinned_product_ids = form.pinned_product_ids.filter(pid => pid !== id);
+    }
+    form.product_ids = currentIds;
+};
+
+const togglePin = (id: string) => {
+    const currentIds = [...form.pinned_product_ids];
     const index = currentIds.indexOf(id);
     if (index === -1) currentIds.push(id);
     else currentIds.splice(index, 1);
-    form.product_ids = currentIds;
+    form.pinned_product_ids = currentIds;
 };
 
 const submit = () => {
@@ -172,23 +229,14 @@ const breadcrumbs = [
                             </div>
 
                             <div class="space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <Label class="flex items-center gap-2 font-bold">
-                                        Limit Tampilan
-                                    </Label>
-                                    <span v-if="isOverLimit" class="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold animate-pulse">
-                                        OVER LIMIT!
-                                    </span>
-                                </div>
-                                <Input type="number" v-model="form.max_display" min="1" max="20" :class="isOverLimit ? 'border-amber-500 ring-amber-500/20' : ''" />
-                                <div class="flex flex-col gap-1">
-                                    <p class="text-[10px] text-muted-foreground italic">* Jumlah produk maksimal yang tampil di grid.</p>
-                                    <p v-if="isOverLimit" class="text-[10px] text-amber-600 font-medium">
-                                        ⚠️ Anda memilih {{ form.product_ids.length }} produk, tapi limit hanya {{ form.max_display }}.
-                                        Beberapa produk tidak akan muncul.
-                                        <button type="button" @click="form.max_display = form.product_ids.length" class="underline font-bold ml-1">Sesuaikan Limit?</button>
-                                    </p>
-                                </div>
+                                <Label class="flex items-center gap-2 font-bold">
+                                    Limit Tampilan (per Kategori)
+                                </Label>
+                                <Input type="number" v-model="form.max_display" min="1" max="20" />
+                                <p class="text-[10px] text-muted-foreground italic">
+                                    * Maksimal produk yang bisa dipilih di <strong>tiap kategori</strong>. Total keseluruhan pilihan boleh lebih dari angka ini selama beda kategori.
+                                    Tab "Semua" di halaman depan juga menampilkan sejumlah ini (produk yang di-pin duluan, sisanya acak).
+                                </p>
                             </div>
                         </CardContent>
                     </Card>
@@ -324,44 +372,69 @@ const breadcrumbs = [
                                             {{ categories.find(c => c.id === catId)?.name }}
                                         </span>
                                         <Separator class="flex-1" />
+                                        <span
+                                            class="text-[10px] font-bold whitespace-nowrap px-1.5 py-0.5 rounded-full"
+                                            :class="isCategoryLocked(catId) ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'"
+                                        >
+                                            {{ categorySelectedCount(catId) }}/{{ form.max_display }}
+                                        </span>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                                         <div
-                                            v-for="product in catProducts"
+                                            v-for="product in visibleProductsByCategory[catId]"
                                             :key="product.id"
-                                            @click="toggleProduct(product.id)"
+                                            @click="toggleProduct(product)"
                                             class="flex items-center gap-3 p-3 rounded-lg border bg-white cursor-pointer transition-all hover:border-blue-500/50 hover:shadow-sm group"
-                                            :class="form.product_ids.includes(product.id) ? 'border-blue-600 ring-1 ring-blue-600/10' : 'border-slate-200'"
+                                            :class="[
+                                                form.product_ids.includes(product.id) ? 'border-blue-600 ring-1 ring-blue-600/10' : 'border-slate-200',
+                                                (!form.product_ids.includes(product.id) && isCategoryLocked(catId)) ? 'opacity-40 cursor-not-allowed pointer-events-none' : '',
+                                            ]"
                                         >
                                             <div
-                                                class="w-4 h-4 rounded border-2 flex items-center justify-center transition-colors"
+                                                class="w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center transition-colors"
                                                 :class="form.product_ids.includes(product.id) ? 'bg-blue-600 border-blue-600' : 'bg-white border-slate-300'"
                                             >
                                                 <svg v-if="form.product_ids.includes(product.id)" xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
                                                     <polyline points="20 6 9 17 4 12"></polyline>
                                                 </svg>
                                             </div>
-                                            <span class="text-xs font-semibold text-slate-700 group-hover:text-blue-700 transition-colors line-clamp-2">
+                                            <span class="text-xs font-semibold text-slate-700 group-hover:text-blue-700 transition-colors line-clamp-2 flex-1">
                                                 {{ product.name }}
                                             </span>
+                                            <button
+                                                v-if="form.product_ids.includes(product.id)"
+                                                type="button"
+                                                @click.stop="togglePin(product.id)"
+                                                class="flex-shrink-0"
+                                                :class="form.pinned_product_ids.includes(product.id) ? 'text-amber-500' : 'text-slate-300 hover:text-slate-400'"
+                                                :title="form.pinned_product_ids.includes(product.id) ? 'Batal pin' : 'Pin produk ini di posisi paling atas'"
+                                            >
+                                                <Pin class="w-3.5 h-3.5" :fill="form.pinned_product_ids.includes(product.id) ? 'currentColor' : 'none'" />
+                                            </button>
                                         </div>
                                     </div>
+                                    <button
+                                        v-if="catProducts.length > PRODUCT_LIST_LIMIT"
+                                        type="button"
+                                        @click="toggleExpandCategory(catId)"
+                                        class="text-[10px] font-bold text-blue-600 hover:underline"
+                                    >
+                                        {{ expandedCategories.has(catId) ? 'Tampilkan lebih sedikit' : `Tampilkan ${catProducts.length - PRODUCT_LIST_LIMIT} produk lainnya` }}
+                                    </button>
                                 </div>
                             </div>
 
                             <div class="flex items-center justify-between px-1 pt-2">
                                 <div class="flex flex-col gap-0.5">
                                     <p class="text-xs text-muted-foreground">
-                                        <span class="font-bold" :class="isOverLimit ? 'text-amber-600' : 'text-blue-600'">{{ form.product_ids.length }}</span> produk dipilih
-                                    </p>
-                                    <p v-if="!isOverLimit && form.product_ids.length > 0" class="text-[10px] text-emerald-600 font-medium">
-                                        Sisa kuota tampilan: {{ remainingLimit }}
+                                        <span class="font-bold text-blue-600">{{ form.product_ids.length }}</span> produk dipilih
+                                        <span v-if="form.pinned_product_ids.length > 0" class="text-amber-600">· {{ form.pinned_product_ids.length }} di-pin</span>
                                     </p>
                                 </div>
                                 <button
                                     v-if="form.product_ids.length > 0"
                                     type="button"
-                                    @click="form.product_ids = []"
+                                    @click="form.product_ids = []; form.pinned_product_ids = []"
                                     class="text-[10px] font-bold text-destructive hover:underline"
                                 >
                                     Kosongkan Pilihan
@@ -414,7 +487,10 @@ const breadcrumbs = [
 
                             <!-- Product Cards -->
                             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;">
-                                <div v-for="pid in form.product_ids.slice(0, 4)" :key="pid" style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;overflow:hidden;">
+                                <div v-for="pid in form.product_ids.slice(0, 4)" :key="pid" style="background:#f8fafc;border-radius:.65rem;border:1px solid #e2e8f0;overflow:hidden;position:relative;">
+                                    <span v-if="form.pinned_product_ids.includes(pid)" style="position:absolute;top:.3rem;right:.3rem;background:#f59e0b;color:#fff;border-radius:999px;padding:.15rem;line-height:0;z-index:1;">
+                                        <Pin style="width:.6rem;height:.6rem;" fill="currentColor" />
+                                    </span>
                                     <div style="background:linear-gradient(135deg,#e0e7ff,#dbeafe);height:80px;display:flex;align-items:center;justify-content:center;">
                                         <svg style="width:2rem;height:2rem;color:#93c5fd;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke-width="1.5"/><path d="M8 21h8M12 17v4" stroke-width="1.5"/></svg>
                                     </div>

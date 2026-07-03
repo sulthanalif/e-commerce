@@ -31,6 +31,11 @@ class FeaturedSectionService
 
         $finalData               = $dto->toArray();
         $finalData['product_ids'] = Product::where('is_featured', true)->pluck('id')->toArray();
+        // Pin cuma boleh nempel di produk yang beneran lolos jadi is_featured.
+        $finalData['pinned_product_ids'] = array_values(array_intersect(
+            $dto->pinned_product_ids->toArray(),
+            $finalData['product_ids']
+        ));
 
         $record = $this->getLatest();
 

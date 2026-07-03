@@ -243,7 +243,7 @@ class LandingPageController extends Controller
                                 'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
                             ], 'quantity')
                             ->get()
-                            ->map(function ($p) {
+                            ->map(function ($p) use ($featured) {
                                 $eventLabels = $this->eventLabelMap();
                                 $minPrice      = (float) $p->skus->min('price');
                                 $discItem      = null;
@@ -272,6 +272,7 @@ class LandingPageController extends Controller
                                     'slug'                => $p->slug,
                                     'category'            => $p->category->name ?? 'Uncategorized',
                                     'category_id'         => $p->category?->id,
+                                    'is_pinned'           => in_array($p->id, $featured->pinned_product_ids ?? []),
                                     'image'               => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
                                     'min_price'           => $minPrice,
                                     'best_original_price' => $bestOriginal,

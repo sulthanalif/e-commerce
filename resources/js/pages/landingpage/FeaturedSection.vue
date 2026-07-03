@@ -109,7 +109,7 @@ const toggleCategory = (id: string) => {
     form.category_ids = currentIds;
 };
 
-// Limit sekarang berlaku PER KATEGORI, bukan total keseluruhan pilihan.
+// Tidak ada limit pemilihan lagi — max_display cuma ngatur berapa yang tampil di FE.
 // Dihitung sekali per perubahan product_ids (bukan per tile) — katalog bisa ribuan produk.
 const categoryCounts = computed(() => {
     const counts: Record<string, number> = {};
@@ -121,11 +121,12 @@ const categoryCounts = computed(() => {
 });
 
 const categorySelectedCount = (catId: string) => categoryCounts.value[catId] ?? 0;
-const isCategoryLocked = (catId: string) => categorySelectedCount(catId) >= form.max_display;
 
 // Katalog bisa 600+ produk per kategori — render semuanya sekaligus bikin
 // ribuan DOM node dan tiap klik jadi berat. Batasi tampilan awal per kategori,
-// produk yang sudah dipilih tetap dipin ke depan biar nggak "hilang" dari slice.
+// produk yang sudah dipilih tetap dipin ke depan biar nggak "hilang" dari slice
+// (dan karena seleksi sekarang tidak dibatasi, ambil yang lebih besar dari jumlah
+// yang sudah dipilih supaya semuanya tetap kelihatan).
 const PRODUCT_LIST_LIMIT = 20;
 const expandedCategories = ref<Set<string>>(new Set());
 
@@ -136,16 +137,14 @@ const toggleExpandCategory = (catId: string) => {
 };
 
 const visibleProductsByCategory = computed(() => {
-    // max_display divalidasi max 20 (sama dengan PRODUCT_LIST_LIMIT), tapi ambil yang
-    // lebih besar biar produk yang sudah dipilih nggak pernah ketutup slice awal.
-    const sliceSize = Math.max(PRODUCT_LIST_LIMIT, form.max_display);
     const result: Record<string, Product[]> = {};
     for (const [catId, catProducts] of Object.entries(groupedProducts.value)) {
+        const selected = catProducts.filter(p => form.product_ids.includes(p.id));
+        const sliceSize = Math.max(PRODUCT_LIST_LIMIT, selected.length);
         if (expandedCategories.value.has(catId) || catProducts.length <= sliceSize) {
             result[catId] = catProducts;
             continue;
         }
-        const selected = catProducts.filter(p => form.product_ids.includes(p.id));
         const rest = catProducts.filter(p => !form.product_ids.includes(p.id));
         result[catId] = [...selected, ...rest].slice(0, sliceSize);
     }
@@ -157,7 +156,6 @@ const toggleProduct = (product: Product) => {
     const currentIds = [...form.product_ids];
     const index = currentIds.indexOf(id);
     if (index === -1) {
-        if (isCategoryLocked(product.category_id)) return;
         currentIds.push(id);
     } else {
         currentIds.splice(index, 1);
@@ -230,12 +228,12 @@ const breadcrumbs = [
 
                             <div class="space-y-2">
                                 <Label class="flex items-center gap-2 font-bold">
-                                    Limit Tampilan (per Kategori)
+                                    Limit Tampilan
                                 </Label>
                                 <Input type="number" v-model="form.max_display" min="1" max="20" />
                                 <p class="text-[10px] text-muted-foreground italic">
-                                    * Maksimal produk yang bisa dipilih di <strong>tiap kategori</strong>. Total keseluruhan pilihan boleh lebih dari angka ini selama beda kategori.
-                                    Tab "Semua" di halaman depan juga menampilkan sejumlah ini (produk yang di-pin duluan, sisanya acak).
+                                    * Cuma ngatur berapa banyak produk yang tampil di halaman depan, tidak membatasi jumlah produk yang bisa dipilih di sini.
+                                    Berlaku untuk tab "Semua" maupun tiap tab kategori — kalau produk yang dipilih di satu tab lebih banyak dari angka ini, yang tampil dipilih acak (produk yang di-pin selalu duluan).
                                 </p>
                             </div>
                         </CardContent>
@@ -373,10 +371,10 @@ const breadcrumbs = [
                                         </span>
                                         <Separator class="flex-1" />
                                         <span
-                                            class="text-[10px] font-bold whitespace-nowrap px-1.5 py-0.5 rounded-full"
-                                            :class="isCategoryLocked(catId) ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'"
+                                            v-if="categorySelectedCount(catId) > 0"
+                                            class="text-[10px] font-bold whitespace-nowrap px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700"
                                         >
-                                            {{ categorySelectedCount(catId) }}/{{ form.max_display }}
+                                            {{ categorySelectedCount(catId) }} dipilih
                                         </span>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -385,10 +383,7 @@ const breadcrumbs = [
                                             :key="product.id"
                                             @click="toggleProduct(product)"
                                             class="flex items-center gap-3 p-3 rounded-lg border bg-white cursor-pointer transition-all hover:border-blue-500/50 hover:shadow-sm group"
-                                            :class="[
-                                                form.product_ids.includes(product.id) ? 'border-blue-600 ring-1 ring-blue-600/10' : 'border-slate-200',
-                                                (!form.product_ids.includes(product.id) && isCategoryLocked(catId)) ? 'opacity-40 cursor-not-allowed pointer-events-none' : '',
-                                            ]"
+                                            :class="form.product_ids.includes(product.id) ? 'border-blue-600 ring-1 ring-blue-600/10' : 'border-slate-200'"
                                         >
                                             <div
                                                 class="w-4 h-4 flex-shrink-0 rounded border-2 flex items-center justify-center transition-colors"

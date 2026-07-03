@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Section;
 
 use App\Dto\Section\FeaturedSectionDto;
-use App\Models\Product;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -43,18 +42,6 @@ class FeaturedSectionRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $productIds = $this->input('product_ids', []);
-            $maxDisplay = (int) $this->input('max_display', 8);
-
-            if (! empty($productIds)) {
-                $overLimit = Product::whereIn('id', $productIds)
-                    ->pluck('category_id')
-                    ->countBy()
-                    ->some(fn ($count) => $count > $maxDisplay);
-
-                if ($overLimit) {
-                    $validator->errors()->add('product_ids', "Ada kategori yang produknya melebihi limit {$maxDisplay} per kategori.");
-                }
-            }
 
             $pinnedNotSelected = collect($this->input('pinned_product_ids', []))
                 ->contains(fn ($id) => ! in_array($id, $productIds));

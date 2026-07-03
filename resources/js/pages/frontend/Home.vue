@@ -16,6 +16,22 @@ const categorySliderBreakpoints = {
     992: { slidesPerView: 8, spaceBetween: 16 },
 }
 
+interface FeaturedProduct {
+    id: string; sku_id?: string; name: string; slug: string; category: string; image: string
+    min_price: number
+    best_original_price?: number | null
+    category_id?: string | null
+    is_pinned?: boolean
+    discount_type?: 'percentage' | 'fixed' | null
+    discount_value?: number | null
+    discounted_price?: number | null
+    discount_label?: string | null
+    rating: number
+    reviews: number
+    sold: number
+    skus?: import('@/composables/useCart').ProductSkuData[]
+}
+
 // ─── Props from LandingPageController ────────────────────────
 const props = defineProps<{
     header?: {
@@ -65,21 +81,7 @@ const props = defineProps<{
         banner_bg_to?: string | null
     } | null
     featured?: { subtitle?: string; title?: string; max_display?: number }
-    featured_products?: {
-        id: string; sku_id?: string; name: string; slug: string; category: string; image: string
-        min_price: number
-        best_original_price?: number | null
-        category_id?: string | null
-        is_pinned?: boolean
-        discount_type?: 'percentage' | 'fixed' | null
-        discount_value?: number | null
-        discounted_price?: number | null
-        discount_label?: string | null
-        rating: number
-        reviews: number
-        sold: number
-        skus?: import('@/composables/useCart').ProductSkuData[]
-    }[]
+    featured_products?: FeaturedProduct[]
     tab_categories?: { id: string; name: string }[]
     brands?: {
         id: string; name: string; slug: string; logo?: string; description?: string; is_active: boolean
@@ -168,23 +170,33 @@ const shuffle = <T,>(arr: T[]): T[] => {
     return copy
 }
 
-// Tab "Semua": produk yang di-pin tampil duluan, sisanya diacak — dihitung
-// sekali per page load (computed hanya jalan ulang kalau props-nya berubah)
-const allTabProducts = computed(() => {
-    if (!props.featured_products?.length) return []
-    const maxDisplay = props.featured?.max_display ?? 8
-    const pinned = props.featured_products.filter(p => p.is_pinned)
-    const rest = shuffle(props.featured_products.filter(p => !p.is_pinned))
+// Admin tidak lagi membatasi jumlah produk yang dipilih per kategori — max_display
+// cuma ngatur berapa yang tampil. Kalau pilihan (di tab "Semua" atau tab kategori
+// manapun) melebihi max_display, ambil produk yang di-pin duluan lalu isi sisanya acak.
+const capWithPinAndShuffle = (products: FeaturedProduct[], maxDisplay: number): FeaturedProduct[] => {
+    const pinned = products.filter(p => p.is_pinned)
+    const rest = shuffle(products.filter(p => !p.is_pinned))
     return [...pinned, ...rest].slice(0, maxDisplay)
+}
+
+// Precompute sekali per page load untuk tiap tab (Semua + tiap kategori), supaya
+// bolak-balik pindah tab dalam sesi yang sama tidak mengacak ulang isinya.
+const featuredByTab = computed(() => {
+    const result = new Map<string, FeaturedProduct[]>()
+    if (!props.featured_products?.length) return result
+
+    const maxDisplay = props.featured?.max_display ?? 8
+    result.set('all', capWithPinAndShuffle(props.featured_products, maxDisplay))
+
+    const categoryIds = new Set(props.featured_products.map(p => p.category_id).filter((id): id is string => !!id))
+    for (const catId of categoryIds) {
+        const inCategory = props.featured_products.filter(p => p.category_id === catId)
+        result.set(catId, capWithPinAndShuffle(inCategory, maxDisplay))
+    }
+    return result
 })
 
-const filteredFeaturedProducts = computed(() => {
-    if (!props.featured_products?.length) return []
-    if (activeFeaturedTab.value === 'all') return allTabProducts.value
-    return props.featured_products
-        .filter(p => p.category_id === activeFeaturedTab.value)
-        .sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned))
-})
+const filteredFeaturedProducts = computed(() => featuredByTab.value.get(activeFeaturedTab.value) ?? [])
 
 watch(() => props.tab_categories, (cats) => {
     if (cats?.length && activeFeaturedTab.value !== 'all') {

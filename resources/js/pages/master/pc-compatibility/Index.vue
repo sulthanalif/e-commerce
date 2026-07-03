@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import ConfirmDialog from '@/components/AlertDialog.vue'
 import { PaginatedResponse } from '@/types'
 import { useDataTable } from '@/composables/useDataTable'
-import { Plus, Pencil, Trash2, ShieldCheck } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, ShieldCheck, Image as ImageIcon } from 'lucide-vue-next'
 
 interface ConfiguredProduct {
     id: string
@@ -17,6 +17,7 @@ interface ConfiguredProduct {
     product_code: string | null
     category_name: string
     compatible_count: number
+    image: string | null
 }
 
 const props = defineProps<{
@@ -37,6 +38,23 @@ const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTab
 const breadcrumbs = [{ title: 'Kompatibilitas Produk', href: route('master.pc-compatibility.index') }]
 
 const columns: ColumnDef<ConfiguredProduct>[] = [
+    {
+        accessorKey: 'image',
+        header: 'Gambar',
+        cell: ({ row }) => {
+            const img = row.original.image
+            return h('div', { class: 'relative h-10 w-10 flex-shrink-0' }, [
+                h('div', { class: 'absolute inset-0 flex items-center justify-center rounded-lg border border-dashed bg-muted/50' }, [
+                    h(ImageIcon, { class: 'h-4 w-4 text-muted-foreground opacity-30' }),
+                ]),
+                h('img', {
+                    src: img ? `/storage/${img}` : '/images/default.jpg',
+                    class: 'absolute inset-0 h-10 w-10 rounded-lg border object-cover bg-white',
+                    onError: (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' },
+                }),
+            ])
+        },
+    },
     {
         accessorKey: 'name',
         header: 'Produk',

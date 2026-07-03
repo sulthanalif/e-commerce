@@ -24,7 +24,11 @@ interface SlotProduct {
     name: string
     product_code: string | null
     category_name: string
+    image: string | null
 }
+
+const imgSrc = (image: string | null) => image ? `/storage/${image}` : '/images/default.jpg'
+const onImgError = (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' }
 
 const props = defineProps<{
     slots: Slot[]
@@ -98,7 +102,7 @@ const optionsForSlot = (slotKey: string) => {
     if (!slot) return []
     return props.slotProducts
         .filter(p => p.category_name === slot.category)
-        .map(p => ({ value: p.id, label: p.product_code ? `${p.name} (${p.product_code})` : p.name }))
+        .map(p => ({ value: p.id, label: p.product_code ? `${p.name} (${p.product_code})` : p.name, image: p.image }))
 }
 
 const slotIdSet = (slotKey: string) => {
@@ -191,9 +195,15 @@ const breadcrumbs = [
 
                 <div class="border rounded-lg divide-y max-h-72 overflow-y-auto" @scroll="onAnchorListScroll">
                     <button v-for="p in anchorCandidates" :key="p.id" type="button"
-                            class="w-full text-left px-3 py-2.5 hover:bg-muted/50 transition-colors flex items-center gap-2"
+                            class="w-full text-left px-3 py-2.5 hover:bg-muted/50 transition-colors flex items-center gap-3"
                             @click="pickAnchor(p)">
-                        <Package class="w-4 h-4 text-muted-foreground shrink-0" />
+                        <div class="relative h-9 w-9 shrink-0">
+                            <div class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50">
+                                <Package class="w-4 h-4 text-muted-foreground opacity-30" />
+                            </div>
+                            <img :src="imgSrc(p.image)" @error="onImgError"
+                                 class="absolute inset-0 h-9 w-9 rounded-md border object-cover bg-white" />
+                        </div>
                         <div class="min-w-0">
                             <div class="text-sm font-medium truncate">{{ p.name }}</div>
                             <div class="text-xs text-muted-foreground">{{ p.product_code }} &bull; {{ p.category_name }}</div>
@@ -212,14 +222,23 @@ const breadcrumbs = [
             <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-5">
 
                 <div class="rounded-xl border bg-white shadow-sm p-5 flex items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Terpilih</p>
-                        <p class="font-semibold flex items-center gap-1.5">
-                            {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">{{ selectedAnchor.product_code }} &bull; {{ selectedAnchor.category_name }}</p>
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="relative h-11 w-11 shrink-0">
+                            <div class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50">
+                                <Package class="w-4 h-4 text-muted-foreground opacity-30" />
+                            </div>
+                            <img :src="imgSrc(selectedAnchor.image)" @error="onImgError"
+                                 class="absolute inset-0 h-11 w-11 rounded-md border object-cover bg-white" />
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Terpilih</p>
+                            <p class="font-semibold flex items-center gap-1.5 truncate">
+                                {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">{{ selectedAnchor.product_code }} &bull; {{ selectedAnchor.category_name }}</p>
+                        </div>
                     </div>
-                    <Button v-if="!isEdit" type="button" variant="outline" size="sm" class="gap-1.5" @click="changeAnchor">
+                    <Button v-if="!isEdit" type="button" variant="outline" size="sm" class="gap-1.5 shrink-0" @click="changeAnchor">
                         <RefreshCw class="w-3.5 h-3.5" /> Ganti Produk
                     </Button>
                 </div>

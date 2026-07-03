@@ -23,6 +23,7 @@ import {
 interface Option {
   value: string
   label: string
+  image?: string | null   // optional path relatif (di-prefix /storage/ di sini)
 }
 
 const props = withDefaults(defineProps<{
@@ -51,6 +52,9 @@ const selectedValues = computed({
 const { contains } = useFilter({ sensitivity: 'base' })
 
 const labelFor = (value: unknown) => props.options.find(opt => opt.value === value)?.label ?? String(value)
+const imageFor = (value: unknown) => props.options.find(opt => opt.value === value)?.image
+const imgSrc = (image?: string | null) => image ? `/storage/${image}` : '/images/default.jpg'
+const onImgError = (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' }
 
 // Filter opsi berdasarkan pencarian
 const filteredOptions = computed(() =>
@@ -95,8 +99,10 @@ watch(open, (val) => {
             v-for="itemValue in tags"
             :key="itemValue.toString()"
             :value="itemValue"
-            class="flex items-center gap-1 bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded text-sm"
+            class="flex items-center gap-1.5 bg-secondary text-secondary-foreground pl-1 pr-1.5 py-0.5 rounded text-sm"
           >
+            <img v-if="imageFor(itemValue) !== undefined" :src="imgSrc(imageFor(itemValue))" @error="onImgError"
+                 class="h-5 w-5 rounded object-cover bg-white border shrink-0" />
             <TagsInputItemText>
                 {{ labelFor(itemValue) }}
             </TagsInputItemText>
@@ -141,6 +147,8 @@ watch(open, (val) => {
             @select="searchTerm = ''"
           >
             <div class="flex items-center gap-2 w-full">
+                <img v-if="option.image !== undefined" :src="imgSrc(option.image)" @error="onImgError"
+                     class="h-6 w-6 rounded object-cover bg-white border shrink-0" />
                 <span>{{ option.label }}</span>
                 <ListboxItemIndicator class="ml-auto">
                     <Check class="h-4 w-4" />

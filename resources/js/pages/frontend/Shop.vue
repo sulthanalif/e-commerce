@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
+import { debounce } from 'lodash'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
 import { useWishlist } from '@/composables/useWishlist'
 import AddToCartModal, { type ModalProduct } from '@/Components/frontend/AddToCartModal.vue'
+import type { PaginatedResponse } from '@/types'
 
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
 
@@ -25,6 +27,9 @@ interface ProductProp {
     discount_value?: number | null
     discounted_price?: number | null
     discount_label?: string | null
+    rating: number
+    reviews: number
+    sold: number
     specs: string[]
     skus?: import('@/composables/useCart').ProductSkuData[]
 }
@@ -33,13 +38,25 @@ interface CategoryProp {
     id: string
     name: string
     slug: string
-    children?: { id: string; name: string; slug: string }[]
+    children?: { id: string; name: string; slug: string; count?: number }[]
 }
 
 interface BrandProp {
     id: string
     name: string
     slug: string
+    count?: number
+}
+
+interface ShopFilters {
+    categories?: string[]
+    brands?: string[]
+    price_min?: number | null
+    price_max?: number | null
+    rating?: number | null
+    q?: string | null
+    sort?: string
+    on_sale?: boolean
 }
 
 // Internal product type used by filter/cart logic
@@ -63,10 +80,10 @@ type Product = {
 }
 
 const props = defineProps<{
-    products?: ProductProp[]
+    products?: PaginatedResponse<ProductProp>
     categories?: CategoryProp[]
     brands?: BrandProp[]
-    filters?: { brand?: string | null; cat?: string | null; q?: string | null }
+    filters?: ShopFilters
 }>()
 
 // ─── Map DB products to internal Product shape ─────────────────
@@ -91,44 +108,62 @@ const mapDbProduct = (p: ProductProp): Product => {
         specs: p.specs,
         badge,
         badgeType,
-        rating: 0,
-        reviews: 0,
+        rating: p.rating,
+        reviews: p.reviews,
         category: p.category,
-        sold: 0,
+        sold: p.sold,
         skus: p.skus ?? [],
     }
 }
 
-// ─── Product Data ─────────────────────────────────────────────
-const allProducts = computed<Product[]>(() => (props.products ?? []).map(mapDbProduct))
+// ─── Product Data (already filtered/sorted/paginated server-side) ───
+const paginatedProducts = computed<Product[]>(() => (props.products?.data ?? []).map(mapDbProduct))
 
-// ─── Filter State ─────────────────────────────────────────────
-const selectedCategories = ref<string[]>([])
-const selectedBrands = ref<string[]>([])
-const priceMin = ref<number | null>(null)
-const priceMax = ref<number | null>(null)
-const selectedRating = ref<number | null>(null)
-const searchQuery = ref('')
-const sortBy = ref('terbaru')
+// ─── Filter State — mirrors props.filters; changes trigger a server reload ───
+const selectedCategories = ref<string[]>(props.filters?.categories ?? [])
+const selectedBrands = ref<string[]>(props.filters?.brands ?? [])
+const priceMin = ref<number | null>(props.filters?.price_min ?? null)
+const priceMax = ref<number | null>(props.filters?.price_max ?? null)
+const selectedRating = ref<number | null>(props.filters?.rating ?? null)
+const searchQuery = ref(props.filters?.q ?? '')
+const sortBy = ref(props.filters?.sort ?? 'terbaru')
 const viewMode = ref<'grid' | 'list'>('grid')
-const currentPage = ref(1)
-const perPage = 12
-const activeChip = ref('all')
+const currentPage = ref(props.products?.current_page ?? 1)
+const activeChip = ref(
+    props.filters?.on_sale ? 'sale' : (props.filters?.categories?.length === 1 ? props.filters.categories[0] : 'all')
+)
 
-// ─── Initialize filters from URL params (passed from controller) ───
-onMounted(() => {
-    if (props.filters?.brand) {
-        selectedBrands.value = [props.filters.brand]
-    }
-    if (props.filters?.cat) {
-        const catSlug = props.filters.cat
-        selectedCategories.value = [catSlug]
-        activeChip.value = catSlug
-    }
-    if (props.filters?.q) {
-        searchQuery.value = props.filters.q
-    }
-})
+// ─── Server round-trip whenever a filter changes ─────────────────
+const reload = () => {
+    const params: Record<string, string | number | string[]> = {}
+    if (selectedCategories.value.length) params.categories = selectedCategories.value
+    if (selectedBrands.value.length) params.brands = selectedBrands.value
+    if (priceMin.value !== null) params.price_min = priceMin.value
+    if (priceMax.value !== null) params.price_max = priceMax.value
+    if (selectedRating.value !== null) params.rating = selectedRating.value
+    if (searchQuery.value.trim()) params.q = searchQuery.value.trim()
+    if (sortBy.value !== 'terbaru') params.sort = sortBy.value
+    if (activeChip.value === 'sale') params.on_sale = 1
+    if (currentPage.value > 1) params.page = currentPage.value
+
+    router.get(route('shop'), params, {
+        preserveState: true,
+        preserveScroll: true,
+        only: ['products', 'filters'],
+    })
+}
+
+const reloadDebounced = debounce(reload, 500)
+
+// Any filter change other than page itself resets back to page 1
+const applyFilterChange = () => {
+    currentPage.value = 1
+    reload()
+}
+const applyFilterChangeDebounced = () => {
+    currentPage.value = 1
+    reloadDebounced()
+}
 
 // ─── Category chips (dynamic from DB) ────────────────────────
 const categoryIconMap: Record<string, string> = {
@@ -174,30 +209,30 @@ const catChips = computed(() => {
 const setChip = (key: string) => {
     activeChip.value = key
     selectedCategories.value = key === 'all' || key === 'sale' ? [] : [key]
-    currentPage.value = 1
+    applyFilterChange()
 }
 
-// ─── Sidebar categories (dynamic from DB) ────────────────────
+// ─── Sidebar categories (dynamic from DB, counts computed server-side — global, unaffected by active filters) ───
 const sidebarCategories = computed(() => {
     if (props.categories && props.categories.length > 0) {
         return props.categories.flatMap(cat =>
             (cat.children ?? []).map(child => ({
                 value: child.slug,
                 label: child.name,
-                count: allProducts.value.filter(p => p.category === child.slug).length,
+                count: child.count ?? 0,
             }))
         )
     }
     return [] as { value: string; label: string; count: number }[]
 })
 
-// ─── Sidebar brands (dynamic from DB) ────────────────────────
+// ─── Sidebar brands (dynamic from DB, counts computed server-side) ───
 const sidebarBrands = computed(() => {
     if (props.brands && props.brands.length > 0) {
         return props.brands.map(b => ({
             value: b.slug,
             label: b.name,
-            count: allProducts.value.filter(p => p.brand_slug === b.slug).length,
+            count: b.count ?? 0,
         }))
     }
     return [] as { value: string; label: string; count: number }[]
@@ -225,54 +260,9 @@ const visibleBrands = computed(() =>
     brandsExpanded.value ? orderedBrands.value : orderedBrands.value.slice(0, SIDEBAR_LIST_LIMIT)
 )
 
-// ─── Computed ─────────────────────────────────────────────────
-const filteredProducts = computed(() => {
-    let list = [...allProducts.value]
-
-    // "On Sale" chip: only show products with a discounted price
-    if (activeChip.value === 'sale') {
-        list = list.filter(p => p.originalPrice != null)
-    } else if (selectedCategories.value.length > 0) {
-        list = list.filter(p => selectedCategories.value.includes(p.category))
-    }
-
-    // Brand filter uses slug for exact match
-    if (selectedBrands.value.length > 0) {
-        list = list.filter(p => selectedBrands.value.includes(p.brand_slug))
-    }
-
-    if (priceMin.value !== null) {
-        list = list.filter(p => p.price >= priceMin.value!)
-    }
-    if (priceMax.value !== null) {
-        list = list.filter(p => p.price <= priceMax.value!)
-    }
-
-    if (selectedRating.value !== null) {
-        list = list.filter(p => p.rating >= selectedRating.value!)
-    }
-
-    if (searchQuery.value.trim()) {
-        const q = searchQuery.value.toLowerCase()
-        list = list.filter(p => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q))
-    }
-
-    switch (sortBy.value) {
-        case 'harga-asc': list.sort((a, b) => a.price - b.price); break
-        case 'harga-desc': list.sort((a, b) => b.price - a.price); break
-        case 'rating': list.sort((a, b) => b.rating - a.rating); break
-        case 'populer': list.sort((a, b) => b.sold - a.sold); break
-    }
-
-    return list
-})
-
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredProducts.value.length / perPage)))
-
-const paginatedProducts = computed(() => {
-    const start = (currentPage.value - 1) * perPage
-    return filteredProducts.value.slice(start, start + perPage)
-})
+// ─── Computed — filtering/sorting/pagination now happen server-side ───
+const totalPages = computed(() => props.products?.last_page ?? 1)
+const totalProducts = computed(() => props.products?.total ?? 0)
 
 const activeFilterCount = computed(() => {
     let n = selectedCategories.value.length + selectedBrands.value.length
@@ -299,29 +289,14 @@ const pageNumbers = computed(() => {
 })
 
 // ─── Methods ──────────────────────────────────────────────────
-const hasUrlFilters = () =>
-    !!(props.filters?.brand || props.filters?.cat || props.filters?.q)
-
 const resetFilters = () => {
-    if (hasUrlFilters()) {
-        router.get(route('shop'), {}, { preserveState: false })
-        return
-    }
-    selectedCategories.value = []
-    selectedBrands.value = []
-    priceMin.value = null
-    priceMax.value = null
-    selectedRating.value = null
-    searchQuery.value = ''
-    sortBy.value = 'terbaru'
-    currentPage.value = 1
-    activeChip.value = 'all'
+    router.get(route('shop'), {}, { preserveState: false })
 }
 
 const setPriceRange = (min: number | null, max: number | null) => {
     priceMin.value = min
     priceMax.value = max
-    currentPage.value = 1
+    applyFilterChange()
 }
 
 const handleAddToCart = (p: Product) => {
@@ -339,7 +314,8 @@ const handleToggleWishlist = (p: Product) => {
 const goPage = (page: number | '...') => {
     if (typeof page === 'number') {
         currentPage.value = page
-        window.scrollTo({ top: 0, behavior: 'smooth' })
+        reload()
+        document.getElementById('jp-shop-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
 }
 
@@ -436,7 +412,7 @@ const badgeClass = (type?: string) => {
                                 <span v-if="activeFilterCount > 0" class="jp-nav-badge" style="position:relative;top:0;right:0;margin-left:4px;">{{ activeFilterCount }}</span>
                             </button>
                             <span class="jp-toolbar-count">
-                                Menampilkan <strong>{{ filteredProducts.length }} produk</strong>
+                                Menampilkan <strong>{{ totalProducts }} produk</strong>
                             </span>
                         </div>
                         <div class="jp-toolbar-right">
@@ -444,6 +420,7 @@ const badgeClass = (type?: string) => {
                                 class="jp-sort-select"
                                 v-model="sortBy"
                                 aria-label="Urutkan produk"
+                                @change="applyFilterChange"
                             >
                                 <option value="terbaru">Terbaru</option>
                                 <option value="harga-asc">Harga: Terendah</option>
@@ -483,7 +460,7 @@ const badgeClass = (type?: string) => {
                             style="font-size:var(--jp-text-xs);"
                         >
                             {{ cat }}
-                            <i class="fa-solid fa-xmark" style="margin-left:4px;cursor:pointer;" @click="selectedCategories = selectedCategories.filter(c => c !== cat)"></i>
+                            <i class="fa-solid fa-xmark" style="margin-left:4px;cursor:pointer;" @click="selectedCategories = selectedCategories.filter(c => c !== cat); applyFilterChange()"></i>
                         </span>
                         <span
                             v-for="brand in selectedBrands"
@@ -492,7 +469,7 @@ const badgeClass = (type?: string) => {
                             style="font-size:var(--jp-text-xs);"
                         >
                             {{ brand }}
-                            <i class="fa-solid fa-xmark" style="margin-left:4px;cursor:pointer;" @click="selectedBrands = selectedBrands.filter(b => b !== brand)"></i>
+                            <i class="fa-solid fa-xmark" style="margin-left:4px;cursor:pointer;" @click="selectedBrands = selectedBrands.filter(b => b !== brand); applyFilterChange()"></i>
                         </span>
                         <button type="button" class="jp-sidebar-reset" @click="resetFilters">Reset Semua</button>
                     </div>
@@ -524,7 +501,7 @@ const badgeClass = (type?: string) => {
                                             class="jp-filter-checkbox"
                                             :value="cat.value"
                                             v-model="selectedCategories"
-                                            @change="currentPage = 1"
+                                            @change="applyFilterChange"
                                         >
                                         <label>{{ cat.label }}</label>
                                         <span class="jp-filter-count">{{ cat.count }}</span>
@@ -558,7 +535,7 @@ const badgeClass = (type?: string) => {
                                             class="jp-filter-checkbox"
                                             :value="brand.value"
                                             v-model="selectedBrands"
-                                            @change="currentPage = 1"
+                                            @change="applyFilterChange"
                                         >
                                         <label>{{ brand.label }}</label>
                                         <span class="jp-filter-count">{{ brand.count }}</span>
@@ -590,7 +567,7 @@ const badgeClass = (type?: string) => {
                                             min="0"
                                             :value="priceMin ?? ''"
                                             aria-label="Harga minimum"
-                                            @input="priceMin = ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : null; currentPage = 1"
+                                            @input="priceMin = ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : null; applyFilterChangeDebounced()"
                                         >
                                         <span class="jp-price-range-sep">—</span>
                                         <input
@@ -599,7 +576,7 @@ const badgeClass = (type?: string) => {
                                             placeholder="Max"
                                             :value="priceMax ?? ''"
                                             aria-label="Harga maksimum"
-                                            @input="priceMax = ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : null; currentPage = 1"
+                                            @input="priceMax = ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : null; applyFilterChangeDebounced()"
                                         >
                                     </div>
                                     <div style="display:flex;flex-direction:column;gap:var(--jp-space-2);margin-top:var(--jp-space-3);">
@@ -619,7 +596,7 @@ const badgeClass = (type?: string) => {
                                 </div>
                                 <div class="jp-filter-body">
                                     <label class="jp-rating-filter-item">
-                                        <input type="radio" name="jp-filter-rating" :value="4" v-model="selectedRating" @change="currentPage = 1">
+                                        <input type="radio" name="jp-filter-rating" :value="4" v-model="selectedRating" @change="applyFilterChange">
                                         <label>
                                             <div class="jp-rating-stars">
                                                 <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
@@ -630,7 +607,7 @@ const badgeClass = (type?: string) => {
                                         </label>
                                     </label>
                                     <label class="jp-rating-filter-item">
-                                        <input type="radio" name="jp-filter-rating" :value="4.5" v-model="selectedRating" @change="currentPage = 1">
+                                        <input type="radio" name="jp-filter-rating" :value="4.5" v-model="selectedRating" @change="applyFilterChange">
                                         <label>
                                             <div class="jp-rating-stars">
                                                 <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
@@ -641,7 +618,7 @@ const badgeClass = (type?: string) => {
                                         </label>
                                     </label>
                                     <label class="jp-rating-filter-item">
-                                        <input type="radio" name="jp-filter-rating" :value="5" v-model="selectedRating" @change="currentPage = 1">
+                                        <input type="radio" name="jp-filter-rating" :value="5" v-model="selectedRating" @change="applyFilterChange">
                                         <label>
                                             <div class="jp-rating-stars">
                                                 <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
@@ -656,7 +633,7 @@ const badgeClass = (type?: string) => {
                         </aside>
 
                         <!-- Product Grid / Content -->
-                        <div class="jp-shop-content">
+                        <div id="jp-shop-results" class="jp-shop-content">
 
                             <!-- Search bar -->
                             <div class="jp-shop-search-bar">
@@ -665,7 +642,7 @@ const badgeClass = (type?: string) => {
                                     v-model="searchQuery"
                                     placeholder="Cari di hasil produk..."
                                     aria-label="Cari produk di halaman ini"
-                                    @input="currentPage = 1"
+                                    @input="applyFilterChangeDebounced()"
                                 >
                                 <i class="fa-solid fa-magnifying-glass jp-shop-search-bar-icon" aria-hidden="true"></i>
                             </div>
@@ -798,7 +775,7 @@ const badgeClass = (type?: string) => {
                     </div>
                     <div class="jp-filter-body">
                         <label v-for="cat in sidebarCategories.slice(0, 5)" :key="cat.value" class="jp-filter-checkbox-wrap">
-                            <input type="checkbox" class="jp-filter-checkbox" :value="cat.value" v-model="selectedCategories" @change="currentPage = 1">
+                            <input type="checkbox" class="jp-filter-checkbox" :value="cat.value" v-model="selectedCategories" @change="applyFilterChange">
                             <label>{{ cat.label }}</label>
                         </label>
                     </div>
@@ -812,7 +789,7 @@ const badgeClass = (type?: string) => {
                     </div>
                     <div class="jp-filter-body">
                         <label v-for="brand in sidebarBrands.slice(0, 4)" :key="brand.value" class="jp-filter-checkbox-wrap">
-                            <input type="checkbox" class="jp-filter-checkbox" :value="brand.value" v-model="selectedBrands" @change="currentPage = 1">
+                            <input type="checkbox" class="jp-filter-checkbox" :value="brand.value" v-model="selectedBrands" @change="applyFilterChange">
                             <label>{{ brand.label }}</label>
                         </label>
                     </div>

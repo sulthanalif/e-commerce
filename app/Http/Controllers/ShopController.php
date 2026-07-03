@@ -68,12 +68,67 @@ class ShopController extends Controller
         return [$bestDiscItem, $best, $bestSkuId, $bestLabel, $bestOriginal];
     }
 
+    /**
+     * Effective price per product, as a raw SQL expression: the lowest
+     * discounted price among actively-discounted SKUs if any exist,
+     * else the lowest raw SKU price. Mirrors bestProductDiscount()/
+     * skuFinalPrice() so backend filter/sort matches what's displayed.
+     */
+    private function effectivePriceSql(): string
+    {
+        return "
+            COALESCE(
+                (SELECT MIN(
+                    CASE di.type
+                        WHEN 'percentage' THEN ROUND(ps.price * (1 - di.value / 100))
+                        ELSE GREATEST(0, ps.price - di.value)
+                    END
+                )
+                FROM product_skus ps
+                JOIN discount_items di ON di.product_sku_id = ps.id
+                JOIN discounts d ON d.id = di.discount_id
+                    AND d.is_active = 1
+                    AND CURDATE() BETWEEN d.start_date AND d.end_date
+                WHERE ps.product_id = products.id),
+                (SELECT MIN(ps2.price) FROM product_skus ps2 WHERE ps2.product_id = products.id)
+            )
+        ";
+    }
+
+    private function onSaleExistsSql(): string
+    {
+        return "EXISTS (
+            SELECT 1 FROM product_skus ps
+            JOIN discount_items di ON di.product_sku_id = ps.id
+            JOIN discounts d ON d.id = di.discount_id
+                AND d.is_active = 1
+                AND CURDATE() BETWEEN d.start_date AND d.end_date
+            WHERE ps.product_id = products.id
+        )";
+    }
+
     public function index(Request $request)
     {
         $this->initEventLabels();
         $activeDiscount = $this->activeDiscountConstraint();
 
-        $products = Product::where('is_active', true)
+        $categories = array_unique(array_filter([
+            ...(array) $request->input('categories', []),
+            $request->input('cat'),
+        ]));
+        $brands = array_unique(array_filter([
+            ...(array) $request->input('brands', []),
+            $request->input('brand'),
+        ]));
+        $priceMin = $request->filled('price_min') ? (float) $request->input('price_min') : null;
+        $priceMax = $request->filled('price_max') ? (float) $request->input('price_max') : null;
+        $rating   = $request->filled('rating') ? (float) $request->input('rating') : null;
+        $search   = trim((string) $request->input('q', ''));
+        $sort     = $request->input('sort', 'terbaru');
+        $onSale   = $request->input('filter') === 'sale' || $request->boolean('on_sale');
+
+        $query = Product::where('products.is_active', true)
+            ->selectRaw('products.*, (' . $this->effectivePriceSql() . ') as effective_price')
             ->with(['images', 'category', 'brand',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
@@ -85,60 +140,119 @@ class ShopController extends Controller
             ->withAvg('reviews', 'rating')
             ->withSum([
                 'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
-            ], 'quantity')
-            ->get()
-            ->map(function ($p) {
-                $minPrice = (float) $p->skus->min('price');
-                [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
-                $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
+            ], 'quantity');
 
-                return [
-                    'id'                 => $p->id,
-                    'sku_id'             => $bestSkuId ?? $p->skus->first()?->id,
-                    'name'               => $p->name,
-                    'brand'              => $p->brand?->name ?? '',
-                    'brand_slug'         => $p->brand?->slug ?? '',
-                    'category'           => $p->category?->slug ?? '',
-                    'image'              => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
-                    'min_price'          => $minPrice,
-                    'best_original_price'=> $bestOriginal,
-                    'discount_type'      => $discItem?->type,
-                    'discount_value'     => $discItem ? (float) $discItem->value : null,
-                    'discounted_price'   => $discounted,
-                    'discount_label'     => $discountLabel,
-                    'rating'           => round((float) ($p->reviews_avg_rating ?? 0), 1),
-                    'reviews'          => $p->reviews_count ?? 0,
-                    'sold'             => (int) ($p->sold_count ?? 0),
-                    'specs'            => $specs,
-                    'skus'             => $p->skus->map(function ($sku) {
-                        $info = $this->skuFinalPrice($sku);
-                        return [
-                            'id'             => $sku->id,
-                            'sku_code'       => $sku->sku_code,
-                            'price'          => $info['price'],
-                            'original_price' => $info['original'],
-                            'stock'          => (int) $sku->stock,
-                            'discount_label' => $info['label'],
-                            'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
-                            'attributes'     => $sku->attributeValues->map(fn ($av) => [
-                                'name'  => $av->attribute?->name ?? '',
-                                'value' => $av->value,
-                            ])->values()->toArray(),
-                        ];
-                    })->values()->toArray(),
-                ];
+        if ($onSale) {
+            $query->whereRaw($this->onSaleExistsSql());
+        } elseif (! empty($categories)) {
+            $query->whereHas('category', fn ($q) => $q->whereIn('slug', $categories));
+        }
+
+        if (! empty($brands)) {
+            $query->whereHas('brand', fn ($q) => $q->whereIn('slug', $brands));
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', "%{$search}%"));
             });
+        }
 
-        $categories = Category::whereNull('parent_id')->where('is_active', true)->with('children')->get();
-        $brands = Brand::where('is_active', true)->orderBy('order')->get(['id', 'name', 'slug']);
+        if ($priceMin !== null) {
+            $query->havingRaw('effective_price >= ?', [$priceMin]);
+        }
+        if ($priceMax !== null) {
+            $query->havingRaw('effective_price <= ?', [$priceMax]);
+        }
+        if ($rating !== null) {
+            $query->havingRaw('COALESCE(reviews_avg_rating, 0) >= ?', [$rating]);
+        }
+
+        match ($sort) {
+            'harga-asc'  => $query->orderBy('effective_price', 'asc'),
+            'harga-desc' => $query->orderBy('effective_price', 'desc'),
+            'rating'     => $query->orderByDesc('reviews_avg_rating'),
+            'populer'    => $query->orderByDesc('sold_count'),
+            default      => $query->latest('products.created_at'),
+        };
+
+        $products = $query->paginate(12)->withQueryString()->through(function ($p) {
+            $minPrice = (float) $p->skus->min('price');
+            [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
+            $specs = $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [];
+
+            return [
+                'id'                  => $p->id,
+                'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
+                'name'                => $p->name,
+                'brand'               => $p->brand?->name ?? '',
+                'brand_slug'          => $p->brand?->slug ?? '',
+                'category'            => $p->category?->slug ?? '',
+                'image'               => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
+                'min_price'           => $minPrice,
+                'best_original_price' => $bestOriginal,
+                'discount_type'       => $discItem?->type,
+                'discount_value'      => $discItem ? (float) $discItem->value : null,
+                'discounted_price'    => $discounted,
+                'discount_label'      => $discountLabel,
+                'rating'              => round((float) ($p->reviews_avg_rating ?? 0), 1),
+                'reviews'             => $p->reviews_count ?? 0,
+                'sold'                => (int) ($p->sold_count ?? 0),
+                'specs'               => $specs,
+                'skus'                => $p->skus->map(function ($sku) {
+                    $info = $this->skuFinalPrice($sku);
+                    return [
+                        'id'             => $sku->id,
+                        'sku_code'       => $sku->sku_code,
+                        'price'          => $info['price'],
+                        'original_price' => $info['original'],
+                        'stock'          => (int) $sku->stock,
+                        'discount_label' => $info['label'],
+                        'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
+                        'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                            'name'  => $av->attribute?->name ?? '',
+                            'value' => $av->value,
+                        ])->values()->toArray(),
+                    ];
+                })->values()->toArray(),
+            ];
+        });
+
+        $categoryCounts = Product::where('is_active', true)
+            ->selectRaw('category_id, count(*) as cnt')
+            ->groupBy('category_id')
+            ->pluck('cnt', 'category_id');
+        $brandCounts = Product::where('is_active', true)
+            ->selectRaw('brand_id, count(*) as cnt')
+            ->groupBy('brand_id')
+            ->pluck('cnt', 'brand_id');
+
+        $categoryTree = Category::whereNull('parent_id')->where('is_active', true)->with('children')->get()
+            ->map(function ($cat) use ($categoryCounts) {
+                $cat->children->each(fn ($child) => $child->count = $categoryCounts[$child->id] ?? 0);
+                return $cat;
+            });
+        $brandList = Brand::where('is_active', true)->orderBy('order')->get(['id', 'name', 'slug'])
+            ->each(fn ($b) => $b->count = $brandCounts[$b->id] ?? 0);
 
         $filters = [
-            'brand' => $request->query('brand'),
-            'cat'   => $request->query('cat'),
-            'q'     => $request->query('q'),
+            'categories' => array_values($categories),
+            'brands'     => array_values($brands),
+            'price_min'  => $priceMin,
+            'price_max'  => $priceMax,
+            'rating'     => $rating,
+            'q'          => $search ?: null,
+            'sort'       => $sort,
+            'on_sale'    => $onSale,
         ];
 
-        return Inertia::render('frontend/Shop', compact('products', 'categories', 'brands', 'filters'));
+        return Inertia::render('frontend/Shop', [
+            'products'   => $products,
+            'categories' => $categoryTree,
+            'brands'     => $brandList,
+            'filters'    => $filters,
+        ]);
     }
 
     public function show(string $id)

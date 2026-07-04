@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -17,6 +17,7 @@ interface DbComponent {
 interface DbPackage {
     id: string
     name: string
+    code: string | null
     type: string
     budget_tier: string
     badge: string | null
@@ -119,6 +120,31 @@ const noPackageForSelection    = computed(() =>
     !!selectedBudget.value && !!selectedKebutuhan.value && !currentPackage.value
 )
 
+// ─── Cek paket lewat kode (dari admin/sales), langsung lompat ke Rekomendasi ───
+const codeInput = ref('')
+const codeError = ref('')
+
+const lookupCode = async () => {
+    const code = codeInput.value.trim().toUpperCase()
+    if (!code) return
+
+    const pkg = props.packages?.find(p => p.code === code)
+    if (!pkg) {
+        codeError.value = 'Kode paket tidak ditemukan. Coba cek lagi kodenya, atau konsultasikan via WhatsApp.'
+        return
+    }
+
+    codeError.value = ''
+    selectedBudget.value    = pkg.budget_tier
+    selectedKebutuhan.value = pkg.type
+    // watch([selectedBudget, selectedKebutuhan]) di atas reset selectedAltIndex ke 0 — tunggu itu
+    // selesai dulu baru arahkan ke paket yang sesuai kodenya (bisa jadi bukan alternatif pertama).
+    await nextTick()
+    const idx = candidatePackages.value.findIndex(p => p.id === pkg.id)
+    selectedAltIndex.value = idx >= 0 ? idx : 0
+    currentStep.value = 3
+}
+
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
 const stepClass = (step: number) => {
@@ -184,6 +210,29 @@ const toggleFaq = (idx: number) => {
                             <span class="jp-builder-hero-badge"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis</span>
                             <span class="jp-builder-hero-badge"><i class="fa-solid fa-truck-fast"></i> Same-Day Jakarta</span>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cek Kode Paket -->
+            <section class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:var(--jp-space-6);" aria-label="Cek kode paket">
+                <div class="jp-container">
+                    <div style="max-width:520px;margin:0 auto;background:var(--jp-bg-surface);border:var(--jp-border-width) solid var(--jp-border-color);border-radius:var(--jp-radius-lg);padding:var(--jp-space-5);text-align:center;">
+                        <p style="font-size:var(--jp-text-sm);font-weight:600;margin-bottom:var(--jp-space-3);">
+                            <i class="fa-solid fa-ticket" aria-hidden="true" style="color:var(--jp-primary);margin-right:6px;"></i>
+                            Punya Kode Paket?
+                        </p>
+                        <div style="display:flex;gap:var(--jp-space-2);">
+                            <input v-model="codeInput" type="text" placeholder="Contoh: GMR5JT01"
+                                style="flex:1;text-transform:uppercase;padding:.625rem .875rem;border-radius:var(--jp-radius-md);border:var(--jp-border-width) solid var(--jp-border-color);font-size:var(--jp-text-sm);"
+                                maxlength="15" @keydown.enter.prevent="lookupCode" aria-label="Kode paket">
+                            <button class="jp-btn jp-btn-primary" type="button" @click="lookupCode" aria-label="Cek paket">
+                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Cek
+                            </button>
+                        </div>
+                        <p v-if="codeError" style="color:var(--jp-danger,#dc2626);font-size:var(--jp-text-xs);margin-top:var(--jp-space-2);">
+                            {{ codeError }}
+                        </p>
                     </div>
                 </div>
             </section>

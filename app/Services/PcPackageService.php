@@ -118,6 +118,7 @@ class PcPackageService
             return [
                 'id'          => $pkg->id,
                 'name'        => $pkg->name,
+                'code'        => $pkg->code,
                 'type'        => $pkg->type,
                 'budget_tier' => $pkg->budget_tier,
                 'badge'       => $pkg->badge,

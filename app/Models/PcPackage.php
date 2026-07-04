@@ -10,6 +10,7 @@ class PcPackage extends Model
     use HasUlids;
 
     protected $fillable = [
+        'user_id',
         'name',
         'code',
         'type',
@@ -29,5 +30,10 @@ class PcPackage extends Model
     public function items()
     {
         return $this->hasMany(PcPackageItem::class, 'package_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 }

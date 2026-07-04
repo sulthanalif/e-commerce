@@ -5,15 +5,12 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\PcPackage;
-use App\Models\Product;
-use App\Models\ProductSku;
 use App\Services\PcBuilderSectionService;
 use App\Services\PcPackageService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class PcPackageController extends Controller implements HasMiddleware
@@ -39,8 +36,9 @@ class PcPackageController extends Controller implements HasMiddleware
         $raw      = $this->service->getAllForBuilder();
         $packages = $this->service->formatForBuilder($raw);
         $section  = $this->sectionService->getOrCreate();
+        $products = $this->service->productOptions();
 
-        return Inertia::render('frontend/PcBuilder', compact('packages', 'section'));
+        return Inertia::render('frontend/PcBuilder', compact('packages', 'section', 'products'));
     }
 
     public function index(Request $request)
@@ -56,7 +54,7 @@ class PcPackageController extends Controller implements HasMiddleware
     public function create()
     {
         return Inertia::render('master/pc-packages/Form', [
-            'products' => $this->productOptions(),
+            'products' => $this->service->productOptions(),
         ]);
     }
 
@@ -77,7 +75,7 @@ class PcPackageController extends Controller implements HasMiddleware
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
         ]);
 
-        $this->validateRequiredSlots($data['items'] ?? []);
+        $this->service->validateRequiredSlots($data['items'] ?? []);
         $this->service->create($data);
         ActivityLog::record('product', 'create', "Membuat paket PC: {$data['name']}", PcPackage::class, null, $data['name']);
 
@@ -96,7 +94,7 @@ class PcPackageController extends Controller implements HasMiddleware
 
         return Inertia::render('master/pc-packages/Form', [
             'package'  => array_merge($package->toArray(), ['items' => $items]),
-            'products' => $this->productOptions(),
+            'products' => $this->service->productOptions(),
         ]);
     }
 
@@ -117,7 +115,7 @@ class PcPackageController extends Controller implements HasMiddleware
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
         ]);
 
-        $this->validateRequiredSlots($data['items'] ?? []);
+        $this->service->validateRequiredSlots($data['items'] ?? []);
         $this->service->update($pcPackage, $data);
         ActivityLog::record('product', 'update', "Mengubah paket PC: {$data['name']}", PcPackage::class, $pcPackage->id, $data['name']);
 
@@ -148,45 +146,4 @@ class PcPackageController extends Controller implements HasMiddleware
         return response()->json(['available' => $available]);
     }
 
-    private function validateRequiredSlots(array $items): void
-    {
-        $required = ['cpu', 'gpu', 'ram', 'ssd'];
-        $submitted = array_column($items, 'component_slot');
-        $missing   = array_diff($required, $submitted);
-
-        if (!empty($missing)) {
-            $labels = ['cpu' => 'CPU', 'gpu' => 'GPU', 'ram' => 'RAM', 'ssd' => 'Storage'];
-            $names  = implode(', ', array_map(fn ($s) => $labels[$s], $missing));
-            throw ValidationException::withMessages([
-                'items' => "Komponen wajib belum dipilih: {$names}.",
-            ]);
-        }
-    }
-
-    private function productOptions(): array
-    {
-        return Product::where('is_active', true)
-            ->with(['brand', 'category', 'skus.attributeValues', 'skus.image', 'images', 'compatibleProducts:id'])
-            ->get()
-            ->flatMap(fn ($p) => $p->skus->map(fn ($sku) => [
-                'id'         => $sku->id,
-                'product_id' => $p->id,
-                'name'       => $p->name,
-                'brand'      => $p->brand?->name ?? '',
-                'category'   => $p->category?->name ?? '',
-                'price'      => (float) $sku->price,
-                'variant'    => $sku->attributeValues->map(fn ($av) => $av->value)->implode(', '),
-                'image_url'  => $sku->image
-                    ? '/storage/' . $sku->image->image_path
-                    : ($p->images->first() ? '/storage/' . $p->images->first()->image_path : null),
-                'specs'      => collect($p->specifications ?? [])
-                    ->flatMap(fn ($section) => collect($section['rows'] ?? []))
-                    ->map(fn ($row) => ['label' => $row['label'] ?? '', 'value' => $row['value'] ?? ''])
-                    ->values()
-                    ->toArray(),
-                'compatible_product_ids' => $p->compatibleProducts->pluck('id')->values()->toArray(),
-            ]))
-            ->values()
-            ->toArray();
-    }
 }

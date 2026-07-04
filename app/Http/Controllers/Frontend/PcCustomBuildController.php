@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Controllers\Frontend;
+
+use App\Http\Controllers\Controller;
+use App\Models\PcPackage;
+use App\Models\ProductSku;
+use App\Services\PcPackageService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class PcCustomBuildController extends Controller
+{
+    public function __construct(private PcPackageService $service) {}
+
+    public function index(Request $request): Response
+    {
+        $builds = $this->service->getMyBuilds($request->user()->id);
+
+        return Inertia::render('frontend/MyBuilds', [
+            'builds' => $this->service->formatForBuilder($builds),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name'                    => 'required|string|max:150',
+            'items'                   => 'array',
+            'items.*.component_slot' => 'required|string',
+            'items.*.product_sku_id' => 'required|exists:product_skus,id',
+        ]);
+
+        $this->service->validateRequiredSlots($data['items'] ?? []);
+
+        $skuIds = collect($data['items'] ?? [])->pluck('product_sku_id');
+        $total  = ProductSku::whereIn('id', $skuIds)->sum('price');
+
+        $this->service->create([
+            'user_id'               => $request->user()->id,
+            'name'                  => $data['name'],
+            'code'                  => null,
+            'type'                  => 'custom',
+            'budget_tier'           => $this->service->classifyBudget((float) $total),
+            'badge'                 => null,
+            'description'           => null,
+            'is_active'             => false,
+            'enforce_compatibility' => false,
+            'order'                 => 0,
+            'items'                 => $data['items'] ?? [],
+        ]);
+
+        return back()->with('success', 'Build kamu berhasil disimpan.');
+    }
+
+    public function destroy(Request $request, PcPackage $pcPackage): RedirectResponse
+    {
+        abort_if($pcPackage->user_id !== $request->user()->id, 403);
+
+        $this->service->delete($pcPackage);
+
+        return back()->with('success', 'Build berhasil dihapus.');
+    }
+}

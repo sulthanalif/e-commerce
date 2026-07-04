@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, usePage, useForm } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
+import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots'
+import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue'
 
 interface DbComponent {
     slot: string
@@ -44,9 +46,24 @@ interface BuilderSection {
     faq: FaqItem[]
 }
 
-const props = defineProps<{ packages?: DbPackage[]; section?: BuilderSection }>()
+interface SkuOption {
+    id: string
+    product_id: string
+    name: string
+    brand: string
+    category: string
+    price: number
+    variant: string
+    image_url: string | null
+    compatible_product_ids: string[]
+}
+
+const props = defineProps<{ packages?: DbPackage[]; section?: BuilderSection; products?: SkuOption[] }>()
 
 const { addItem } = useCart()
+
+const page = usePage()
+const isLoggedIn = computed(() => !!(page.props.auth as any)?.user)
 
 const currentStep = ref(1)
 const selectedBudget = ref<string | null>(null)
@@ -145,6 +162,100 @@ const lookupCode = async () => {
     currentStep.value = 3
 }
 
+// ─── Rakit Sendiri — pilih bebas komponen per slot, simpan ke akun kalau login ───
+const builderMode = ref<'recommend' | 'custom'>('recommend')
+
+interface CustomItem { component_slot: string; product_sku_id: string | null }
+const customItems = ref<CustomItem[]>(SLOTS.map(s => ({ component_slot: s.key, product_sku_id: null })))
+const buildName = ref('')
+const buildSaved = ref(false)
+
+const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
+    const cats = SLOT_CATEGORIES[slotKey] ?? []
+    const all = props.products ?? []
+    return cats.length ? all.filter(p => cats.some(c => p.category.toUpperCase() === c.toUpperCase())) : all
+}
+
+const selectedCustomSku = (slotKey: string): SkuOption | undefined => {
+    const item = customItems.value.find(i => i.component_slot === slotKey)
+    if (!item?.product_sku_id) return undefined
+    return (props.products ?? []).find(p => p.id === item.product_sku_id)
+}
+
+const setCustomSku = (slotKey: string, skuId: string | null) => {
+    const item = customItems.value.find(i => i.component_slot === slotKey)
+    if (item) item.product_sku_id = skuId
+}
+
+const resetCustomBuild = () => {
+    customItems.value = SLOTS.map(s => ({ component_slot: s.key, product_sku_id: null }))
+    buildName.value = ''
+}
+
+// Toggle kompatibilitas — saat aktif, pilihan slot lain difilter ketat ke produk yang
+// terdaftar kompatibel dengan komponen yang sudah dipilih (pola sama seperti admin Form.vue).
+const enforceCompat = ref(true)
+
+const otherSelectedCustomSkus = (slotKey: string) =>
+    SLOTS.filter(s => s.key !== slotKey)
+        .map(s => ({ slot: s, sku: selectedCustomSku(s.key) }))
+        .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
+
+const customOptionsForSlot = (slotKey: string): SkuOption[] => {
+    const base = baseOptionsForSlot(slotKey)
+    if (!enforceCompat.value) return base
+
+    const withPairs = otherSelectedCustomSkus(slotKey).filter(o => o.sku.compatible_product_ids.length > 0)
+    if (!withPairs.length) return base
+
+    const allowed = new Set(withPairs.flatMap(o => o.sku.compatible_product_ids))
+    return base.filter(sku => allowed.has(sku.product_id))
+}
+
+const customSlotFilterHint = (slotKey: string): string | null => {
+    if (!enforceCompat.value) return null
+    const base = baseOptionsForSlot(slotKey)
+    for (const { slot, sku } of otherSelectedCustomSkus(slotKey)) {
+        if (!sku.compatible_product_ids.length) continue
+        if (base.some(b => sku.compatible_product_ids.includes(b.product_id))) {
+            return `Disesuaikan dengan ${slot.label}: ${sku.name}`
+        }
+    }
+    return null
+}
+
+const customTotalPrice = computed(() =>
+    customItems.value.reduce((sum, item) => sum + (selectedCustomSku(item.component_slot)?.price ?? 0), 0)
+)
+
+const customRequiredFilled = computed(() =>
+    SLOTS.filter(s => s.required).every(s => !!customItems.value.find(i => i.component_slot === s.key)?.product_sku_id)
+)
+
+const buildForm = useForm({ name: '', items: [] as CustomItem[] })
+
+const saveCustomBuild = () => {
+    buildForm.name = buildName.value
+    buildForm.items = customItems.value.filter(i => i.product_sku_id !== null)
+    buildForm.post(route('pc-builds.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            buildSaved.value = true
+            setTimeout(() => { buildSaved.value = false }, 2500)
+        },
+    })
+}
+
+const addCustomToCart = () => {
+    customItems.value.forEach(item => {
+        const sku = selectedCustomSku(item.component_slot)
+        if (!sku) return
+        addItem({ id: sku.product_id, name: sku.name, price: sku.price, image: sku.image_url ?? '/images/default.jpg', brand: sku.brand })
+    })
+    addedToCart.value = true
+    setTimeout(() => { addedToCart.value = false }, 2500)
+}
+
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 
 const stepClass = (step: number) => {
@@ -214,8 +325,22 @@ const toggleFaq = (idx: number) => {
                 </div>
             </section>
 
+            <!-- Mode Toggle -->
+            <section class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:0;" aria-label="Pilih mode rakit PC">
+                <div class="jp-container">
+                    <div style="display:flex;gap:var(--jp-space-2);justify-content:center;flex-wrap:wrap;">
+                        <button type="button" class="jp-btn" :class="builderMode === 'recommend' ? 'jp-btn-primary' : 'jp-btn-ghost'" @click="builderMode = 'recommend'">
+                            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Rekomendasi Otomatis
+                        </button>
+                        <button type="button" class="jp-btn" :class="builderMode === 'custom' ? 'jp-btn-primary' : 'jp-btn-ghost'" @click="builderMode = 'custom'">
+                            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Rakit Sendiri
+                        </button>
+                    </div>
+                </div>
+            </section>
+
             <!-- Cek Kode Paket -->
-            <section class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:var(--jp-space-6);" aria-label="Cek kode paket">
+            <section v-if="builderMode === 'recommend'" class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:var(--jp-space-6);" aria-label="Cek kode paket">
                 <div class="jp-container">
                     <div style="max-width:520px;margin:0 auto;background:var(--jp-bg-surface);border:var(--jp-border-width) solid var(--jp-border-color);border-radius:var(--jp-radius-lg);padding:var(--jp-space-5);text-align:center;">
                         <p style="font-size:var(--jp-text-sm);font-weight:600;margin-bottom:var(--jp-space-3);">
@@ -238,7 +363,7 @@ const toggleFaq = (idx: number) => {
             </section>
 
             <!-- Progress Steps -->
-            <div class="jp-builder-progress" role="navigation" aria-label="Langkah konfigurasi PC">
+            <div v-if="builderMode === 'recommend'" class="jp-builder-progress" role="navigation" aria-label="Langkah konfigurasi PC">
                 <div class="jp-container">
                     <div class="jp-builder-progress-inner">
                         <div :class="['jp-builder-progress-step', stepClass(1)]" :aria-current="currentStep === 1 ? 'step' : undefined">
@@ -266,7 +391,7 @@ const toggleFaq = (idx: number) => {
             </div>
 
             <!-- Builder Panels -->
-            <section class="jp-section" aria-label="Form konfigurasi PC">
+            <section v-if="builderMode === 'recommend'" class="jp-section" aria-label="Form konfigurasi PC">
                 <div class="jp-container">
                     <div class="jp-builder-panels">
 
@@ -437,6 +562,97 @@ const toggleFaq = (idx: number) => {
                             </div>
                         </div>
 
+                    </div>
+                </div>
+            </section>
+
+            <!-- Rakit Sendiri -->
+            <section v-if="builderMode === 'custom'" class="jp-section" aria-label="Rakit PC sendiri">
+                <div class="jp-container">
+                    <div class="jp-builder-panels">
+                        <div class="jp-builder-panel" role="region" aria-label="Pilih komponen sendiri">
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--jp-space-4);flex-wrap:wrap;">
+                                <div>
+                                    <h2 class="jp-builder-panel-title">Rakit <span class="accent">Sendiri</span></h2>
+                                    <p class="jp-builder-panel-desc">Pilih bebas komponen yang kamu mau — merek dan model terserah kamu.</p>
+                                </div>
+                                <button class="jp-btn jp-btn-ghost jp-btn-sm" type="button" style="flex-shrink:0;" @click="resetCustomBuild" aria-label="Reset pilihan komponen">
+                                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+                                </button>
+                            </div>
+
+                            <div style="display:flex;align-items:center;gap:.75rem;margin:var(--jp-space-4) 0;padding:var(--jp-space-3) var(--jp-space-4);background:var(--jp-bg-surface);border:var(--jp-border-width) solid var(--jp-border-color);border-radius:var(--jp-radius-lg);">
+                                <button type="button" role="switch" :aria-checked="enforceCompat"
+                                    @click="enforceCompat = !enforceCompat"
+                                    :style="{
+                                        position: 'relative', display: 'inline-flex', alignItems: 'center',
+                                        width: '38px', height: '22px', borderRadius: '9999px', flexShrink: '0',
+                                        border: '1px solid ' + (enforceCompat ? 'var(--jp-primary)' : 'var(--jp-border-color)'),
+                                        background: enforceCompat ? 'var(--jp-primary)' : 'var(--jp-gray-200)',
+                                        transition: 'background .15s, border-color .15s', cursor: 'pointer', padding: '0',
+                                    }"
+                                    aria-label="Aktifkan kompatibilitas">
+                                    <span :style="{
+                                        position: 'absolute', top: '2px',
+                                        left: enforceCompat ? '17px' : '2px',
+                                        width: '16px', height: '16px', borderRadius: '9999px', background: '#fff',
+                                        boxShadow: '0 1px 2px rgba(0,0,0,.25)', transition: 'left .15s',
+                                    }"></span>
+                                </button>
+                                <label style="font-size:var(--jp-text-sm);cursor:pointer;margin:0;" @click="enforceCompat = !enforceCompat">
+                                    <strong>Aktifkan Kompatibilitas</strong>
+                                    <span style="color:var(--jp-gray-500);font-weight:400;">
+                                        — {{ enforceCompat ? 'pilihan dibatasi ke komponen yang kompatibel' : 'semua produk tampil bebas' }}
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div style="display:flex;flex-direction:column;gap:.75rem;margin-bottom:var(--jp-space-5);">
+                                <ComponentSlotPicker
+                                    v-for="slot in SLOTS" :key="slot.key"
+                                    :slot="slot"
+                                    :selected-sku="selectedCustomSku(slot.key)"
+                                    :options="customOptionsForSlot(slot.key)"
+                                    :has-error="false"
+                                    :filter-hint="customSlotFilterHint(slot.key)"
+                                    @select="(id) => setCustomSku(slot.key, id)"
+                                />
+                            </div>
+
+                            <div style="margin-bottom:var(--jp-space-5);padding:var(--jp-space-4);background:var(--jp-bg-surface);border-radius:var(--jp-radius-lg);border:var(--jp-border-width) solid var(--jp-border-color);display:flex;justify-content:space-between;align-items:center;">
+                                <span style="font-weight:600;">Estimasi Total</span>
+                                <span class="jp-price jp-price-sale" style="font-size:var(--jp-text-lg);">{{ fmt(customTotalPrice) }}</span>
+                            </div>
+
+                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-3);">
+                                <button class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block" type="button" :disabled="customTotalPrice === 0" @click="addCustomToCart" aria-label="Tambah build ke keranjang">
+                                    <i :class="addedToCart ? 'fa-solid fa-check' : 'fa-solid fa-cart-plus'" aria-hidden="true"></i>
+                                    {{ addedToCart ? 'Ditambahkan!' : 'Tambah ke Keranjang' }}
+                                </button>
+
+                                <div style="display:flex;gap:var(--jp-space-2);flex-wrap:wrap;">
+                                    <input v-model="buildName" type="text" placeholder="Nama build (contoh: PC Gaming Budget Aku)"
+                                        style="flex:1;min-width:200px;padding:.625rem .875rem;border-radius:var(--jp-radius-md);border:var(--jp-border-width) solid var(--jp-border-color);font-size:var(--jp-text-sm);"
+                                        maxlength="150" aria-label="Nama build">
+
+                                    <a v-if="!isLoggedIn" class="jp-btn jp-btn-primary" href="#" data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer" aria-label="Login untuk simpan build">
+                                        <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Login untuk Simpan
+                                    </a>
+                                    <button v-else class="jp-btn jp-btn-primary" type="button"
+                                        :disabled="!customRequiredFilled || !buildName.trim() || buildForm.processing"
+                                        @click="saveCustomBuild" aria-label="Simpan build">
+                                        <i :class="buildSaved ? 'fa-solid fa-check' : 'fa-solid fa-floppy-disk'" aria-hidden="true"></i>
+                                        {{ buildSaved ? 'Tersimpan!' : 'Simpan Build' }}
+                                    </button>
+                                </div>
+                                <p v-if="!customRequiredFilled" style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin:0;">
+                                    Lengkapi komponen wajib (CPU, RAM, Storage, GPU) untuk menyimpan build.
+                                </p>
+                                <p v-if="buildForm.errors.name || buildForm.errors.items" style="font-size:var(--jp-text-xs);color:var(--jp-danger,#dc2626);margin:0;">
+                                    {{ buildForm.errors.name || buildForm.errors.items }}
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>

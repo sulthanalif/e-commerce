@@ -13,6 +13,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue'
+import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots'
 
 interface SpecRow {
     label: string
@@ -57,17 +58,6 @@ const props = defineProps<{
 }>()
 
 const isEdit = computed(() => !!props.package)
-
-const SLOTS = [
-    { key: 'cpu',     label: 'Processor (CPU)',     icon: '🧠', required: true  },
-    { key: 'mobo',    label: 'Motherboard',          icon: '📋', required: false },
-    { key: 'ram',     label: 'RAM',                  icon: '💾', required: true  },
-    { key: 'ssd',     label: 'Storage (SSD/HDD)',   icon: '💿', required: true  },
-    { key: 'gpu',     label: 'Graphics Card (GPU)', icon: '🖥️', required: true  },
-    { key: 'psu',     label: 'Power Supply (PSU)',  icon: '⚡', required: false },
-    { key: 'case',    label: 'PC Case',              icon: '📦', required: false },
-    { key: 'cooling', label: 'CPU Cooler',           icon: '❄️', required: false },
-]
 
 const buildInitialItems = (): PackageItem[] => {
     return SLOTS.map(slot => {
@@ -120,17 +110,6 @@ watch(() => form.code, (code) => {
         }
     }, 400)
 })
-
-const SLOT_CATEGORIES: Record<string, string[]> = {
-    cpu:     ['CPU'],
-    gpu:     ['GPU'],
-    mobo:    ['MOTHERBOARD'],
-    ram:     ['RAM'],
-    ssd:     ['STORAGE'],
-    psu:     ['PSU & UPS'],
-    case:    ['PC CASE'],
-    cooling: ['KIPAS & HEATSINK'],
-}
 
 // Base options: filtered by component category
 const baseOptionsForSlot = (slotKey: string): SkuOption[] => {

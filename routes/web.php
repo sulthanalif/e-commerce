@@ -139,6 +139,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
 
+    Route::get('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'index'])->name('pc-builds.index');
+    Route::post('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'store'])->name('pc-builds.store')->middleware('throttle:20,1');
+    Route::delete('/my-builds/{pcPackage}', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'destroy'])->name('pc-builds.destroy');
+
     // ── Admin panel routes (hanya superadmin & admin & finance) ─────────────
     Route::middleware(['role:superadmin|admin|finance'])->group(function () {
 

@@ -931,6 +931,16 @@ onUnmounted(() => {
                         <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
                     </button>
                     <button type="button"
+                            @click="navigateFromDrawer(route('pc-builds.index'), 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#eef2ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-screwdriver-wrench" style="color:#6366f1;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Build Saya</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button type="button"
                             @click="navigateFromDrawer(route('account.profile'), 'jpLoginDrawer')"
                             :style="(!isAffiliate && !isStaff) ? 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;' : 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;'"
                             onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">

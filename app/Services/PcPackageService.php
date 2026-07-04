@@ -31,13 +31,14 @@ class PcPackageService
     public function create(array $data): PcPackage
     {
         $package = PcPackage::create([
-            'name'        => $data['name'],
-            'type'        => $data['type'],
-            'budget_tier' => $data['budget_tier'],
-            'badge'       => $data['badge'] ?? null,
-            'description' => $data['description'] ?? null,
-            'is_active'   => $data['is_active'],
-            'order'       => $data['order'],
+            'name'                   => $data['name'],
+            'type'                   => $data['type'],
+            'budget_tier'            => $data['budget_tier'],
+            'badge'                  => $data['badge'] ?? null,
+            'description'            => $data['description'] ?? null,
+            'is_active'              => $data['is_active'],
+            'enforce_compatibility'  => $data['enforce_compatibility'],
+            'order'                  => $data['order'],
         ]);
 
         $this->syncItems($package, $data['items'] ?? []);
@@ -48,13 +49,14 @@ class PcPackageService
     public function update(PcPackage $package, array $data): PcPackage
     {
         $package->update([
-            'name'        => $data['name'],
-            'type'        => $data['type'],
-            'budget_tier' => $data['budget_tier'],
-            'badge'       => $data['badge'] ?? null,
-            'description' => $data['description'] ?? null,
-            'is_active'   => $data['is_active'],
-            'order'       => $data['order'],
+            'name'                   => $data['name'],
+            'type'                   => $data['type'],
+            'budget_tier'            => $data['budget_tier'],
+            'badge'                  => $data['badge'] ?? null,
+            'description'            => $data['description'] ?? null,
+            'is_active'              => $data['is_active'],
+            'enforce_compatibility'  => $data['enforce_compatibility'],
+            'order'                  => $data['order'],
         ]);
 
         $this->syncItems($package, $data['items'] ?? []);

@@ -16,11 +16,13 @@ class PcPackage extends Model
         'badge',
         'description',
         'is_active',
+        'enforce_compatibility',
         'order',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'is_active'              => 'boolean',
+        'enforce_compatibility'  => 'boolean',
     ];
 
     public function items()

@@ -4,7 +4,7 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Gamepad2, Monitor, Briefcase, Server } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Gamepad2, Monitor, Briefcase, Server, ShieldCheck, ShieldOff } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import ConfirmDialog from '@/components/AlertDialog.vue';
@@ -18,6 +18,7 @@ interface PcPackage {
     budget_tier: string;
     badge: string | null;
     is_active: boolean;
+    enforce_compatibility: boolean;
     order: number;
     items_count: number;
 }
@@ -115,6 +116,22 @@ const columns: ColumnDef<PcPackage>[] = [
                     : 'bg-slate-100 text-slate-500 border-slate-200',
                 variant: 'outline',
             }, () => active ? 'Aktif' : 'Non-aktif');
+        },
+    },
+    {
+        accessorKey: 'enforce_compatibility',
+        header: 'Kompatibilitas',
+        cell: ({ row }) => {
+            const enforced = row.original.enforce_compatibility;
+            return h(Badge, {
+                class: enforced
+                    ? 'bg-blue-100 text-blue-700 border-blue-200 gap-1'
+                    : 'bg-slate-100 text-slate-500 border-slate-200 gap-1',
+                variant: 'outline',
+            }, () => [
+                h(enforced ? ShieldCheck : ShieldOff, { class: 'h-3 w-3' }),
+                enforced ? 'Dicek' : 'Bebas',
+            ]);
         },
     },
     {

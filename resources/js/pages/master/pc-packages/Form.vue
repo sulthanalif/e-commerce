@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import Input from '@/components/ui/input/Input.vue'
 import Label from '@/components/ui/label/Label.vue'
 import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
 import InputError from '@/components/InputError.vue'
 import { ArrowLeft, Loader2, Package, AlertTriangle, CheckCircle2 } from 'lucide-vue-next'
 import {
@@ -45,6 +44,7 @@ interface ExistingPackage {
     badge: string | null
     description: string | null
     is_active: boolean
+    enforce_compatibility: boolean
     order: number
     items: PackageItem[]
 }
@@ -84,6 +84,7 @@ const form = useForm({
     badge:       props.package?.badge       ?? '',
     description: props.package?.description ?? '',
     is_active:   props.package?.is_active   ?? true,
+    enforce_compatibility: props.package?.enforce_compatibility ?? true,
     order:       props.package?.order       ?? 0,
     items:       buildInitialItems(),
 })
@@ -93,12 +94,12 @@ const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
 const SLOT_CATEGORIES: Record<string, string[]> = {
     cpu:     ['CPU'],
     gpu:     ['GPU'],
-    mobo:    ['MOBO'],
+    mobo:    ['MOTHERBOARD'],
     ram:     ['RAM'],
     ssd:     ['STORAGE'],
-    psu:     ['PSU'],
+    psu:     ['PSU & UPS'],
     case:    ['PC CASE'],
-    cooling: ['COOLING'],
+    cooling: ['KIPAS & HEATSINK'],
 }
 
 // Base options: filtered by component category
@@ -125,22 +126,22 @@ const otherSelectedSkus = (slotKey: string) =>
         .map(s => ({ slot: s, sku: selectedSku(s.key) }))
         .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
 
-// Smart options: further filtered by explicit compatible-product pairs of already-selected slots
+// Smart options: strictly filtered by explicit compatible-product pairs of already-selected slots.
+// Only applies when form.enforce_compatibility is on — otherwise every product in the category shows up.
 const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
     const base = baseOptionsForSlot(slotKey)
+    if (!form.enforce_compatibility) return base
 
     const withPairs = otherSelectedSkus(slotKey).filter(o => o.sku.compatible_product_ids.length > 0)
     if (!withPairs.length) return base
 
-    const allowed  = new Set(withPairs.flatMap(o => o.sku.compatible_product_ids))
-    const filtered = base.filter(sku => allowed.has(sku.product_id))
-
-    // Other product's pairs don't concern this slot's category at all — don't over-filter
-    return filtered.length ? filtered : base
+    const allowed = new Set(withPairs.flatMap(o => o.sku.compatible_product_ids))
+    return base.filter(sku => allowed.has(sku.product_id))
 }
 
 // Returns a hint label when a slot's options are being filtered by compatibility
 const slotFilterHint = (slotKey: string): string | null => {
+    if (!form.enforce_compatibility) return null
     const base = baseOptionsForSlot(slotKey)
     for (const { slot, sku } of otherSelectedSkus(slotKey)) {
         if (!sku.compatible_product_ids.length) continue
@@ -160,6 +161,8 @@ interface CompatWarning {
 // Warn when a filled slot declares specific compatible products, but none of them
 // are among the other currently selected components.
 const compatibilityWarnings = computed((): CompatWarning[] => {
+    if (!form.enforce_compatibility) return []
+
     const filled = SLOTS
         .map(s => ({ slot: s, sku: selectedSku(s.key) }))
         .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
@@ -188,7 +191,7 @@ const slotsWithWarning = computed(() =>
 
 // Whether any currently selected component actually has compatibility pairs recorded
 const hasCompatibilityData = computed(() =>
-    SLOTS.some(s => (selectedSku(s.key)?.compatible_product_ids.length ?? 0) > 0)
+    form.enforce_compatibility && SLOTS.some(s => (selectedSku(s.key)?.compatible_product_ids.length ?? 0) > 0)
 )
 
 const totalPrice = computed(() =>
@@ -319,10 +322,37 @@ const onSubmit = () => {
                             <div class="grid gap-1.5">
                                 <Label class="text-xs font-semibold">Status</Label>
                                 <div class="flex items-center h-9 gap-2">
-                                    <Switch :checked="form.is_active"
-                                            @update:checked="(v: boolean) => form.is_active = v" />
+                                    <div class="relative inline-flex h-5 w-9 items-center">
+                                        <input
+                                            id="is_active"
+                                            type="checkbox"
+                                            v-model="form.is_active"
+                                            class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                        />
+                                        <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                                    </div>
                                     <span class="text-xs text-slate-500">{{ form.is_active ? 'Aktif' : 'Non-aktif' }}</span>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-1.5 pt-1 border-t">
+                            <Label class="text-xs font-semibold">Cek Kompatibilitas</Label>
+                            <div class="flex items-center h-9 gap-2">
+                                <div class="relative inline-flex h-5 w-9 items-center">
+                                    <input
+                                        id="enforce_compatibility"
+                                        type="checkbox"
+                                        v-model="form.enforce_compatibility"
+                                        class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                    />
+                                    <span class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"></span>
+                                </div>
+                                <span class="text-xs text-slate-500">
+                                    {{ form.enforce_compatibility
+                                        ? 'Aktif · pilihan produk dibatasi ke yang kompatibel'
+                                        : 'Non-aktif · semua produk tampil bebas' }}
+                                </span>
                             </div>
                         </div>
                     </div>

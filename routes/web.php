@@ -198,6 +198,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('reviews/bulk-destroy', [ReviewAdminController::class, 'bulkDestroy'])->name('reviews.bulk-destroy')->middleware('can:review-delete');
             Route::patch('reviews/{id}/approve', [ReviewAdminController::class, 'approve'])->name('reviews.approve')->middleware('can:review-approve');
             Route::delete('reviews/{id}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy')->middleware('can:review-delete');
+            Route::get('pc-packages/check-code', [PcPackageController::class, 'checkCode'])->name('pc-packages.check-code');
             Route::resource('pc-packages', PcPackageController::class)->except(['show']); // PcPackageController HasMiddleware handles per-action auth
             Route::resource('pc-compatibility', PcCompatibilityController::class)
                 ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])

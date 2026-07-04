@@ -12,6 +12,7 @@ use App\Services\PcPackageService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -26,7 +27,7 @@ class PcPackageController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:pc-package-page', only: ['index']),
-            new Middleware('can:pc-package-create', only: ['create', 'store']),
+            new Middleware('can:pc-package-create', only: ['create', 'store', 'checkCode']),
             new Middleware('can:pc-package-edit', only: ['edit', 'update']),
             new Middleware('can:pc-package-delete', only: ['destroy']),
         ];
@@ -63,8 +64,9 @@ class PcPackageController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'name'                          => 'required|string|max:150',
-            'type'                          => 'required|in:gaming,kreator,office,workstation',
-            'budget_tier'                   => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')],
+            'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',
+            'budget_tier'                   => 'required|in:0-3jt,3-5jt,5-10jt,10-20jt,20jt+',
             'badge'                         => 'nullable|string|max:50',
             'description'                   => 'nullable|string',
             'is_active'                     => 'required|boolean',
@@ -102,8 +104,9 @@ class PcPackageController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'name'                          => 'required|string|max:150',
-            'type'                          => 'required|in:gaming,kreator,office,workstation',
-            'budget_tier'                   => 'required|in:3-5jt,5-10jt,10-20jt,20jt+',
+            'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')->ignore($pcPackage->id)],
+            'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',
+            'budget_tier'                   => 'required|in:0-3jt,3-5jt,5-10jt,10-20jt,20jt+',
             'badge'                         => 'nullable|string|max:50',
             'description'                   => 'nullable|string',
             'is_active'                     => 'required|boolean',
@@ -131,6 +134,18 @@ class PcPackageController extends Controller implements HasMiddleware
 
         return redirect()->route('master.pc-packages.index')
             ->with('success', 'Paket PC berhasil dihapus.');
+    }
+
+    public function checkCode(Request $request)
+    {
+        $code    = strtoupper($request->string('code')->trim()->toString());
+        $exclude = $request->string('exclude')->toString();
+
+        $available = $code !== '' && ! PcPackage::where('code', $code)
+            ->when($exclude, fn ($q) => $q->where('id', '!=', $exclude))
+            ->exists();
+
+        return response()->json(['available' => $available]);
     }
 
     private function validateRequiredSlots(array $items): void

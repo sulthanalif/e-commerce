@@ -1,1 +1,0 @@
-import{c as o}from"./index-jwJwIuzW.js";import{d as r,a as n,G as t,n as c,u as l,o as d}from"./app-3CB3XFrn.js";const u=r({__name:"Card",props:{class:{}},setup(a){const s=a;return(e,p)=>(d(),n("div",{"data-slot":"card",class:c(l(o)("bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-4 shadow-sm",s.class))},[t(e.$slots,"default")],2))}});export{u as _};

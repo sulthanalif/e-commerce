@@ -32,6 +32,7 @@ class PcPackageService
     {
         $package = PcPackage::create([
             'name'                   => $data['name'],
+            'code'                   => $data['code'] ?: null,
             'type'                   => $data['type'],
             'budget_tier'            => $data['budget_tier'],
             'badge'                  => $data['badge'] ?? null,
@@ -50,6 +51,7 @@ class PcPackageService
     {
         $package->update([
             'name'                   => $data['name'],
+            'code'                   => $data['code'] ?: null,
             'type'                   => $data['type'],
             'budget_tier'            => $data['budget_tier'],
             'badge'                  => $data['badge'] ?? null,

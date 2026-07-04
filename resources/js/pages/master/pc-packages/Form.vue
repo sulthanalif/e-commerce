@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import axios from 'axios'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
@@ -7,7 +8,7 @@ import Input from '@/components/ui/input/Input.vue'
 import Label from '@/components/ui/label/Label.vue'
 import { Textarea } from '@/components/ui/textarea'
 import InputError from '@/components/InputError.vue'
-import { ArrowLeft, Loader2, Package, AlertTriangle, CheckCircle2 } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, Package, AlertTriangle, CheckCircle2, Shuffle, Check, X } from 'lucide-vue-next'
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
@@ -39,6 +40,7 @@ interface PackageItem {
 interface ExistingPackage {
     id: string
     name: string
+    code: string | null
     type: string
     budget_tier: string
     badge: string | null
@@ -79,6 +81,7 @@ const buildInitialItems = (): PackageItem[] => {
 
 const form = useForm({
     name:        props.package?.name        ?? '',
+    code:        props.package?.code        ?? '',
     type:        props.package?.type        ?? 'gaming',
     budget_tier: props.package?.budget_tier ?? '5-10jt',
     badge:       props.package?.badge       ?? '',
@@ -90,6 +93,33 @@ const form = useForm({
 })
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+
+const generateCode = () => {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    form.code = Array.from({ length: 15 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+}
+
+// --- Cek ketersediaan kode paket secara live (debounced) ---
+const codeStatus = ref<'idle' | 'checking' | 'available' | 'taken'>('idle')
+let codeCheckTimer: ReturnType<typeof setTimeout>
+
+watch(() => form.code, (code) => {
+    clearTimeout(codeCheckTimer)
+    const valid = /^[A-Z0-9]+$/.test(code) && code.length >= 5
+    if (!valid) { codeStatus.value = 'idle'; return }
+
+    codeStatus.value = 'checking'
+    codeCheckTimer = setTimeout(async () => {
+        try {
+            const res = await axios.get(route('master.pc-packages.check-code'), {
+                params: { code, exclude: props.package?.id },
+            })
+            codeStatus.value = res.data.available ? 'available' : 'taken'
+        } catch {
+            codeStatus.value = 'idle'
+        }
+    }, 400)
+})
 
 const SLOT_CATEGORIES: Record<string, string[]> = {
     cpu:     ['CPU'],
@@ -201,6 +231,57 @@ const totalPrice = computed(() =>
     }, 0)
 )
 
+// --- Rentang Budget: "Otomatis" menyesuaikan total harga komponen, atau di-set manual ---
+const BUDGET_LABELS: Record<string, string> = {
+    '0-3jt': 'Rp 0–3 Juta', '3-5jt': 'Rp 3–5 Juta', '5-10jt': 'Rp 5–10 Juta',
+    '10-20jt': 'Rp 10–20 Juta', '20jt+': 'Rp 20 Juta+',
+}
+const BUDGET_RANGES: Record<string, [number, number | null]> = {
+    '0-3jt':   [0, 3_000_000],
+    '3-5jt':   [3_000_000, 5_000_000],
+    '5-10jt':  [5_000_000, 10_000_000],
+    '10-20jt': [10_000_000, 20_000_000],
+    '20jt+':   [20_000_000, null],
+}
+const classifyBudget = (total: number): string => {
+    if (total < 3_000_000) return '0-3jt'
+    if (total < 5_000_000) return '3-5jt'
+    if (total < 10_000_000) return '5-10jt'
+    if (total < 20_000_000) return '10-20jt'
+    return '20jt+'
+}
+
+// Paket baru default Otomatis; paket lama default ke nilai tersimpan (manual) — bisa dipindah balik ke Otomatis.
+const budgetAutoMode = ref(!isEdit.value)
+
+const budgetSelection = computed({
+    get: () => budgetAutoMode.value ? 'auto' : form.budget_tier,
+    set: (v: string) => {
+        if (v === 'auto') {
+            budgetAutoMode.value = true
+            form.budget_tier = classifyBudget(totalPrice.value)
+        } else {
+            budgetAutoMode.value = false
+            form.budget_tier = v
+        }
+    },
+})
+
+watch(totalPrice, (val) => {
+    if (budgetAutoMode.value) form.budget_tier = classifyBudget(val)
+})
+
+// Mode manual: cuma info/peringatan kalau total harga di luar rentang yang dipilih — gak ngebatasin pilihan produk.
+const budgetMismatch = computed(() => {
+    if (budgetAutoMode.value || filledSlots.value === 0) return null
+    const range = BUDGET_RANGES[form.budget_tier]
+    if (!range) return null
+    const [min, max] = range
+    if (totalPrice.value < min) return `Total harga (${fmt(totalPrice.value)}) masih di bawah rentang ${BUDGET_LABELS[form.budget_tier]}.`
+    if (max !== null && totalPrice.value > max) return `Total harga (${fmt(totalPrice.value)}) melebihi rentang ${BUDGET_LABELS[form.budget_tier]}.`
+    return null
+})
+
 const filledSlots = computed(() =>
     form.items.filter(i => i.product_sku_id).length
 )
@@ -272,9 +353,36 @@ const onSubmit = () => {
                         </div>
 
                         <div class="grid gap-1.5">
+                            <Label class="text-xs font-semibold">Kode Paket</Label>
+                            <div class="flex gap-2">
+                                <Input v-model="form.code" placeholder="contoh: GMR5JT01" maxlength="15" minlength="5"
+                                       class="uppercase flex-1" style="text-transform:uppercase"
+                                       @input="form.code = form.code.toUpperCase()" />
+                                <Button type="button" variant="outline" size="sm" @click="generateCode" title="Generate kode otomatis">
+                                    <Shuffle class="w-4 h-4" />
+                                </Button>
+                            </div>
+                            <p class="text-[11px] flex items-center gap-1"
+                               :class="{
+                                   'text-slate-500': codeStatus === 'idle' || codeStatus === 'checking',
+                                   'text-emerald-600': codeStatus === 'available',
+                                   'text-destructive': codeStatus === 'taken',
+                               }">
+                                <Loader2 v-if="codeStatus === 'checking'" class="w-3 h-3 animate-spin" />
+                                <Check v-else-if="codeStatus === 'available'" class="w-3 h-3" />
+                                <X v-else-if="codeStatus === 'taken'" class="w-3 h-3" />
+                                <span v-if="codeStatus === 'checking'">Mengecek ketersediaan...</span>
+                                <span v-else-if="codeStatus === 'available'">Kode tersedia</span>
+                                <span v-else-if="codeStatus === 'taken'">Kode sudah dipakai paket lain</span>
+                                <span v-else>Huruf besar & angka, 5–15 karakter. Atau klik <Shuffle class="inline w-3 h-3" /> untuk generate otomatis.</span>
+                            </p>
+                            <InputError :message="form.errors.code" />
+                        </div>
+
+                        <div class="grid gap-1.5">
                             <Label class="text-xs font-semibold">Tipe Penggunaan</Label>
                             <Select v-model="form.type">
-                                <SelectTrigger>
+                                <SelectTrigger class="w-full">
                                     <SelectValue placeholder="Pilih tipe..." />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -282,6 +390,7 @@ const onSubmit = () => {
                                     <SelectItem value="kreator">Kreator Konten</SelectItem>
                                     <SelectItem value="office">Office & Kerja</SelectItem>
                                     <SelectItem value="workstation">Workstation</SelectItem>
+                                    <SelectItem value="bebas">Bebas / Lainnya</SelectItem>
                                 </SelectContent>
                             </Select>
                             <InputError :message="form.errors.type" />
@@ -289,17 +398,25 @@ const onSubmit = () => {
 
                         <div class="grid gap-1.5">
                             <Label class="text-xs font-semibold">Rentang Budget</Label>
-                            <Select v-model="form.budget_tier">
-                                <SelectTrigger>
+                            <Select v-model="budgetSelection">
+                                <SelectTrigger class="w-full">
                                     <SelectValue placeholder="Pilih budget..." />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    <SelectItem value="auto">Otomatis</SelectItem>
+                                    <SelectItem value="0-3jt">Rp 0–3 Juta</SelectItem>
                                     <SelectItem value="3-5jt">Rp 3–5 Juta</SelectItem>
                                     <SelectItem value="5-10jt">Rp 5–10 Juta</SelectItem>
                                     <SelectItem value="10-20jt">Rp 10–20 Juta</SelectItem>
                                     <SelectItem value="20jt+">Rp 20 Juta+</SelectItem>
                                 </SelectContent>
                             </Select>
+                            <p v-if="budgetAutoMode" class="text-[11px] text-slate-500">
+                                Terdeteksi otomatis: <span class="font-semibold text-blue-600">{{ BUDGET_LABELS[form.budget_tier] }}</span> — bebas pilih produk apa saja.
+                            </p>
+                            <p v-else-if="budgetMismatch" class="text-[11px] text-amber-600 flex items-center gap-1">
+                                <AlertTriangle class="w-3 h-3 flex-shrink-0" /> {{ budgetMismatch }}
+                            </p>
                             <InputError :message="form.errors.budget_tier" />
                         </div>
 

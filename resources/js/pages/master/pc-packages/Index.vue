@@ -4,7 +4,7 @@ import { Head, usePage, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Gamepad2, Monitor, Briefcase, Server, ShieldCheck, ShieldOff } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, Gamepad2, Monitor, Briefcase, Server, Sparkles, ShieldCheck, ShieldOff } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import ConfirmDialog from '@/components/AlertDialog.vue';
@@ -14,6 +14,7 @@ import { useDataTable } from '@/composables/useDataTable';
 interface PcPackage {
     id: string;
     name: string;
+    code: string | null;
     type: string;
     budget_tier: string;
     badge: string | null;
@@ -56,19 +57,26 @@ const onDelete = () => {
 };
 
 const typeLabel: Record<string, string> = {
-    gaming: 'Gaming', kreator: 'Kreator', office: 'Office', workstation: 'Workstation',
+    gaming: 'Gaming', kreator: 'Kreator', office: 'Office', workstation: 'Workstation', bebas: 'Bebas',
 };
 
 const typeIconMap: Record<string, any> = {
-    gaming: Gamepad2, kreator: Monitor, office: Briefcase, workstation: Server,
+    gaming: Gamepad2, kreator: Monitor, office: Briefcase, workstation: Server, bebas: Sparkles,
 };
 
 const budgetLabel: Record<string, string> = {
-    '3-5jt': 'Rp 3–5 Juta', '5-10jt': 'Rp 5–10 Juta',
+    '0-3jt': 'Rp 0–3 Juta', '3-5jt': 'Rp 3–5 Juta', '5-10jt': 'Rp 5–10 Juta',
     '10-20jt': 'Rp 10–20 Juta', '20jt+': 'Rp 20 Juta+',
 };
 
 const columns: ColumnDef<PcPackage>[] = [
+    {
+        accessorKey: 'code',
+        header: 'Kode',
+        cell: ({ row }) => row.original.code
+            ? h('code', { class: 'text-xs font-mono bg-muted px-1.5 py-0.5 rounded' }, row.original.code)
+            : h('span', { class: 'text-muted-foreground text-xs' }, '—'),
+    },
     {
         accessorKey: 'name',
         header: 'Nama Paket',

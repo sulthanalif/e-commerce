@@ -11,6 +11,7 @@ class PcPackage extends Model
 
     protected $fillable = [
         'name',
+        'code',
         'type',
         'budget_tier',
         'badge',

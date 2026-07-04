@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import { useCart } from '@/composables/useCart'
@@ -53,8 +53,8 @@ const selectedKebutuhan = ref<string | null>(null)
 const openFaq = ref<number | null>(null)
 const addedToCart = ref(false)
 
-const validBudgets = ['3-5jt', '5-10jt', '10-20jt', '20jt+']
-const validTypes   = ['gaming', 'kreator', 'office', 'workstation']
+const validBudgets = ['0-3jt', '3-5jt', '5-10jt', '10-20jt', '20jt+']
+const validTypes   = ['gaming', 'kreator', 'office', 'workstation', 'bebas']
 
 onMounted(() => {
     const params = new URLSearchParams(window.location.search)
@@ -72,6 +72,7 @@ onMounted(() => {
 })
 
 const budgets = [
+    { key: '0-3jt',   icon: 'fa-solid fa-piggy-bank', title: 'Rp 0 – 3 Juta',   price: 'Starter',           desc: 'Cocok untuk kebutuhan office ringan, browsing, dan multimedia dasar.',                  tag: 'Office Ringan · Browsing' },
     { key: '3-5jt',   icon: 'fa-solid fa-wallet', title: 'Rp 3 – 5 Juta',   price: 'Entry Level',       desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',              tag: 'Gaming 1080p · Office' },
     { key: '5-10jt',  icon: 'fa-solid fa-gamepad', title: 'Rp 5 – 10 Juta',  price: 'Mid-Range',         desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',    tag: 'Gaming 1080p-1440p' },
     { key: '10-20jt', icon: 'fa-solid fa-bolt',    title: 'Rp 10 – 20 Juta', price: 'High-End',          desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',               tag: 'Gaming 1440p-4K · Creator' },
@@ -83,6 +84,7 @@ const kebutuhanList = [
     { key: 'kreator',     icon: 'fa-solid fa-palette',   title: 'Kreator Konten', price: 'Prioritas: CPU & RAM',        desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',          chips: ['Video Edit 4K','3D Render','AI'] },
     { key: 'office',      icon: 'fa-solid fa-briefcase', title: 'Office & Kerja', price: 'Prioritas: Efisiensi & Hemat',desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',         chips: ['Multitasking','Hemat Listrik','Handal'] },
     { key: 'workstation', icon: 'fa-solid fa-server',    title: 'Workstation',    price: 'Prioritas: Core & VRAM',      desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',                    chips: ['CAD / BIM','ML / AI','Simulasi'] },
+    { key: 'bebas',       icon: 'fa-solid fa-shapes',     title: 'Bebas / Lainnya', price: 'Prioritas: Fleksibel',       desc: 'Gak masuk kategori di atas? Ini rekomendasi umum yang bisa disesuaikan lagi lewat konsultasi.', chips: ['Serbaguna','Custom'] },
 ]
 
 const faqs = computed(() =>
@@ -91,13 +93,21 @@ const faqs = computed(() =>
 
 const howItWorksSteps = computed(() => props.section?.how_it_works ?? [])
 
-// ─── Find matching package from DB ───────────────────────────
-const currentPackage = computed(() => {
-    if (!selectedBudget.value || !selectedKebutuhan.value || !props.packages?.length) return null
-    return props.packages.find(
+// ─── Find matching packages from DB — bisa lebih dari satu alternatif per Tipe+Budget ───
+const selectedAltIndex = ref(0)
+
+const candidatePackages = computed(() => {
+    if (!selectedBudget.value || !selectedKebutuhan.value || !props.packages?.length) return []
+    // Backend (PcPackageService::formatForBuilder) sudah ->orderBy('type')->orderBy('order'),
+    // jadi urutan array ini otomatis ikut `order` tanpa perlu di-sort ulang di sini.
+    return props.packages.filter(
         p => p.type === selectedKebutuhan.value && p.budget_tier === selectedBudget.value
-    ) ?? null
+    )
 })
+
+watch([selectedBudget, selectedKebutuhan], () => { selectedAltIndex.value = 0 })
+
+const currentPackage = computed(() => candidatePackages.value[selectedAltIndex.value] ?? null)
 
 // Template aliases to keep template unchanged
 const currentPackageLabel     = computed(() => currentPackage.value?.name ?? '')
@@ -296,6 +306,17 @@ const toggleFaq = (idx: number) => {
                                  style="text-align:center;padding:var(--jp-space-8);color:var(--jp-gray-500);">
                                 <i class="fa-solid fa-box-open" style="font-size:2.5rem;opacity:.3;display:block;margin-bottom:1rem;"></i>
                                 <p style="font-size:var(--jp-text-sm);">Paket untuk pilihan ini belum tersedia.<br>Hubungi kami untuk konsultasi langsung.</p>
+                            </div>
+
+                            <!-- Alternatif paket lain untuk Tipe+Budget yang sama -->
+                            <div v-if="candidatePackages.length > 1"
+                                 style="display:flex;flex-wrap:wrap;gap:var(--jp-space-2);margin-bottom:var(--jp-space-4);">
+                                <button v-for="(pkg, i) in candidatePackages" :key="pkg.id" type="button"
+                                    class="jp-btn jp-btn-sm"
+                                    :class="i === selectedAltIndex ? 'jp-btn-primary' : 'jp-btn-ghost'"
+                                    @click="selectedAltIndex = i">
+                                    {{ pkg.name }}
+                                </button>
                             </div>
 
                             <div class="jp-pkg-card" v-if="hasPackage">

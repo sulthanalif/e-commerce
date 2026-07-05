@@ -31,6 +31,7 @@ class StoreProductRequest extends FormRequest
             'tags.*'            => ['string', 'max:50'],
 
             'is_active'         => ['boolean'],
+            'code_change_action' => ['nullable', 'in:keep,cascade'],
 
             // Specifications
             'specifications'              => ['nullable', 'array'],
@@ -154,6 +155,7 @@ class StoreProductRequest extends FormRequest
             existing_image_order:  $validated['existing_image_order'] ?? [],
             is_active:             $validated['is_active'] ?? true,
             performance_data:      $validated['performance_data'] ?? null,
+            code_change_action:    $validated['code_change_action'] ?? null,
         );
     }
 }

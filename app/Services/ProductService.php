@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Dto\Product\StoreProductDto;
 use App\Helpers\ImageHandler;
 use App\Jobs\ProcessProductImages;
+use App\Models\AffiliateCommissionRuleSku;
+use App\Models\AffiliateSkuRate;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -69,6 +71,76 @@ class ProductService
             'category', 'skus.attributeValues.attribute', 'skus.image', 'brand',
             'images' => fn ($q) => $q->orderBy('order'),
         ])->findOrFail($id);
+    }
+
+    /**
+     * Cek dampak jika brand/category produk diganti: kode online baru dan
+     * berapa banyak sku_code yang dipakai oleh aturan komisi affiliate
+     * (AffiliateSkuRate / AffiliateCommissionRuleSku menyimpan sku_code
+     * sebagai string biasa, bukan foreign key, jadi bisa jadi orphan).
+     */
+    public function previewCodeChange(string $id, ?string $brandId, string $categoryId): array
+    {
+        $product = Product::with('skus')->findOrFail($id);
+
+        if ((string) $product->brand_id === (string) $brandId && (string) $product->category_id === (string) $categoryId) {
+            return ['changed' => false];
+        }
+
+        $brand    = $brandId ? Brand::find($brandId) : null;
+        $category = Category::find($categoryId);
+        $newCode  = $this->generateProductBaseCode($brand?->name, $category?->name ?? '');
+
+        $skuCodes = $product->skus->pluck('sku_code')->toArray();
+        $affectedRules = $skuCodes
+            ? AffiliateSkuRate::whereIn('sku_code', $skuCodes)->count()
+                + AffiliateCommissionRuleSku::whereIn('sku_code', $skuCodes)->count()
+            : 0;
+
+        return [
+            'changed'        => true,
+            'old_code'       => $product->online_code,
+            'new_code'       => $newCode,
+            'affected_skus'  => count($skuCodes),
+            'affected_rules' => $affectedRules,
+        ];
+    }
+
+    /**
+     * Regenerate online_code produk saat brand/category berubah.
+     * action 'keep'    -> sku_code & referensi affiliate lama dibiarkan apa adanya.
+     * action lain/null -> sku_code turunan & referensi affiliate ikut dipindah ke kode baru (default, aman).
+     */
+    private function applyCodeChange(Product $product, ?string $newBrandId, string $newCategoryId, ?string $action): void
+    {
+        if ((string) $product->brand_id === (string) $newBrandId && (string) $product->category_id === (string) $newCategoryId) {
+            return;
+        }
+
+        $brand    = $newBrandId ? Brand::find($newBrandId) : null;
+        $category = Category::find($newCategoryId);
+        $newCode  = $this->generateProductBaseCode($brand?->name, $category?->name ?? '');
+
+        $product->update(['online_code' => $newCode]);
+
+        if ($action === 'keep') return;
+
+        foreach ($product->skus as $sku) {
+            // Base code selalu 4 segmen "PRD-BRAND-CATEGORY-NNNN" (skuSlug buang semua
+            // karakter non-alfanumerik jadi brand/category tidak pernah mengandung "-"),
+            // jadi sisa segmen ke-5 dst selalu variant slug — tidak bergantung pada
+            // online_code produk saat ini (yang bisa nyasar kalau sebelumnya "keep").
+            $oldSkuCode    = $sku->sku_code;
+            $segments      = explode('-', $oldSkuCode);
+            $variantSuffix = implode('-', array_slice($segments, 4));
+            $newSkuCode    = $variantSuffix !== '' ? "{$newCode}-{$variantSuffix}" : $newCode;
+
+            if ($newSkuCode === $oldSkuCode) continue;
+
+            $sku->update(['sku_code' => $newSkuCode]);
+            AffiliateSkuRate::where('sku_code', $oldSkuCode)->update(['sku_code' => $newSkuCode]);
+            AffiliateCommissionRuleSku::where('sku_code', $oldSkuCode)->update(['sku_code' => $newSkuCode]);
+        }
     }
 
     public function editProduct(string $id)
@@ -313,7 +385,9 @@ class ProductService
 
     private function persistProductUpdate(string $id, StoreProductDto $dto, string $slug, array $uploadedImages): Product
     {
-        $product = Product::findOrFail($id);
+        $product = Product::with('skus')->findOrFail($id);
+
+        $this->applyCodeChange($product, $dto->brand_id, $dto->category_id, $dto->code_change_action);
 
         $performanceData = $this->handleBase64PerformanceImages($dto->performance_data);
 

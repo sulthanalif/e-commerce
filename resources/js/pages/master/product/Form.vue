@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
+import {
+    AlertDialog,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogCancel,
+} from '@/components/ui/alert-dialog';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { goBack } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -72,6 +82,7 @@ interface ProductForm {
     existing_image_order: string[];
     attributes: any[];
     skus: any[];
+    code_change_action: '' | 'keep' | 'cascade';
     _method: 'PUT' | 'POST';
 }
 
@@ -103,6 +114,7 @@ const form = useForm<ProductForm>({
     images: [] as File[],
     existing_image_order: [] as string[],
     attributes: props.product?.attributes ?? [],
+    code_change_action: '',
     skus: props.product?.skus?.map(sku => {
         const variant_values: Record<string, string> = sku.attribute_values
             ? Object.fromEntries(sku.attribute_values.map((av: any) => [av.attribute?.name, av.value]))
@@ -414,7 +426,11 @@ const previewSkuCode = (sku: any): string => {
 
 const getError = (key: string) => (form.errors as Record<string, any>)[key];
 
-const submit = () => {
+// --- KONFIRMASI PERUBAHAN KODE ONLINE (saat brand/category diganti) ---
+const codeChangeDialog = ref(false);
+const codeChangeInfo = ref<{ old_code: string; new_code: string; affected_skus: number; affected_rules: number } | null>(null);
+
+const doSubmit = () => {
     syncMediaToForm();
     const url = isEdit.value
         ? route('master.products.update', props.product!.id)
@@ -426,6 +442,34 @@ const submit = () => {
             document.querySelector('.text-red-500')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         },
     });
+};
+
+const submit = async () => {
+    const brandOrCategoryChanged = isEdit.value
+        && (form.brand_id !== (props.product?.brand_id ?? '') || form.category_id !== props.product?.category_id);
+
+    if (brandOrCategoryChanged) {
+        const { data } = await axios.post(route('master.products.preview-code-change', props.product!.id), {
+            brand_id: form.brand_id || null,
+            category_id: form.category_id,
+        });
+
+        if (data.changed && data.affected_rules > 0) {
+            codeChangeInfo.value = data;
+            codeChangeDialog.value = true;
+            return;
+        }
+
+        form.code_change_action = data.changed ? 'cascade' : '';
+    }
+
+    doSubmit();
+};
+
+const confirmCodeChange = (action: 'keep' | 'cascade') => {
+    form.code_change_action = action;
+    codeChangeDialog.value = false;
+    doSubmit();
 };
 
 const breadcrumbs = [
@@ -1088,5 +1132,25 @@ const breadcrumbs = [
             </div>
 
         </form>
+
+        <AlertDialog :open="codeChangeDialog" @update:open="(val) => codeChangeDialog = val">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Kode Online Akan Berubah</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Brand/kategori diganti — kode online berubah dari
+                        <span class="font-mono font-bold">{{ codeChangeInfo?.old_code }}</span> menjadi
+                        <span class="font-mono font-bold">{{ codeChangeInfo?.new_code }}</span>.
+                        Ada {{ codeChangeInfo?.affected_rules }} aturan komisi affiliate yang memakai kode SKU lama produk ini.
+                        Pilih: biarkan kode lama tetap berlaku untuk aturan tersebut, atau ubah semua kode SKU & aturan affiliate ke kode baru.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <Button variant="outline" @click="confirmCodeChange('keep')">Tetap Pakai Kode Lama</Button>
+                    <Button @click="confirmCodeChange('cascade')">Ubah Semua Kode Terkait</Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </AppLayout>
 </template>

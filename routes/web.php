@@ -193,6 +193,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::delete('images/{image}',       [ProductController::class, 'deleteProductImage'])->name('images.delete');
                 Route::post('{product}/images',       [ProductController::class, 'addProductImage'])->name('images.add');
                 Route::patch('{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('toggle-status');
+                Route::post('{product}/preview-code-change', [ProductController::class, 'previewCodeChange'])->name('preview-code-change');
             });
             Route::resource('products', ProductController::class); // ProductController HasMiddleware handles per-action auth
             Route::resource('brands', BrandController::class); // BrandController HasMiddleware handles per-action auth

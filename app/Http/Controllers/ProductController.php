@@ -30,7 +30,7 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkEditPage', 'deleteProductImage', 'addProductImage']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
             new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
@@ -283,6 +283,18 @@ class ProductController extends Controller implements HasMiddleware
             'url'        => asset('storage/' . $path),
             'order'      => $order,
         ]);
+    }
+
+    public function previewCodeChange(Request $request, string $id)
+    {
+        $data = $request->validate([
+            'brand_id'    => ['nullable', 'exists:brands,id'],
+            'category_id' => ['required', 'exists:categories,id'],
+        ]);
+
+        return response()->json(
+            $this->service->previewCodeChange($id, $data['brand_id'] ?? null, $data['category_id'])
+        );
     }
 
     public function update(StoreProductRequest $request, string $id)

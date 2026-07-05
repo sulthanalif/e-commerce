@@ -51,6 +51,24 @@ Product (parent)
 
 ---
 
+## Perubahan Kode Online (saat Brand/Category diganti)
+
+Saat admin edit produk dan mengubah `brand_id`/`category_id`, `online_code` di-regenerate otomatis mengikuti format `PRD-{BRAND}-{CATEGORY}-{NNNN}` (lihat `GeneratesSkuCode::generateProductBaseCode()`).
+
+Karena `AffiliateSkuRate` dan `AffiliateCommissionRuleSku` menyimpan `sku_code` sebagai **string biasa, bukan foreign key** (lihat [affiliate.md](affiliate.md)), perubahan kode berisiko memutus aturan komisi affiliate yang masih aktif memakai kode lama. Flow-nya:
+
+1. Sebelum submit, frontend (`Form.vue`) POST ke `master.products.preview-code-change` — cek apakah brand/category berubah, dan berapa banyak SKU/aturan affiliate yang terdampak (`ProductService::previewCodeChange()`).
+2. Kalau ada aturan affiliate yang terdampak (`affected_rules > 0`), tampilkan dialog konfirmasi dengan 2 pilihan:
+   - **Tetap Pakai Kode Lama** (`code_change_action: keep`) — `online_code` produk berubah, tapi `sku_code` SKU & referensi di `AffiliateSkuRate`/`AffiliateCommissionRuleSku` **tidak** ikut berubah (aturan lama tetap berlaku untuk kode lama).
+   - **Ubah Semua Kode Terkait** (`code_change_action: cascade`) — `sku_code` semua SKU produk & referensi di kedua tabel affiliate ikut dipindah ke kode baru (`ProductService::applyCodeChange()`).
+3. Kalau tidak ada aturan affiliate yang terdampak, tidak ada dialog — otomatis cascade (aman, tidak ada yang putus).
+
+Variant suffix SKU (bagian setelah `{NNNN}`, mis. `-OCEDITION`) diturunkan dari struktur `sku_code` itu sendiri (split by `-`, ambil segmen ke-5 dst), bukan dari `online_code` produk saat ini — supaya tetap benar walau produk pernah pakai "keep" sebelumnya (base code produk & prefix `sku_code` jadi tidak sinkron).
+
+**Route:** `POST master.products.preview-code-change` (`can:product-edit`)
+
+---
+
 ## Kategori
 
 - Nested: `parent_id` untuk sub-kategori

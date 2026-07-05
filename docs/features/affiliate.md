@@ -83,6 +83,8 @@ SKU-level rate (AffiliateSkuRate) → override global per SKU code
 Individual affiliate commission_rate → override global untuk affiliate itu
 ```
 
+> **Catatan:** `AffiliateSkuRate.sku_code` dan `AffiliateCommissionRuleSku.sku_code` adalah string biasa, **bukan foreign key** ke `product_skus`. Kalau `sku_code` produk berubah (mis. brand/category produk diganti — lihat [catalog.md](catalog.md)), aturan ini bisa jadi orphan kecuali dimigrasi eksplisit ke kode baru.
+
 ## Flow: Withdrawal (Penarikan)
 
 ```

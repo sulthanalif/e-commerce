@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { computed } from 'vue';
@@ -73,6 +73,10 @@ const isSuperadmin = computed(() => props.role === 'superadmin');
 const isAdmin      = computed(() => props.role !== 'superadmin' && props.role !== 'sales');
 const isSales      = computed(() => props.role === 'sales');
 
+const page = usePage();
+const authPermissions = computed(() => ((page.props as any).auth?.permissions ?? {}) as Record<string, boolean>);
+const canViewOrders = computed(() => isSuperadmin.value || !!authPermissions.value['order-page']);
+
 // ── Helpers ────────────────────────────────────────────────────────────
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -129,7 +133,7 @@ const statusColors: Record<string, string> = {
                         <span v-else-if="isSales">Pesanan yang kamu tangani.</span>
                     </p>
                 </div>
-                <Link :href="route('transactions.orders.index')">
+                <Link v-if="canViewOrders" :href="route('transactions.orders.index')">
                     <Button size="sm">
                         <ShoppingCart class="mr-2 h-4 w-4" /> Semua Pesanan
                     </Button>
@@ -140,8 +144,9 @@ const statusColors: Record<string, string> = {
             <!--  SUPERADMIN & ADMIN                                        -->
             <!-- ═══════════════════════════════════════════════════════════ -->
             <template v-if="isSuperadmin || isAdmin">
+                <template v-if="canViewOrders">
 
-                <!-- KPI Cards -->
+                    <!-- KPI Cards -->
                 <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-tour="dashboard-kpi">
                     <Card>
                         <CardHeader class="flex flex-row items-center justify-between pb-2">
@@ -484,6 +489,15 @@ const statusColors: Record<string, string> = {
                     </CardContent>
                 </Card>
 
+                </template>
+                <template v-else>
+                    <Card>
+                        <CardContent class="flex flex-col items-center gap-3 py-12">
+                            <CheckCircle2 class="h-12 w-12 text-muted-foreground" />
+                            <p class="text-muted-foreground">Selamat datang di Panel Admin. Silakan pilih menu di samping untuk mulai bekerja.</p>
+                        </CardContent>
+                    </Card>
+                </template>
             </template>
 
             <!-- ═══════════════════════════════════════════════════════════ -->

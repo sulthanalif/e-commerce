@@ -26,9 +26,9 @@ interface PcPackage {
 
 const page = usePage();
 const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
-const canCreate = computed(() => !!authPermissions['brand-create']);
-const canEdit   = computed(() => !!authPermissions['brand-edit']);
-const canDelete = computed(() => !!authPermissions['brand-delete']);
+const canCreate = computed(() => !!authPermissions['pc-package-create']);
+const canEdit   = computed(() => !!authPermissions['pc-package-edit']);
+const canDelete = computed(() => !!authPermissions['pc-package-delete']);
 
 const props = defineProps<{ packages: PaginatedResponse<PcPackage> }>();
 

@@ -26,6 +26,8 @@ interface AffiliateDetail {
 const props = defineProps<{ affiliate: AffiliateDetail }>();
 const page  = usePage();
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canApprove = computed(() => !!authPermissions['affiliate-approve']);
 
 const approve = () => router.patch(route('affiliates.approve', props.affiliate.id));
 const suspend = () => router.patch(route('affiliates.suspend', props.affiliate.id));
@@ -53,10 +55,10 @@ const breadcrumbs = [
                 </div>
                 <Badge :variant="statusBadge(affiliate.status)" class="capitalize text-sm px-3 py-1">{{ affiliate.status }}</Badge>
 
-                <Button v-if="affiliate.status === 'pending'" @click="approve" class="gap-1.5">
+                <Button v-if="affiliate.status === 'pending' && canApprove" @click="approve" class="gap-1.5">
                     <CheckCircle class="h-4 w-4" /> Setujui
                 </Button>
-                <Button v-if="affiliate.status === 'active'" variant="outline" @click="suspend" class="gap-1.5 text-orange-600 border-orange-300 hover:bg-orange-50">
+                <Button v-if="affiliate.status === 'active' && canApprove" variant="outline" @click="suspend" class="gap-1.5 text-orange-600 border-orange-300 hover:bg-orange-50">
                     <XCircle class="h-4 w-4" /> Tangguhkan
                 </Button>
             </div>

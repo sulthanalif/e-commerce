@@ -19,10 +19,9 @@ class DashboardController extends Controller
 
         return match ($role) {
             'superadmin' => $this->superadminDashboard(),
-            'admin'      => $this->adminDashboard(),
             'sales'      => redirect()->route('sales-dashboard.index'),
             'finance'    => redirect()->route('finance.dashboard'),
-            default      => Inertia::render('Dashboard', ['role' => $role]),
+            default      => $this->adminDashboard($role),
         };
     }
 
@@ -46,10 +45,10 @@ class DashboardController extends Controller
 
     // ── Admin ──────────────────────────────────────────────────────────
 
-    private function adminDashboard(): Response
+    private function adminDashboard(?string $role = null): Response
     {
         return Inertia::render('Dashboard', [
-            'role'              => 'admin',
+            'role'              => $role ?? 'admin',
             'revenue'           => $this->revenueStats(),
             'orderCounts'       => $this->orderCounts(),
             'reviewingOrders'   => $this->reviewingOrders(),

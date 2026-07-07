@@ -23,10 +23,10 @@ interface Discount {
 }
 
 const page = usePage();
-const authPermissions = page.props.auth.permissions;
-const canCreate = computed(() => !Array.isArray(authPermissions) || true); // discounts visible to all admin
-const canEdit   = computed(() => true);
-const canDelete = computed(() => true);
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canCreate = computed(() => !!authPermissions['discount-create']);
+const canEdit   = computed(() => !!authPermissions['discount-edit']);
+const canDelete = computed(() => !!authPermissions['discount-delete']);
 
 const props = defineProps<{ discounts: PaginatedResponse<Discount> }>();
 

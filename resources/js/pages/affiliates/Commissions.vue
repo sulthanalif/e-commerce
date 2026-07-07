@@ -18,6 +18,8 @@ interface Paginated { data: Commission[]; current_page: number; last_page: numbe
 const props = defineProps<{ commissions: Paginated; filters: { search?: string; status?: string } }>();
 const page  = usePage();
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canApprove = computed(() => !!authPermissions['affiliate-commission-approve']);
 const search = ref(props.filters.search ?? '');
 const statusFilter = ref(props.filters.status ?? '');
 
@@ -84,7 +86,8 @@ const breadcrumbs = [{ title: 'Affiliate' }, { title: 'Komisi' }];
                     <option value="cancelled">Dibatalkan</option>
                 </select>
                 <Button
-                    v-if="selected.size > 0"
+                    v-if="canApprove"
+                    v-show="selected.size > 0"
                     @click="bulkApprove"
                     size="sm"
                     class="ml-auto"
@@ -97,7 +100,7 @@ const breadcrumbs = [{ title: 'Affiliate' }, { title: 'Komisi' }];
                 <table class="w-full text-sm">
                     <thead class="border-b bg-muted/50">
                         <tr>
-                            <th class="px-4 py-3 w-10">
+                            <th v-if="canApprove" class="px-4 py-3 w-10">
                                 <input
                                     type="checkbox"
                                     :checked="allPendingSelected"
@@ -117,7 +120,7 @@ const breadcrumbs = [{ title: 'Affiliate' }, { title: 'Komisi' }];
                     </thead>
                     <tbody>
                         <tr v-for="c in commissions.data" :key="c.id" class="border-b last:border-0 hover:bg-muted/30">
-                            <td class="px-4 py-3">
+                            <td v-if="canApprove" class="px-4 py-3">
                                 <input
                                     v-if="c.status === 'pending'"
                                     type="checkbox"
@@ -143,8 +146,8 @@ const breadcrumbs = [{ title: 'Affiliate' }, { title: 'Komisi' }];
                                     <Link :href="route('affiliate-commissions.show', c.id)">
                                         <Button variant="ghost" size="sm"><Eye class="h-4 w-4" /></Button>
                                     </Link>
-                                    <Button v-if="c.status === 'pending'" size="sm" @click="approve(c.id)">Setujui</Button>
-                                    <Button v-if="c.status === 'pending'" variant="ghost" size="sm" @click="cancel(c.id)" class="text-red-500">Batalkan</Button>
+                                    <Button v-if="c.status === 'pending' && canApprove" size="sm" @click="approve(c.id)">Setujui</Button>
+                                    <Button v-if="c.status === 'pending' && canApprove" variant="ghost" size="sm" @click="cancel(c.id)" class="text-red-500">Batalkan</Button>
                                 </div>
                             </td>
                         </tr>

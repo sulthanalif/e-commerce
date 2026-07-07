@@ -33,6 +33,8 @@ const props = defineProps<{
 
 const page  = usePage();
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canApprove = computed(() => !!authPermissions['affiliate-approve']);
 const search = ref(props.filters.search ?? '');
 const statusFilter = ref(props.filters.status ?? '');
 
@@ -119,10 +121,10 @@ const breadcrumbs = [{ title: 'Affiliate', href: route('affiliates.index') }, { 
                                     <Link :href="route('affiliates.show', a.id)">
                                         <Button variant="ghost" size="sm"><Eye class="h-4 w-4" /></Button>
                                     </Link>
-                                    <Button v-if="a.status === 'pending'" variant="ghost" size="sm" @click="approve(a.id)" class="text-green-600 hover:text-green-700">
+                                    <Button v-if="a.status === 'pending' && canApprove" variant="ghost" size="sm" @click="approve(a.id)" class="text-green-600 hover:text-green-700">
                                         <CheckCircle class="h-4 w-4" />
                                     </Button>
-                                    <Button v-if="a.status === 'active'" variant="ghost" size="sm" @click="suspend(a.id)" class="text-orange-500 hover:text-orange-600">
+                                    <Button v-if="a.status === 'active' && canApprove" variant="ghost" size="sm" @click="suspend(a.id)" class="text-orange-500 hover:text-orange-600">
                                         <XCircle class="h-4 w-4" />
                                     </Button>
                                 </div>

@@ -27,6 +27,7 @@ const props = defineProps<{
 const page = usePage()
 const flash = computed(() => (page.props as any).flash ?? {})
 const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>
+const canCreate = computed(() => !!authPermissions['pc-compatibility-create'])
 const canEdit   = computed(() => !!authPermissions['pc-compatibility-edit'])
 const canDelete = computed(() => !!authPermissions['pc-compatibility-delete'])
 
@@ -125,7 +126,7 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
                         Tandai produk mana yang cocok satu sama lain, misal Motherboard tertentu cocok dengan beberapa CPU.
                     </p>
                 </div>
-                <Button data-tour="pc-compatibility-add-btn" class="gap-2" @click="router.get(route('master.pc-compatibility.create'))">
+                <Button v-if="canCreate" data-tour="pc-compatibility-add-btn" class="gap-2" @click="router.get(route('master.pc-compatibility.create'))">
                     <Plus class="h-4 w-4" />
                     Atur Kompatibilitas
                 </Button>

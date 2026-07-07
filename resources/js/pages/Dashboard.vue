@@ -70,7 +70,7 @@ const props = defineProps<{
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
 
 const isSuperadmin = computed(() => props.role === 'superadmin');
-const isAdmin      = computed(() => props.role === 'admin');
+const isAdmin      = computed(() => props.role !== 'superadmin' && props.role !== 'sales');
 const isSales      = computed(() => props.role === 'sales');
 
 // ── Helpers ────────────────────────────────────────────────────────────

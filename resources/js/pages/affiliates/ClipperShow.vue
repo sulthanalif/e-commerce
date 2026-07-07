@@ -22,6 +22,8 @@ const props = defineProps<{ submission: Submission; clipper_rate: number }>();
 
 const page  = usePage();
 const flash = computed(() => (page.props as any).flash as { success?: string; error?: string });
+const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const canApprove = computed(() => !!authPermissions['clipper-approve']);
 
 const approveForm    = useForm({ admin_notes: props.submission.admin_notes ?? '' });
 const rejectForm     = useForm({ admin_notes: '' });
@@ -70,7 +72,7 @@ const breadcrumbs = [
                 <div class="flex gap-2 flex-shrink-0 items-center">
                     <Badge :variant="statusBadge(submission.status)" class="text-sm">{{ statusLabel(submission.status) }}</Badge>
                     <Badge :variant="safetyBadge(submission.safety_status)">{{ safetyLabel(submission.safety_status) }}</Badge>
-                    <button v-if="submission.safety_status === 'unknown'"
+                    <button v-if="submission.safety_status === 'unknown' && canApprove"
                         type="button"
                         class="text-xs text-muted-foreground underline hover:text-foreground"
                         @click="router.post(route('clipper.recheck-safety', submission.id), {}, { preserveScroll: true })">
@@ -120,7 +122,7 @@ const breadcrumbs = [
             <div class="rounded-xl border bg-card p-5 flex flex-col gap-3">
                 <div class="flex items-center justify-between border-b pb-2">
                     <h2 class="font-semibold">Analisis Views</h2>
-                    <div class="flex gap-2">
+                    <div v-if="canApprove" class="flex gap-2">
                         <Button v-if="submission.platform === 'youtube'" size="sm" variant="outline" @click="doFetchViews">
                             Fetch Views (YouTube API)
                         </Button>
@@ -205,7 +207,7 @@ const breadcrumbs = [
                         </Badge>
                     </div>
                 </div>
-                <div v-if="submission.payment_status === 'unpaid'" class="flex">
+                <div v-if="submission.payment_status === 'unpaid' && canApprove" class="flex">
                     <Button size="sm" @click="doMarkPaid">Tandai Sudah Dibayar</Button>
                 </div>
             </div>
@@ -217,7 +219,7 @@ const breadcrumbs = [
             </div>
 
             <!-- Actions -->
-            <div v-if="['pending', 'flagged'].includes(submission.status)" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
+            <div v-if="['pending', 'flagged'].includes(submission.status) && canApprove" class="rounded-xl border bg-card p-5 flex flex-col gap-4">
                 <h2 class="font-semibold border-b pb-2">Aksi</h2>
 
                 <!-- Approve -->

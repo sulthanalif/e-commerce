@@ -159,6 +159,7 @@ const authUser = computed(() => (page.props as any).auth?.user as { id: string; 
 const authRole = computed(() => (page.props as any).auth?.roleName as string | null)
 const isStaff = computed(() => !!authRole.value && !['user', 'affiliate', 'sales'].includes(authRole.value))
 const isAffiliate = computed(() => authRole.value === 'affiliate')
+const isSales = computed(() => authRole.value === 'sales')
 
 const userInitials = computed(() => {
     const name = authUser.value?.name ?? ''
@@ -898,6 +899,16 @@ onUnmounted(() => {
                             <i class="fa-solid fa-chart-line" style="color:#a855f7;font-size:.85rem;"></i>
                         </span>
                         <span style="font-size:.875rem;font-weight:500;">Dashboard Affiliate</span>
+                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    </button>
+                    <button v-if="isSales" type="button"
+                            @click="hardNavigateFromDrawer('/sales-dashboard', 'jpLoginDrawer')"
+                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
+                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#ecfdf5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fa-solid fa-calculator" style="color:#059669;font-size:.85rem;"></i>
+                        </span>
+                        <span style="font-size:.875rem;font-weight:500;">Dashboard Sales</span>
                         <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
                     </button>
                     <button type="button"

@@ -21,6 +21,8 @@ class DashboardController extends Controller
             'superadmin' => $this->superadminDashboard(),
             'sales'      => redirect()->route('sales-dashboard.index'),
             'finance'    => redirect()->route('finance.dashboard'),
+            'affiliate'  => redirect()->route('affiliate-dashboard.index'),
+            'user'       => redirect()->route('home'),
             default      => $this->adminDashboard($role),
         };
     }

@@ -143,10 +143,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'store'])->name('pc-builds.store')->middleware('throttle:20,1');
     Route::delete('/my-builds/{pcPackage}', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'destroy'])->name('pc-builds.destroy');
 
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
     // ── Admin panel routes (semua role selain user, sales, & affiliate) ─────────────
     Route::middleware(['admin.access'])->group(function () {
-
-        Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::prefix('ai')->name('ai.')->middleware('throttle:30,1')->group(function () {
             Route::post('/chat', [\App\Http\Controllers\AiChatController::class, 'chat'])->name('chat');

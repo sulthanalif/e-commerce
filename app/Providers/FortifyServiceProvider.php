@@ -32,6 +32,7 @@ class FortifyServiceProvider extends ServiceProvider
                     $home = match (true) {
                         $user?->hasRole('user')      => route('home'),
                         $user?->hasRole('affiliate') => route('affiliate-dashboard.index'),
+                        $user?->hasRole('sales')     => route('sales-dashboard.index'),
                         default                      => config('fortify.home', '/dashboard'),
                     };
 

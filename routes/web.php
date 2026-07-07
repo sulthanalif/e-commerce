@@ -144,7 +144,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::delete('/my-builds/{pcPackage}', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'destroy'])->name('pc-builds.destroy');
 
     // ── Admin panel routes (hanya superadmin & admin & finance) ─────────────
-    Route::middleware(['role:superadmin|admin|finance'])->group(function () {
+    Route::middleware(['role:superadmin|admin|finance|konten|spv'])->group(function () {
 
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

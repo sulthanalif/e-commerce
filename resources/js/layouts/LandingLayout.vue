@@ -157,7 +157,7 @@ const helpWaLink = computed(() => {
 
 const authUser = computed(() => (page.props as any).auth?.user as { id: string; name: string; email: string } | null)
 const authRole = computed(() => (page.props as any).auth?.roleName as string | null)
-const isStaff = computed(() => ['admin', 'superadmin', 'sales'].includes(authRole.value ?? ''))
+const isStaff = computed(() => ['admin', 'superadmin', 'sales', 'konten', 'spv'].includes(authRole.value ?? ''))
 const isAffiliate = computed(() => authRole.value === 'affiliate')
 
 const userInitials = computed(() => {

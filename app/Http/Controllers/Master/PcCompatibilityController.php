@@ -56,7 +56,7 @@ class PcCompatibilityController extends Controller implements HasMiddleware
 
     public function edit(Product $product)
     {
-        $product->load(['category', 'images' => fn ($q) => $q->orderBy('order')]);
+        $product->load(['category', 'brand', 'images' => fn ($q) => $q->orderBy('order')]);
 
         return Inertia::render('master/pc-compatibility/Form', [
             'slots'         => $this->slotsPayload(),
@@ -132,7 +132,7 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         $anchorIds = DB::table('product_compatibilities')->where('is_primary', true)->distinct()->pluck('product_id');
 
         return Product::whereIn('id', $anchorIds)
-            ->with(['category:id,name', 'images' => fn ($q) => $q->orderBy('order')])
+            ->with(['category:id,name', 'brand:id,name', 'images' => fn ($q) => $q->orderBy('order')])
             ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('name')
             ->paginate($perPage)
@@ -158,9 +158,9 @@ class PcCompatibilityController extends Controller implements HasMiddleware
 
         return Product::where('is_active', true)
             ->whereHas('category', fn ($q) => $q->whereIn('name', $categoryNames))
-            ->with(['category:id,name', 'images' => fn ($q) => $q->orderBy('order')])
+            ->with(['category:id,name', 'brand:id,name', 'images' => fn ($q) => $q->orderBy('order')])
             ->orderBy('name')
-            ->get(['id', 'name', 'product_code', 'category_id'])
+            ->get(['id', 'name', 'product_code', 'category_id', 'brand_id'])
             ->map(fn ($p) => $this->productPayload($p))
             ->values()
             ->toArray();
@@ -173,6 +173,7 @@ class PcCompatibilityController extends Controller implements HasMiddleware
             'name'          => $product->name,
             'product_code'  => $product->product_code,
             'category_name' => $product->category?->name ?? '-',
+            'brand_name'    => $product->brand?->name ?? '-',
             'image'         => ImageHandler::firstImagePath($product->images) ?: null,
         ];
     }

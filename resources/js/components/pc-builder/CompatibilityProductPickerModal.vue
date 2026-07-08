@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { X, Search, Package, Check } from 'lucide-vue-next'
+import { X, Search, Package, Check, SlidersHorizontal } from 'lucide-vue-next'
 
 interface SlotProduct {
     id: string
     name: string
     product_code: string | null
     category_name: string
+    brand_name: string | null
     image: string | null
 }
 
@@ -28,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const query = ref('')
+const selectedBrand = ref('')
 
 // Temporary state for multiple selection
 const localSelectedIds = ref<string[]>([])
@@ -36,6 +38,7 @@ const localSelectedIds = ref<string[]>([])
 watch(() => props.open, (isOpen) => {
     if (isOpen) {
         query.value = ''
+        selectedBrand.value = ''
         visibleCount.value = PAGE_SIZE
         if (props.multiple) {
             localSelectedIds.value = Array.isArray(props.modelValue) 
@@ -45,12 +48,20 @@ watch(() => props.open, (isOpen) => {
     }
 })
 
+const brands = computed(() => {
+    const all = props.options.map(o => o.brand_name).filter(Boolean)
+    return [...new Set(all)].sort()
+})
+
 const filtered = computed(() => {
     const q = query.value.toLowerCase().trim()
     return props.options.filter(p => {
-        return !q || 
+        const matchSearch = !q || 
             p.name.toLowerCase().includes(q) || 
-            (p.product_code ?? '').toLowerCase().includes(q)
+            (p.product_code ?? '').toLowerCase().includes(q) ||
+            (p.brand_name ?? '').toLowerCase().includes(q)
+        const matchBrand = !selectedBrand.value || p.brand_name === selectedBrand.value
+        return matchSearch && matchBrand
     })
 })
 
@@ -67,7 +78,7 @@ const onScroll = (e: Event) => {
     }
 }
 
-watch(query, () => {
+watch([query, selectedBrand], () => {
     visibleCount.value = PAGE_SIZE
 })
 
@@ -132,7 +143,7 @@ const close = () => {
                         </div>
                     </div>
 
-                    <!-- Search area -->
+                    <!-- Search + Brand filter -->
                     <div class="modal-search-area">
                         <div class="search-wrapper">
                             <Search class="search-icon" />
@@ -145,6 +156,26 @@ const close = () => {
                             />
                             <span v-if="query" class="search-clear" @click="query = ''">×</span>
                         </div>
+
+                        <div v-if="brands.length > 0" class="brand-filter">
+                            <SlidersHorizontal class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <div class="brand-chips">
+                                <button
+                                    type="button"
+                                    class="brand-chip"
+                                    :class="{ active: !selectedBrand }"
+                                    @click="selectedBrand = ''"
+                                >Semua</button>
+                                <button
+                                    type="button"
+                                    v-for="brand in brands"
+                                    :key="brand"
+                                    class="brand-chip"
+                                    :class="{ active: selectedBrand === brand }"
+                                    @click="selectedBrand = brand"
+                                >{{ brand }}</button>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Product Grid -->
@@ -152,7 +183,7 @@ const close = () => {
                         <div v-if="filtered.length === 0" class="empty-state">
                             <Package class="empty-icon" />
                             <p class="empty-text">Produk tidak ditemukan.</p>
-                            <p class="empty-sub">Coba kata kunci yang berbeda.</p>
+                            <p class="empty-sub">Coba kata kunci atau filter yang berbeda.</p>
                         </div>
 
                         <div v-else class="product-grid">
@@ -180,7 +211,8 @@ const close = () => {
                                 <div class="card-body">
                                     <p class="card-name">{{ sku.name }}</p>
                                     <p class="card-meta">
-                                        <span class="card-code">{{ fmtCode(sku.product_code) }}</span>
+                                        <span v-if="sku.brand_name" class="card-brand">{{ sku.brand_name }}</span>
+                                        <span class="card-code"> · {{ fmtCode(sku.product_code) }}</span>
                                         <span class="card-category"> · {{ sku.category_name }}</span>
                                     </p>
                                 </div>
@@ -356,6 +388,44 @@ const close = () => {
 
 .search-clear:hover { color: #475569; }
 
+/* Brand chips */
+.brand-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.brand-chips {
+    display: flex;
+    gap: 0.375rem;
+    flex-wrap: wrap;
+}
+
+.brand-chip {
+    padding: 0.1875rem 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 20px;
+    background: #fff;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+
+.brand-chip:hover {
+    border-color: #93c5fd;
+    color: #2563eb;
+    background: #eff6ff;
+}
+
+.brand-chip.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+}
+
 /* Body / grid */
 .modal-body {
     overflow-y: auto;
@@ -482,6 +552,11 @@ const close = () => {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.card-brand {
+    font-weight: 600;
+    color: #475569;
 }
 
 .card-code {

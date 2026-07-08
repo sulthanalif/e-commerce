@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { X, Search, Package, Filter, SlidersHorizontal } from 'lucide-vue-next'
 
 interface SkuOption {
@@ -44,6 +44,22 @@ const filtered = computed(() => {
         const matchBrand = !selectedBrand.value || p.brand === selectedBrand.value
         return matchSearch && matchBrand
     })
+})
+
+// Scroll loading (lazy rendering) settings
+const PAGE_SIZE = 16
+const visibleCount = ref(PAGE_SIZE)
+const visibleOptions = computed(() => filtered.value.slice(0, visibleCount.value))
+
+const onScroll = (e: Event) => {
+    const el = e.target as HTMLElement
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
+        visibleCount.value = Math.min(visibleCount.value + PAGE_SIZE, filtered.value.length)
+    }
+}
+
+watch([query, selectedBrand, () => props.open], () => {
+    visibleCount.value = PAGE_SIZE
 })
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
@@ -127,7 +143,7 @@ const close = () => {
                     </div>
 
                     <!-- Product Grid -->
-                    <div class="modal-body">
+                    <div class="modal-body" @scroll="onScroll">
                         <div v-if="filtered.length === 0" class="empty-state">
                             <Package class="empty-icon" />
                             <p class="empty-text">Produk tidak ditemukan.</p>
@@ -137,7 +153,7 @@ const close = () => {
                         <div v-else class="product-grid">
                             <button
                                 type="button"
-                                v-for="sku in filtered"
+                                v-for="sku in visibleOptions"
                                 :key="sku.id"
                                 class="product-card"
                                 @click="select(sku.id)"
@@ -163,6 +179,10 @@ const close = () => {
                                 </div>
                             </button>
                         </div>
+
+                        <p v-if="visibleOptions.length < filtered.length" class="scroll-loading-text">
+                            Scroll untuk memuat lebih banyak... ({{ visibleOptions.length }}/{{ filtered.length }})
+                        </p>
                     </div>
 
                 </div>
@@ -499,6 +519,13 @@ const close = () => {
     font-weight: 700;
     color: #1d4ed8;
     margin: 0.25rem 0 0;
+}
+
+.scroll-loading-text {
+    margin-top: 1rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #94a3b8;
 }
 
 /* Transition */

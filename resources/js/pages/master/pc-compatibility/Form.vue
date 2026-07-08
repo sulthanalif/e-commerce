@@ -3,14 +3,13 @@ import { ref, computed, watch } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/layouts/AppLayout.vue'
 import { Button } from '@/components/ui/button'
-import Input from '@/components/ui/input/Input.vue'
 import Label from '@/components/ui/label/Label.vue'
 import InputError from '@/components/InputError.vue'
-import SelectTags from '@/components/ui/select-tags/SelectTags.vue'
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { ArrowLeft, Loader2, ShieldCheck, Search, Package, RefreshCw } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, ShieldCheck, Search, Package, RefreshCw, Plus, X } from 'lucide-vue-next'
+import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue'
 
 interface Slot {
     key: string
@@ -40,7 +39,7 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.anchor)
 
-// --- Anchor product (only chosen in create mode; fixed in edit mode) ---
+// --- Anchor product ---
 const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null)
 
 const anchorSlot = computed(() =>
@@ -51,38 +50,34 @@ const otherSlots = computed(() =>
     props.slots.filter(s => s.key !== anchorSlot.value?.key)
 )
 
-// --- Anchor picker (step 1, create mode only) ---
-const anchorSlotFilter = ref<string | null>(null)
-const anchorQuery       = ref('')
+// --- Anchor picker modal settings ---
+const anchorModalOpen  = ref(false)
+const anchorSlotFilter = ref('all')
 
 const configuredIdSet = computed(() => new Set(props.configuredIds ?? []))
 
-// Produk yang sudah punya kompatibilitas gak muncul di sini — harus diubah lewat "Edit" di index,
-// biar gak ke-overwrite gak sengaja lewat alur "create".
-const anchorMatches = computed(() => {
-    const slot = props.slots.find(s => s.key === anchorSlotFilter.value)
-    const q    = anchorQuery.value.trim().toLowerCase()
+const anchorModalOptions = computed(() => {
     return props.slotProducts.filter(p => {
         if (configuredIdSet.value.has(p.id)) return false
-        if (slot && p.category_name !== slot.category) return false
-        if (q && !p.name.toLowerCase().includes(q) && !(p.product_code ?? '').toLowerCase().includes(q)) return false
+        if (anchorSlotFilter.value && anchorSlotFilter.value !== 'all') {
+            const slot = props.slots.find(s => s.key === anchorSlotFilter.value)
+            if (slot && p.category_name !== slot.category) return false
+        }
         return true
     })
 })
 
-// Render bertahap 10 per scroll, sama seperti SelectTags, biar list panjang gak sekaligus di-render semua
-const ANCHOR_PAGE_SIZE = 10
-const anchorVisibleCount = ref(ANCHOR_PAGE_SIZE)
-const anchorCandidates = computed(() => anchorMatches.value.slice(0, anchorVisibleCount.value))
-
-const onAnchorListScroll = (e: Event) => {
-    const el = e.target as HTMLElement
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
-        anchorVisibleCount.value = Math.min(anchorVisibleCount.value + ANCHOR_PAGE_SIZE, anchorMatches.value.length)
-    }
+const openAnchorModal = () => {
+    anchorModalOpen.value = true
 }
 
-watch([anchorSlotFilter, anchorQuery], () => { anchorVisibleCount.value = ANCHOR_PAGE_SIZE })
+const onAnchorSelect = (id: string | string[]) => {
+    const selectedId = Array.isArray(id) ? id[0] : id
+    const found = props.slotProducts.find(p => p.id === selectedId)
+    if (found) {
+        pickAnchor(found)
+    }
+}
 
 const pickAnchor = (p: SlotProduct) => {
     selectedAnchor.value = p
@@ -94,15 +89,37 @@ const changeAnchor = () => {
     selectedIds.value    = []
 }
 
-// --- Compatible products per slot ---
+// --- Compatible product selection ---
 const selectedIds = ref<string[]>(props.compatibleIds ?? [])
 
-const optionsForSlot = (slotKey: string) => {
-    const slot = props.slots.find(s => s.key === slotKey)
-    if (!slot) return []
-    return props.slotProducts
-        .filter(p => p.category_name === slot.category)
-        .map(p => ({ value: p.id, label: p.product_code ? `${p.name} (${p.product_code})` : p.name, image: p.image }))
+const activeSlotForModal  = ref<Slot | null>(null)
+const compatibleModalOpen = ref(false)
+
+const activeSlotOptions = computed(() => {
+    if (!activeSlotForModal.value) return []
+    const slot = activeSlotForModal.value
+    return props.slotProducts.filter(p => p.category_name === slot.category)
+})
+
+const openCompatibleModal = (slot: Slot) => {
+    activeSlotForModal.value  = slot
+    compatibleModalOpen.value = true
+}
+
+const onCompatibleSelect = (ids: string | string[]) => {
+    if (!activeSlotForModal.value) return
+    const selected = Array.isArray(ids) ? ids : [ids]
+    setValuesForSlot(activeSlotForModal.value.key, selected)
+}
+
+const removeCompatibleProduct = (slotKey: string, productId: string) => {
+    const current = valuesForSlot(slotKey)
+    const updated = current.filter(id => id !== productId)
+    setValuesForSlot(slotKey, updated)
+}
+
+const getProductById = (id: string): SlotProduct | undefined => {
+    return props.slotProducts.find(p => p.id === id)
 }
 
 const slotIdSet = (slotKey: string) => {
@@ -124,7 +141,7 @@ const setValuesForSlot = (slotKey: string, values: string[]) => {
 
 const totalSelected = computed(() => selectedIds.value.length)
 
-// --- Form ---
+// --- Form submission ---
 const form = useForm({
     anchor_id:       props.anchor?.id ?? '',
     compatible_ids:  props.compatibleIds ?? [] as string[],
@@ -150,7 +167,7 @@ const breadcrumbs = [
 <template>
     <Head :title="isEdit ? 'Edit Kompatibilitas' : 'Atur Kompatibilitas'" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-6 max-w-3xl mx-auto w-full">
+        <div class="flex flex-1 flex-col gap-6 p-6 max-w-4xl mx-auto w-full">
 
             <!-- Back + Title -->
             <div class="flex items-center gap-3">
@@ -167,60 +184,43 @@ const breadcrumbs = [
             </div>
 
             <!-- Step 1: pilih anchor (create mode only, belum pilih) -->
-            <div v-if="!selectedAnchor" data-tour="pc-compatibility-anchor-picker" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih Produk</p>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="grid gap-1.5">
-                        <Label class="text-xs font-semibold">Komponen</Label>
-                        <Select v-model="anchorSlotFilter">
-                            <SelectTrigger>
-                                <SelectValue placeholder="Semua komponen" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem v-for="s in slots" :key="s.key" :value="s.key">
-                                    {{ s.icon }} {{ s.label }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
+            <div v-if="!selectedAnchor" data-tour="pc-compatibility-anchor-picker" class="rounded-xl border bg-white shadow-sm p-6 flex flex-col gap-4">
+                <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/30 p-8 flex flex-col items-center justify-center gap-4 text-center">
+                    <div class="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                        <Package class="w-6 h-6" />
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label class="text-xs font-semibold">Cari Produk</Label>
-                        <div class="relative">
-                            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                            <Input v-model="anchorQuery" placeholder="Cari nama atau kode produk..." class="pl-9" />
-                        </div>
+                    <div class="max-w-sm">
+                        <h3 class="font-bold text-slate-700">Pilih Produk Utama (Anchor)</h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Pilih produk utama terlebih dahulu untuk mulai mengatur daftar produk lain yang kompatibel dengannya.
+                        </p>
                     </div>
-                </div>
-
-                <div class="border rounded-lg divide-y max-h-72 overflow-y-auto" @scroll="onAnchorListScroll">
-                    <button v-for="p in anchorCandidates" :key="p.id" type="button"
-                            class="w-full text-left px-3 py-2.5 hover:bg-muted/50 transition-colors flex items-center gap-3"
-                            @click="pickAnchor(p)">
-                        <div class="relative h-9 w-9 shrink-0">
-                            <div class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50">
-                                <Package class="w-4 h-4 text-muted-foreground opacity-30" />
-                            </div>
-                            <img :src="imgSrc(p.image)" @error="onImgError"
-                                 class="absolute inset-0 h-9 w-9 rounded-md border object-cover bg-white" />
+                    
+                    <div class="flex flex-col sm:flex-row gap-3 items-stretch w-full max-w-md pt-2">
+                        <div class="flex-1">
+                            <Select v-model="anchorSlotFilter">
+                                <SelectTrigger class="w-full bg-white">
+                                    <SelectValue placeholder="Semua kategori" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Semua Kategori</SelectItem>
+                                    <SelectItem v-for="s in slots" :key="s.key" :value="s.key">
+                                        {{ s.icon }} {{ s.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
-                        <div class="min-w-0">
-                            <div class="text-sm font-medium truncate">{{ p.name }}</div>
-                            <div class="text-xs text-muted-foreground">{{ p.product_code }} &bull; {{ p.category_name }}</div>
-                        </div>
-                    </button>
-                    <p v-if="!anchorCandidates.length" class="px-3 py-6 text-center text-xs text-muted-foreground">
-                        Tidak ada produk ditemukan.
-                    </p>
-                    <p v-else-if="anchorCandidates.length < anchorMatches.length" class="py-1.5 text-center text-xs text-muted-foreground">
-                        Scroll untuk memuat lebih banyak... ({{ anchorCandidates.length }}/{{ anchorMatches.length }})
-                    </p>
+                        <Button type="button" class="gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold" @click="openAnchorModal">
+                            <Search class="w-4 h-4" /> Cari Produk
+                        </Button>
+                    </div>
                 </div>
             </div>
 
             <!-- Step 2: atur kompatibilitas per komponen lain -->
-            <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-5">
+            <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-6">
 
+                <!-- Selected Anchor Info -->
                 <div class="rounded-xl border bg-white shadow-sm p-5 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="relative h-11 w-11 shrink-0">
@@ -231,11 +231,13 @@ const breadcrumbs = [
                                  class="absolute inset-0 h-11 w-11 rounded-md border object-cover bg-white" />
                         </div>
                         <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Terpilih</p>
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Utama</p>
                             <p class="font-semibold flex items-center gap-1.5 truncate">
                                 {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
                             </p>
-                            <p class="text-xs text-muted-foreground">{{ selectedAnchor.product_code }} &bull; {{ selectedAnchor.category_name }}</p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ selectedAnchor.product_code || '-' }} &bull; {{ selectedAnchor.category_name }}
+                            </p>
                         </div>
                     </div>
                     <Button v-if="!isEdit" type="button" variant="outline" size="sm" class="gap-1.5 shrink-0" @click="changeAnchor">
@@ -244,22 +246,75 @@ const breadcrumbs = [
                 </div>
                 <InputError :message="form.errors.anchor_id" />
 
-                <div data-tour="pc-compatibility-slots" class="rounded-xl border bg-white shadow-sm p-5 flex flex-col gap-4">
-                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Kompatibel Dengan ({{ totalSelected }} produk dipilih)
-                    </p>
+                <!-- Compatible Slots list -->
+                <div data-tour="pc-compatibility-slots" class="rounded-xl border bg-white shadow-sm p-6 flex flex-col gap-6">
+                    <div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Atur Kompatibilitas ({{ totalSelected }} produk dipilih)
+                        </h2>
+                        <p class="text-xs text-slate-500">
+                            Tentukan produk dari komponen lain yang kompatibel dengan produk utama di atas.
+                        </p>
+                    </div>
 
-                    <div v-for="slot in otherSlots" :key="slot.key" class="grid gap-1.5">
-                        <Label class="text-xs font-semibold flex items-center gap-1.5">
-                            {{ slot.icon }} {{ slot.label }}
-                        </Label>
-                        <SelectTags
-                            :model-value="valuesForSlot(slot.key)"
-                            @update:model-value="(v) => setValuesForSlot(slot.key, v)"
-                            :options="optionsForSlot(slot.key)"
-                            :placeholder="`Pilih produk ${slot.label}...`"
-                            :empty-text="`Belum ada produk di kategori ${slot.category}.`"
-                        />
+                    <div class="flex flex-col gap-4">
+                        <div v-for="slot in otherSlots" :key="slot.key" class="slot-container border rounded-xl bg-slate-50/50 p-4 flex flex-col gap-3">
+                            <!-- Slot Header -->
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <Label class="text-xs font-bold flex items-center gap-1.5 text-slate-700 uppercase tracking-wider">
+                                    {{ slot.icon }} {{ slot.label }}
+                                </Label>
+                                <span class="text-xs text-slate-500 font-semibold bg-white px-2 py-0.5 rounded-full border">
+                                    {{ valuesForSlot(slot.key).length }} terpilih
+                                </span>
+                            </div>
+
+                            <!-- Selected Products Grid -->
+                            <div v-if="valuesForSlot(slot.key).length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div 
+                                    v-for="id in valuesForSlot(slot.key)" 
+                                    :key="id" 
+                                    class="flex items-center gap-2.5 p-2 bg-white border rounded-lg shadow-sm group hover:border-blue-300 transition-colors"
+                                >
+                                    <img 
+                                        :src="imgSrc(getProductById(id)?.image)" 
+                                        @error="onImgError" 
+                                        class="w-9 h-9 object-cover rounded-md border shrink-0 bg-white" 
+                                    />
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-semibold text-slate-800 truncate" :title="getProductById(id)?.name">
+                                            {{ getProductById(id)?.name }}
+                                        </p>
+                                        <p class="text-[10px] text-slate-500 truncate">
+                                            {{ getProductById(id)?.product_code || '-' }}
+                                        </p>
+                                    </div>
+                                    <button 
+                                        type="button" 
+                                        class="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
+                                        @click="removeCompatibleProduct(slot.key, id)"
+                                    >
+                                        <X class="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Empty State -->
+                            <div v-else class="text-center py-5 border border-dashed rounded-lg bg-white/50">
+                                <p class="text-xs text-slate-400 italic">Belum ada produk kompatibel terpilih</p>
+                            </div>
+
+                            <!-- Action Button -->
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                size="sm" 
+                                class="w-full gap-1.5 border-dashed border-blue-200 text-blue-600 hover:bg-blue-50/50 font-semibold"
+                                @click="openCompatibleModal(slot)"
+                            >
+                                <Plus class="w-3.5 h-3.5" /> Pilih Produk Kompatibel
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
@@ -276,4 +331,29 @@ const breadcrumbs = [
             </form>
         </div>
     </AppLayout>
+
+    <!-- Modals -->
+    <!-- Modal Picker for Anchor Product (Single Select) -->
+    <CompatibilityProductPickerModal
+        :open="anchorModalOpen"
+        slot-label="Produk Utama"
+        slot-icon="🎯"
+        :options="anchorModalOptions"
+        :multiple="false"
+        @select="onAnchorSelect"
+        @close="anchorModalOpen = false"
+    />
+
+    <!-- Modal Picker for Compatible Products (Multi Select) -->
+    <CompatibilityProductPickerModal
+        v-if="activeSlotForModal"
+        :open="compatibleModalOpen"
+        :slot-label="activeSlotForModal.label"
+        :slot-icon="activeSlotForModal.icon"
+        :options="activeSlotOptions"
+        :multiple="true"
+        :model-value="valuesForSlot(activeSlotForModal.key)"
+        @select="onCompatibleSelect"
+        @close="compatibleModalOpen = false"
+    />
 </template>

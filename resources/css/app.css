@@ -23,8 +23,13 @@
     --animate-float: float 3s ease-in-out infinite;
 
     @keyframes float {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-10px); }
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(-10px);
+        }
     }
 
     --radius-lg: var(--radius);
@@ -113,20 +118,20 @@
     }
     /* --- UTILITIES KHUSUS LANDING PAGE --- */
     .text-heading {
-        @apply font-black italic uppercase tracking-tighter;
+        @apply font-black tracking-tighter uppercase italic;
     }
 
     .glass {
-        @apply bg-white/[0.03] backdrop-blur-md border border-white/5;
+        @apply border border-white/5 bg-white/[0.03] backdrop-blur-md;
     }
 
     /* Kustomisasi Swiper Pagination (Titik-titik Slider) */
     .swiper-pagination-bullet {
-        @apply !bg-white !opacity-20 !h-1 !w-6 !rounded-none !transition-all !duration-300;
+        @apply !h-1 !w-6 !rounded-none !bg-white !opacity-20 !transition-all !duration-300;
     }
 
     .swiper-pagination-bullet-active {
-        @apply !bg-blue-600 !opacity-100 !w-12;
+        @apply !w-12 !bg-blue-600 !opacity-100;
     }
     /* TRANSISI HALAMAN INERTIA */
     .page-enter-active,
@@ -141,53 +146,53 @@
 }
 
 :root {
-  --radius: 0.65rem;
+    --radius: 0.65rem;
 
-  /* LATAR BELAKANG: Soft White (Tidak menusuk mata) */
-  --background: oklch(0.99 0.002 250);
+    /* LATAR BELAKANG: Soft White (Tidak menusuk mata) */
+    --background: oklch(0.99 0.002 250);
 
-  /* TEKS: Navy Gelap (Kontras tinggi tapi lembut) */
-  --foreground: oklch(0.25 0.04 250);
+    /* TEKS: Navy Gelap (Kontras tinggi tapi lembut) */
+    --foreground: oklch(0.25 0.04 250);
 
-  /* CARD & POPOVER: Tetap Putih Bersih agar terlihat 'mengapung' di atas background */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.25 0.04 250);
+    /* CARD & POPOVER: Tetap Putih Bersih agar terlihat 'mengapung' di atas background */
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.25 0.04 250);
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.25 0.04 250);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.25 0.04 250);
 
-  /* AKSEN UTAMA: Royal Blue */
-  --primary: oklch(0.55 0.18 250);
-  --primary-foreground: oklch(1 0 0);
+    /* AKSEN UTAMA: Royal Blue */
+    --primary: oklch(0.55 0.18 250);
+    --primary-foreground: oklch(1 0 0);
 
-  /* ELEMEN SEKUNDER: Biru Sangat Muda */
-  --secondary: oklch(0.96 0.01 250);
-  --secondary-foreground: oklch(0.3 0.08 250);
+    /* ELEMEN SEKUNDER: Biru Sangat Muda */
+    --secondary: oklch(0.96 0.01 250);
+    --secondary-foreground: oklch(0.3 0.08 250);
 
-  /* MUTED: Untuk teks tambahan atau border halus */
-  --muted: oklch(0.94 0.01 250);
-  --muted-foreground: oklch(0.5 0.04 250);
+    /* MUTED: Untuk teks tambahan atau border halus */
+    --muted: oklch(0.94 0.01 250);
+    --muted-foreground: oklch(0.5 0.04 250);
 
-  --accent: oklch(0.94 0.02 250);
-  --accent-foreground: oklch(0.25 0.08 250);
+    --accent: oklch(0.94 0.02 250);
+    --accent-foreground: oklch(0.25 0.08 250);
 
-  --destructive: oklch(0.6 0.18 25);
-  --destructive-foreground: oklch(1 0 0);
+    --destructive: oklch(0.6 0.18 25);
+    --destructive-foreground: oklch(1 0 0);
 
-  /* BORDER & INPUT: Biru Abu-abu yang elegan */
-  --border: oklch(0.91 0.01 250);
-  --input: oklch(0.91 0.01 250);
-  --ring: oklch(0.55 0.18 250);
+    /* BORDER & INPUT: Biru Abu-abu yang elegan */
+    --border: oklch(0.91 0.01 250);
+    --input: oklch(0.91 0.01 250);
+    --ring: oklch(0.55 0.18 250);
 
-  /* SIDEBAR: Nuansa biru yang sangat tenang */
-  --sidebar: oklch(0.98 0.005 250);
-  --sidebar-foreground: oklch(0.25 0.04 250);
-  --sidebar-primary: oklch(0.55 0.18 250);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.94 0.02 250);
-  --sidebar-accent-foreground: oklch(0.25 0.08 250);
-  --sidebar-border: oklch(0.91 0.01 250);
-  --sidebar-ring: oklch(0.55 0.18 250);
+    /* SIDEBAR: Nuansa biru yang sangat tenang */
+    --sidebar: oklch(0.98 0.005 250);
+    --sidebar-foreground: oklch(0.25 0.04 250);
+    --sidebar-primary: oklch(0.55 0.18 250);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.94 0.02 250);
+    --sidebar-accent-foreground: oklch(0.25 0.08 250);
+    --sidebar-border: oklch(0.91 0.01 250);
+    --sidebar-ring: oklch(0.55 0.18 250);
 }
 
 /* Blok .dark telah dihapus sepenuhnya */

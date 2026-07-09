@@ -1,81 +1,88 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { X, Search, Package, Filter, SlidersHorizontal } from 'lucide-vue-next'
+import { Filter, Package, Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 
 interface SkuOption {
-    id: string
-    product_id: string
-    name: string
-    brand: string
-    category: string
-    price: number
-    variant: string
-    image_url: string | null
+    id: string;
+    product_id: string;
+    name: string;
+    brand: string;
+    category: string;
+    price: number;
+    variant: string;
+    image_url: string | null;
 }
 
 const props = defineProps<{
-    open: boolean
-    slotLabel: string
-    slotIcon: string
-    options: SkuOption[]
-    filterHint?: string
-}>()
+    open: boolean;
+    slotLabel: string;
+    slotIcon: string;
+    options: SkuOption[];
+    filterHint?: string;
+}>();
 
 const emit = defineEmits<{
-    (e: 'select', skuId: string): void
-    (e: 'close'): void
-}>()
+    (e: 'select', skuId: string): void;
+    (e: 'close'): void;
+}>();
 
-const query = ref('')
-const selectedBrand = ref('')
+const query = ref('');
+const selectedBrand = ref('');
 
 const brands = computed(() => {
-    const all = props.options.map(o => o.brand).filter(Boolean)
-    return [...new Set(all)].sort()
-})
+    const all = props.options.map((o) => o.brand).filter(Boolean);
+    return [...new Set(all)].sort();
+});
 
 const filtered = computed(() => {
-    const q = query.value.toLowerCase().trim()
-    return props.options.filter(p => {
-        const matchSearch = !q ||
+    const q = query.value.toLowerCase().trim();
+    return props.options.filter((p) => {
+        const matchSearch =
+            !q ||
             p.name.toLowerCase().includes(q) ||
             p.brand.toLowerCase().includes(q) ||
-            p.variant.toLowerCase().includes(q)
-        const matchBrand = !selectedBrand.value || p.brand === selectedBrand.value
-        return matchSearch && matchBrand
-    })
-})
+            p.variant.toLowerCase().includes(q);
+        const matchBrand =
+            !selectedBrand.value || p.brand === selectedBrand.value;
+        return matchSearch && matchBrand;
+    });
+});
 
 // Scroll loading (lazy rendering) settings
-const PAGE_SIZE = 16
-const visibleCount = ref(PAGE_SIZE)
-const visibleOptions = computed(() => filtered.value.slice(0, visibleCount.value))
+const PAGE_SIZE = 16;
+const visibleCount = ref(PAGE_SIZE);
+const visibleOptions = computed(() =>
+    filtered.value.slice(0, visibleCount.value),
+);
 
 const onScroll = (e: Event) => {
-    const el = e.target as HTMLElement
+    const el = e.target as HTMLElement;
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
-        visibleCount.value = Math.min(visibleCount.value + PAGE_SIZE, filtered.value.length)
+        visibleCount.value = Math.min(
+            visibleCount.value + PAGE_SIZE,
+            filtered.value.length,
+        );
     }
-}
+};
 
 watch([query, selectedBrand, () => props.open], () => {
-    visibleCount.value = PAGE_SIZE
-})
+    visibleCount.value = PAGE_SIZE;
+});
 
-const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
 const select = (id: string) => {
-    emit('select', id)
-    emit('close')
-    query.value = ''
-    selectedBrand.value = ''
-}
+    emit('select', id);
+    emit('close');
+    query.value = '';
+    selectedBrand.value = '';
+};
 
 const close = () => {
-    emit('close')
-    query.value = ''
-    selectedBrand.value = ''
-}
+    emit('close');
+    query.value = '';
+    selectedBrand.value = '';
+};
 </script>
 
 <template>
@@ -83,7 +90,6 @@ const close = () => {
         <Transition name="modal-fade">
             <div v-if="open" class="modal-backdrop" @click.self="close">
                 <div class="modal-container">
-
                     <!-- Header -->
                     <div class="modal-header">
                         <div class="header-slot-info">
@@ -94,16 +100,22 @@ const close = () => {
                             </div>
                         </div>
                         <div class="header-right">
-                            <span class="header-count">{{ filtered.length }} produk</span>
-                            <button type="button" class="btn-close-modal" @click="close">
-                                <X class="w-5 h-5" />
+                            <span class="header-count"
+                                >{{ filtered.length }} produk</span
+                            >
+                            <button
+                                type="button"
+                                class="btn-close-modal"
+                                @click="close"
+                            >
+                                <X class="h-5 w-5" />
                             </button>
                         </div>
                     </div>
 
                     <!-- Filter hint banner -->
                     <div v-if="filterHint" class="filter-banner">
-                        <Filter class="w-3.5 h-3.5 shrink-0" />
+                        <Filter class="h-3.5 w-3.5 shrink-0" />
                         <span>{{ filterHint }}</span>
                     </div>
 
@@ -118,18 +130,27 @@ const close = () => {
                                 placeholder="Cari nama produk, brand, atau varian..."
                                 autofocus
                             />
-                            <span v-if="query" class="search-clear" @click="query = ''">×</span>
+                            <span
+                                v-if="query"
+                                class="search-clear"
+                                @click="query = ''"
+                                >×</span
+                            >
                         </div>
 
                         <div v-if="brands.length > 0" class="brand-filter">
-                            <SlidersHorizontal class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <SlidersHorizontal
+                                class="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            />
                             <div class="brand-chips">
                                 <button
                                     type="button"
                                     class="brand-chip"
                                     :class="{ active: !selectedBrand }"
                                     @click="selectedBrand = ''"
-                                >Semua</button>
+                                >
+                                    Semua
+                                </button>
                                 <button
                                     type="button"
                                     v-for="brand in brands"
@@ -137,7 +158,9 @@ const close = () => {
                                     class="brand-chip"
                                     :class="{ active: selectedBrand === brand }"
                                     @click="selectedBrand = brand"
-                                >{{ brand }}</button>
+                                >
+                                    {{ brand }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -147,7 +170,9 @@ const close = () => {
                         <div v-if="filtered.length === 0" class="empty-state">
                             <Package class="empty-icon" />
                             <p class="empty-text">Produk tidak ditemukan.</p>
-                            <p class="empty-sub">Coba kata kunci atau filter yang berbeda.</p>
+                            <p class="empty-sub">
+                                Coba kata kunci atau filter yang berbeda.
+                            </p>
                         </div>
 
                         <div v-else class="product-grid">
@@ -172,19 +197,34 @@ const close = () => {
                                 <div class="card-body">
                                     <p class="card-name">{{ sku.name }}</p>
                                     <p class="card-meta">
-                                        <span v-if="sku.brand" class="card-brand">{{ sku.brand }}</span>
-                                        <span v-if="sku.variant" class="card-variant"> · {{ sku.variant }}</span>
+                                        <span
+                                            v-if="sku.brand"
+                                            class="card-brand"
+                                            >{{ sku.brand }}</span
+                                        >
+                                        <span
+                                            v-if="sku.variant"
+                                            class="card-variant"
+                                        >
+                                            · {{ sku.variant }}</span
+                                        >
                                     </p>
-                                    <p class="card-price">{{ fmt(sku.price) }}</p>
+                                    <p class="card-price">
+                                        {{ fmt(sku.price) }}
+                                    </p>
                                 </div>
                             </button>
                         </div>
 
-                        <p v-if="visibleOptions.length < filtered.length" class="scroll-loading-text">
-                            Scroll untuk memuat lebih banyak... ({{ visibleOptions.length }}/{{ filtered.length }})
+                        <p
+                            v-if="visibleOptions.length < filtered.length"
+                            class="scroll-loading-text"
+                        >
+                            Scroll untuk memuat lebih banyak... ({{
+                                visibleOptions.length
+                            }}/{{ filtered.length }})
                         </p>
                     </div>
-
                 </div>
             </div>
         </Transition>
@@ -273,7 +313,9 @@ const close = () => {
     border-radius: 8px;
     display: flex;
     align-items: center;
-    transition: background 0.15s, color 0.15s;
+    transition:
+        background 0.15s,
+        color 0.15s;
 }
 
 .btn-close-modal:hover {
@@ -350,7 +392,9 @@ const close = () => {
     user-select: none;
 }
 
-.search-clear:hover { color: #475569; }
+.search-clear:hover {
+    color: #475569;
+}
 
 /* Brand chips */
 .brand-filter {
@@ -440,7 +484,10 @@ const close = () => {
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    transition:
+        border-color 0.15s,
+        transform 0.15s,
+        box-shadow 0.15s;
     overflow: hidden;
 }
 
@@ -512,7 +559,9 @@ const close = () => {
     color: #475569;
 }
 
-.card-variant { color: #94a3b8; }
+.card-variant {
+    color: #94a3b8;
+}
 
 .card-price {
     font-size: 0.875rem;
@@ -536,7 +585,9 @@ const close = () => {
 
 .modal-fade-enter-active .modal-container,
 .modal-fade-leave-active .modal-container {
-    transition: transform 0.2s ease, opacity 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        opacity 0.2s ease;
 }
 
 .modal-fade-enter-from,

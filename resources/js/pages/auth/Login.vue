@@ -23,7 +23,10 @@ defineProps<{
     >
         <Head title="Masuk" />
 
-        <div v-if="status" class="mb-4 text-center text-sm font-medium text-green-600">
+        <div
+            v-if="status"
+            class="mb-4 text-center text-sm font-medium text-green-600"
+        >
             {{ status }}
         </div>
 
@@ -64,7 +67,10 @@ defineProps<{
                 </div>
 
                 <div class="flex items-center justify-between">
-                    <Label for="remember" class="flex items-center gap-2 cursor-pointer">
+                    <Label
+                        for="remember"
+                        class="flex cursor-pointer items-center gap-2"
+                    >
                         <Checkbox id="remember" name="remember" :tabindex="3" />
                         <span class="text-sm text-gray-600">Ingat saya</span>
                     </Label>
@@ -72,7 +78,7 @@ defineProps<{
 
                 <Button
                     type="submit"
-                    class="w-full h-11 text-base font-semibold"
+                    class="h-11 w-full text-base font-semibold"
                     :tabindex="4"
                     :disabled="processing"
                 >

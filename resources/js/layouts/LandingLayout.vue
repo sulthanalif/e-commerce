@@ -1,250 +1,351 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { Link, usePage, useForm, router } from '@inertiajs/vue3'
-import { useCart } from '@/composables/useCart'
-import { useWishlist } from '@/composables/useWishlist'
+import { useCart } from '@/composables/useCart';
+import { useWishlist } from '@/composables/useWishlist';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
-const { totalItems: cartCount, syncFromStorage: syncCart } = useCart()
-const { totalItems: wishlistCount, syncFromStorage: syncWishlist } = useWishlist()
+const { totalItems: cartCount, syncFromStorage: syncCart } = useCart();
+const { totalItems: wishlistCount, syncFromStorage: syncWishlist } =
+    useWishlist();
 
-const page = usePage()
+const page = usePage();
 
-const siteHeader = computed(() => (page.props as any).siteHeader as {
-    number?: string
-    email?: string
-    day_open?: string
-    hot_sale?: Array<{ icon?: string; title: string; value: string }>
-    navbar?: Array<{
-        title: string
-        link: string
-        is_sale?: boolean
-        sections?: Array<{
-            label: string
-            cols?: number
-            items: Array<{
-                icon: string
-                title: string
-                desc: string
-                link: string
-            }>
-        }>
-    }>
-} | null)
+const siteHeader = computed(
+    () =>
+        (page.props as any).siteHeader as {
+            number?: string;
+            email?: string;
+            day_open?: string;
+            hot_sale?: Array<{ icon?: string; title: string; value: string }>;
+            navbar?: Array<{
+                title: string;
+                link: string;
+                is_sale?: boolean;
+                sections?: Array<{
+                    label: string;
+                    cols?: number;
+                    items: Array<{
+                        icon: string;
+                        title: string;
+                        desc: string;
+                        link: string;
+                    }>;
+                }>;
+            }>;
+        } | null,
+);
 
-const footerBrands = computed(() => (page.props as any).footerBrands as { name: string; slug: string; logo: string | null }[] ?? [])
+const footerBrands = computed(
+    () =>
+        ((page.props as any).footerBrands as {
+            name: string;
+            slug: string;
+            logo: string | null;
+        }[]) ?? [],
+);
 
-const siteFooter = computed(() => (page.props as any).siteFooter as {
-    logo?: string
-    description?: string
-    phone?: string
-    email?: string
-    opening_hours?: string
-    address?: string
-    social_links?: { icon: string; link: string }[]
-    menu_columns?: { title: string; links: { label: string; url: string; is_highlighted: boolean }[] }[]
-    copyright?: string
-    policy_links?: { label: string; url: string }[]
-} | null)
+const siteFooter = computed(
+    () =>
+        (page.props as any).siteFooter as {
+            logo?: string;
+            description?: string;
+            phone?: string;
+            email?: string;
+            opening_hours?: string;
+            address?: string;
+            social_links?: { icon: string; link: string }[];
+            menu_columns?: {
+                title: string;
+                links: {
+                    label: string;
+                    url: string;
+                    is_highlighted: boolean;
+                }[];
+            }[];
+            copyright?: string;
+            policy_links?: { label: string; url: string }[];
+        } | null,
+);
 
-const siteLogo = computed(() => (page.props as any).logo as string | null)
+const siteLogo = computed(() => (page.props as any).logo as string | null);
 
 // ─── Active nav link ──────────────────────────────────────────────────────────
 const isNavActive = (href: string): boolean => {
     try {
-        const target  = new URL(href, window.location.origin)
-        const current = new URL(page.url, window.location.origin)
-        return target.pathname === current.pathname
+        const target = new URL(href, window.location.origin);
+        const current = new URL(page.url, window.location.origin);
+        return target.pathname === current.pathname;
     } catch {
-        return false
+        return false;
     }
-}
+};
 
 // ─── Navbar Search ────────────────────────────────────────────────────────────
-const navSearchQuery  = ref('')
-const mobileSearchQuery = ref('')
+const navSearchQuery = ref('');
+const mobileSearchQuery = ref('');
 
 const submitSearch = (query: string) => {
-    const q = query.trim()
-    if (!q) return
-    router.get(route('shop'), { q }, { preserveState: false })
-}
+    const q = query.trim();
+    if (!q) return;
+    router.get(route('shop'), { q }, { preserveState: false });
+};
 
 const onNavSearchKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') submitSearch(navSearchQuery.value)
-}
+    if (e.key === 'Enter') submitSearch(navSearchQuery.value);
+};
 
 const onMobileSearchKeydown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') submitSearch(mobileSearchQuery.value)
+    if (e.key === 'Enter') submitSearch(mobileSearchQuery.value);
+};
+
+interface FaqItem {
+    question: string;
+    answer: string;
 }
 
-interface FaqItem { question: string; answer: string }
-
-const helpSupport = computed(() => (page.props as any).helpSupport as {
-    hero_title?: string
-    hero_subtitle?: string
-    is_team_online?: boolean
-    is_currently_online?: boolean
-    open_time?: string
-    close_time?: string
-    online_label?: string
-    whatsapp_number?: string
-    whatsapp_message?: string
-    whatsapp_cta_label?: string
-    whatsapp_cta_desc?: string
-    phone_number?: string
-    email_address?: string
-    faq?: FaqItem[]
-    footer_text?: string
-} | null)
+const helpSupport = computed(
+    () =>
+        (page.props as any).helpSupport as {
+            hero_title?: string;
+            hero_subtitle?: string;
+            is_team_online?: boolean;
+            is_currently_online?: boolean;
+            open_time?: string;
+            close_time?: string;
+            online_label?: string;
+            whatsapp_number?: string;
+            whatsapp_message?: string;
+            whatsapp_cta_label?: string;
+            whatsapp_cta_desc?: string;
+            phone_number?: string;
+            email_address?: string;
+            faq?: FaqItem[];
+            footer_text?: string;
+        } | null,
+);
 
 const defaultFaqs: FaqItem[] = [
-    { question: 'Berapa lama estimasi pengiriman?', answer: 'Estimasi pengiriman 2–5 hari kerja untuk area Jakarta, dan 3–7 hari kerja untuk luar Jakarta.' },
-    { question: 'Apakah barang bergaransi resmi?', answer: 'Ya, semua produk yang kami jual bergaransi resmi dari distributor atau produsen bersangkutan.' },
-    { question: 'Bagaimana cara cek status pesanan?', answer: 'Kamu bisa cek status pesanan melalui halaman Lacak Pesanan menggunakan nomor order.' },
-    { question: 'Apakah bisa COD?', answer: 'Saat ini kami belum menyediakan layanan COD. Pembayaran melalui transfer bank atau dompet digital.' },
-    { question: 'Apakah ada garansi retur?', answer: 'Produk dapat diretur dalam 7 hari jika terdapat kerusakan dari pabrik atau tidak sesuai pesanan.' },
-]
+    {
+        question: 'Berapa lama estimasi pengiriman?',
+        answer: 'Estimasi pengiriman 2–5 hari kerja untuk area Jakarta, dan 3–7 hari kerja untuk luar Jakarta.',
+    },
+    {
+        question: 'Apakah barang bergaransi resmi?',
+        answer: 'Ya, semua produk yang kami jual bergaransi resmi dari distributor atau produsen bersangkutan.',
+    },
+    {
+        question: 'Bagaimana cara cek status pesanan?',
+        answer: 'Kamu bisa cek status pesanan melalui halaman Lacak Pesanan menggunakan nomor order.',
+    },
+    {
+        question: 'Apakah bisa COD?',
+        answer: 'Saat ini kami belum menyediakan layanan COD. Pembayaran melalui transfer bank atau dompet digital.',
+    },
+    {
+        question: 'Apakah ada garansi retur?',
+        answer: 'Produk dapat diretur dalam 7 hari jika terdapat kerusakan dari pabrik atau tidak sesuai pesanan.',
+    },
+];
 
 const faqItems = computed((): FaqItem[] => {
-    const raw = helpSupport.value?.faq
-    if (!raw?.length) return defaultFaqs
-    return raw.map(item =>
+    const raw = helpSupport.value?.faq;
+    if (!raw?.length) return defaultFaqs;
+    return raw.map((item) =>
         typeof item === 'string'
             ? { question: item as string, answer: '' }
-            : item
-    )
-})
+            : item,
+    );
+});
 
-const openFaqIndex = ref<number | null>(null)
+const openFaqIndex = ref<number | null>(null);
 const toggleFaq = (i: number) => {
-    openFaqIndex.value = openFaqIndex.value === i ? null : i
-}
+    openFaqIndex.value = openFaqIndex.value === i ? null : i;
+};
 
 const removeBootstrapArtifacts = () => {
-    document.querySelectorAll('.offcanvas-backdrop').forEach(el => el.remove())
-    document.body.classList.remove('overflow-hidden', 'modal-open')
-    document.body.style.removeProperty('overflow')
-    document.body.style.removeProperty('padding-right')
-}
+    document
+        .querySelectorAll('.offcanvas-backdrop')
+        .forEach((el) => el.remove());
+    document.body.classList.remove('overflow-hidden', 'modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
+};
 
 // Navigasi SPA — hanya untuk sesama halaman frontend (LandingLayout)
 const navigateFromDrawer = (url: string, drawerId: string) => {
-    const el = document.getElementById(drawerId)
+    const el = document.getElementById(drawerId);
     if (el) {
-        el.style.transition = 'none'
-        el.classList.remove('show')
+        el.style.transition = 'none';
+        el.classList.remove('show');
     }
-    removeBootstrapArtifacts()
-    router.visit(url)
-}
+    removeBootstrapArtifacts();
+    router.visit(url);
+};
 
 // Hard reload — untuk pindah ke halaman admin/auth (Tailwind/shadcn, beda layout)
 const hardNavigateFromDrawer = (url: string, drawerId: string) => {
-    const el = document.getElementById(drawerId)
+    const el = document.getElementById(drawerId);
     if (el) {
-        el.style.transition = 'none'
-        el.classList.remove('show')
+        el.style.transition = 'none';
+        el.classList.remove('show');
     }
-    removeBootstrapArtifacts()
-    window.location.href = url
-}
+    removeBootstrapArtifacts();
+    window.location.href = url;
+};
 
 const helpWaLink = computed(() => {
-    const num = helpSupport.value?.whatsapp_number ?? '6281288977479'
-    const msg = encodeURIComponent(helpSupport.value?.whatsapp_message ?? 'Halo Jaya PC, saya ingin bertanya.')
-    return `https://wa.me/${num}?text=${msg}`
-})
+    const num = helpSupport.value?.whatsapp_number ?? '6281288977479';
+    const msg = encodeURIComponent(
+        helpSupport.value?.whatsapp_message ??
+            'Halo Jaya PC, saya ingin bertanya.',
+    );
+    return `https://wa.me/${num}?text=${msg}`;
+});
 
-const authUser = computed(() => (page.props as any).auth?.user as { id: string; name: string; email: string } | null)
-const authRole = computed(() => (page.props as any).auth?.roleName as string | null)
-const isStaff = computed(() => !!authRole.value && !['user', 'affiliate', 'sales'].includes(authRole.value))
-const isAffiliate = computed(() => authRole.value === 'affiliate')
-const isSales = computed(() => authRole.value === 'sales')
+const authUser = computed(
+    () =>
+        (page.props as any).auth?.user as {
+            id: string;
+            name: string;
+            email: string;
+        } | null,
+);
+const authRole = computed(
+    () => (page.props as any).auth?.roleName as string | null,
+);
+const isStaff = computed(
+    () =>
+        !!authRole.value &&
+        !['user', 'affiliate', 'sales'].includes(authRole.value),
+);
+const isAffiliate = computed(() => authRole.value === 'affiliate');
+const isSales = computed(() => authRole.value === 'sales');
 
 const userInitials = computed(() => {
-    const name = authUser.value?.name ?? ''
-    return name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()
-})
+    const name = authUser.value?.name ?? '';
+    return name
+        .split(' ')
+        .slice(0, 2)
+        .map((w: string) => w[0])
+        .join('')
+        .toUpperCase();
+});
 
-interface ToastItem { id: string; message: string; type: 'success' | 'error' }
-const toasts = ref<ToastItem[]>([])
-let _toastId = 0
+interface ToastItem {
+    id: string;
+    message: string;
+    type: 'success' | 'error';
+}
+const toasts = ref<ToastItem[]>([]);
+let _toastId = 0;
 
 const addToast = (message: string, type: ToastItem['type'] = 'success') => {
-    const id = ++_toastId
-    toasts.value.push({ id, message, type })
-    setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id) }, 4000)
-}
-const removeToast = (id: string) => { toasts.value = toasts.value.filter(t => t.id !== id) }
+    const id = ++_toastId;
+    toasts.value.push({ id, message, type });
+    setTimeout(() => {
+        toasts.value = toasts.value.filter((t) => t.id !== id);
+    }, 4000);
+};
+const removeToast = (id: string) => {
+    toasts.value = toasts.value.filter((t) => t.id !== id);
+};
 
-watch(() => (page.props as any).flash?.success, (msg: string | null) => { if (msg) addToast(msg, 'success') }, { immediate: true })
-watch(() => (page.props as any).flash?.error,   (msg: string | null) => { if (msg) addToast(msg, 'error') },   { immediate: true })
+watch(
+    () => (page.props as any).flash?.success,
+    (msg: string | null) => {
+        if (msg) addToast(msg, 'success');
+    },
+    { immediate: true },
+);
+watch(
+    () => (page.props as any).flash?.error,
+    (msg: string | null) => {
+        if (msg) addToast(msg, 'error');
+    },
+    { immediate: true },
+);
 
-const loginTab = ref<'masuk' | 'daftar'>('masuk')
+const loginTab = ref<'masuk' | 'daftar'>('masuk');
 
-const loginForm = useForm({ email: '', password: '' })
-const registerForm = useForm({ name: '', email: '', password: '', password_confirmation: '' })
+const loginForm = useForm({ email: '', password: '' });
+const registerForm = useForm({
+    name: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
+});
 
 const closeDrawerInstantly = (drawerId: string) => {
-    const el = document.getElementById(drawerId)
+    const el = document.getElementById(drawerId);
     if (el) {
-        el.style.transition = 'none'
-        el.classList.remove('show')
-        requestAnimationFrame(() => el.style.removeProperty('transition'))
+        el.style.transition = 'none';
+        el.classList.remove('show');
+        requestAnimationFrame(() => el.style.removeProperty('transition'));
     }
-    removeBootstrapArtifacts()
-}
+    removeBootstrapArtifacts();
+};
 
 const closeDrawerSmooth = (drawerId: string) => {
-    const el = document.getElementById(drawerId)
-    if (!el) return
+    const el = document.getElementById(drawerId);
+    if (!el) return;
 
-    const Offcanvas = (window as any).bootstrap?.Offcanvas
-    const instance = Offcanvas ? Offcanvas.getInstance(el) : null
+    const Offcanvas = (window as any).bootstrap?.Offcanvas;
+    const instance = Offcanvas ? Offcanvas.getInstance(el) : null;
 
     if (instance) {
-        let done = false
-        const onHidden = () => { done = true; removeBootstrapArtifacts() }
-        el.addEventListener('hidden.bs.offcanvas', onHidden, { once: true })
-        instance.hide()
+        let done = false;
+        const onHidden = () => {
+            done = true;
+            removeBootstrapArtifacts();
+        };
+        el.addEventListener('hidden.bs.offcanvas', onHidden, { once: true });
+        instance.hide();
         // Safety net: if Bootstrap's transitionend never fires, force-close
-        setTimeout(() => { if (!done) closeDrawerInstantly(drawerId) }, 400)
+        setTimeout(() => {
+            if (!done) closeDrawerInstantly(drawerId);
+        }, 400);
     } else {
         // No Bootstrap instance available — fall back to instant close
-        closeDrawerInstantly(drawerId)
+        closeDrawerInstantly(drawerId);
     }
-}
+};
 
-const loggingOut = ref(false)
+const loggingOut = ref(false);
 
 const submitLogin = () => {
     loginForm.post('/login', {
         onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
-    })
-}
+    });
+};
 
 const submitRegister = () => {
     registerForm.post('/register', {
         onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
-    })
-}
+    });
+};
 
 const doLogout = () => {
-    loggingOut.value = true
-    router.post('/logout', {}, {
-        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
-        onFinish:  () => { loggingOut.value = false },
-    })
-}
+    loggingOut.value = true;
+    router.post(
+        '/logout',
+        {},
+        {
+            onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+            onFinish: () => {
+                loggingOut.value = false;
+            },
+        },
+    );
+};
 
 const waLink = computed(() => {
-    const num = siteHeader.value?.number?.replace(/\D/g, '') ?? '6281280097479'
-    const normalized = num.startsWith('0') ? '62' + num.slice(1) : num
-    return `https://wa.me/${normalized}`
-})
+    const num = siteHeader.value?.number?.replace(/\D/g, '') ?? '6281280097479';
+    const normalized = num.startsWith('0') ? '62' + num.slice(1) : num;
+    return `https://wa.me/${normalized}`;
+});
 
 const socialIconClass = (icon: string): string => {
-    if (icon.startsWith('fa-')) return icon
+    if (icon.startsWith('fa-')) return icon;
     const map: Record<string, string> = {
         instagram: 'fa-brands fa-instagram',
         facebook: 'fa-brands fa-facebook-f',
@@ -253,53 +354,59 @@ const socialIconClass = (icon: string): string => {
         tiktok: 'fa-brands fa-tiktok',
         whatsapp: 'fa-brands fa-whatsapp',
         x: 'fa-brands fa-x-twitter',
-    }
-    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`
-}
+    };
+    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`;
+};
 
-const TOPBAR_H = 36 // matches --jp-topbar-height: 36px
+const TOPBAR_H = 36; // matches --jp-topbar-height: 36px
 
-const scrollY = ref(0)
-const isScrolled = ref(false)
-const showBackToTop = ref(false)
+const scrollY = ref(0);
+const isScrolled = ref(false);
+const showBackToTop = ref(false);
 
 // Smoothly slide the navbar up as the topbar scrolls away, then fix at top:0
 const navbarStyle = computed(() => {
-    const top = Math.max(0, TOPBAR_H - scrollY.value)
-    return { position: 'fixed' as const, top: `${top}px`, left: '0', right: '0', width: '100%' }
-})
+    const top = Math.max(0, TOPBAR_H - scrollY.value);
+    return {
+        position: 'fixed' as const,
+        top: `${top}px`,
+        left: '0',
+        right: '0',
+        width: '100%',
+    };
+});
 
 const handleScroll = () => {
-    scrollY.value = window.scrollY
-    isScrolled.value = window.scrollY > TOPBAR_H
-    showBackToTop.value = window.scrollY > 300
-}
+    scrollY.value = window.scrollY;
+    isScrolled.value = window.scrollY > TOPBAR_H;
+    showBackToTop.value = window.scrollY > 300;
+};
 
-const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
 const onStorageUpdate = () => {
-    syncCart()
-    syncWishlist()
-}
+    syncCart();
+    syncWishlist();
+};
 
-let offUnsubscribe: (() => void) | null = null
+let offUnsubscribe: (() => void) | null = null;
 
 onMounted(async () => {
-    window.addEventListener('scroll', handleScroll)
-    window.addEventListener('jp-cart-updated', onStorageUpdate)
-    window.addEventListener('jp-wishlist-updated', onStorageUpdate)
+    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('jp-cart-updated', onStorageUpdate);
+    window.addEventListener('jp-wishlist-updated', onStorageUpdate);
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore
-    await import('bootstrap')
-    offUnsubscribe = router.on('navigate', removeBootstrapArtifacts)
-})
+    await import('bootstrap');
+    offUnsubscribe = router.on('navigate', removeBootstrapArtifacts);
+});
 
 onUnmounted(() => {
-    window.removeEventListener('scroll', handleScroll)
-    window.removeEventListener('jp-cart-updated', onStorageUpdate)
-    window.removeEventListener('jp-wishlist-updated', onStorageUpdate)
-    offUnsubscribe?.()
-})
+    window.removeEventListener('scroll', handleScroll);
+    window.removeEventListener('jp-cart-updated', onStorageUpdate);
+    window.removeEventListener('jp-wishlist-updated', onStorageUpdate);
+    offUnsubscribe?.();
+});
 </script>
 
 <template>
@@ -307,26 +414,89 @@ onUnmounted(() => {
     <a href="#jp-main-content" class="skip-to-content">Langsung ke Konten</a>
 
     <!-- Toast Notifications -->
-    <div style="position:fixed;top:1.25rem;right:1.25rem;z-index:99999;display:flex;flex-direction:column;gap:.625rem;pointer-events:none;"
-         aria-live="polite" role="region" aria-label="Notifikasi">
+    <div
+        style="
+            position: fixed;
+            top: 1.25rem;
+            right: 1.25rem;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.625rem;
+            pointer-events: none;
+        "
+        aria-live="polite"
+        role="region"
+        aria-label="Notifikasi"
+    >
         <TransitionGroup name="jp-toast">
-            <div v-for="toast in toasts" :key="toast.id"
-                 style="pointer-events:all;display:flex;align-items:flex-start;gap:.75rem;min-width:260px;max-width:340px;border-radius:.75rem;padding:.875rem 1rem;box-shadow:0 8px 24px rgba(0,0,0,.12);backdrop-filter:blur(8px);"
-                 :style="toast.type === 'success'
-                     ? 'background:#f0fdf4;border:1px solid #bbf7d0;'
-                     : 'background:#fff5f5;border:1px solid #fecaca;'">
-                <span style="flex-shrink:0;margin-top:.05rem;">
-                    <i v-if="toast.type === 'success'" class="fa-solid fa-circle-check" style="color:#22c55e;font-size:1rem;"></i>
-                    <i v-else class="fa-solid fa-circle-xmark" style="color:#ef4444;font-size:1rem;"></i>
+            <div
+                v-for="toast in toasts"
+                :key="toast.id"
+                style="
+                    pointer-events: all;
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 0.75rem;
+                    min-width: 260px;
+                    max-width: 340px;
+                    border-radius: 0.75rem;
+                    padding: 0.875rem 1rem;
+                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+                    backdrop-filter: blur(8px);
+                "
+                :style="
+                    toast.type === 'success'
+                        ? 'background:#f0fdf4;border:1px solid #bbf7d0;'
+                        : 'background:#fff5f5;border:1px solid #fecaca;'
+                "
+            >
+                <span style="flex-shrink: 0; margin-top: 0.05rem">
+                    <i
+                        v-if="toast.type === 'success'"
+                        class="fa-solid fa-circle-check"
+                        style="color: #22c55e; font-size: 1rem"
+                    ></i>
+                    <i
+                        v-else
+                        class="fa-solid fa-circle-xmark"
+                        style="color: #ef4444; font-size: 1rem"
+                    ></i>
                 </span>
-                <p :style="toast.type === 'success' ? 'color:#166534;' : 'color:#991b1b;'"
-                   style="font-size:.85rem;font-weight:500;margin:0;flex:1;line-height:1.4;">
+                <p
+                    :style="
+                        toast.type === 'success'
+                            ? 'color:#166534;'
+                            : 'color:#991b1b;'
+                    "
+                    style="
+                        font-size: 0.85rem;
+                        font-weight: 500;
+                        margin: 0;
+                        flex: 1;
+                        line-height: 1.4;
+                    "
+                >
                     {{ toast.message }}
                 </p>
-                <button type="button" @click="removeToast(toast.id)"
-                        :style="toast.type === 'success' ? 'color:#4ade80;' : 'color:#f87171;'"
-                        style="background:none;border:none;cursor:pointer;padding:0;line-height:1;flex-shrink:0;">
-                    <i class="fa-solid fa-xmark" style="font-size:.8rem;"></i>
+                <button
+                    type="button"
+                    @click="removeToast(toast.id)"
+                    :style="
+                        toast.type === 'success'
+                            ? 'color:#4ade80;'
+                            : 'color:#f87171;'
+                    "
+                    style="
+                        background: none;
+                        border: none;
+                        cursor: pointer;
+                        padding: 0;
+                        line-height: 1;
+                        flex-shrink: 0;
+                    "
+                >
+                    <i class="fa-solid fa-xmark" style="font-size: 0.8rem"></i>
                 </button>
             </div>
         </TransitionGroup>
@@ -338,33 +508,57 @@ onUnmounted(() => {
     <div class="jp-topbar" role="banner" aria-label="Info promo dan kontak">
         <div class="jp-container">
             <div class="jp-topbar-inner">
-
                 <div class="jp-topbar-marquee" aria-label="Info promo">
                     <div class="jp-topbar-marquee-track" aria-hidden="true">
                         <template v-if="siteHeader?.hot_sale?.length">
-                            <template v-for="(item, i) in siteHeader.hot_sale" :key="i">
+                            <template
+                                v-for="(item, i) in siteHeader.hot_sale"
+                                :key="i"
+                            >
                                 <span class="jp-topbar-item">
                                     <i v-if="item.icon" :class="item.icon"></i>
-                                    {{ item.title }}<template v-if="item.value"> — {{ item.value }}</template>
+                                    {{ item.title
+                                    }}<template v-if="item.value">
+                                        — {{ item.value }}</template
+                                    >
                                 </span>
                                 <span class="jp-topbar-sep">|</span>
                             </template>
-                            <template v-for="(item, i) in siteHeader.hot_sale" :key="'r' + i">
+                            <template
+                                v-for="(item, i) in siteHeader.hot_sale"
+                                :key="'r' + i"
+                            >
                                 <span class="jp-topbar-item">
                                     <i v-if="item.icon" :class="item.icon"></i>
-                                    {{ item.title }}<template v-if="item.value"> — {{ item.value }}</template>
+                                    {{ item.title
+                                    }}<template v-if="item.value">
+                                        — {{ item.value }}</template
+                                    >
                                 </span>
                                 <span class="jp-topbar-sep">|</span>
                             </template>
                         </template>
                         <template v-else>
-                            <span class="jp-topbar-item"><i class="fa-solid fa-bolt"></i> Gajian Sale — Diskon s/d <strong>50%</strong></span>
+                            <span class="jp-topbar-item"
+                                ><i class="fa-solid fa-bolt"></i> Gajian Sale —
+                                Diskon s/d <strong>50%</strong></span
+                            >
                             <span class="jp-topbar-sep">|</span>
-                            <span class="jp-topbar-item"><i class="fa-solid fa-truck-fast"></i> Gratis Ongkir min. <strong>Rp 500.000</strong></span>
+                            <span class="jp-topbar-item"
+                                ><i class="fa-solid fa-truck-fast"></i> Gratis
+                                Ongkir min. <strong>Rp 500.000</strong></span
+                            >
                             <span class="jp-topbar-sep">|</span>
-                            <span class="jp-topbar-item"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi <strong>Distributor</strong></span>
+                            <span class="jp-topbar-item"
+                                ><i class="fa-solid fa-shield-halved"></i>
+                                Garansi Resmi <strong>Distributor</strong></span
+                            >
                             <span class="jp-topbar-sep">|</span>
-                            <span class="jp-topbar-item"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis via <strong>WhatsApp</strong></span>
+                            <span class="jp-topbar-item"
+                                ><i class="fa-brands fa-whatsapp"></i>
+                                Konsultasi Gratis via
+                                <strong>WhatsApp</strong></span
+                            >
                         </template>
                     </div>
                 </div>
@@ -372,18 +566,26 @@ onUnmounted(() => {
                 <div class="jp-topbar-right">
                     <span class="jp-topbar-contact">
                         <i class="fa-solid fa-phone"></i>
-                        <a :href="`tel:${siteHeader?.number ?? '0812-8009-7479'}`">{{ siteHeader?.number ?? '0812-8009-7479' }}</a>
+                        <a
+                            :href="`tel:${siteHeader?.number ?? '0812-8009-7479'}`"
+                            >{{ siteHeader?.number ?? '0812-8009-7479' }}</a
+                        >
                     </span>
                     <span class="jp-topbar-contact">
                         <i class="fa-solid fa-envelope"></i>
-                        <a :href="`mailto:${siteHeader?.email ?? 'info@jayapc.com'}`">{{ siteHeader?.email ?? 'info@jayapc.com' }}</a>
+                        <a
+                            :href="`mailto:${siteHeader?.email ?? 'info@jayapc.com'}`"
+                            >{{ siteHeader?.email ?? 'info@jayapc.com' }}</a
+                        >
                     </span>
                     <span class="jp-topbar-contact d-none d-lg-inline-flex">
                         <i class="fa-regular fa-clock"></i>
-                        {{ siteHeader?.day_open ?? 'Senin–Sabtu 09.00–18.00 WIB' }}
+                        {{
+                            siteHeader?.day_open ??
+                            'Senin–Sabtu 09.00–18.00 WIB'
+                        }}
                     </span>
                 </div>
-
             </div>
         </div>
     </div>
@@ -391,112 +593,316 @@ onUnmounted(() => {
     <!-- ═══════════════════════════════════════
          NAVBAR
     ═══════════════════════════════════════ -->
-    <nav :class="['jp-navbar', { scrolled: isScrolled }]" :style="navbarStyle" role="navigation" aria-label="Navigasi utama" id="jpNavbar">
+    <nav
+        :class="['jp-navbar', { scrolled: isScrolled }]"
+        :style="navbarStyle"
+        role="navigation"
+        aria-label="Navigasi utama"
+        id="jpNavbar"
+    >
         <div class="jp-container">
             <div class="jp-navbar-inner">
-
-                <Link href="/" class="jp-navbar-brand" aria-label="Jaya PC — Halaman Utama">
-                    <img :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'"
-                         alt="Jaya PC Logo" width="120" height="36" loading="eager">
+                <Link
+                    href="/"
+                    class="jp-navbar-brand"
+                    aria-label="Jaya PC — Halaman Utama"
+                >
+                    <img
+                        :src="
+                            siteLogo ??
+                            'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                        "
+                        alt="Jaya PC Logo"
+                        width="120"
+                        height="36"
+                        loading="eager"
+                    />
                 </Link>
 
                 <ul class="jp-nav-menu" role="menubar" aria-label="Menu utama">
                     <template v-if="siteHeader?.navbar?.length">
-                        <li v-for="nav in siteHeader.navbar" :key="nav.title" class="jp-nav-item" role="none">
+                        <li
+                            v-for="nav in siteHeader.navbar"
+                            :key="nav.title"
+                            class="jp-nav-item"
+                            role="none"
+                        >
                             <template v-if="nav.sections?.length">
-                                <Link :href="nav.link" class="jp-nav-link" role="menuitem" aria-haspopup="true" aria-expanded="false">
-                                    {{ nav.title }} <i class="fa-solid fa-chevron-down"></i>
+                                <Link
+                                    :href="nav.link"
+                                    class="jp-nav-link"
+                                    role="menuitem"
+                                    aria-haspopup="true"
+                                    aria-expanded="false"
+                                >
+                                    {{ nav.title }}
+                                    <i class="fa-solid fa-chevron-down"></i>
                                 </Link>
                                 <div class="jp-mega-dropdown" role="menu">
-                                    <template v-for="(section, sIdx) in nav.sections" :key="sIdx">
-                                        <div v-if="sIdx > 0" class="jp-mega-divider"></div>
-                                        <div v-if="section.label" class="jp-mega-label">{{ section.label }}</div>
-                                        <div class="jp-mega-dropdown-grid" :class="{ 'cols-3': section.cols === 3 }">
-                                            <Link v-for="item in section.items" :key="item.title"
-                                                  :href="item.link" class="jp-mega-item" role="menuitem">
+                                    <template
+                                        v-for="(section, sIdx) in nav.sections"
+                                        :key="sIdx"
+                                    >
+                                        <div
+                                            v-if="sIdx > 0"
+                                            class="jp-mega-divider"
+                                        ></div>
+                                        <div
+                                            v-if="section.label"
+                                            class="jp-mega-label"
+                                        >
+                                            {{ section.label }}
+                                        </div>
+                                        <div
+                                            class="jp-mega-dropdown-grid"
+                                            :class="{
+                                                'cols-3': section.cols === 3,
+                                            }"
+                                        >
+                                            <Link
+                                                v-for="item in section.items"
+                                                :key="item.title"
+                                                :href="item.link"
+                                                class="jp-mega-item"
+                                                role="menuitem"
+                                            >
                                                 <div class="jp-mega-item-icon">
-                                                    <i v-if="item.icon?.startsWith('fa-')" :class="item.icon"></i>
-                                                    <i v-else :class="item.icon"></i>
+                                                    <i
+                                                        v-if="
+                                                            item.icon?.startsWith(
+                                                                'fa-',
+                                                            )
+                                                        "
+                                                        :class="item.icon"
+                                                    ></i>
+                                                    <i
+                                                        v-else
+                                                        :class="item.icon"
+                                                    ></i>
                                                 </div>
                                                 <div>
-                                                    <div class="jp-mega-item-title">{{ item.title }}</div>
-                                                    <div class="jp-mega-item-desc">{{ item.desc }}</div>
+                                                    <div
+                                                        class="jp-mega-item-title"
+                                                    >
+                                                        {{ item.title }}
+                                                    </div>
+                                                    <div
+                                                        class="jp-mega-item-desc"
+                                                    >
+                                                        {{ item.desc }}
+                                                    </div>
                                                 </div>
                                             </Link>
                                         </div>
                                     </template>
                                 </div>
                             </template>
-                            <Link v-else :href="nav.link"
-                                  :class="['jp-nav-link', { sale: nav.is_sale, active: !nav.is_sale && isNavActive(nav.link) }]"
-                                  role="menuitem">
-                                <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>
+                            <Link
+                                v-else
+                                :href="nav.link"
+                                :class="[
+                                    'jp-nav-link',
+                                    {
+                                        sale: nav.is_sale,
+                                        active:
+                                            !nav.is_sale &&
+                                            isNavActive(nav.link),
+                                    },
+                                ]"
+                                role="menuitem"
+                            >
+                                <i
+                                    v-if="nav.is_sale"
+                                    class="fa-solid fa-fire"
+                                ></i>
                                 {{ nav.title }}
                             </Link>
                         </li>
                     </template>
                     <template v-else>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=gaming" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Gaming PC <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link
+                                href="/shop?cat=gaming"
+                                :class="[
+                                    'jp-nav-link',
+                                    { active: isNavActive('/shop') },
+                                ]"
+                                role="menuitem"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                >Gaming PC
+                                <i class="fa-solid fa-chevron-down"></i
+                            ></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=prebuilt" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Pre-Built PC <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link
+                                href="/shop?cat=prebuilt"
+                                :class="[
+                                    'jp-nav-link',
+                                    { active: isNavActive('/shop') },
+                                ]"
+                                role="menuitem"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                >Pre-Built PC
+                                <i class="fa-solid fa-chevron-down"></i
+                            ></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=office" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Office &amp; Kerja <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link
+                                href="/shop?cat=office"
+                                :class="[
+                                    'jp-nav-link',
+                                    { active: isNavActive('/shop') },
+                                ]"
+                                role="menuitem"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                >Office &amp; Kerja
+                                <i class="fa-solid fa-chevron-down"></i
+                            ></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?cat=aksesoris" :class="['jp-nav-link', { active: isNavActive('/shop') }]" role="menuitem" aria-haspopup="true" aria-expanded="false">Aksesoris <i class="fa-solid fa-chevron-down"></i></Link>
+                            <Link
+                                href="/shop?cat=aksesoris"
+                                :class="[
+                                    'jp-nav-link',
+                                    { active: isNavActive('/shop') },
+                                ]"
+                                role="menuitem"
+                                aria-haspopup="true"
+                                aria-expanded="false"
+                                >Aksesoris
+                                <i class="fa-solid fa-chevron-down"></i
+                            ></Link>
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/shop?filter=sale" class="jp-nav-link sale" role="menuitem"><i class="fa-solid fa-fire"></i> On Sale</Link>
+                            <Link
+                                href="/shop?filter=sale"
+                                class="jp-nav-link sale"
+                                role="menuitem"
+                                ><i class="fa-solid fa-fire"></i> On Sale</Link
+                            >
                         </li>
                         <li class="jp-nav-item" role="none">
-                            <Link href="/blog" :class="['jp-nav-link', { active: isNavActive('/blog') }]" role="menuitem">Blog</Link>
+                            <Link
+                                href="/blog"
+                                :class="[
+                                    'jp-nav-link',
+                                    { active: isNavActive('/blog') },
+                                ]"
+                                role="menuitem"
+                                >Blog</Link
+                            >
                         </li>
                     </template>
                 </ul>
 
                 <!-- Search -->
-                <div class="jp-navbar-search" role="search" aria-label="Cari produk">
-                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"
-                       style="cursor:pointer;" @click="submitSearch(navSearchQuery)"></i>
-                    <input type="search" placeholder="Cari GPU, CPU, RAM..."
-                           aria-label="Cari produk" autocomplete="off" id="jpNavSearch"
-                           v-model="navSearchQuery"
-                           @keydown="onNavSearchKeydown">
+                <div
+                    class="jp-navbar-search"
+                    role="search"
+                    aria-label="Cari produk"
+                >
+                    <i
+                        class="fa-solid fa-magnifying-glass jp-navbar-search-icon"
+                        aria-hidden="true"
+                        style="cursor: pointer"
+                        @click="submitSearch(navSearchQuery)"
+                    ></i>
+                    <input
+                        type="search"
+                        placeholder="Cari GPU, CPU, RAM..."
+                        aria-label="Cari produk"
+                        autocomplete="off"
+                        id="jpNavSearch"
+                        v-model="navSearchQuery"
+                        @keydown="onNavSearchKeydown"
+                    />
                 </div>
 
                 <!-- Actions -->
                 <div class="jp-navbar-actions" aria-label="Aksi pengguna">
-                    <Link href="/track-order" class="jp-nav-icon-btn" title="Lacak Pesanan" aria-label="Lacak pesanan">
-                        <i class="fa-solid fa-truck-fast" aria-hidden="true"></i>
+                    <Link
+                        href="/track-order"
+                        class="jp-nav-icon-btn"
+                        title="Lacak Pesanan"
+                        aria-label="Lacak pesanan"
+                    >
+                        <i
+                            class="fa-solid fa-truck-fast"
+                            aria-hidden="true"
+                        ></i>
                     </Link>
-                    <Link href="/wishlist" class="jp-nav-icon-btn" title="Wishlist" aria-label="Wishlist saya">
+                    <Link
+                        href="/wishlist"
+                        class="jp-nav-icon-btn"
+                        title="Wishlist"
+                        aria-label="Wishlist saya"
+                    >
                         <i class="fa-regular fa-heart" aria-hidden="true"></i>
-                        <span v-if="wishlistCount > 0" class="jp-nav-badge">{{ wishlistCount }}</span>
+                        <span v-if="wishlistCount > 0" class="jp-nav-badge">{{
+                            wishlistCount
+                        }}</span>
                     </Link>
-                    <button class="jp-nav-icon-btn" type="button"
-                            data-bs-toggle="offcanvas" data-bs-target="#jpHelpDrawer"
-                            aria-controls="jpHelpDrawer" title="Pusat Bantuan" aria-label="Pusat bantuan">
-                        <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+                    <button
+                        class="jp-nav-icon-btn"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#jpHelpDrawer"
+                        aria-controls="jpHelpDrawer"
+                        title="Pusat Bantuan"
+                        aria-label="Pusat bantuan"
+                    >
+                        <i
+                            class="fa-regular fa-circle-question"
+                            aria-hidden="true"
+                        ></i>
                     </button>
-                    <button class="jp-nav-icon-btn" type="button"
-                            data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer"
-                            aria-controls="jpLoginDrawer" title="Akun Saya" aria-label="Login ke akun">
+                    <button
+                        class="jp-nav-icon-btn"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#jpLoginDrawer"
+                        aria-controls="jpLoginDrawer"
+                        title="Akun Saya"
+                        aria-label="Login ke akun"
+                    >
                         <i class="fa-regular fa-user" aria-hidden="true"></i>
                     </button>
-                    <Link href="/cart" class="jp-nav-icon-btn" title="Keranjang Belanja" aria-label="Keranjang belanja">
-                        <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
-                        <span v-if="cartCount > 0" class="jp-nav-badge">{{ cartCount }}</span>
+                    <Link
+                        href="/cart"
+                        class="jp-nav-icon-btn"
+                        title="Keranjang Belanja"
+                        aria-label="Keranjang belanja"
+                    >
+                        <i
+                            class="fa-solid fa-bag-shopping"
+                            aria-hidden="true"
+                        ></i>
+                        <span v-if="cartCount > 0" class="jp-nav-badge">{{
+                            cartCount
+                        }}</span>
                     </Link>
-                    <Link href="/pc-builder" class="jp-btn-rakit" aria-label="Rakit PC sekarang">
-                        <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                    <Link
+                        href="/pc-builder"
+                        class="jp-btn-rakit"
+                        aria-label="Rakit PC sekarang"
+                    >
+                        <i
+                            class="fa-solid fa-screwdriver-wrench"
+                            aria-hidden="true"
+                        ></i>
                         Rakit PC
                     </Link>
-                    <button class="jp-nav-icon-btn d-lg-none" type="button"
-                            data-bs-toggle="offcanvas" data-bs-target="#jpMobileMenu"
-                            aria-controls="jpMobileMenu" aria-label="Buka menu navigasi">
+                    <button
+                        class="jp-nav-icon-btn d-lg-none"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#jpMobileMenu"
+                        aria-controls="jpMobileMenu"
+                        aria-label="Buka menu navigasi"
+                    >
                         <i class="fa-solid fa-bars" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -507,71 +913,198 @@ onUnmounted(() => {
     <!-- ═══════════════════════════════════════
          MOBILE OFFCANVAS
     ═══════════════════════════════════════ -->
-    <div class="offcanvas offcanvas-start" tabindex="-1"
-         id="jpMobileMenu" aria-labelledby="jpMobileMenuLabel"
-         style="width:300px; max-width:90vw;">
-        <div class="offcanvas-header" style="border-bottom:1px solid var(--jp-border-color); padding: 1rem 1.25rem;">
+    <div
+        class="offcanvas offcanvas-start"
+        tabindex="-1"
+        id="jpMobileMenu"
+        aria-labelledby="jpMobileMenuLabel"
+        style="width: 300px; max-width: 90vw"
+    >
+        <div
+            class="offcanvas-header"
+            style="
+                border-bottom: 1px solid var(--jp-border-color);
+                padding: 1rem 1.25rem;
+            "
+        >
             <Link href="/" id="jpMobileMenuLabel">
-                <img :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'" alt="Jaya PC" height="32">
+                <img
+                    :src="
+                        siteLogo ??
+                        'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                    "
+                    alt="Jaya PC"
+                    height="32"
+                />
             </Link>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button>
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="offcanvas"
+                aria-label="Tutup menu"
+            ></button>
         </div>
-        <div class="offcanvas-body" style="padding: 0;">
-            <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--jp-border-color);">
-                <div class="jp-search-wrap" style="position:relative;">
-                    <i class="fa-solid fa-magnifying-glass jp-navbar-search-icon" aria-hidden="true"
-                       style="cursor:pointer;" @click="submitSearch(mobileSearchQuery)"></i>
-                    <input type="search" class="jp-form-control" placeholder="Cari produk..."
-                           aria-label="Cari produk" style="padding-left: 2.5rem;"
-                           v-model="mobileSearchQuery"
-                           @keydown="onMobileSearchKeydown">
+        <div class="offcanvas-body" style="padding: 0">
+            <div
+                style="
+                    padding: 1rem 1.25rem;
+                    border-bottom: 1px solid var(--jp-border-color);
+                "
+            >
+                <div class="jp-search-wrap" style="position: relative">
+                    <i
+                        class="fa-solid fa-magnifying-glass jp-navbar-search-icon"
+                        aria-hidden="true"
+                        style="cursor: pointer"
+                        @click="submitSearch(mobileSearchQuery)"
+                    ></i>
+                    <input
+                        type="search"
+                        class="jp-form-control"
+                        placeholder="Cari produk..."
+                        aria-label="Cari produk"
+                        style="padding-left: 2.5rem"
+                        v-model="mobileSearchQuery"
+                        @keydown="onMobileSearchKeydown"
+                    />
                 </div>
             </div>
             <ul class="jp-mobile-nav list-unstyled mb-0">
                 <template v-if="siteHeader?.navbar?.length">
-                    <li v-for="nav in siteHeader.navbar" :key="nav.title" class="jp-mobile-nav-item">
-                        <Link :href="nav.link" :class="['jp-mobile-nav-link', { sale: nav.is_sale }]">
+                    <li
+                        v-for="nav in siteHeader.navbar"
+                        :key="nav.title"
+                        class="jp-mobile-nav-item"
+                    >
+                        <Link
+                            :href="nav.link"
+                            :class="[
+                                'jp-mobile-nav-link',
+                                { sale: nav.is_sale },
+                            ]"
+                        >
                             <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>
                             {{ nav.title }}
                         </Link>
                     </li>
                 </template>
                 <template v-else>
-                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=gaming" class="jp-mobile-nav-link">Gaming PC</Link></li>
-                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=prebuilt" class="jp-mobile-nav-link">Pre-Built PC</Link></li>
-                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=office" class="jp-mobile-nav-link">Office &amp; Kerja</Link></li>
-                    <li class="jp-mobile-nav-item"><Link href="/shop?cat=aksesoris" class="jp-mobile-nav-link">Aksesoris</Link></li>
                     <li class="jp-mobile-nav-item">
-                        <Link href="/shop?filter=sale" class="jp-mobile-nav-link sale"><i class="fa-solid fa-fire"></i> On Sale</Link>
+                        <Link href="/shop?cat=gaming" class="jp-mobile-nav-link"
+                            >Gaming PC</Link
+                        >
                     </li>
-                    <li class="jp-mobile-nav-item"><Link href="/blog" class="jp-mobile-nav-link">Blog</Link></li>
+                    <li class="jp-mobile-nav-item">
+                        <Link
+                            href="/shop?cat=prebuilt"
+                            class="jp-mobile-nav-link"
+                            >Pre-Built PC</Link
+                        >
+                    </li>
+                    <li class="jp-mobile-nav-item">
+                        <Link href="/shop?cat=office" class="jp-mobile-nav-link"
+                            >Office &amp; Kerja</Link
+                        >
+                    </li>
+                    <li class="jp-mobile-nav-item">
+                        <Link
+                            href="/shop?cat=aksesoris"
+                            class="jp-mobile-nav-link"
+                            >Aksesoris</Link
+                        >
+                    </li>
+                    <li class="jp-mobile-nav-item">
+                        <Link
+                            href="/shop?filter=sale"
+                            class="jp-mobile-nav-link sale"
+                            ><i class="fa-solid fa-fire"></i> On Sale</Link
+                        >
+                    </li>
+                    <li class="jp-mobile-nav-item">
+                        <Link href="/blog" class="jp-mobile-nav-link"
+                            >Blog</Link
+                        >
+                    </li>
                 </template>
-                <li class="jp-mobile-nav-item"><Link href="/contact" class="jp-mobile-nav-link">Kontak</Link></li>
+                <li class="jp-mobile-nav-item">
+                    <Link href="/contact" class="jp-mobile-nav-link"
+                        >Kontak</Link
+                    >
+                </li>
             </ul>
-            <div style="padding: 1.25rem; border-top: 1px solid var(--jp-border-color); margin-top: 1rem; display:flex; flex-direction:column; gap:.75rem;">
-                <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-block"
-                        data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer"
-                        data-bs-dismiss="offcanvas">
+            <div
+                style="
+                    padding: 1.25rem;
+                    border-top: 1px solid var(--jp-border-color);
+                    margin-top: 1rem;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.75rem;
+                "
+            >
+                <button
+                    type="button"
+                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#jpLoginDrawer"
+                    data-bs-dismiss="offcanvas"
+                >
                     <i class="fa-solid fa-user"></i>
-                    {{ authUser ? authUser.name.split(' ')[0] : 'Login / Daftar' }}
+                    {{
+                        authUser
+                            ? authUser.name.split(' ')[0]
+                            : 'Login / Daftar'
+                    }}
                 </button>
-                <button type="button" class="jp-btn jp-btn-outline-primary jp-btn-block"
-                        data-bs-toggle="offcanvas" data-bs-target="#jpHelpDrawer"
-                        data-bs-dismiss="offcanvas">
+                <button
+                    type="button"
+                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#jpHelpDrawer"
+                    data-bs-dismiss="offcanvas"
+                >
                     <i class="fa-regular fa-circle-question"></i> Pusat Bantuan
                 </button>
-                <Link href="/wishlist" class="jp-btn jp-btn-outline-primary jp-btn-block">
+                <Link
+                    href="/wishlist"
+                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                >
                     <i class="fa-regular fa-heart"></i> Wishlist
-                    <span v-if="wishlistCount > 0" style="background:var(--jp-accent);color:#fff;border-radius:9999px;padding:0 .45rem;font-size:.7rem;font-weight:700;margin-left:.25rem;">{{ wishlistCount }}</span>
+                    <span
+                        v-if="wishlistCount > 0"
+                        style="
+                            background: var(--jp-accent);
+                            color: #fff;
+                            border-radius: 9999px;
+                            padding: 0 0.45rem;
+                            font-size: 0.7rem;
+                            font-weight: 700;
+                            margin-left: 0.25rem;
+                        "
+                        >{{ wishlistCount }}</span
+                    >
                 </Link>
-                <Link href="/track-order" class="jp-btn jp-btn-outline-primary jp-btn-block">
+                <Link
+                    href="/track-order"
+                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                >
                     <i class="fa-solid fa-truck-fast"></i> Lacak Pesanan
                 </Link>
-                <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-block">
-                    <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
+                <Link
+                    href="/pc-builder"
+                    class="jp-btn jp-btn-accent jp-btn-block"
+                >
+                    <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC
+                    Sekarang
                 </Link>
-                <a :href="`${waLink}?text=Halo%20Jaya%20PC`" class="jp-btn jp-btn-wa jp-btn-block" target="_blank" rel="noopener">
-                    <i class="fa-brands fa-whatsapp"></i> Konsultasi via WhatsApp
+                <a
+                    :href="`${waLink}?text=Halo%20Jaya%20PC`"
+                    class="jp-btn jp-btn-wa jp-btn-block"
+                    target="_blank"
+                    rel="noopener"
+                >
+                    <i class="fa-brands fa-whatsapp"></i> Konsultasi via
+                    WhatsApp
                 </a>
             </div>
         </div>
@@ -580,432 +1113,1678 @@ onUnmounted(() => {
     <!-- ═══════════════════════════════════════
          HELP & SUPPORT DRAWER
     ═══════════════════════════════════════ -->
-    <div class="offcanvas offcanvas-end" tabindex="-1"
-         id="jpHelpDrawer" aria-labelledby="jpHelpDrawerLabel"
-         style="width:360px; max-width:95vw;">
-        <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
-            <h5 class="offcanvas-title fw-semibold" id="jpHelpDrawerLabel" style="font-size:.95rem; color:#111827;">
-                <i class="fa-regular fa-circle-question me-2" style="color:var(--jp-accent,#0ea5e9);"></i>
+    <div
+        class="offcanvas offcanvas-end"
+        tabindex="-1"
+        id="jpHelpDrawer"
+        aria-labelledby="jpHelpDrawerLabel"
+        style="width: 360px; max-width: 95vw"
+    >
+        <div
+            class="offcanvas-header"
+            style="border-bottom: 1px solid #e5e7eb; padding: 1rem 1.25rem"
+        >
+            <h5
+                class="offcanvas-title fw-semibold"
+                id="jpHelpDrawerLabel"
+                style="font-size: 0.95rem; color: #111827"
+            >
+                <i
+                    class="fa-regular fa-circle-question me-2"
+                    style="color: var(--jp-accent, #0ea5e9)"
+                ></i>
                 Help &amp; Support
             </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="offcanvas"
+                aria-label="Tutup"
+            ></button>
         </div>
-        <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb;">
-
+        <div
+            class="offcanvas-body"
+            style="padding: 0; overflow-y: auto; background: #f9fafb"
+        >
             <!-- Hero Card -->
-            <div style="margin:1rem; border-radius:.75rem; overflow:hidden; background:linear-gradient(135deg,#0ea5e9 0%,#0284c7 100%); padding:1.25rem;">
-                <p style="font-size:1rem; font-weight:700; margin-bottom:.25rem; line-height:1.3; color:#fff !important;">
+            <div
+                style="
+                    margin: 1rem;
+                    border-radius: 0.75rem;
+                    overflow: hidden;
+                    background: linear-gradient(
+                        135deg,
+                        #0ea5e9 0%,
+                        #0284c7 100%
+                    );
+                    padding: 1.25rem;
+                "
+            >
+                <p
+                    style="
+                        font-size: 1rem;
+                        font-weight: 700;
+                        margin-bottom: 0.25rem;
+                        line-height: 1.3;
+                        color: #fff !important;
+                    "
+                >
                     {{ helpSupport?.hero_title ?? 'Ada yang bisa kami bantu?' }}
                 </p>
-                <p style="font-size:.8rem; margin-bottom:.75rem; line-height:1.4; color:rgba(255,255,255,.88) !important;">
-                    {{ helpSupport?.hero_subtitle ?? 'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB' }}
+                <p
+                    style="
+                        font-size: 0.8rem;
+                        margin-bottom: 0.75rem;
+                        line-height: 1.4;
+                        color: rgba(255, 255, 255, 0.88) !important;
+                    "
+                >
+                    {{
+                        helpSupport?.hero_subtitle ??
+                        'Tim Jaya PC siap membantu Senin–Sabtu, 09.00–18.00 WIB'
+                    }}
                 </p>
-                <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+                <div
+                    style="
+                        display: flex;
+                        align-items: center;
+                        gap: 0.5rem;
+                        flex-wrap: wrap;
+                    "
+                >
                     <!-- Status: online / offline dari server -->
-                    <span v-if="helpSupport?.is_currently_online"
-                          style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.18);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
-                        <span style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;box-shadow:0 0 0 2px rgba(74,222,128,.35);"></span>
+                    <span
+                        v-if="helpSupport?.is_currently_online"
+                        style="
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.4rem;
+                            background: rgba(255, 255, 255, 0.18);
+                            border-radius: 9999px;
+                            padding: 0.25rem 0.75rem;
+                            font-size: 0.72rem;
+                            font-weight: 600;
+                            color: #fff !important;
+                        "
+                    >
+                        <span
+                            style="
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 50%;
+                                background: #4ade80;
+                                flex-shrink: 0;
+                                box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.35);
+                            "
+                        ></span>
                         {{ helpSupport?.online_label ?? 'Admin online' }}
                     </span>
-                    <span v-else
-                          style="display:inline-flex;align-items:center;gap:.4rem;background:rgba(239,68,68,.25);border-radius:9999px;padding:.25rem .75rem;font-size:.72rem;font-weight:600;color:#fff !important;">
-                        <span style="width:7px;height:7px;border-radius:50%;background:#f87171;flex-shrink:0;box-shadow:0 0 0 2px rgba(248,113,113,.35);"></span>
+                    <span
+                        v-else
+                        style="
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.4rem;
+                            background: rgba(239, 68, 68, 0.25);
+                            border-radius: 9999px;
+                            padding: 0.25rem 0.75rem;
+                            font-size: 0.72rem;
+                            font-weight: 600;
+                            color: #fff !important;
+                        "
+                    >
+                        <span
+                            style="
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 50%;
+                                background: #f87171;
+                                flex-shrink: 0;
+                                box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.35);
+                            "
+                        ></span>
                         Admin offline
                     </span>
                     <!-- Jam operasional -->
-                    <span v-if="helpSupport?.open_time && helpSupport?.close_time"
-                          style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.12);border-radius:9999px;padding:.25rem .65rem;font-size:.68rem;color:rgba(255,255,255,.9) !important;">
-                        <i class="fa-regular fa-clock" style="font-size:.6rem;"></i>
-                        {{ helpSupport.open_time.replace(':', '.') }}–{{ helpSupport.close_time.replace(':', '.') }} WIB
+                    <span
+                        v-if="helpSupport?.open_time && helpSupport?.close_time"
+                        style="
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.3rem;
+                            background: rgba(255, 255, 255, 0.12);
+                            border-radius: 9999px;
+                            padding: 0.25rem 0.65rem;
+                            font-size: 0.68rem;
+                            color: rgba(255, 255, 255, 0.9) !important;
+                        "
+                    >
+                        <i
+                            class="fa-regular fa-clock"
+                            style="font-size: 0.6rem"
+                        ></i>
+                        {{ helpSupport.open_time.replace(':', '.') }}–{{
+                            helpSupport.close_time.replace(':', '.')
+                        }}
+                        WIB
                     </span>
-                    <span v-else
-                          style="display:inline-flex;align-items:center;gap:.3rem;background:rgba(255,255,255,.12);border-radius:9999px;padding:.25rem .65rem;font-size:.68rem;color:rgba(255,255,255,.9) !important;">
-                        <i class="fa-regular fa-clock" style="font-size:.6rem;"></i>
+                    <span
+                        v-else
+                        style="
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 0.3rem;
+                            background: rgba(255, 255, 255, 0.12);
+                            border-radius: 9999px;
+                            padding: 0.25rem 0.65rem;
+                            font-size: 0.68rem;
+                            color: rgba(255, 255, 255, 0.9) !important;
+                        "
+                    >
+                        <i
+                            class="fa-regular fa-clock"
+                            style="font-size: 0.6rem"
+                        ></i>
                         09.00–18.00 WIB
                     </span>
                 </div>
             </div>
 
             <!-- Contact Buttons -->
-            <div style="padding:0 1rem; display:flex; flex-direction:column; gap:.625rem;">
-
+            <div
+                style="
+                    padding: 0 1rem;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.625rem;
+                "
+            >
                 <!-- WhatsApp CTA -->
-                <a :href="helpWaLink" target="_blank" rel="noopener"
-                   style="display:flex;align-items:center;gap:.75rem;background:#25d366;color:#fff;border-radius:.625rem;padding:.875rem 1rem;text-decoration:none;transition:background .2s;"
-                   onmouseover="this.style.background='#22c55e'" onmouseout="this.style.background='#25d366'">
-                    <i class="fa-brands fa-whatsapp" style="font-size:1.4rem;flex-shrink:0;"></i>
+                <a
+                    :href="helpWaLink"
+                    target="_blank"
+                    rel="noopener"
+                    style="
+                        display: flex;
+                        align-items: center;
+                        gap: 0.75rem;
+                        background: #25d366;
+                        color: #fff;
+                        border-radius: 0.625rem;
+                        padding: 0.875rem 1rem;
+                        text-decoration: none;
+                        transition: background 0.2s;
+                    "
+                    onmouseover="this.style.background = '#22c55e'"
+                    onmouseout="this.style.background = '#25d366'"
+                >
+                    <i
+                        class="fa-brands fa-whatsapp"
+                        style="font-size: 1.4rem; flex-shrink: 0"
+                    ></i>
                     <div>
-                        <div style="font-size:.85rem;font-weight:700;line-height:1.2;">
-                            {{ helpSupport?.whatsapp_cta_label ?? 'Chat via WhatsApp' }}
+                        <div
+                            style="
+                                font-size: 0.85rem;
+                                font-weight: 700;
+                                line-height: 1.2;
+                            "
+                        >
+                            {{
+                                helpSupport?.whatsapp_cta_label ??
+                                'Chat via WhatsApp'
+                            }}
                         </div>
-                        <div style="font-size:.72rem;opacity:.9;">
-                            {{ helpSupport?.whatsapp_cta_desc ?? 'Respon cepat dalam hitungan menit' }}
+                        <div style="font-size: 0.72rem; opacity: 0.9">
+                            {{
+                                helpSupport?.whatsapp_cta_desc ??
+                                'Respon cepat dalam hitungan menit'
+                            }}
                         </div>
                     </div>
-                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;opacity:.8;"></i>
+                    <i
+                        class="fa-solid fa-chevron-right ms-auto"
+                        style="font-size: 0.7rem; opacity: 0.8"
+                    ></i>
                 </a>
 
                 <!-- Phone -->
-                <a :href="`tel:${helpSupport?.phone_number ?? '0812-8897-7479'}`"
-                   style="display:flex;align-items:center;gap:.75rem;background:#fff;border:1px solid #e5e7eb;color:#374151;border-radius:.625rem;padding:.75rem 1rem;text-decoration:none;transition:border-color .2s,background .2s;"
-                   onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#fff'">
-                    <span style="width:36px;height:36px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                        <i class="fa-solid fa-phone" style="color:#3b82f6;font-size:.85rem;"></i>
+                <a
+                    :href="`tel:${helpSupport?.phone_number ?? '0812-8897-7479'}`"
+                    style="
+                        display: flex;
+                        align-items: center;
+                        gap: 0.75rem;
+                        background: #fff;
+                        border: 1px solid #e5e7eb;
+                        color: #374151;
+                        border-radius: 0.625rem;
+                        padding: 0.75rem 1rem;
+                        text-decoration: none;
+                        transition:
+                            border-color 0.2s,
+                            background 0.2s;
+                    "
+                    onmouseover="this.style.background = '#f3f4f6'"
+                    onmouseout="this.style.background = '#fff'"
+                >
+                    <span
+                        style="
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 50%;
+                            background: #eff6ff;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            flex-shrink: 0;
+                        "
+                    >
+                        <i
+                            class="fa-solid fa-phone"
+                            style="color: #3b82f6; font-size: 0.85rem"
+                        ></i>
                     </span>
                     <div>
-                        <div style="font-size:.72rem;color:#9ca3af;margin-bottom:.1rem;">Telepon</div>
-                        <div style="font-size:.85rem;font-weight:600;">{{ helpSupport?.phone_number ?? '0812-8897-7479' }}</div>
+                        <div
+                            style="
+                                font-size: 0.72rem;
+                                color: #9ca3af;
+                                margin-bottom: 0.1rem;
+                            "
+                        >
+                            Telepon
+                        </div>
+                        <div style="font-size: 0.85rem; font-weight: 600">
+                            {{ helpSupport?.phone_number ?? '0812-8897-7479' }}
+                        </div>
                     </div>
-                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    <i
+                        class="fa-solid fa-chevron-right ms-auto"
+                        style="font-size: 0.7rem; color: #d1d5db"
+                    ></i>
                 </a>
 
                 <!-- Email -->
-                <a :href="`mailto:${helpSupport?.email_address ?? 'info@jayapc.com'}`"
-                   style="display:flex;align-items:center;gap:.75rem;background:#fff;border:1px solid #e5e7eb;color:#374151;border-radius:.625rem;padding:.75rem 1rem;text-decoration:none;transition:border-color .2s,background .2s;"
-                   onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#fff'">
-                    <span style="width:36px;height:36px;border-radius:50%;background:#fef3f2;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                        <i class="fa-solid fa-envelope" style="color:#ef4444;font-size:.85rem;"></i>
+                <a
+                    :href="`mailto:${helpSupport?.email_address ?? 'info@jayapc.com'}`"
+                    style="
+                        display: flex;
+                        align-items: center;
+                        gap: 0.75rem;
+                        background: #fff;
+                        border: 1px solid #e5e7eb;
+                        color: #374151;
+                        border-radius: 0.625rem;
+                        padding: 0.75rem 1rem;
+                        text-decoration: none;
+                        transition:
+                            border-color 0.2s,
+                            background 0.2s;
+                    "
+                    onmouseover="this.style.background = '#f3f4f6'"
+                    onmouseout="this.style.background = '#fff'"
+                >
+                    <span
+                        style="
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 50%;
+                            background: #fef3f2;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            flex-shrink: 0;
+                        "
+                    >
+                        <i
+                            class="fa-solid fa-envelope"
+                            style="color: #ef4444; font-size: 0.85rem"
+                        ></i>
                     </span>
                     <div>
-                        <div style="font-size:.72rem;color:#9ca3af;margin-bottom:.1rem;">Email</div>
-                        <div style="font-size:.85rem;font-weight:600;">{{ helpSupport?.email_address ?? 'info@jayapc.com' }}</div>
+                        <div
+                            style="
+                                font-size: 0.72rem;
+                                color: #9ca3af;
+                                margin-bottom: 0.1rem;
+                            "
+                        >
+                            Email
+                        </div>
+                        <div style="font-size: 0.85rem; font-weight: 600">
+                            {{
+                                helpSupport?.email_address ?? 'info@jayapc.com'
+                            }}
+                        </div>
                     </div>
-                    <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                    <i
+                        class="fa-solid fa-chevron-right ms-auto"
+                        style="font-size: 0.7rem; color: #d1d5db"
+                    ></i>
                 </a>
-
             </div>
 
             <!-- FAQ Accordion -->
-            <div style="margin:1.25rem 1rem .5rem; font-size:.65rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#9ca3af;">
+            <div
+                style="
+                    margin: 1.25rem 1rem 0.5rem;
+                    font-size: 0.65rem;
+                    font-weight: 700;
+                    letter-spacing: 0.1em;
+                    text-transform: uppercase;
+                    color: #9ca3af;
+                "
+            >
                 FAQ Populer
             </div>
-            <div style="margin:0 1rem; background:#fff; border:1px solid #e5e7eb; border-radius:.625rem; overflow:hidden;">
-                <div v-for="(item, i) in faqItems" :key="i"
-                     :style="i < faqItems.length - 1 ? 'border-bottom:1px solid #f3f4f6;' : ''">
-                    <button type="button"
-                            style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;gap:.5rem;background:transparent;border:none;cursor:pointer;text-align:left;"
-                            @click="toggleFaq(i)">
-                        <span style="font-size:.82rem;color:#111827;font-weight:600;line-height:1.4;">{{ item.question }}</span>
-                        <i :class="openFaqIndex === i ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'"
-                           style="font-size:.65rem;color:#9ca3af;flex-shrink:0;transition:transform .2s;"></i>
+            <div
+                style="
+                    margin: 0 1rem;
+                    background: #fff;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 0.625rem;
+                    overflow: hidden;
+                "
+            >
+                <div
+                    v-for="(item, i) in faqItems"
+                    :key="i"
+                    :style="
+                        i < faqItems.length - 1
+                            ? 'border-bottom:1px solid #f3f4f6;'
+                            : ''
+                    "
+                >
+                    <button
+                        type="button"
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            padding: 0.75rem 1rem;
+                            gap: 0.5rem;
+                            background: transparent;
+                            border: none;
+                            cursor: pointer;
+                            text-align: left;
+                        "
+                        @click="toggleFaq(i)"
+                    >
+                        <span
+                            style="
+                                font-size: 0.82rem;
+                                color: #111827;
+                                font-weight: 600;
+                                line-height: 1.4;
+                            "
+                            >{{ item.question }}</span
+                        >
+                        <i
+                            :class="
+                                openFaqIndex === i
+                                    ? 'fa-solid fa-chevron-up'
+                                    : 'fa-solid fa-chevron-down'
+                            "
+                            style="
+                                font-size: 0.65rem;
+                                color: #9ca3af;
+                                flex-shrink: 0;
+                                transition: transform 0.2s;
+                            "
+                        ></i>
                     </button>
-                    <div v-if="openFaqIndex === i && item.answer"
-                         style="padding:.25rem 1rem .875rem;font-size:.8rem;color:#4b5563;line-height:1.6;border-top:1px solid #f9fafb;">
+                    <div
+                        v-if="openFaqIndex === i && item.answer"
+                        style="
+                            padding: 0.25rem 1rem 0.875rem;
+                            font-size: 0.8rem;
+                            color: #4b5563;
+                            line-height: 1.6;
+                            border-top: 1px solid #f9fafb;
+                        "
+                    >
                         {{ item.answer }}
                     </div>
                 </div>
             </div>
 
             <!-- Footer text -->
-            <p style="text-align:center;font-size:.72rem;color:#9ca3af;padding:1.25rem 1rem 1.5rem;margin:0;">
-                {{ helpSupport?.footer_text ?? 'Jaya PC — Garansi resmi semua produk.' }}
+            <p
+                style="
+                    text-align: center;
+                    font-size: 0.72rem;
+                    color: #9ca3af;
+                    padding: 1.25rem 1rem 1.5rem;
+                    margin: 0;
+                "
+            >
+                {{
+                    helpSupport?.footer_text ??
+                    'Jaya PC — Garansi resmi semua produk.'
+                }}
             </p>
-
         </div>
     </div>
 
     <!-- ═══════════════════════════════════════
          LOGIN / AKUN DRAWER
     ═══════════════════════════════════════ -->
-    <div class="offcanvas offcanvas-end" tabindex="-1"
-         id="jpLoginDrawer" aria-labelledby="jpLoginDrawerLabel"
-         style="width:380px; max-width:95vw;">
-
+    <div
+        class="offcanvas offcanvas-end"
+        tabindex="-1"
+        id="jpLoginDrawer"
+        aria-labelledby="jpLoginDrawerLabel"
+        style="width: 380px; max-width: 95vw"
+    >
         <!-- ── GUEST STATE ── -->
         <template v-if="!authUser">
-            <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
-                <h5 class="offcanvas-title fw-semibold" id="jpLoginDrawerLabel" style="font-size:.95rem; color:#111827;">
-                    <i class="fa-regular fa-user me-2" style="color:var(--jp-accent,#0ea5e9);"></i>
+            <div
+                class="offcanvas-header"
+                style="border-bottom: 1px solid #e5e7eb; padding: 1rem 1.25rem"
+            >
+                <h5
+                    class="offcanvas-title fw-semibold"
+                    id="jpLoginDrawerLabel"
+                    style="font-size: 0.95rem; color: #111827"
+                >
+                    <i
+                        class="fa-regular fa-user me-2"
+                        style="color: var(--jp-accent, #0ea5e9)"
+                    ></i>
                     Masuk / Daftar
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="offcanvas"
+                    aria-label="Tutup"
+                ></button>
             </div>
-            <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb;">
-
+            <div
+                class="offcanvas-body"
+                style="padding: 0; overflow-y: auto; background: #f9fafb"
+            >
                 <!-- Tab switcher -->
-                <div style="display:flex; gap:0; background:#fff; border-bottom:1px solid #e5e7eb; padding:0 1.25rem;">
-                    <button type="button"
-                            :style="loginTab === 'masuk'
+                <div
+                    style="
+                        display: flex;
+                        gap: 0;
+                        background: #fff;
+                        border-bottom: 1px solid #e5e7eb;
+                        padding: 0 1.25rem;
+                    "
+                >
+                    <button
+                        type="button"
+                        :style="
+                            loginTab === 'masuk'
                                 ? 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:700;color:var(--jp-accent,#0ea5e9);border-bottom:2px solid var(--jp-accent,#0ea5e9);cursor:pointer;'
-                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'"
-                            @click="loginTab = 'masuk'">
+                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'
+                        "
+                        @click="loginTab = 'masuk'"
+                    >
                         Masuk
                     </button>
-                    <button type="button"
-                            :style="loginTab === 'daftar'
+                    <button
+                        type="button"
+                        :style="
+                            loginTab === 'daftar'
                                 ? 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:700;color:var(--jp-accent,#0ea5e9);border-bottom:2px solid var(--jp-accent,#0ea5e9);cursor:pointer;'
-                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'"
-                            @click="loginTab = 'daftar'">
+                                : 'border:none;background:transparent;padding:.75rem 1rem;font-size:.875rem;font-weight:500;color:#6b7280;border-bottom:2px solid transparent;cursor:pointer;'
+                        "
+                        @click="loginTab = 'daftar'"
+                    >
                         Daftar
                     </button>
                 </div>
 
                 <!-- Masuk Form -->
-                <form v-if="loginTab === 'masuk'" @submit.prevent="submitLogin"
-                      style="padding:1.25rem; display:flex; flex-direction:column; gap:1rem;">
+                <form
+                    v-if="loginTab === 'masuk'"
+                    @submit.prevent="submitLogin"
+                    style="
+                        padding: 1.25rem;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1rem;
+                    "
+                >
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Email</label>
-                        <input v-model="loginForm.email" type="email" autocomplete="email"
-                               placeholder="email@jayapc.com"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
-                        <p v-if="loginForm.errors.email" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ loginForm.errors.email }}</p>
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Email</label
+                        >
+                        <input
+                            v-model="loginForm.email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="email@jayapc.com"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
+                        <p
+                            v-if="loginForm.errors.email"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #ef4444;
+                            "
+                        >
+                            {{ loginForm.errors.email }}
+                        </p>
                     </div>
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Password</label>
-                        <input v-model="loginForm.password" type="password" autocomplete="current-password"
-                               placeholder="••••••••"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
-                        <p v-if="loginForm.errors.password" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ loginForm.errors.password }}</p>
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Password</label
+                        >
+                        <input
+                            v-model="loginForm.password"
+                            type="password"
+                            autocomplete="current-password"
+                            placeholder="••••••••"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
+                        <p
+                            v-if="loginForm.errors.password"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #ef4444;
+                            "
+                        >
+                            {{ loginForm.errors.password }}
+                        </p>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;">
-                        <button type="button"
-                                style="background:none;border:none;cursor:pointer;padding:0;font-size:.775rem;color:var(--jp-accent,#0ea5e9);"
-                                @click="hardNavigateFromDrawer('/forgot-password', 'jpLoginDrawer')">
+                    <div style="display: flex; justify-content: flex-end">
+                        <button
+                            type="button"
+                            style="
+                                background: none;
+                                border: none;
+                                cursor: pointer;
+                                padding: 0;
+                                font-size: 0.775rem;
+                                color: var(--jp-accent, #0ea5e9);
+                            "
+                            @click="
+                                hardNavigateFromDrawer(
+                                    '/forgot-password',
+                                    'jpLoginDrawer',
+                                )
+                            "
+                        >
                             Lupa password?
                         </button>
                     </div>
-                    <button type="submit" :disabled="loginForm.processing"
-                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
-                            :style="{ opacity: loginForm.processing ? '0.75' : '1' }">
-                        <i :class="loginForm.processing ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-right-to-bracket'"></i>
+                    <button
+                        type="submit"
+                        :disabled="loginForm.processing"
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            background: var(--jp-accent, #0ea5e9);
+                            color: #fff;
+                            border: none;
+                            border-radius: 0.5rem;
+                            padding: 0.75rem;
+                            font-size: 0.875rem;
+                            font-weight: 700;
+                            cursor: pointer;
+                            transition: opacity 0.2s;
+                        "
+                        :style="{
+                            opacity: loginForm.processing ? '0.75' : '1',
+                        }"
+                    >
+                        <i
+                            :class="
+                                loginForm.processing
+                                    ? 'fa-solid fa-spinner fa-spin'
+                                    : 'fa-solid fa-right-to-bracket'
+                            "
+                        ></i>
                         {{ loginForm.processing ? 'Memproses...' : 'Masuk' }}
                     </button>
-                    <p style="text-align:center;font-size:.8rem;color:#6b7280;">
+                    <p
+                        style="
+                            text-align: center;
+                            font-size: 0.8rem;
+                            color: #6b7280;
+                        "
+                    >
                         Belum punya akun?
-                        <button type="button" @click="loginTab = 'daftar'"
-                                style="background:none;border:none;color:var(--jp-accent,#0ea5e9);font-weight:600;cursor:pointer;padding:0;font-size:.8rem;">
+                        <button
+                            type="button"
+                            @click="loginTab = 'daftar'"
+                            style="
+                                background: none;
+                                border: none;
+                                color: var(--jp-accent, #0ea5e9);
+                                font-weight: 600;
+                                cursor: pointer;
+                                padding: 0;
+                                font-size: 0.8rem;
+                            "
+                        >
                             Daftar sekarang
                         </button>
                     </p>
                 </form>
 
                 <!-- Daftar Form -->
-                <form v-if="loginTab === 'daftar'" @submit.prevent="submitRegister"
-                      style="padding:1.25rem; display:flex; flex-direction:column; gap:1rem;">
+                <form
+                    v-if="loginTab === 'daftar'"
+                    @submit.prevent="submitRegister"
+                    style="
+                        padding: 1.25rem;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1rem;
+                    "
+                >
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Nama Lengkap</label>
-                        <input v-model="registerForm.name" type="text" autocomplete="name"
-                               placeholder="Nama lengkap kamu"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
-                        <p v-if="registerForm.errors.name" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.name }}</p>
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Nama Lengkap</label
+                        >
+                        <input
+                            v-model="registerForm.name"
+                            type="text"
+                            autocomplete="name"
+                            placeholder="Nama lengkap kamu"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
+                        <p
+                            v-if="registerForm.errors.name"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #ef4444;
+                            "
+                        >
+                            {{ registerForm.errors.name }}
+                        </p>
                     </div>
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Email</label>
-                        <input v-model="registerForm.email" type="email" autocomplete="email"
-                               placeholder="email@jayapc.com"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
-                        <p v-if="registerForm.errors.email" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.email }}</p>
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Email</label
+                        >
+                        <input
+                            v-model="registerForm.email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="email@jayapc.com"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
+                        <p
+                            v-if="registerForm.errors.email"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #ef4444;
+                            "
+                        >
+                            {{ registerForm.errors.email }}
+                        </p>
                     </div>
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Password</label>
-                        <input v-model="registerForm.password" type="password" autocomplete="new-password"
-                               placeholder="Min. 8 karakter"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
-                        <p v-if="registerForm.errors.password" style="margin-top:.25rem;font-size:.75rem;color:#ef4444;">{{ registerForm.errors.password }}</p>
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Password</label
+                        >
+                        <input
+                            v-model="registerForm.password"
+                            type="password"
+                            autocomplete="new-password"
+                            placeholder="Min. 8 karakter"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
+                        <p
+                            v-if="registerForm.errors.password"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #ef4444;
+                            "
+                        >
+                            {{ registerForm.errors.password }}
+                        </p>
                     </div>
                     <div>
-                        <label style="display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.375rem;">Konfirmasi Password</label>
-                        <input v-model="registerForm.password_confirmation" type="password" autocomplete="new-password"
-                               placeholder="Ulangi password"
-                               style="width:100%;border:1px solid #d1d5db;border-radius:.5rem;padding:.625rem .875rem;font-size:.875rem;color:#111827;background:#fff;outline:none;transition:border-color .2s;"
-                               onfocus="this.style.borderColor='#0ea5e9'" onblur="this.style.borderColor='#d1d5db'">
+                        <label
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >Konfirmasi Password</label
+                        >
+                        <input
+                            v-model="registerForm.password_confirmation"
+                            type="password"
+                            autocomplete="new-password"
+                            placeholder="Ulangi password"
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                                outline: none;
+                                transition: border-color 0.2s;
+                            "
+                            onfocus="this.style.borderColor = '#0ea5e9'"
+                            onblur="this.style.borderColor = '#d1d5db'"
+                        />
                     </div>
-                    <button type="submit" :disabled="registerForm.processing"
-                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;background:var(--jp-accent,#0ea5e9);color:#fff;border:none;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:700;cursor:pointer;transition:opacity .2s;"
-                            :style="{ opacity: registerForm.processing ? '0.75' : '1' }">
-                        <i :class="registerForm.processing ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-user-plus'"></i>
-                        {{ registerForm.processing ? 'Membuat akun...' : 'Buat Akun' }}
+                    <button
+                        type="submit"
+                        :disabled="registerForm.processing"
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            background: var(--jp-accent, #0ea5e9);
+                            color: #fff;
+                            border: none;
+                            border-radius: 0.5rem;
+                            padding: 0.75rem;
+                            font-size: 0.875rem;
+                            font-weight: 700;
+                            cursor: pointer;
+                            transition: opacity 0.2s;
+                        "
+                        :style="{
+                            opacity: registerForm.processing ? '0.75' : '1',
+                        }"
+                    >
+                        <i
+                            :class="
+                                registerForm.processing
+                                    ? 'fa-solid fa-spinner fa-spin'
+                                    : 'fa-solid fa-user-plus'
+                            "
+                        ></i>
+                        {{
+                            registerForm.processing
+                                ? 'Membuat akun...'
+                                : 'Buat Akun'
+                        }}
                     </button>
-                    <p style="text-align:center;font-size:.8rem;color:#6b7280;">
+                    <p
+                        style="
+                            text-align: center;
+                            font-size: 0.8rem;
+                            color: #6b7280;
+                        "
+                    >
                         Sudah punya akun?
-                        <button type="button" @click="loginTab = 'masuk'"
-                                style="background:none;border:none;color:var(--jp-accent,#0ea5e9);font-weight:600;cursor:pointer;padding:0;font-size:.8rem;">
+                        <button
+                            type="button"
+                            @click="loginTab = 'masuk'"
+                            style="
+                                background: none;
+                                border: none;
+                                color: var(--jp-accent, #0ea5e9);
+                                font-weight: 600;
+                                cursor: pointer;
+                                padding: 0;
+                                font-size: 0.8rem;
+                            "
+                        >
                             Masuk di sini
                         </button>
                     </p>
                 </form>
 
                 <!-- Affiliate promo -->
-                <div style="margin:0 1.25rem 1.25rem;border:1px solid #e9d5ff;border-radius:.625rem;padding:.875rem 1rem;background:#faf5ff;display:flex;align-items:center;gap:.75rem;">
-                    <i class="fa-solid fa-handshake" style="color:#7c3aed;font-size:1.2rem;flex-shrink:0;"></i>
-                    <div style="flex:1;min-width:0;">
-                        <div style="font-size:.8rem;font-weight:700;color:#4c1d95;">Ingin hasilkan komisi?</div>
-                        <div style="font-size:.72rem;color:#6b7280;line-height:1.4;">Bergabung ke program Affiliate & Clipper Jaya PC.</div>
+                <div
+                    style="
+                        margin: 0 1.25rem 1.25rem;
+                        border: 1px solid #e9d5ff;
+                        border-radius: 0.625rem;
+                        padding: 0.875rem 1rem;
+                        background: #faf5ff;
+                        display: flex;
+                        align-items: center;
+                        gap: 0.75rem;
+                    "
+                >
+                    <i
+                        class="fa-solid fa-handshake"
+                        style="
+                            color: #7c3aed;
+                            font-size: 1.2rem;
+                            flex-shrink: 0;
+                        "
+                    ></i>
+                    <div style="flex: 1; min-width: 0">
+                        <div
+                            style="
+                                font-size: 0.8rem;
+                                font-weight: 700;
+                                color: #4c1d95;
+                            "
+                        >
+                            Ingin hasilkan komisi?
+                        </div>
+                        <div
+                            style="
+                                font-size: 0.72rem;
+                                color: #6b7280;
+                                line-height: 1.4;
+                            "
+                        >
+                            Bergabung ke program Affiliate & Clipper Jaya PC.
+                        </div>
                     </div>
-                    <button type="button" @click="hardNavigateFromDrawer(route('affiliate.landing'), 'jpLoginDrawer')"
-                            style="flex-shrink:0;background:#7c3aed;color:#fff;border:none;border-radius:.5rem;padding:.375rem .75rem;font-size:.75rem;font-weight:600;cursor:pointer;white-space:nowrap;">
+                    <button
+                        type="button"
+                        @click="
+                            hardNavigateFromDrawer(
+                                route('affiliate.landing'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            flex-shrink: 0;
+                            background: #7c3aed;
+                            color: #fff;
+                            border: none;
+                            border-radius: 0.5rem;
+                            padding: 0.375rem 0.75rem;
+                            font-size: 0.75rem;
+                            font-weight: 600;
+                            cursor: pointer;
+                            white-space: nowrap;
+                        "
+                    >
                         Pelajari
                     </button>
                 </div>
-
             </div>
         </template>
 
         <!-- ── MEMBER STATE ── -->
         <template v-else>
-            <div class="offcanvas-header" style="border-bottom:1px solid #e5e7eb; padding:1rem 1.25rem;">
-                <h5 class="offcanvas-title fw-semibold" id="jpLoginDrawerLabel" style="font-size:.95rem; color:#111827;">
+            <div
+                class="offcanvas-header"
+                style="border-bottom: 1px solid #e5e7eb; padding: 1rem 1.25rem"
+            >
+                <h5
+                    class="offcanvas-title fw-semibold"
+                    id="jpLoginDrawerLabel"
+                    style="font-size: 0.95rem; color: #111827"
+                >
                     Akun Saya
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup"></button>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="offcanvas"
+                    aria-label="Tutup"
+                ></button>
             </div>
-            <div class="offcanvas-body" style="padding:0; overflow-y:auto; background:#f9fafb; display:flex; flex-direction:column;">
-
+            <div
+                class="offcanvas-body"
+                style="
+                    padding: 0;
+                    overflow-y: auto;
+                    background: #f9fafb;
+                    display: flex;
+                    flex-direction: column;
+                "
+            >
                 <!-- User Info -->
-                <div style="background:#fff; padding:1.25rem; display:flex; align-items:center; gap:1rem; border-bottom:1px solid #e5e7eb;">
-                    <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#0284c7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;font-weight:700;flex-shrink:0;">
+                <div
+                    style="
+                        background: #fff;
+                        padding: 1.25rem;
+                        display: flex;
+                        align-items: center;
+                        gap: 1rem;
+                        border-bottom: 1px solid #e5e7eb;
+                    "
+                >
+                    <div
+                        style="
+                            width: 52px;
+                            height: 52px;
+                            border-radius: 50%;
+                            background: linear-gradient(
+                                135deg,
+                                #0ea5e9,
+                                #0284c7
+                            );
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: #fff;
+                            font-size: 1.1rem;
+                            font-weight: 700;
+                            flex-shrink: 0;
+                        "
+                    >
                         {{ userInitials }}
                     </div>
-                    <div style="min-width:0;">
-                        <div style="font-size:.95rem;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ authUser.name }}</div>
-                        <div style="font-size:.78rem;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ authUser.email }}</div>
+                    <div style="min-width: 0">
+                        <div
+                            style="
+                                font-size: 0.95rem;
+                                font-weight: 700;
+                                color: #111827;
+                                white-space: nowrap;
+                                overflow: hidden;
+                                text-overflow: ellipsis;
+                            "
+                        >
+                            {{ authUser.name }}
+                        </div>
+                        <div
+                            style="
+                                font-size: 0.78rem;
+                                color: #6b7280;
+                                white-space: nowrap;
+                                overflow: hidden;
+                                text-overflow: ellipsis;
+                            "
+                        >
+                            {{ authUser.email }}
+                        </div>
                     </div>
                 </div>
 
                 <!-- Stats -->
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;background:#fff;border-bottom:1px solid #e5e7eb;">
-                    <div style="padding:1rem;text-align:center;border-right:1px solid #e5e7eb;">
-                        <div style="font-size:1.25rem;font-weight:800;color:#111827;">—</div>
-                        <div style="font-size:.75rem;color:#6b7280;">Pesanan</div>
+                <div
+                    style="
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        gap: 0;
+                        background: #fff;
+                        border-bottom: 1px solid #e5e7eb;
+                    "
+                >
+                    <div
+                        style="
+                            padding: 1rem;
+                            text-align: center;
+                            border-right: 1px solid #e5e7eb;
+                        "
+                    >
+                        <div
+                            style="
+                                font-size: 1.25rem;
+                                font-weight: 800;
+                                color: #111827;
+                            "
+                        >
+                            —
+                        </div>
+                        <div style="font-size: 0.75rem; color: #6b7280">
+                            Pesanan
+                        </div>
                     </div>
-                    <div style="padding:1rem;text-align:center;">
-                        <div style="font-size:1.25rem;font-weight:800;color:#111827;">{{ wishlistCount }}</div>
-                        <div style="font-size:.75rem;color:#6b7280;">Wishlist</div>
+                    <div style="padding: 1rem; text-align: center">
+                        <div
+                            style="
+                                font-size: 1.25rem;
+                                font-weight: 800;
+                                color: #111827;
+                            "
+                        >
+                            {{ wishlistCount }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: #6b7280">
+                            Wishlist
+                        </div>
                     </div>
                 </div>
 
                 <!-- Menu -->
-                <div style="background:#fff; margin-top:.625rem; border-top:1px solid #e5e7eb; border-bottom:1px solid #e5e7eb;">
-                    <button v-if="isStaff" type="button"
-                            @click="hardNavigateFromDrawer('/dashboard', 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#eef2ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-gauge" style="color:#6366f1;font-size:.85rem;"></i>
+                <div
+                    style="
+                        background: #fff;
+                        margin-top: 0.625rem;
+                        border-top: 1px solid #e5e7eb;
+                        border-bottom: 1px solid #e5e7eb;
+                    "
+                >
+                    <button
+                        v-if="isStaff"
+                        type="button"
+                        @click="
+                            hardNavigateFromDrawer(
+                                '/dashboard',
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #eef2ff;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-gauge"
+                                style="color: #6366f1; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Dashboard</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Dashboard</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button v-if="isAffiliate" type="button"
-                            @click="hardNavigateFromDrawer('/affiliate-dashboard', 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#fdf4ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-chart-line" style="color:#a855f7;font-size:.85rem;"></i>
+                    <button
+                        v-if="isAffiliate"
+                        type="button"
+                        @click="
+                            hardNavigateFromDrawer(
+                                '/affiliate-dashboard',
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #fdf4ff;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-chart-line"
+                                style="color: #a855f7; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Dashboard Affiliate</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Dashboard Affiliate</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button v-if="isSales" type="button"
-                            @click="hardNavigateFromDrawer('/sales-dashboard', 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#ecfdf5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-calculator" style="color:#059669;font-size:.85rem;"></i>
+                    <button
+                        v-if="isSales"
+                        type="button"
+                        @click="
+                            hardNavigateFromDrawer(
+                                '/sales-dashboard',
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #ecfdf5;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-calculator"
+                                style="color: #059669; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Dashboard Sales</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Dashboard Sales</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button type="button"
-                            @click="navigateFromDrawer(route('orders.user-index'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-box-open" style="color:#16a34a;font-size:.85rem;"></i>
+                    <button
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('orders.user-index'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #f0fdf4;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-box-open"
+                                style="color: #16a34a; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Pesanan Saya</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Pesanan Saya</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button type="button"
-                            @click="navigateFromDrawer(route('track-order'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-truck-fast" style="color:#3b82f6;font-size:.85rem;"></i>
+                    <button
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('track-order'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #eff6ff;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-truck-fast"
+                                style="color: #3b82f6; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Lacak Pesanan</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Lacak Pesanan</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button type="button"
-                            @click="navigateFromDrawer(route('wishlist'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#fdf2f8;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-regular fa-heart" style="color:#ec4899;font-size:.85rem;"></i>
+                    <button
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('wishlist'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #fdf2f8;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-regular fa-heart"
+                                style="color: #ec4899; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Wishlist Saya</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Wishlist Saya</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button type="button"
-                            @click="navigateFromDrawer(route('pc-builds.index'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#eef2ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-screwdriver-wrench" style="color:#6366f1;font-size:.85rem;"></i>
+                    <button
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('pc-builds.index'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            border-bottom: 1px solid #f3f4f6;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #eef2ff;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-screwdriver-wrench"
+                                style="color: #6366f1; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Build Saya</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Build Saya</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button type="button"
-                            @click="navigateFromDrawer(route('account.profile'), 'jpLoginDrawer')"
-                            :style="(!isAffiliate && !isStaff) ? 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;' : 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;'"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-regular fa-user" style="color:#22c55e;font-size:.85rem;"></i>
+                    <button
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('account.profile'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        :style="
+                            !isAffiliate && !isStaff
+                                ? 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;border-bottom:1px solid #f3f4f6;cursor:pointer;text-align:left;transition:background .15s;'
+                                : 'width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;'
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #f0fdf4;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-regular fa-user"
+                                style="color: #22c55e; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Profil &amp; Pengaturan</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Profil &amp; Pengaturan</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
-                    <button v-if="!isAffiliate && !isStaff" type="button"
-                            @click="navigateFromDrawer(route('affiliate.landing'), 'jpLoginDrawer')"
-                            style="width:100%;display:flex;align-items:center;gap:.875rem;padding:.875rem 1.25rem;color:#374151;background:transparent;border:none;cursor:pointer;text-align:left;transition:background .15s;"
-                            onmouseover="this.style.background='#f9fafb'" onmouseout="this.style.background='transparent'">
-                        <span style="width:34px;height:34px;border-radius:50%;background:#fdf4ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            <i class="fa-solid fa-handshake" style="color:#a855f7;font-size:.85rem;"></i>
+                    <button
+                        v-if="!isAffiliate && !isStaff"
+                        type="button"
+                        @click="
+                            navigateFromDrawer(
+                                route('affiliate.landing'),
+                                'jpLoginDrawer',
+                            )
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            gap: 0.875rem;
+                            padding: 0.875rem 1.25rem;
+                            color: #374151;
+                            background: transparent;
+                            border: none;
+                            cursor: pointer;
+                            text-align: left;
+                            transition: background 0.15s;
+                        "
+                        onmouseover="this.style.background = '#f9fafb'"
+                        onmouseout="this.style.background = 'transparent'"
+                    >
+                        <span
+                            style="
+                                width: 34px;
+                                height: 34px;
+                                border-radius: 50%;
+                                background: #fdf4ff;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-handshake"
+                                style="color: #a855f7; font-size: 0.85rem"
+                            ></i>
                         </span>
-                        <span style="font-size:.875rem;font-weight:500;">Daftar Affiliate</span>
-                        <i class="fa-solid fa-chevron-right ms-auto" style="font-size:.7rem;color:#d1d5db;"></i>
+                        <span style="font-size: 0.875rem; font-weight: 500"
+                            >Daftar Affiliate</span
+                        >
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
                     </button>
                 </div>
 
                 <!-- Logout -->
-                <div style="padding:1.25rem; margin-top:auto;">
-                    <button type="button" @click="doLogout" :disabled="loggingOut"
-                            style="width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;border:1.5px solid #fca5a5;background:#fff5f5;color:#ef4444;border-radius:.5rem;padding:.75rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;"
-                            :style="{ opacity: loggingOut ? '0.75' : '1' }"
-                            onmouseover="if(!this.disabled)this.style.background='#fee2e2'" onmouseout="this.style.background='#fff5f5'">
-                        <i :class="loggingOut ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-right-from-bracket'"></i>
+                <div style="padding: 1.25rem; margin-top: auto">
+                    <button
+                        type="button"
+                        @click="doLogout"
+                        :disabled="loggingOut"
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            border: 1.5px solid #fca5a5;
+                            background: #fff5f5;
+                            color: #ef4444;
+                            border-radius: 0.5rem;
+                            padding: 0.75rem;
+                            font-size: 0.875rem;
+                            font-weight: 600;
+                            cursor: pointer;
+                            transition:
+                                background 0.2s,
+                                border-color 0.2s;
+                        "
+                        :style="{ opacity: loggingOut ? '0.75' : '1' }"
+                        onmouseover="
+                            if (!this.disabled)
+                                this.style.background = '#fee2e2';
+                        "
+                        onmouseout="this.style.background = '#fff5f5'"
+                    >
+                        <i
+                            :class="
+                                loggingOut
+                                    ? 'fa-solid fa-spinner fa-spin'
+                                    : 'fa-solid fa-right-from-bracket'
+                            "
+                        ></i>
                         {{ loggingOut ? 'Keluar...' : 'Keluar' }}
                     </button>
                 </div>
-
             </div>
         </template>
-
     </div>
 
     <!-- Main Content — padding-top reserves space for the fixed navbar (64px) -->
-    <div style="padding-top: var(--jp-navbar-height);">
+    <div style="padding-top: var(--jp-navbar-height)">
         <slot />
     </div>
 
     <!-- ═══════════════════════════════════════
          BRAND PARTNER MARQUEE
     ═══════════════════════════════════════ -->
-    <div v-if="footerBrands.length" class="jp-brand-marquee" aria-label="Brand partner" role="complementary">
+    <div
+        v-if="footerBrands.length"
+        class="jp-brand-marquee"
+        aria-label="Brand partner"
+        role="complementary"
+    >
         <div class="jp-brand-track">
-            <a v-for="brand in footerBrands" :key="brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item">
-                <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="jp-brand-logo">
+            <a
+                v-for="brand in footerBrands"
+                :key="brand.slug"
+                :href="`/shop?brand=${brand.slug}`"
+                class="jp-brand-item"
+            >
+                <img
+                    v-if="brand.logo"
+                    :src="brand.logo"
+                    :alt="brand.name"
+                    class="jp-brand-logo"
+                />
                 <span v-else>{{ brand.name }}</span>
             </a>
             <!-- Duplikat untuk infinite scroll -->
-            <a v-for="brand in footerBrands" :key="'dup-' + brand.slug" :href="`/shop?brand=${brand.slug}`" class="jp-brand-item" aria-hidden="true">
-                <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="jp-brand-logo">
+            <a
+                v-for="brand in footerBrands"
+                :key="'dup-' + brand.slug"
+                :href="`/shop?brand=${brand.slug}`"
+                class="jp-brand-item"
+                aria-hidden="true"
+            >
+                <img
+                    v-if="brand.logo"
+                    :src="brand.logo"
+                    :alt="brand.name"
+                    class="jp-brand-logo"
+                />
                 <span v-else>{{ brand.name }}</span>
             </a>
         </div>
@@ -1018,67 +2797,161 @@ onUnmounted(() => {
         <div class="jp-footer-top">
             <div class="jp-container">
                 <div class="jp-footer-grid">
-
                     <!-- Kolom: Brand & Kontak -->
                     <div>
                         <Link href="/">
-                            <img v-if="siteFooter?.logo"
-                                 :src="`/storage/${siteFooter.logo}`"
-                                 alt="Jaya PC" class="jp-footer-logo" loading="lazy">
-                            <img v-else
-                                 :src="siteLogo ?? 'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'"
-                                 alt="Jaya PC" class="jp-footer-logo" loading="lazy">
+                            <img
+                                v-if="siteFooter?.logo"
+                                :src="`/storage/${siteFooter.logo}`"
+                                alt="Jaya PC"
+                                class="jp-footer-logo"
+                                loading="lazy"
+                            />
+                            <img
+                                v-else
+                                :src="
+                                    siteLogo ??
+                                    'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                                "
+                                alt="Jaya PC"
+                                class="jp-footer-logo"
+                                loading="lazy"
+                            />
                         </Link>
                         <p class="jp-footer-brand-desc">
-                            {{ siteFooter?.description ?? 'Toko PC gaming dan office terpercaya di Jakarta. Komponen original, garansi resmi, harga terbaik sejak 2020.' }}
+                            {{
+                                siteFooter?.description ??
+                                'Toko PC gaming dan office terpercaya di Jakarta. Komponen original, garansi resmi, harga terbaik sejak 2020.'
+                            }}
                         </p>
-                        <div class="jp-footer-social" aria-label="Media sosial Jaya PC">
+                        <div
+                            class="jp-footer-social"
+                            aria-label="Media sosial Jaya PC"
+                        >
                             <template v-if="siteFooter?.social_links?.length">
-                                <a v-for="s in siteFooter.social_links" :key="s.icon"
-                                   :href="s.link" class="jp-footer-social-link"
-                                   target="_blank" rel="noopener" :aria-label="s.icon">
+                                <a
+                                    v-for="s in siteFooter.social_links"
+                                    :key="s.icon"
+                                    :href="s.link"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    :aria-label="s.icon"
+                                >
                                     <i :class="socialIconClass(s.icon)"></i>
                                 </a>
                             </template>
                             <template v-else>
-                                <a :href="waLink" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-                                <a href="https://instagram.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
-                                <a href="https://youtube.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-                                <a href="https://tiktok.com/@jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
-                                <a href="https://facebook.com/jayapc" class="jp-footer-social-link" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                                <a
+                                    :href="waLink"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="WhatsApp"
+                                    ><i class="fa-brands fa-whatsapp"></i
+                                ></a>
+                                <a
+                                    href="https://instagram.com/jayapc"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="Instagram"
+                                    ><i class="fa-brands fa-instagram"></i
+                                ></a>
+                                <a
+                                    href="https://youtube.com/@jayapc"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="YouTube"
+                                    ><i class="fa-brands fa-youtube"></i
+                                ></a>
+                                <a
+                                    href="https://tiktok.com/@jayapc"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="TikTok"
+                                    ><i class="fa-brands fa-tiktok"></i
+                                ></a>
+                                <a
+                                    href="https://facebook.com/jayapc"
+                                    class="jp-footer-social-link"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="Facebook"
+                                    ><i class="fa-brands fa-facebook-f"></i
+                                ></a>
                             </template>
                         </div>
-                        <address style="font-style:normal;">
-                            <div v-if="siteFooter?.phone" class="jp-footer-contact-item">
+                        <address style="font-style: normal">
+                            <div
+                                v-if="siteFooter?.phone"
+                                class="jp-footer-contact-item"
+                            >
                                 <i class="fa-solid fa-phone"></i>
-                                <a :href="`tel:${siteFooter.phone}`" style="color:inherit;">{{ siteFooter.phone }}</a>
+                                <a
+                                    :href="`tel:${siteFooter.phone}`"
+                                    style="color: inherit"
+                                    >{{ siteFooter.phone }}</a
+                                >
                             </div>
-                            <div v-if="siteFooter?.email" class="jp-footer-contact-item">
+                            <div
+                                v-if="siteFooter?.email"
+                                class="jp-footer-contact-item"
+                            >
                                 <i class="fa-solid fa-envelope"></i>
-                                <a :href="`mailto:${siteFooter.email}`" style="color:inherit;">{{ siteFooter.email }}</a>
+                                <a
+                                    :href="`mailto:${siteFooter.email}`"
+                                    style="color: inherit"
+                                    >{{ siteFooter.email }}</a
+                                >
                             </div>
-                            <div v-if="siteFooter?.address" class="jp-footer-contact-item">
+                            <div
+                                v-if="siteFooter?.address"
+                                class="jp-footer-contact-item"
+                            >
                                 <i class="fa-solid fa-location-dot"></i>
                                 <span>{{ siteFooter.address }}</span>
                             </div>
-                            <div v-if="siteFooter?.opening_hours" class="jp-footer-contact-item">
+                            <div
+                                v-if="siteFooter?.opening_hours"
+                                class="jp-footer-contact-item"
+                            >
                                 <i class="fa-regular fa-clock"></i>
                                 <span>{{ siteFooter.opening_hours }}</span>
                             </div>
                         </address>
-                        <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm mt-4" style="width:fit-content;">
-                            <i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Sekarang
+                        <Link
+                            href="/pc-builder"
+                            class="jp-btn jp-btn-accent jp-btn-sm mt-4"
+                            style="width: fit-content"
+                        >
+                            <i class="fa-solid fa-screwdriver-wrench"></i> Rakit
+                            PC Sekarang
                         </Link>
                     </div>
 
                     <!-- Kolom menu dari backend -->
                     <template v-if="siteFooter?.menu_columns?.length">
-                        <nav v-for="col in siteFooter.menu_columns" :key="col.title" :aria-label="col.title">
-                            <div class="jp-footer-col-title">{{ col.title }}</div>
+                        <nav
+                            v-for="col in siteFooter.menu_columns"
+                            :key="col.title"
+                            :aria-label="col.title"
+                        >
+                            <div class="jp-footer-col-title">
+                                {{ col.title }}
+                            </div>
                             <ul class="jp-footer-links">
                                 <li v-for="link in col.links" :key="link.label">
-                                    <a :href="link.url"
-                                       :style="link.is_highlighted ? 'color:var(--jp-accent);font-weight:600;' : ''">
+                                    <a
+                                        :href="link.url"
+                                        :style="
+                                            link.is_highlighted
+                                                ? 'color:var(--jp-accent);font-weight:600;'
+                                                : ''
+                                        "
+                                    >
                                         {{ link.label }}
                                     </a>
                                 </li>
@@ -1091,33 +2964,83 @@ onUnmounted(() => {
                         <nav aria-label="Link komponen PC">
                             <div class="jp-footer-col-title">Komponen PC</div>
                             <ul class="jp-footer-links">
-                                <li><a href="/shop?cat=gpu">Graphics Card</a></li>
-                                <li><a href="/shop?cat=cpu">Processor (CPU)</a></li>
-                                <li><a href="/shop?cat=ram">RAM DDR4 &amp; DDR5</a></li>
-                                <li><a href="/shop?cat=storage">SSD &amp; HDD</a></li>
-                                <li><a href="/shop?cat=motherboard">Motherboard</a></li>
-                                <li><a href="/shop?cat=psu">Power Supply</a></li>
+                                <li>
+                                    <a href="/shop?cat=gpu">Graphics Card</a>
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=cpu">Processor (CPU)</a>
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=ram"
+                                        >RAM DDR4 &amp; DDR5</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=storage"
+                                        >SSD &amp; HDD</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=motherboard"
+                                        >Motherboard</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=psu">Power Supply</a>
+                                </li>
                                 <li><a href="/shop?cat=case">PC Case</a></li>
-                                <li><a href="/shop?cat=cooling">CPU Cooler</a></li>
+                                <li>
+                                    <a href="/shop?cat=cooling">CPU Cooler</a>
+                                </li>
                             </ul>
                         </nav>
                         <nav aria-label="Link pre-built dan office">
-                            <div class="jp-footer-col-title">Pre-Built &amp; Office</div>
+                            <div class="jp-footer-col-title">
+                                Pre-Built &amp; Office
+                            </div>
                             <ul class="jp-footer-links">
-                                <li><a href="/shop?cat=gaming-pc">Gaming Point (Rakitan)</a></li>
-                                <li><a href="/shop?cat=fullset">PC Fullset + Monitor</a></li>
-                                <li><a href="/shop?cat=aio">All-in-One PC</a></li>
-                                <li><a href="/shop?cat=mini-aio">Mini AIO PC</a></li>
-                                <li><a href="/shop?cat=networking">Networking</a></li>
-                                <li><a href="/shop?cat=cctv">CCTV Camera</a></li>
-                                <li><a href="/shop?cat=software">Software &amp; Lisensi</a></li>
+                                <li>
+                                    <a href="/shop?cat=gaming-pc"
+                                        >Gaming Point (Rakitan)</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=fullset"
+                                        >PC Fullset + Monitor</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=aio">All-in-One PC</a>
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=mini-aio">Mini AIO PC</a>
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=networking"
+                                        >Networking</a
+                                    >
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=cctv">CCTV Camera</a>
+                                </li>
+                                <li>
+                                    <a href="/shop?cat=software"
+                                        >Software &amp; Lisensi</a
+                                    >
+                                </li>
                             </ul>
                         </nav>
                         <nav aria-label="Link layanan dan informasi">
-                            <div class="jp-footer-col-title">Layanan &amp; Info</div>
+                            <div class="jp-footer-col-title">
+                                Layanan &amp; Info
+                            </div>
                             <ul class="jp-footer-links">
-                                <li><a href="/contact">Help &amp; Support</a></li>
-                                <li><a href="/track-order">Lacak Pesanan</a></li>
+                                <li>
+                                    <a href="/contact">Help &amp; Support</a>
+                                </li>
+                                <li>
+                                    <a href="/track-order">Lacak Pesanan</a>
+                                </li>
                                 <li><a href="#">Info Garansi</a></li>
                                 <li><a href="#">Kebijakan Retur</a></li>
                                 <li><a href="/contact">Kontak Kami</a></li>
@@ -1132,71 +3055,162 @@ onUnmounted(() => {
                         <div class="jp-footer-col-title">Hubungi Kami</div>
                         <ul class="jp-footer-links mb-4">
                             <li>
-                                <a :href="`tel:${siteFooter?.phone ?? '0812-8009-7479'}`">
-                                    <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                                <a
+                                    :href="`tel:${siteFooter?.phone ?? '0812-8009-7479'}`"
+                                >
+                                    <i
+                                        class="fa-solid fa-phone"
+                                        aria-hidden="true"
+                                    ></i>
                                     {{ siteFooter?.phone ?? '0812-8009-7479' }}
                                 </a>
                             </li>
                             <li>
-                                <a :href="waLink" target="_blank" rel="noopener">
-                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                <a
+                                    :href="waLink"
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    <i
+                                        class="fa-brands fa-whatsapp"
+                                        aria-hidden="true"
+                                    ></i>
                                     WhatsApp — Senin–Sabtu 09.00–18.00
                                 </a>
                             </li>
                             <li>
-                                <a :href="`mailto:${siteFooter?.email ?? 'info@jayapc.com'}`">
-                                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                                <a
+                                    :href="`mailto:${siteFooter?.email ?? 'info@jayapc.com'}`"
+                                >
+                                    <i
+                                        class="fa-solid fa-envelope"
+                                        aria-hidden="true"
+                                    ></i>
                                     {{ siteFooter?.email ?? 'info@jayapc.com' }}
                                 </a>
                             </li>
                             <li>
-                                <span style="color:rgba(255,255,255,0.55);">
-                                    <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                                    {{ siteFooter?.address ?? 'Jakarta, Indonesia' }}
+                                <span style="color: rgba(255, 255, 255, 0.55)">
+                                    <i
+                                        class="fa-solid fa-location-dot"
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        siteFooter?.address ??
+                                        'Jakarta, Indonesia'
+                                    }}
                                 </span>
                             </li>
                             <li>
-                                <span style="color:rgba(255,255,255,0.55);">
-                                    <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                                    {{ siteFooter?.opening_hours ?? 'Senin – Sabtu: 09.00 – 18.00 WIB' }}
+                                <span style="color: rgba(255, 255, 255, 0.55)">
+                                    <i
+                                        class="fa-regular fa-clock"
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        siteFooter?.opening_hours ??
+                                        'Senin – Sabtu: 09.00 – 18.00 WIB'
+                                    }}
                                 </span>
                             </li>
                         </ul>
-                        <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block">
-                            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                        <Link
+                            href="/pc-builder"
+                            class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                        >
+                            <i
+                                class="fa-solid fa-screwdriver-wrench"
+                                aria-hidden="true"
+                            ></i>
                             Rakit PC Sekarang
                         </Link>
                     </div>
-
                 </div>
             </div>
         </div>
 
         <div class="jp-container">
-            <div class="jp-footer-bottom" style="flex-direction:column; gap:.75rem; padding-block: 1.25rem;">
+            <div
+                class="jp-footer-bottom"
+                style="
+                    flex-direction: column;
+                    gap: 0.75rem;
+                    padding-block: 1.25rem;
+                "
+            >
                 <!-- Baris 1: copyright kiri — policy links kanan -->
-                <div style="width:100%; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
-                    <p class="jp-footer-copy" style="margin:0;">
-                        <span v-html="siteFooter?.copyright ?? '&copy; 2025 Jaya PC. Semua hak dilindungi.'"></span>
+                <div
+                    style="
+                        width: 100%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        flex-wrap: wrap;
+                        gap: 0.5rem;
+                    "
+                >
+                    <p class="jp-footer-copy" style="margin: 0">
+                        <span
+                            v-html="
+                                siteFooter?.copyright ??
+                                '&copy; 2025 Jaya PC. Semua hak dilindungi.'
+                            "
+                        ></span>
                     </p>
-                    <div style="display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;">
+                    <div
+                        style="
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                            flex-wrap: wrap;
+                        "
+                    >
                         <template v-if="siteFooter?.policy_links?.length">
-                            <a v-for="pl in siteFooter.policy_links" :key="pl.label"
-                               :href="pl.url"
-                               style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45); transition:color .2s;"
-                               onmouseover="this.style.color='rgba(255,255,255,0.8)'"
-                               onmouseout="this.style.color='rgba(255,255,255,0.45)'">
+                            <a
+                                v-for="pl in siteFooter.policy_links"
+                                :key="pl.label"
+                                :href="pl.url"
+                                style="
+                                    font-size: var(--jp-text-xs);
+                                    color: rgba(255, 255, 255, 0.45);
+                                    transition: color 0.2s;
+                                "
+                                onmouseover="
+                                    this.style.color = 'rgba(255,255,255,0.8)'
+                                "
+                                onmouseout="
+                                    this.style.color = 'rgba(255,255,255,0.45)'
+                                "
+                            >
                                 {{ pl.label }}
                             </a>
                         </template>
                         <template v-else>
-                            <a href="#" style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45);">Kebijakan Privasi</a>
-                            <a href="#" style="font-size:var(--jp-text-xs); color:rgba(255,255,255,0.45);">Syarat &amp; Ketentuan</a>
+                            <a
+                                href="#"
+                                style="
+                                    font-size: var(--jp-text-xs);
+                                    color: rgba(255, 255, 255, 0.45);
+                                "
+                                >Kebijakan Privasi</a
+                            >
+                            <a
+                                href="#"
+                                style="
+                                    font-size: var(--jp-text-xs);
+                                    color: rgba(255, 255, 255, 0.45);
+                                "
+                                >Syarat &amp; Ketentuan</a
+                            >
                         </template>
                     </div>
                 </div>
                 <!-- Baris 2: payment badges tengah -->
-                <div class="jp-payment-badges" aria-label="Metode pembayaran" style="justify-content:center; width:100%;">
+                <div
+                    class="jp-payment-badges"
+                    aria-label="Metode pembayaran"
+                    style="justify-content: center; width: 100%"
+                >
                     <span class="jp-payment-badge">BCA</span>
                     <span class="jp-payment-badge">Mandiri</span>
                     <span class="jp-payment-badge">BNI</span>
@@ -1213,14 +3227,23 @@ onUnmounted(() => {
     </footer>
 
     <!-- WhatsApp Float -->
-    <a :href="`${waLink}?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya`"
-       class="jp-wa-float" target="_blank" rel="noopener" aria-label="Chat via WhatsApp">
+    <a
+        :href="`${waLink}?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya`"
+        class="jp-wa-float"
+        target="_blank"
+        rel="noopener"
+        aria-label="Chat via WhatsApp"
+    >
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
     </a>
 
     <!-- Back to Top -->
-    <button :class="['jp-back-to-top', { visible: showBackToTop }]"
-            type="button" aria-label="Kembali ke atas" @click="scrollToTop">
+    <button
+        :class="['jp-back-to-top', { visible: showBackToTop }]"
+        type="button"
+        aria-label="Kembali ke atas"
+        @click="scrollToTop"
+    >
         <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
     </button>
 </template>
@@ -1250,15 +3273,15 @@ onUnmounted(() => {
     display: inline-flex;
     align-items: center;
     padding: 0 1.5rem;
-    font-size: .9rem;
+    font-size: 0.9rem;
     font-weight: 700;
-    letter-spacing: .1em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: #9ca3af;
     text-decoration: none;
     white-space: nowrap;
-    transition: color .2s;
-    gap: .75rem;
+    transition: color 0.2s;
+    gap: 0.75rem;
 }
 
 .jp-brand-item::after {
@@ -1269,7 +3292,6 @@ onUnmounted(() => {
     font-size: 1rem;
 }
 
-
 .jp-brand-item:hover {
     color: var(--jp-primary, #2563eb);
 }
@@ -1279,8 +3301,8 @@ onUnmounted(() => {
     width: auto;
     max-width: 140px;
     object-fit: contain;
-    filter: grayscale(1) opacity(.55);
-    transition: filter .2s;
+    filter: grayscale(1) opacity(0.55);
+    transition: filter 0.2s;
 }
 
 .jp-brand-item:hover .jp-brand-logo {
@@ -1288,18 +3310,24 @@ onUnmounted(() => {
 }
 
 @keyframes jp-brand-scroll {
-    0%   { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .jp-brand-track { animation: none; }
+    .jp-brand-track {
+        animation: none;
+    }
 }
 
 /* ── Toast transitions ─────────────────────────── */
 .jp-toast-enter-active,
 .jp-toast-leave-active {
-    transition: all .3s ease;
+    transition: all 0.3s ease;
 }
 .jp-toast-enter-from {
     opacity: 0;

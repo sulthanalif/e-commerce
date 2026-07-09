@@ -1,71 +1,110 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3'
-import LandingLayout from '@/layouts/LandingLayout.vue'
-import DOMPurify from 'dompurify'
+import LandingLayout from '@/layouts/LandingLayout.vue';
+import { Head, Link } from '@inertiajs/vue3';
+import DOMPurify from 'dompurify';
 
-const sanitize = (html: string) => DOMPurify.sanitize(html)
+const sanitize = (html: string) => DOMPurify.sanitize(html);
 
-interface BlogCategory { id: string; name: string; slug: string }
-interface BlogTag { id: string; name: string; slug: string }
+interface BlogCategory {
+    id: string;
+    name: string;
+    slug: string;
+}
+interface BlogTag {
+    id: string;
+    name: string;
+    slug: string;
+}
 interface BlogPost {
-    id: string
-    title: string
-    slug: string
-    excerpt: string | null
-    content: string
-    featured_image: string | null
-    is_featured: boolean
-    meta_title: string | null
-    meta_description: string | null
-    published_at: string | null
-    reading_time: number
-    categories: BlogCategory[]
-    tags: BlogTag[]
-    author: { id: string; name: string } | null
+    id: string;
+    title: string;
+    slug: string;
+    excerpt: string | null;
+    content: string;
+    featured_image: string | null;
+    is_featured: boolean;
+    meta_title: string | null;
+    meta_description: string | null;
+    published_at: string | null;
+    reading_time: number;
+    categories: BlogCategory[];
+    tags: BlogTag[];
+    author: { id: string; name: string } | null;
 }
 
 const props = defineProps<{
-    post: BlogPost
-    relatedPosts: BlogPost[]
-}>()
+    post: BlogPost;
+    relatedPosts: BlogPost[];
+}>();
 
 const imageUrl = (path: string | null) =>
-    path ? `/storage/${path}` : 'https://placehold.co/1200x525?text=Blog'
+    path ? `/storage/${path}` : 'https://placehold.co/1200x525?text=Blog';
 
 const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return ''
-    return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-}
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+};
 
 const shareWA = () => {
-    const url = window.location.href
-    window.open('https://wa.me/?text=' + encodeURIComponent(props.post.title + ' - ' + url), '_blank', 'noopener')
-}
+    const url = window.location.href;
+    window.open(
+        'https://wa.me/?text=' +
+            encodeURIComponent(props.post.title + ' - ' + url),
+        '_blank',
+        'noopener',
+    );
+};
 
 const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href)
-}
+    navigator.clipboard.writeText(window.location.href);
+};
 </script>
 
 <template>
     <LandingLayout>
         <Head>
             <title>{{ post.meta_title ?? post.title }}</title>
-            <meta v-if="post.meta_description" name="description" :content="post.meta_description" />
+            <meta
+                v-if="post.meta_description"
+                name="description"
+                :content="post.meta_description"
+            />
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">
-
             <!-- Breadcrumb -->
             <div class="jp-breadcrumb-wrap">
                 <div class="jp-container">
                     <ol class="jp-breadcrumb-list">
-                        <li class="jp-breadcrumb-item"><Link href="/">Home</Link></li>
-                        <li class="jp-breadcrumb-item"><Link :href="route('blog')">Blog</Link></li>
-                        <li v-if="post.categories.length" class="jp-breadcrumb-item">
-                            <Link :href="route('blog', { category: post.categories[0].slug })">{{ post.categories[0].name }}</Link>
+                        <li class="jp-breadcrumb-item">
+                            <Link href="/">Home</Link>
                         </li>
-                        <li class="jp-breadcrumb-item active" aria-current="page">{{ post.title }}</li>
+                        <li class="jp-breadcrumb-item">
+                            <Link :href="route('blog')">Blog</Link>
+                        </li>
+                        <li
+                            v-if="post.categories.length"
+                            class="jp-breadcrumb-item"
+                        >
+                            <Link
+                                :href="
+                                    route('blog', {
+                                        category: post.categories[0].slug,
+                                    })
+                                "
+                                >{{ post.categories[0].name }}</Link
+                            >
+                        </li>
+                        <li
+                            class="jp-breadcrumb-item active"
+                            aria-current="page"
+                        >
+                            {{ post.title }}
+                        </li>
                     </ol>
                 </div>
             </div>
@@ -74,49 +113,118 @@ const copyLink = () => {
             <section class="jp-section jp-section-sm" aria-label="Artikel blog">
                 <div class="jp-container">
                     <div class="jp-article-layout">
-
                         <!-- Article Main -->
-                        <article itemscope itemtype="https://schema.org/Article">
-
+                        <article
+                            itemscope
+                            itemtype="https://schema.org/Article"
+                        >
                             <!-- Article Header -->
                             <header class="jp-article-header">
-                                <div v-if="post.categories.length" style="display:flex;gap:var(--jp-space-2);flex-wrap:wrap;margin-bottom:var(--jp-space-3);">
+                                <div
+                                    v-if="post.categories.length"
+                                    style="
+                                        display: flex;
+                                        gap: var(--jp-space-2);
+                                        flex-wrap: wrap;
+                                        margin-bottom: var(--jp-space-3);
+                                    "
+                                >
                                     <Link
                                         v-for="cat in post.categories"
                                         :key="cat.id"
-                                        :href="route('blog', { category: cat.slug })"
+                                        :href="
+                                            route('blog', {
+                                                category: cat.slug,
+                                            })
+                                        "
                                         class="jp-article-cat"
                                     >
                                         {{ cat.name }}
                                     </Link>
                                 </div>
-                                <h1 class="jp-article-title" itemprop="headline">{{ post.title }}</h1>
+                                <h1
+                                    class="jp-article-title"
+                                    itemprop="headline"
+                                >
+                                    {{ post.title }}
+                                </h1>
                                 <div class="jp-article-meta">
-                                    <span v-if="post.author" class="jp-article-meta-item">
-                                        <i class="fa-solid fa-user-tie" aria-hidden="true"></i> {{ post.author.name }}
+                                    <span
+                                        v-if="post.author"
+                                        class="jp-article-meta-item"
+                                    >
+                                        <i
+                                            class="fa-solid fa-user-tie"
+                                            aria-hidden="true"
+                                        ></i>
+                                        {{ post.author.name }}
                                     </span>
-                                    <span v-if="post.published_at" class="jp-article-meta-item">
-                                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                                        <time :datetime="post.published_at">{{ formatDate(post.published_at) }}</time>
+                                    <span
+                                        v-if="post.published_at"
+                                        class="jp-article-meta-item"
+                                    >
+                                        <i
+                                            class="fa-regular fa-calendar"
+                                            aria-hidden="true"
+                                        ></i>
+                                        <time :datetime="post.published_at">{{
+                                            formatDate(post.published_at)
+                                        }}</time>
                                     </span>
                                     <span class="jp-article-meta-item">
-                                        <i class="fa-regular fa-clock" aria-hidden="true"></i> {{ post.reading_time }} menit baca
+                                        <i
+                                            class="fa-regular fa-clock"
+                                            aria-hidden="true"
+                                        ></i>
+                                        {{ post.reading_time }} menit baca
                                     </span>
                                 </div>
                             </header>
 
                             <!-- Featured Image -->
-                            <div v-if="post.featured_image" class="jp-article-featured-img">
-                                <img :src="imageUrl(post.featured_image)" :alt="post.title" loading="eager" width="1200" height="525" itemprop="image">
+                            <div
+                                v-if="post.featured_image"
+                                class="jp-article-featured-img"
+                            >
+                                <img
+                                    :src="imageUrl(post.featured_image)"
+                                    :alt="post.title"
+                                    loading="eager"
+                                    width="1200"
+                                    height="525"
+                                    itemprop="image"
+                                />
                             </div>
 
                             <!-- Article Body -->
                             <!-- eslint-disable-next-line vue/no-v-html -->
-                            <div class="jp-article-body" itemprop="articleBody" v-html="sanitize(post.content)" />
+                            <div
+                                class="jp-article-body"
+                                itemprop="articleBody"
+                                v-html="sanitize(post.content)"
+                            />
 
                             <!-- Tags -->
-                            <div v-if="post.tags.length" style="display:flex;flex-wrap:wrap;gap:var(--jp-space-2);margin-top:var(--jp-space-8);padding-top:var(--jp-space-5);border-top:var(--jp-border-width) solid var(--jp-border-color);">
-                                <span style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-gray-700);">Tags:</span>
+                            <div
+                                v-if="post.tags.length"
+                                style="
+                                    display: flex;
+                                    flex-wrap: wrap;
+                                    gap: var(--jp-space-2);
+                                    margin-top: var(--jp-space-8);
+                                    padding-top: var(--jp-space-5);
+                                    border-top: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                "
+                            >
+                                <span
+                                    style="
+                                        font-size: var(--jp-text-sm);
+                                        font-weight: var(--jp-fw-semibold);
+                                        color: var(--jp-gray-700);
+                                    "
+                                    >Tags:</span
+                                >
                                 <Link
                                     v-for="tag in post.tags"
                                     :key="tag.id"
@@ -128,44 +236,111 @@ const copyLink = () => {
                             </div>
 
                             <!-- Share Buttons -->
-                            <div class="jp-article-share" role="complementary" aria-label="Bagikan artikel">
-                                <span class="jp-share-label">Bagikan artikel ini:</span>
-                                <button class="jp-share-btn jp-share-btn-wa" type="button" aria-label="Bagikan via WhatsApp" @click="shareWA">
-                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
+                            <div
+                                class="jp-article-share"
+                                role="complementary"
+                                aria-label="Bagikan artikel"
+                            >
+                                <span class="jp-share-label"
+                                    >Bagikan artikel ini:</span
+                                >
+                                <button
+                                    class="jp-share-btn jp-share-btn-wa"
+                                    type="button"
+                                    aria-label="Bagikan via WhatsApp"
+                                    @click="shareWA"
+                                >
+                                    <i
+                                        class="fa-brands fa-whatsapp"
+                                        aria-hidden="true"
+                                    ></i>
+                                    WhatsApp
                                 </button>
-                                <button class="jp-share-btn jp-share-btn-copy" type="button" aria-label="Salin link artikel" @click="copyLink">
-                                    <i class="fa-solid fa-link" aria-hidden="true"></i> Salin Link
+                                <button
+                                    class="jp-share-btn jp-share-btn-copy"
+                                    type="button"
+                                    aria-label="Salin link artikel"
+                                    @click="copyLink"
+                                >
+                                    <i
+                                        class="fa-solid fa-link"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Salin Link
                                 </button>
                             </div>
 
                             <!-- Author Box -->
-                            <div v-if="post.author" class="jp-author-box" aria-label="Tentang penulis">
+                            <div
+                                v-if="post.author"
+                                class="jp-author-box"
+                                aria-label="Tentang penulis"
+                            >
                                 <div class="jp-author-info">
-                                    <div class="jp-author-name">{{ post.author.name }}</div>
+                                    <div class="jp-author-name">
+                                        {{ post.author.name }}
+                                    </div>
                                 </div>
                             </div>
-
                         </article>
 
                         <!-- Sidebar -->
-                        <aside class="jp-blog-sidebar" aria-label="Sidebar artikel">
-
+                        <aside
+                            class="jp-blog-sidebar"
+                            aria-label="Sidebar artikel"
+                        >
                             <!-- Related Posts -->
-                            <div v-if="relatedPosts.length" class="jp-blog-widget">
+                            <div
+                                v-if="relatedPosts.length"
+                                class="jp-blog-widget"
+                            >
                                 <div class="jp-blog-widget-header">
-                                    <h2 class="jp-blog-widget-title">Artikel Terkait</h2>
+                                    <h2 class="jp-blog-widget-title">
+                                        Artikel Terkait
+                                    </h2>
                                 </div>
                                 <div class="jp-blog-widget-body">
-                                    <div v-for="related in relatedPosts" :key="related.id" class="jp-recent-post">
+                                    <div
+                                        v-for="related in relatedPosts"
+                                        :key="related.id"
+                                        class="jp-recent-post"
+                                    >
                                         <div class="jp-recent-post-img">
-                                            <img :src="imageUrl(related.featured_image)" :alt="related.title" loading="lazy">
+                                            <img
+                                                :src="
+                                                    imageUrl(
+                                                        related.featured_image,
+                                                    )
+                                                "
+                                                :alt="related.title"
+                                                loading="lazy"
+                                            />
                                         </div>
                                         <div>
                                             <div class="jp-recent-post-title">
-                                                <Link :href="route('blog.detail', related.slug)">{{ related.title }}</Link>
+                                                <Link
+                                                    :href="
+                                                        route(
+                                                            'blog.detail',
+                                                            related.slug,
+                                                        )
+                                                    "
+                                                    >{{ related.title }}</Link
+                                                >
                                             </div>
-                                            <div v-if="related.published_at" class="jp-recent-post-date">
-                                                <i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ formatDate(related.published_at) }}
+                                            <div
+                                                v-if="related.published_at"
+                                                class="jp-recent-post-date"
+                                            >
+                                                <i
+                                                    class="fa-regular fa-calendar"
+                                                    aria-hidden="true"
+                                                ></i>
+                                                {{
+                                                    formatDate(
+                                                        related.published_at,
+                                                    )
+                                                }}
                                             </div>
                                         </div>
                                     </div>
@@ -173,17 +348,38 @@ const copyLink = () => {
                             </div>
 
                             <!-- Categories -->
-                            <div v-if="post.categories.length" class="jp-blog-widget">
+                            <div
+                                v-if="post.categories.length"
+                                class="jp-blog-widget"
+                            >
                                 <div class="jp-blog-widget-header">
-                                    <h2 class="jp-blog-widget-title">Kategori</h2>
+                                    <h2 class="jp-blog-widget-title">
+                                        Kategori
+                                    </h2>
                                 </div>
-                                <div class="jp-blog-widget-body" style="padding-top:var(--jp-space-2);padding-bottom:var(--jp-space-2);">
+                                <div
+                                    class="jp-blog-widget-body"
+                                    style="
+                                        padding-top: var(--jp-space-2);
+                                        padding-bottom: var(--jp-space-2);
+                                    "
+                                >
                                     <Link
                                         v-for="(cat, i) in post.categories"
                                         :key="cat.id"
-                                        :href="route('blog', { category: cat.slug })"
+                                        :href="
+                                            route('blog', {
+                                                category: cat.slug,
+                                            })
+                                        "
                                         class="jp-blog-cat-chip"
-                                        :style="{ display:'block', marginBottom: i < post.categories.length - 1 ? 'var(--jp-space-2)' : '0' }"
+                                        :style="{
+                                            display: 'block',
+                                            marginBottom:
+                                                i < post.categories.length - 1
+                                                    ? 'var(--jp-space-2)'
+                                                    : '0',
+                                        }"
                                     >
                                         {{ cat.name }}
                                     </Link>
@@ -191,52 +387,153 @@ const copyLink = () => {
                             </div>
 
                             <!-- PC Builder CTA -->
-                            <div style="background:var(--jp-primary);border-radius:var(--jp-radius-xl);padding:var(--jp-space-6);color:#fff;text-align:center;">
-                                <i class="fa-solid fa-screwdriver-wrench" style="font-size:2rem;opacity:0.8;margin-bottom:var(--jp-space-4);display:block;" aria-hidden="true"></i>
-                                <h3 style="font-size:var(--jp-text-base);font-weight:var(--jp-fw-bold);text-transform:uppercase;letter-spacing:var(--jp-ls-tight);margin-bottom:var(--jp-space-3);">Siap Rakit PC?</h3>
-                                <p style="font-size:var(--jp-text-xs);opacity:0.8;margin-bottom:var(--jp-space-4);line-height:var(--jp-lh-relaxed);">Gunakan PC Configurator kami untuk menemukan komponen terbaik sesuai budget.</p>
-                                <Link href="/pc-builder" class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block">
-                                    <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Mulai Konfigurasi
+                            <div
+                                style="
+                                    background: var(--jp-primary);
+                                    border-radius: var(--jp-radius-xl);
+                                    padding: var(--jp-space-6);
+                                    color: #fff;
+                                    text-align: center;
+                                "
+                            >
+                                <i
+                                    class="fa-solid fa-screwdriver-wrench"
+                                    style="
+                                        font-size: 2rem;
+                                        opacity: 0.8;
+                                        margin-bottom: var(--jp-space-4);
+                                        display: block;
+                                    "
+                                    aria-hidden="true"
+                                ></i>
+                                <h3
+                                    style="
+                                        font-size: var(--jp-text-base);
+                                        font-weight: var(--jp-fw-bold);
+                                        text-transform: uppercase;
+                                        letter-spacing: var(--jp-ls-tight);
+                                        margin-bottom: var(--jp-space-3);
+                                    "
+                                >
+                                    Siap Rakit PC?
+                                </h3>
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        opacity: 0.8;
+                                        margin-bottom: var(--jp-space-4);
+                                        line-height: var(--jp-lh-relaxed);
+                                    "
+                                >
+                                    Gunakan PC Configurator kami untuk menemukan
+                                    komponen terbaik sesuai budget.
+                                </p>
+                                <Link
+                                    href="/pc-builder"
+                                    class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                                >
+                                    <i
+                                        class="fa-solid fa-screwdriver-wrench"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Mulai Konfigurasi
                                 </Link>
                             </div>
-
                         </aside>
                     </div>
 
                     <!-- Related Posts (bottom) -->
-                    <div v-if="relatedPosts.length" style="margin-top:var(--jp-space-10);">
-                        <h2 class="jp-section-title" style="font-size:var(--jp-text-xl);margin-bottom:var(--jp-space-6);">
+                    <div
+                        v-if="relatedPosts.length"
+                        style="margin-top: var(--jp-space-10)"
+                    >
+                        <h2
+                            class="jp-section-title"
+                            style="
+                                font-size: var(--jp-text-xl);
+                                margin-bottom: var(--jp-space-6);
+                            "
+                        >
                             Artikel <span class="accent">Terkait</span>
                         </h2>
                         <div class="jp-blog-grid">
-                            <article v-for="related in relatedPosts" :key="related.id" class="jp-blog-card">
+                            <article
+                                v-for="related in relatedPosts"
+                                :key="related.id"
+                                class="jp-blog-card"
+                            >
                                 <div class="jp-blog-card-img">
-                                    <Link :href="route('blog.detail', related.slug)">
-                                        <img :src="imageUrl(related.featured_image)" :alt="related.title" loading="lazy" width="400" height="225">
+                                    <Link
+                                        :href="
+                                            route('blog.detail', related.slug)
+                                        "
+                                    >
+                                        <img
+                                            :src="
+                                                imageUrl(related.featured_image)
+                                            "
+                                            :alt="related.title"
+                                            loading="lazy"
+                                            width="400"
+                                            height="225"
+                                        />
                                     </Link>
                                 </div>
                                 <div class="jp-blog-card-body">
-                                    <span v-if="related.categories.length" class="jp-blog-cat">{{ related.categories[0].name }}</span>
+                                    <span
+                                        v-if="related.categories.length"
+                                        class="jp-blog-cat"
+                                        >{{ related.categories[0].name }}</span
+                                    >
                                     <h3 class="jp-blog-title">
-                                        <Link :href="route('blog.detail', related.slug)">{{ related.title }}</Link>
+                                        <Link
+                                            :href="
+                                                route(
+                                                    'blog.detail',
+                                                    related.slug,
+                                                )
+                                            "
+                                            >{{ related.title }}</Link
+                                        >
                                     </h3>
-                                    <p v-if="related.excerpt" class="jp-blog-excerpt">{{ related.excerpt }}</p>
+                                    <p
+                                        v-if="related.excerpt"
+                                        class="jp-blog-excerpt"
+                                    >
+                                        {{ related.excerpt }}
+                                    </p>
                                     <div class="jp-blog-meta">
                                         <span v-if="related.published_at">
-                                            <i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ formatDate(related.published_at) }}
+                                            <i
+                                                class="fa-regular fa-calendar"
+                                                aria-hidden="true"
+                                            ></i>
+                                            {{
+                                                formatDate(related.published_at)
+                                            }}
                                         </span>
-                                        <Link :href="route('blog.detail', related.slug)" class="jp-blog-read-more ms-auto">
-                                            Baca <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                        <Link
+                                            :href="
+                                                route(
+                                                    'blog.detail',
+                                                    related.slug,
+                                                )
+                                            "
+                                            class="jp-blog-read-more ms-auto"
+                                        >
+                                            Baca
+                                            <i
+                                                class="fa-solid fa-arrow-right"
+                                                aria-hidden="true"
+                                            ></i>
                                         </Link>
                                     </div>
                                 </div>
                             </article>
                         </div>
                     </div>
-
                 </div>
             </section>
-
         </main>
     </LandingLayout>
 </template>

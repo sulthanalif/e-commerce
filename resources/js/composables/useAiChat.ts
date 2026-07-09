@@ -1,6 +1,6 @@
-import { ref, computed } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { usePage, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 export interface ChatMessage {
     id: string;
@@ -22,7 +22,7 @@ function loadFromSession(): ChatMessage[] {
         const raw = sessionStorage.getItem(SESSION_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as ChatMessage[];
-        return parsed.map(m => ({ ...m, timestamp: new Date(m.timestamp) }));
+        return parsed.map((m) => ({ ...m, timestamp: new Date(m.timestamp) }));
     } catch {
         return [];
     }
@@ -37,14 +37,14 @@ function saveToSession(messages: ChatMessage[]) {
 export function useAiChat() {
     const page = usePage();
 
-    const isOpen  = ref(false);
+    const isOpen = ref(false);
     const messages = ref<ChatMessage[]>(loadFromSession());
     const isLoading = ref(false);
     const pendingConfirmation = ref<PendingConfirmation | null>(null);
 
     function buildApiMessages(): { role: string; content: string }[] {
-        return messages.value.map(m => ({
-            role:    m.role === 'assistant' ? 'model' : 'user',
+        return messages.value.map((m) => ({
+            role: m.role === 'assistant' ? 'model' : 'user',
             content: m.content,
         }));
     }
@@ -55,7 +55,7 @@ export function useAiChat() {
 
     function addMessage(role: 'user' | 'assistant', content: string) {
         const msg: ChatMessage = {
-            id:        uuid(),
+            id: uuid(),
             role,
             content,
             timestamp: new Date(),
@@ -73,20 +73,23 @@ export function useAiChat() {
 
         try {
             const { data } = await axios.post(route('ai.chat'), {
-                messages:     buildApiMessages(),
+                messages: buildApiMessages(),
                 current_page: page.url,
             });
 
             if (data.type === 'confirm') {
                 pendingConfirmation.value = {
-                    message:  data.confirmation_message,
+                    message: data.confirmation_message,
                     toolName: data.pending_tool,
                     toolArgs: data.pending_args,
                 };
                 // Tampilkan pesan AI yang meminta konfirmasi
                 addMessage('assistant', data.confirmation_message);
             } else if (data.type === 'redirect') {
-                localStorage.setItem('blog_prefill', JSON.stringify(data.field_values));
+                localStorage.setItem(
+                    'blog_prefill',
+                    JSON.stringify(data.field_values),
+                );
                 if (data.text) {
                     addMessage('assistant', data.text);
                     setTimeout(() => {
@@ -99,7 +102,10 @@ export function useAiChat() {
                 }
                 return;
             } else {
-                addMessage('assistant', data.text ?? 'Maaf, tidak ada respons.');
+                addMessage(
+                    'assistant',
+                    data.text ?? 'Maaf, tidak ada respons.',
+                );
             }
         } catch (e: any) {
             const errMsg = e.response?.data?.error ?? 'Gagal menghubungi AI.';
@@ -124,7 +130,10 @@ export function useAiChat() {
 
             addMessage('assistant', data.text ?? 'Aksi berhasil dijalankan.');
         } catch (e: any) {
-            addMessage('assistant', `⚠️ ${e.response?.data?.error ?? 'Gagal menjalankan aksi.'}`);
+            addMessage(
+                'assistant',
+                `⚠️ ${e.response?.data?.error ?? 'Gagal menjalankan aksi.'}`,
+            );
         } finally {
             isLoading.value = false;
         }

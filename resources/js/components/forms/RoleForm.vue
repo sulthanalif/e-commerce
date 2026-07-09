@@ -56,7 +56,9 @@ const onSubmit = () => {
         preserveScroll: true,
         onSuccess: () => {
             toast.success(
-                form.id ? 'Hak akses berhasil diperbarui.' : 'Hak akses berhasil dibuat.',
+                form.id
+                    ? 'Hak akses berhasil diperbarui.'
+                    : 'Hak akses berhasil dibuat.',
             );
             closeSheet();
         },

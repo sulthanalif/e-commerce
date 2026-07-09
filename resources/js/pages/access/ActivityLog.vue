@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
-import AppLayout from '@/layouts/AppLayout.vue';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import DatePicker from '@/components/ui/date-picker/DatePicker.vue';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -22,9 +20,11 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { Search, X } from 'lucide-vue-next';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem, type PaginatedResponse } from '@/types';
-import DatePicker from '@/components/ui/date-picker/DatePicker.vue';
+import { Head, router } from '@inertiajs/vue3';
+import { Search, X } from 'lucide-vue-next';
+import { ref } from 'vue';
 
 interface LogEntry {
     id: string;
@@ -55,12 +55,16 @@ const form = ref<Record<string, string>>({ ...props.filters });
 
 function cleanParams() {
     return Object.fromEntries(
-        Object.entries(form.value).filter(([, v]) => v && v !== '_all')
+        Object.entries(form.value).filter(([, v]) => v && v !== '_all'),
     );
 }
 
 function applyFilter() {
-    router.get(route('activity-logs.index'), { ...cleanParams(), page: 1 }, { preserveScroll: true });
+    router.get(
+        route('activity-logs.index'),
+        { ...cleanParams(), page: 1 },
+        { preserveScroll: true },
+    );
 }
 
 function clearFilter() {
@@ -69,22 +73,29 @@ function clearFilter() {
 }
 
 function goToPage(page: number) {
-    router.get(route('activity-logs.index'), { ...cleanParams(), page }, { preserveScroll: true });
+    router.get(
+        route('activity-logs.index'),
+        { ...cleanParams(), page },
+        { preserveScroll: true },
+    );
 }
 
-const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-    login:           'default',
-    logout:          'secondary',
-    login_failed:    'destructive',
-    create:          'default',
-    update:          'secondary',
-    delete:          'destructive',
+const actionVariant: Record<
+    string,
+    'default' | 'secondary' | 'destructive' | 'outline'
+> = {
+    login: 'default',
+    logout: 'secondary',
+    login_failed: 'destructive',
+    create: 'default',
+    update: 'secondary',
+    delete: 'destructive',
     approve_payment: 'default',
-    process_order:   'default',
-    request_pickup:  'default',
-    bulk_pickup:     'outline',
-    cancel_order:    'destructive',
-    bulk_update:     'secondary',
+    process_order: 'default',
+    request_pickup: 'default',
+    bulk_pickup: 'outline',
+    cancel_order: 'destructive',
+    bulk_update: 'secondary',
 };
 </script>
 
@@ -94,13 +105,17 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
         <div class="flex-1 space-y-4 p-6">
             <div>
                 <h2 class="text-2xl font-bold tracking-tight">Log Aktivitas</h2>
-                <p class="text-sm text-muted-foreground">Rekam jejak seluruh aksi admin dan sistem</p>
+                <p class="text-sm text-muted-foreground">
+                    Rekam jejak seluruh aksi admin dan sistem
+                </p>
             </div>
 
             <!-- Filter Bar -->
             <Card data-tour="log-filter">
                 <CardContent class="pt-5">
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    >
                         <div class="space-y-1">
                             <Label>Cari</Label>
                             <Input
@@ -118,8 +133,14 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                                     <SelectValue placeholder="Semua Modul" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="_all">Semua Modul</SelectItem>
-                                    <SelectItem v-for="(label, key) in props.modules" :key="key" :value="key">
+                                    <SelectItem value="_all"
+                                        >Semua Modul</SelectItem
+                                    >
+                                    <SelectItem
+                                        v-for="(label, key) in props.modules"
+                                        :key="key"
+                                        :value="key"
+                                    >
                                         {{ label }}
                                     </SelectItem>
                                 </SelectContent>
@@ -133,8 +154,14 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                                     <SelectValue placeholder="Semua Aksi" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="_all">Semua Aksi</SelectItem>
-                                    <SelectItem v-for="(label, key) in props.actions" :key="key" :value="key">
+                                    <SelectItem value="_all"
+                                        >Semua Aksi</SelectItem
+                                    >
+                                    <SelectItem
+                                        v-for="(label, key) in props.actions"
+                                        :key="key"
+                                        :value="key"
+                                    >
                                         {{ label }}
                                     </SelectItem>
                                 </SelectContent>
@@ -148,8 +175,14 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                                     <SelectValue placeholder="Semua Pengguna" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="_all">Semua Pengguna</SelectItem>
-                                    <SelectItem v-for="u in props.adminUsers" :key="u.id" :value="u.id">
+                                    <SelectItem value="_all"
+                                        >Semua Pengguna</SelectItem
+                                    >
+                                    <SelectItem
+                                        v-for="u in props.adminUsers"
+                                        :key="u.id"
+                                        :value="u.id"
+                                    >
                                         {{ u.name }}
                                     </SelectItem>
                                 </SelectContent>
@@ -158,12 +191,18 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
 
                         <div class="space-y-1">
                             <Label>Dari Tanggal</Label>
-                            <DatePicker v-model="form.date_from" placeholder="Dari tanggal" />
+                            <DatePicker
+                                v-model="form.date_from"
+                                placeholder="Dari tanggal"
+                            />
                         </div>
 
                         <div class="space-y-1">
                             <Label>Sampai Tanggal</Label>
-                            <DatePicker v-model="form.date_to" placeholder="Sampai tanggal" />
+                            <DatePicker
+                                v-model="form.date_to"
+                                placeholder="Sampai tanggal"
+                            />
                         </div>
 
                         <div class="flex items-end gap-2">
@@ -184,52 +223,90 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                 <div class="overflow-x-auto rounded-md">
                     <Table>
                         <colgroup>
-                            <col class="w-40" />        <!-- Waktu -->
-                            <col class="w-40" />        <!-- Aktor -->
-                            <col class="w-28" />        <!-- Modul -->
-                            <col class="w-36" />        <!-- Aksi -->
-                            <col />                     <!-- Deskripsi (sisa ruang) -->
-                            <col class="w-36" />        <!-- IP Address -->
+                            <col class="w-40" />
+                            <!-- Waktu -->
+                            <col class="w-40" />
+                            <!-- Aktor -->
+                            <col class="w-28" />
+                            <!-- Modul -->
+                            <col class="w-36" />
+                            <!-- Aksi -->
+                            <col />
+                            <!-- Deskripsi (sisa ruang) -->
+                            <col class="w-36" />
+                            <!-- IP Address -->
                         </colgroup>
                         <TableHeader>
                             <TableRow>
-                                <TableHead class="whitespace-nowrap">Waktu</TableHead>
+                                <TableHead class="whitespace-nowrap"
+                                    >Waktu</TableHead
+                                >
                                 <TableHead>Aktor</TableHead>
                                 <TableHead>Modul</TableHead>
                                 <TableHead>Aksi</TableHead>
                                 <TableHead>Deskripsi</TableHead>
-                                <TableHead class="whitespace-nowrap">IP Address</TableHead>
+                                <TableHead class="whitespace-nowrap"
+                                    >IP Address</TableHead
+                                >
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-for="log in props.logs.data" :key="log.id">
-                                <TableCell class="whitespace-nowrap text-xs text-muted-foreground">
+                            <TableRow
+                                v-for="log in props.logs.data"
+                                :key="log.id"
+                            >
+                                <TableCell
+                                    class="text-xs whitespace-nowrap text-muted-foreground"
+                                >
                                     {{ log.created_at }}
                                 </TableCell>
-                                <TableCell class="font-medium whitespace-nowrap">
+                                <TableCell
+                                    class="font-medium whitespace-nowrap"
+                                >
                                     {{ log.actor_label }}
                                 </TableCell>
-                                <TableCell class="whitespace-nowrap text-sm">
-                                    {{ props.modules[log.module] ?? log.module }}
+                                <TableCell class="text-sm whitespace-nowrap">
+                                    {{
+                                        props.modules[log.module] ?? log.module
+                                    }}
                                 </TableCell>
                                 <TableCell>
-                                    <Badge :variant="actionVariant[log.action] ?? 'outline'" class="whitespace-nowrap">
-                                        {{ props.actions[log.action] ?? log.action }}
+                                    <Badge
+                                        :variant="
+                                            actionVariant[log.action] ??
+                                            'outline'
+                                        "
+                                        class="whitespace-nowrap"
+                                    >
+                                        {{
+                                            props.actions[log.action] ??
+                                            log.action
+                                        }}
                                     </Badge>
                                 </TableCell>
                                 <TableCell class="break-words">
-                                    <div class="text-sm">{{ log.description }}</div>
-                                    <div v-if="log.subject_label" class="text-xs text-muted-foreground">
+                                    <div class="text-sm">
+                                        {{ log.description }}
+                                    </div>
+                                    <div
+                                        v-if="log.subject_label"
+                                        class="text-xs text-muted-foreground"
+                                    >
                                         {{ log.subject_label }}
                                     </div>
                                 </TableCell>
-                                <TableCell class="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                                <TableCell
+                                    class="font-mono text-xs whitespace-nowrap text-muted-foreground"
+                                >
                                     {{ log.ip_address ?? '-' }}
                                 </TableCell>
                             </TableRow>
 
                             <TableRow v-if="props.logs.data.length === 0">
-                                <TableCell colspan="6" class="py-10 text-center text-muted-foreground">
+                                <TableCell
+                                    colspan="6"
+                                    class="py-10 text-center text-muted-foreground"
+                                >
                                     Tidak ada log yang ditemukan
                                 </TableCell>
                             </TableRow>
@@ -238,9 +315,13 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                 </div>
 
                 <!-- Pagination -->
-                <div class="flex items-center justify-between border-t px-4 py-3">
+                <div
+                    class="flex items-center justify-between border-t px-4 py-3"
+                >
                     <p class="text-sm text-muted-foreground">
-                        Menampilkan {{ props.logs.from ?? 0 }}–{{ props.logs.to ?? 0 }}
+                        Menampilkan {{ props.logs.from ?? 0 }}–{{
+                            props.logs.to ?? 0
+                        }}
                         dari {{ props.logs.total }} log
                     </p>
                     <div class="flex gap-1">
@@ -255,7 +336,9 @@ const actionVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'o
                         <Button
                             variant="outline"
                             size="sm"
-                            :disabled="props.logs.current_page >= props.logs.last_page"
+                            :disabled="
+                                props.logs.current_page >= props.logs.last_page
+                            "
                             @click="goToPage(props.logs.current_page + 1)"
                         >
                             Berikutnya

@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
-import { toast } from 'vue-sonner';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import Input from '@/components/ui/input/Input.vue';
 import Label from '@/components/ui/label/Label.vue';
-import InputError from '@/components/InputError.vue';
-import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import Spinner from '../ui/spinner/Spinner.vue';
 
 // --- Props & Interfaces ---
 const props = defineProps<{
-    roleOptions: { value: string; label: string }[]
+    roleOptions: { value: string; label: string }[];
 }>();
 
 interface User {
@@ -42,7 +41,7 @@ const form = useForm<UserForm>({
     name: '',
     email: '',
     password: '',
-    role: ''
+    role: '',
 });
 
 const isSheetOpen = ref(false);
@@ -63,7 +62,7 @@ const onSubmit = () => {
         },
         onFinish: () => {
             isLoading.value = false;
-        }
+        },
     });
 };
 
@@ -73,7 +72,7 @@ const closeSheet = () => {
         form.reset();
         form.clearErrors();
     }, 300);
-}
+};
 
 // --- Exposed Methods ---
 const openCreateModal = () => {
@@ -81,7 +80,8 @@ const openCreateModal = () => {
     form.clearErrors();
     form.id = '';
     titleSheet.value = 'Tambah Pengguna';
-    descriptionSheet.value = 'Tambah pengguna baru ke sistem dan tetapkan peran.';
+    descriptionSheet.value =
+        'Tambah pengguna baru ke sistem dan tetapkan peran.';
     isSheetOpen.value = true;
 };
 
@@ -100,15 +100,20 @@ const openEditModal = (user: User) => {
 
 defineExpose({
     openCreateModal,
-    openEditModal
+    openEditModal,
 });
 </script>
 
 <template>
     <Sheet v-model:open="isSheetOpen">
-        <SheetContent class="w-full sm:max-w-md h-full flex flex-col p-0 gap-0" data-tour="users-form">
-            
-            <SheetHeader class="px-6 py-6 border-b" data-tour="users-form-header">
+        <SheetContent
+            class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md"
+            data-tour="users-form"
+        >
+            <SheetHeader
+                class="border-b px-6 py-6"
+                data-tour="users-form-header"
+            >
                 <SheetTitle>{{ titleSheet }}</SheetTitle>
                 <SheetDescription>
                     {{ descriptionSheet }}
@@ -116,10 +121,15 @@ defineExpose({
             </SheetHeader>
 
             <div class="flex-1 overflow-y-auto px-6 py-6">
-                <form id="userForm" @submit.prevent="onSubmit" class="flex flex-col gap-6">
-                    
+                <form
+                    id="userForm"
+                    @submit.prevent="onSubmit"
+                    class="flex flex-col gap-6"
+                >
                     <div class="grid gap-2">
-                        <Label for="name" class="font-semibold">Nama Lengkap</Label>
+                        <Label for="name" class="font-semibold"
+                            >Nama Lengkap</Label
+                        >
                         <Input
                             id="name"
                             type="text"
@@ -132,7 +142,9 @@ defineExpose({
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="email" class="font-semibold">Alamat Email</Label>
+                        <Label for="email" class="font-semibold"
+                            >Alamat Email</Label
+                        >
                         <Input
                             id="email"
                             type="email"
@@ -158,7 +170,11 @@ defineExpose({
                     <div class="grid gap-2">
                         <Label for="password" class="font-semibold">
                             Kata Sandi
-                            <span v-if="form.id" class="text-xs font-normal text-muted-foreground ml-1">(Kosongkan untuk tidak mengubah)</span>
+                            <span
+                                v-if="form.id"
+                                class="ml-1 text-xs font-normal text-muted-foreground"
+                                >(Kosongkan untuk tidak mengubah)</span
+                            >
                         </Label>
                         <Input
                             id="password"
@@ -169,7 +185,6 @@ defineExpose({
                         />
                         <InputError :message="form.errors.password" />
                     </div>
-
                 </form>
             </div>
 
@@ -180,11 +195,15 @@ defineExpose({
                     <Spinner v-if="isLoading" class="animate-spin" />
                     Simpan
                 </Button>
-                <Button type="button" variant="ghost" data-tour="users-sheet-close" @click="closeSheet">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    data-tour="users-sheet-close"
+                    @click="closeSheet"
+                >
                     Batal
                 </Button>
             </SheetFooter>
-
         </SheetContent>
     </Sheet>
 </template>

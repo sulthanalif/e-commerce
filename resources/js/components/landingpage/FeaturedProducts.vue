@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { ShoppingCart, Eye, Star } from 'lucide-vue-next';
+import { Eye, ShoppingCart, Star } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 interface Product {
     id: string;
@@ -17,7 +17,7 @@ const props = defineProps<{
     title: string;
     subtitle: string;
     products: Product[];
-    categories: { id: string, name: string }[]; // Kategori yang dijadikan Tab
+    categories: { id: string; name: string }[]; // Kategori yang dijadikan Tab
 }>();
 
 // State untuk Tab Aktif (0 berarti "Semua")
@@ -26,7 +26,13 @@ const activeTab = ref(0);
 // Filter produk berdasarkan tab yang dipilih
 const filteredProducts = computed(() => {
     if (activeTab.value === 0) return props.products.slice(0, 8);
-    return props.products.filter(p => p.category === props.categories.find(c => c.id === activeTab.value)?.name).slice(0, 8);
+    return props.products
+        .filter(
+            (p) =>
+                p.category ===
+                props.categories.find((c) => c.id === activeTab.value)?.name,
+        )
+        .slice(0, 8);
 });
 
 // Helper Format Rupiah
@@ -34,93 +40,146 @@ const formatPrice = (price: number) => {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
-        minimumFractionDigits: 0
+        minimumFractionDigits: 0,
     }).format(price);
 };
 </script>
 
 <template>
-    <section class="py-24 bg-[#0b0c10] relative overflow-hidden">
-        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-600/5 blur-[120px] rounded-full"></div>
+    <section class="relative overflow-hidden bg-[#0b0c10] py-24">
+        <div
+            class="absolute top-0 right-0 h-[500px] w-[500px] rounded-full bg-blue-600/5 blur-[120px]"
+        ></div>
 
-        <div class="container mx-auto px-6 relative z-10">
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-12 gap-8">
+        <div class="relative z-10 container mx-auto px-6">
+            <div
+                class="mb-12 flex flex-col justify-between gap-8 lg:flex-row lg:items-end"
+            >
                 <div class="space-y-2">
-                    <span class="text-blue-500 font-black tracking-[0.4em] uppercase text-[10px]">—— {{ subtitle }}</span>
-                    <h2 class="text-4xl lg:text-5xl font-black tracking-tighter text-white uppercase italic">{{ title }}</h2>
+                    <span
+                        class="text-[10px] font-black tracking-[0.4em] text-blue-500 uppercase"
+                        >—— {{ subtitle }}</span
+                    >
+                    <h2
+                        class="text-4xl font-black tracking-tighter text-white uppercase italic lg:text-5xl"
+                    >
+                        {{ title }}
+                    </h2>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
                     <button
                         @click="activeTab = 0"
-                        :class="[activeTab === 0 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-400 hover:bg-white/10']"
-                        class="px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all duration-300"
+                        :class="[
+                            activeTab === 0
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                                : 'bg-white/5 text-slate-400 hover:bg-white/10',
+                        ]"
+                        class="rounded-full px-6 py-2 text-[10px] font-black tracking-widest uppercase transition-all duration-300"
                     >
                         Semua
                     </button>
                     <button
-                        v-for="cat in categories" :key="cat.id"
+                        v-for="cat in categories"
+                        :key="cat.id"
                         @click="activeTab = cat.id"
-                        :class="[activeTab === cat.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-400 hover:bg-white/10']"
-                        class="px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all duration-300"
+                        :class="[
+                            activeTab === cat.id
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                                : 'bg-white/5 text-slate-400 hover:bg-white/10',
+                        ]"
+                        class="rounded-full px-6 py-2 text-[10px] font-black tracking-widest uppercase transition-all duration-300"
                     >
                         {{ cat.name }}
                     </button>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <div
-                    v-for="product in filteredProducts" :key="product.id"
-                    class="group relative bg-white/[0.03] border border-white/5 rounded-2xl overflow-hidden hover:border-blue-600/30 transition-all duration-500"
+                    v-for="product in filteredProducts"
+                    :key="product.id"
+                    class="group relative overflow-hidden rounded-2xl border border-white/5 bg-white/[0.03] transition-all duration-500 hover:border-blue-600/30"
                 >
                     <div class="absolute top-4 left-4 z-20">
-                        <span class="px-3 py-1 bg-blue-600 text-white text-[8px] font-black uppercase tracking-widest rounded-full">
+                        <span
+                            class="rounded-full bg-blue-600 px-3 py-1 text-[8px] font-black tracking-widest text-white uppercase"
+                        >
                             {{ product.category }}
                         </span>
                     </div>
 
-                    <div class="aspect-square overflow-hidden bg-slate-900 relative">
+                    <div
+                        class="relative aspect-square overflow-hidden bg-slate-900"
+                    >
                         <img
                             :src="product.image"
                             :alt="product.name"
-                            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                            class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                         />
-                        <div class="absolute inset-0 bg-[#0b0c10]/60 flex items-center justify-center gap-3 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-y-10 group-hover:translate-y-0">
-                            <Link :href="`/product/${product.slug}`" class="p-3 bg-white text-dark-bg rounded-full hover:bg-blue-600 hover:text-white transition-colors">
-                                <Eye class="w-5 h-5" />
+                        <div
+                            class="absolute inset-0 flex translate-y-10 items-center justify-center gap-3 bg-[#0b0c10]/60 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100"
+                        >
+                            <Link
+                                :href="`/product/${product.slug}`"
+                                class="rounded-full bg-white p-3 text-dark-bg transition-colors hover:bg-blue-600 hover:text-white"
+                            >
+                                <Eye class="h-5 w-5" />
                             </Link>
-                            <button class="p-3 bg-blue-600 text-white rounded-full hover:bg-blue-500 transition-colors shadow-xl">
-                                <ShoppingCart class="w-5 h-5" />
+                            <button
+                                class="rounded-full bg-blue-600 p-3 text-white shadow-xl transition-colors hover:bg-blue-500"
+                            >
+                                <ShoppingCart class="h-5 w-5" />
                             </button>
                         </div>
                     </div>
 
-                    <div class="p-6 space-y-4">
-                        <h3 class="text-white font-bold text-sm line-clamp-2 min-h-[2.5rem] group-hover:text-blue-400 transition-colors">
+                    <div class="space-y-4 p-6">
+                        <h3
+                            class="line-clamp-2 min-h-[2.5rem] text-sm font-bold text-white transition-colors group-hover:text-blue-400"
+                        >
                             {{ product.name }}
                         </h3>
                         <div class="flex items-center justify-between">
                             <div class="space-y-1">
-                                <p class="text-slate-500 text-[10px] uppercase tracking-widest">Mulai dari</p>
-                                <p class="text-blue-500 font-black text-lg italic tracking-tighter">
+                                <p
+                                    class="text-[10px] tracking-widest text-slate-500 uppercase"
+                                >
+                                    Mulai dari
+                                </p>
+                                <p
+                                    class="text-lg font-black tracking-tighter text-blue-500 italic"
+                                >
                                     {{ formatPrice(product.min_price) }}
                                 </p>
                             </div>
                             <div class="flex items-center gap-2">
-                                <div class="flex items-center gap-1 text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
-                                    <Star class="w-3 h-3 fill-current" />
-                                    <span class="text-[10px] font-black">4.9</span>
+                                <div
+                                    class="flex items-center gap-1 rounded-lg bg-amber-500/10 px-2 py-1 text-amber-500"
+                                >
+                                    <Star class="h-3 w-3 fill-current" />
+                                    <span class="text-[10px] font-black"
+                                        >4.9</span
+                                    >
                                 </div>
-                                <span class="text-[10px] text-slate-500">120+ Terjual</span>
+                                <span class="text-[10px] text-slate-500"
+                                    >120+ Terjual</span
+                                >
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div v-if="filteredProducts.length === 0" class="py-20 text-center border-2 border-dashed border-white/5 rounded-3xl">
-                <p class="text-slate-500 uppercase tracking-widest text-xs font-bold">Belum ada produk unggulan di kategori ini, Yang Mulia.</p>
+            <div
+                v-if="filteredProducts.length === 0"
+                class="rounded-3xl border-2 border-dashed border-white/5 py-20 text-center"
+            >
+                <p
+                    class="text-xs font-bold tracking-widest text-slate-500 uppercase"
+                >
+                    Belum ada produk unggulan di kategori ini, Yang Mulia.
+                </p>
             </div>
         </div>
     </section>

@@ -1,145 +1,223 @@
 <script setup lang="ts">
-import { h, ref, computed } from 'vue'
-import { Head, usePage, useForm, router } from '@inertiajs/vue3'
-import AppLayout from '@/layouts/AppLayout.vue'
-import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue'
-import { type ColumnDef } from '@tanstack/vue-table'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import ConfirmDialog from '@/components/AlertDialog.vue'
-import { PaginatedResponse } from '@/types'
-import { useDataTable } from '@/composables/useDataTable'
-import { Plus, Pencil, Trash2, ShieldCheck, Image as ImageIcon } from 'lucide-vue-next'
+import ConfirmDialog from '@/components/AlertDialog.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import DataTable, {
+    type ActionItem,
+} from '@/components/ui/data-table/DataTable.vue';
+import { useDataTable } from '@/composables/useDataTable';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { PaginatedResponse } from '@/types';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { type ColumnDef } from '@tanstack/vue-table';
+import {
+    Image as ImageIcon,
+    Pencil,
+    Plus,
+    ShieldCheck,
+    Trash2,
+} from 'lucide-vue-next';
+import { computed, h, ref } from 'vue';
 
 interface ConfiguredProduct {
-    id: string
-    name: string
-    product_code: string | null
-    category_name: string
-    compatible_count: number
-    image: string | null
+    id: string;
+    name: string;
+    product_code: string | null;
+    category_name: string;
+    compatible_count: number;
+    image: string | null;
 }
 
 const props = defineProps<{
-    configuredProducts: PaginatedResponse<ConfiguredProduct>
-}>()
+    configuredProducts: PaginatedResponse<ConfiguredProduct>;
+}>();
 
-const page = usePage()
-const flash = computed(() => (page.props as any).flash ?? {})
-const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>
-const canCreate = computed(() => !!authPermissions['pc-compatibility-create'])
-const canEdit   = computed(() => !!authPermissions['pc-compatibility-edit'])
-const canDelete = computed(() => !!authPermissions['pc-compatibility-delete'])
+const page = usePage();
+const flash = computed(() => (page.props as any).flash ?? {});
+const authPermissions = (page.props.auth as any).permissions as Record<
+    string,
+    boolean
+>;
+const canCreate = computed(() => !!authPermissions['pc-compatibility-create']);
+const canEdit = computed(() => !!authPermissions['pc-compatibility-edit']);
+const canDelete = computed(() => !!authPermissions['pc-compatibility-delete']);
 
-const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'master.pc-compatibility.index',
-    componentKey: 'configuredProducts',
-})
+const { handlePageChange, handlePerPageChange, handleSearchChange } =
+    useDataTable({
+        routeName: 'master.pc-compatibility.index',
+        componentKey: 'configuredProducts',
+    });
 
-const breadcrumbs = [{ title: 'Kompatibilitas Produk', href: route('master.pc-compatibility.index') }]
+const breadcrumbs = [
+    {
+        title: 'Kompatibilitas Produk',
+        href: route('master.pc-compatibility.index'),
+    },
+];
 
 const columns: ColumnDef<ConfiguredProduct>[] = [
     {
         accessorKey: 'image',
         header: 'Gambar',
         cell: ({ row }) => {
-            const img = row.original.image
+            const img = row.original.image;
             return h('div', { class: 'relative h-10 w-10 flex-shrink-0' }, [
-                h('div', { class: 'absolute inset-0 flex items-center justify-center rounded-lg border border-dashed bg-muted/50' }, [
-                    h(ImageIcon, { class: 'h-4 w-4 text-muted-foreground opacity-30' }),
-                ]),
+                h(
+                    'div',
+                    {
+                        class: 'absolute inset-0 flex items-center justify-center rounded-lg border border-dashed bg-muted/50',
+                    },
+                    [
+                        h(ImageIcon, {
+                            class: 'h-4 w-4 text-muted-foreground opacity-30',
+                        }),
+                    ],
+                ),
                 h('img', {
                     src: img ? `/storage/${img}` : '/images/default.jpg',
                     class: 'absolute inset-0 h-10 w-10 rounded-lg border object-cover bg-white',
-                    onError: (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' },
+                    onError: (e: Event) => {
+                        (e.target as HTMLImageElement).src =
+                            '/images/default.jpg';
+                    },
                 }),
-            ])
+            ]);
         },
     },
     {
         accessorKey: 'name',
         header: 'Produk',
-        cell: ({ row }) => h('div', {}, [
-            h('p', { class: 'font-semibold text-foreground' }, row.original.name),
-            row.original.product_code ? h('p', { class: 'text-xs text-muted-foreground mt-0.5' }, row.original.product_code) : null,
-        ]),
+        cell: ({ row }) =>
+            h('div', {}, [
+                h(
+                    'p',
+                    { class: 'font-semibold text-foreground' },
+                    row.original.name,
+                ),
+                row.original.product_code
+                    ? h(
+                          'p',
+                          { class: 'text-xs text-muted-foreground mt-0.5' },
+                          row.original.product_code,
+                      )
+                    : null,
+            ]),
     },
     {
         accessorKey: 'category_name',
         header: 'Kategori',
-        cell: ({ row }) => h(Badge, { variant: 'outline', class: 'text-xs font-semibold' }, () => row.original.category_name),
+        cell: ({ row }) =>
+            h(
+                Badge,
+                { variant: 'outline', class: 'text-xs font-semibold' },
+                () => row.original.category_name,
+            ),
     },
     {
         accessorKey: 'compatible_count',
         header: 'Kompatibel Dengan',
-        cell: ({ row }) => h(Badge, { variant: 'secondary' }, () => `${row.original.compatible_count} produk`),
+        cell: ({ row }) =>
+            h(
+                Badge,
+                { variant: 'secondary' },
+                () => `${row.original.compatible_count} produk`,
+            ),
     },
-]
+];
 
 // Delete
-const deleteTarget    = ref<ConfiguredProduct | null>(null)
-const isDeleteOpen     = ref(false)
-const isDeleteLoading  = ref(false)
+const deleteTarget = ref<ConfiguredProduct | null>(null);
+const isDeleteOpen = ref(false);
+const isDeleteLoading = ref(false);
 
 const openDelete = (p: ConfiguredProduct) => {
-    deleteTarget.value = p
-    isDeleteOpen.value = true
-}
+    deleteTarget.value = p;
+    isDeleteOpen.value = true;
+};
 
 const onDelete = () => {
-    if (!deleteTarget.value) return
-    isDeleteLoading.value = true
-    router.delete(route('master.pc-compatibility.destroy', deleteTarget.value.id), {
-        preserveScroll: true,
-        onSuccess: () => { isDeleteOpen.value = false },
-        onFinish:  () => { isDeleteLoading.value = false },
-    })
-}
+    if (!deleteTarget.value) return;
+    isDeleteLoading.value = true;
+    router.delete(
+        route('master.pc-compatibility.destroy', deleteTarget.value.id),
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                isDeleteOpen.value = false;
+            },
+            onFinish: () => {
+                isDeleteLoading.value = false;
+            },
+        },
+    );
+};
 
 const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
-    ...(canEdit.value ? [{
-        label: 'Edit Kompatibilitas',
-        icon: Pencil,
-        onClick: (p: ConfiguredProduct) => router.get(route('master.pc-compatibility.edit', p.id)),
-    }] : []),
-    ...(canDelete.value ? [{
-        label: 'Hapus Kompatibilitas',
-        icon: Trash2,
-        class: 'text-destructive focus:text-destructive',
-        onClick: (p: ConfiguredProduct) => openDelete(p),
-    }] : []),
-])
+    ...(canEdit.value
+        ? [
+              {
+                  label: 'Edit Kompatibilitas',
+                  icon: Pencil,
+                  onClick: (p: ConfiguredProduct) =>
+                      router.get(route('master.pc-compatibility.edit', p.id)),
+              },
+          ]
+        : []),
+    ...(canDelete.value
+        ? [
+              {
+                  label: 'Hapus Kompatibilitas',
+                  icon: Trash2,
+                  class: 'text-destructive focus:text-destructive',
+                  onClick: (p: ConfiguredProduct) => openDelete(p),
+              },
+          ]
+        : []),
+]);
 </script>
 
 <template>
     <Head title="Kompatibilitas Produk" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-6 p-6">
-
             <!-- Page Header -->
             <div class="flex items-start justify-between">
                 <div>
-                    <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2">
-                        <ShieldCheck class="w-6 h-6 text-primary" /> Kompatibilitas Produk
+                    <h1
+                        class="flex items-center gap-2 text-2xl font-bold tracking-tight"
+                    >
+                        <ShieldCheck class="h-6 w-6 text-primary" />
+                        Kompatibilitas Produk
                     </h1>
-                    <p class="text-sm text-muted-foreground mt-1">
-                        Tandai produk mana yang cocok satu sama lain, misal Motherboard tertentu cocok dengan beberapa CPU.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Tandai produk mana yang cocok satu sama lain, misal
+                        Motherboard tertentu cocok dengan beberapa CPU.
                     </p>
                 </div>
-                <Button v-if="canCreate" data-tour="pc-compatibility-add-btn" class="gap-2" @click="router.get(route('master.pc-compatibility.create'))">
+                <Button
+                    v-if="canCreate"
+                    data-tour="pc-compatibility-add-btn"
+                    class="gap-2"
+                    @click="router.get(route('master.pc-compatibility.create'))"
+                >
                     <Plus class="h-4 w-4" />
                     Atur Kompatibilitas
                 </Button>
             </div>
 
             <!-- Flash -->
-            <div v-if="flash.success"
-                 class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <div
+                v-if="flash.success"
+                class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+            >
                 <ShieldCheck class="h-4 w-4 flex-shrink-0" />
                 {{ flash.success }}
             </div>
 
-            <div data-tour="pc-compatibility-table" class="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div
+                data-tour="pc-compatibility-table"
+                class="overflow-hidden rounded-xl border bg-card shadow-sm"
+            >
                 <DataTable
                     :data="props.configuredProducts.data"
                     :columns="columns"
@@ -154,7 +232,6 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
                     @search-change="handleSearchChange"
                 />
             </div>
-
         </div>
 
         <!-- Delete Confirm -->
@@ -167,6 +244,5 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
             :is-loading="isDeleteLoading"
             @confirm="onDelete"
         />
-
     </AppLayout>
 </template>

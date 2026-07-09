@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
-import { usePage } from '@inertiajs/vue3';
+import {
+    tourList,
+    type TourDefinition,
+    type TourStep,
+} from '@/components/tours/index';
 import {
     Dialog,
     DialogContent,
@@ -10,41 +12,42 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { usePanduan } from '@/composables/usePanduan';
-import { tourList, type TourDefinition, type TourStep } from '@/components/tours/index';
+import { router, usePage } from '@inertiajs/vue3';
+import type { Driver } from 'driver.js';
 import {
-    LayoutGrid,
-    ShoppingBag,
-    PackagePlus,
-    FolderTree,
-    Tag,
-    ClipboardList,
-    FileText,
-    Briefcase,
     BarChart2,
+    Bookmark,
+    BookOpen,
+    Briefcase,
+    Building2,
+    CalendarDays,
+    ClipboardList,
+    Cpu,
+    FileText,
+    FolderOpen,
+    FolderTree,
+    Gamepad2,
+    Globe,
+    Layers,
+    LayoutGrid,
+    LifeBuoy,
+    ListChecks,
+    MapPinned,
+    MessageSquare,
+    Package,
+    PackagePlus,
+    PanelBottom,
+    Play,
+    Search,
+    Settings,
     ShieldCheck,
     ShieldOff,
-    Settings,
-    Play,
-    MapPinned,
-    Bookmark,
-    Package,
-    Cpu,
-    Globe,
-    Building2,
-    Gamepad2,
-    Search,
-    Layers,
+    ShoppingBag,
+    Tag,
     ThumbsUp,
-    MessageSquare,
-    PanelBottom,
-    LifeBuoy,
-    CalendarDays,
-    FolderOpen,
-    ListChecks,
     Ticket,
-    BookOpen,
 } from 'lucide-vue-next';
-import type { Driver } from 'driver.js';
+import { computed, ref, watch } from 'vue';
 
 const { isModalOpen, closeModal } = usePanduan();
 const page = usePage();
@@ -83,16 +86,16 @@ const iconMap: Record<string, any> = {
 };
 
 const categoryDefs = [
-    { id: 'all',        label: 'Semua',          icon: MapPinned },
-    { id: 'dashboard',  label: 'Dashboard',       icon: LayoutGrid },
-    { id: 'katalog',    label: 'Katalog',          icon: ShoppingBag },
-    { id: 'landingpage',label: 'Halaman Depan',    icon: Globe },
-    { id: 'blog',       label: 'Blog',             icon: BookOpen },
-    { id: 'karir',      label: 'Karir',            icon: Briefcase },
-    { id: 'transaksi',  label: 'Transaksi',        icon: ClipboardList },
-    { id: 'laporan',    label: 'Laporan',          icon: BarChart2 },
-    { id: 'akses',      label: 'Manajemen Akses',  icon: ShieldCheck },
-    { id: 'setelan',    label: 'Setelan',          icon: Settings },
+    { id: 'all', label: 'Semua', icon: MapPinned },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
+    { id: 'katalog', label: 'Katalog', icon: ShoppingBag },
+    { id: 'landingpage', label: 'Halaman Depan', icon: Globe },
+    { id: 'blog', label: 'Blog', icon: BookOpen },
+    { id: 'karir', label: 'Karir', icon: Briefcase },
+    { id: 'transaksi', label: 'Transaksi', icon: ClipboardList },
+    { id: 'laporan', label: 'Laporan', icon: BarChart2 },
+    { id: 'akses', label: 'Manajemen Akses', icon: ShieldCheck },
+    { id: 'setelan', label: 'Setelan', icon: Settings },
 ];
 
 const selectedCategory = ref<string>('all');
@@ -101,7 +104,11 @@ watch(isModalOpen, (open) => {
     if (open) selectedCategory.value = 'all';
 });
 
-const userPermissions = computed(() => (page.props.auth as any)?.permissions as Record<string, boolean> || {});
+const userPermissions = computed(
+    () =>
+        ((page.props.auth as any)?.permissions as Record<string, boolean>) ||
+        {},
+);
 
 const can = (permission: string | string[]): boolean => {
     if (Array.isArray(permission)) {
@@ -116,7 +123,9 @@ const availableTours = computed(() =>
 
 const filteredTours = computed(() => {
     if (selectedCategory.value === 'all') return availableTours.value;
-    return availableTours.value.filter((t) => t.category === selectedCategory.value);
+    return availableTours.value.filter(
+        (t) => t.category === selectedCategory.value,
+    );
 });
 
 const visibleCategories = computed(() =>
@@ -173,7 +182,11 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
             const wrap = popover.wrapper as HTMLElement;
             s(wrap, 'background-color', '#ffffff');
             s(wrap, 'border-radius', '16px');
-            s(wrap, 'box-shadow', '0 10px 40px -8px rgba(0,0,0,0.22), 0 4px 16px -4px rgba(0,0,0,0.10)');
+            s(
+                wrap,
+                'box-shadow',
+                '0 10px 40px -8px rgba(0,0,0,0.22), 0 4px 16px -4px rgba(0,0,0,0.10)',
+            );
             s(wrap, 'border', '1px solid #e5e7eb');
             s(wrap, 'padding', '20px');
             s(wrap, 'max-width', '320px');
@@ -181,7 +194,9 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
             s(wrap, 'opacity', '1');
             s(wrap, 'color', '#111827');
 
-            const title = wrap.querySelector('.driver-popover-title') as HTMLElement | null;
+            const title = wrap.querySelector(
+                '.driver-popover-title',
+            ) as HTMLElement | null;
             if (title) {
                 s(title, 'font-size', '15px');
                 s(title, 'font-weight', '700');
@@ -191,7 +206,9 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                 s(title, 'line-height', '1.4');
             }
 
-            const desc = wrap.querySelector('.driver-popover-description') as HTMLElement | null;
+            const desc = wrap.querySelector(
+                '.driver-popover-description',
+            ) as HTMLElement | null;
             if (desc) {
                 s(desc, 'font-size', '13px');
                 s(desc, 'color', '#6b7280');
@@ -199,7 +216,9 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                 s(desc, 'margin', '0');
             }
 
-            const footer = wrap.querySelector('.driver-popover-footer') as HTMLElement | null;
+            const footer = wrap.querySelector(
+                '.driver-popover-footer',
+            ) as HTMLElement | null;
             if (footer) {
                 s(footer, 'margin-top', '16px');
                 s(footer, 'padding-top', '12px');
@@ -210,7 +229,9 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                 s(footer, 'gap', '8px');
             }
 
-            const progress = wrap.querySelector('.driver-popover-progress-text') as HTMLElement | null;
+            const progress = wrap.querySelector(
+                '.driver-popover-progress-text',
+            ) as HTMLElement | null;
             if (progress) {
                 s(progress, 'font-size', '11px');
                 s(progress, 'color', '#9ca3af');
@@ -241,7 +262,9 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
             styleBtn(wrap.querySelector('.driver-popover-next-btn'), true);
             styleBtn(wrap.querySelector('.driver-popover-done-btn'), true);
 
-            const close = wrap.querySelector('.driver-popover-close-btn') as HTMLElement | null;
+            const close = wrap.querySelector(
+                '.driver-popover-close-btn',
+            ) as HTMLElement | null;
             if (close) {
                 s(close, 'position', 'absolute');
                 s(close, 'top', '12px');
@@ -267,7 +290,11 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                             router.visit(route(routeName), {
                                 onFinish: () =>
                                     setTimeout(
-                                        () => runDriver(steps, startIndex + idx + 1),
+                                        () =>
+                                            runDriver(
+                                                steps,
+                                                startIndex + idx + 1,
+                                            ),
                                         600,
                                     ),
                             });
@@ -282,9 +309,14 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                     popover: {
                         ...step.popover,
                         onNextClick: () => {
-                            const el = document.querySelector(step._clickBeforeNext!) as HTMLElement | null;
+                            const el = document.querySelector(
+                                step._clickBeforeNext!,
+                            ) as HTMLElement | null;
                             el?.click();
-                            setTimeout(() => activeDriver?.moveNext(), step._clickDelay ?? 450);
+                            setTimeout(
+                                () => activeDriver?.moveNext(),
+                                step._clickDelay ?? 450,
+                            );
                         },
                     },
                 };
@@ -302,14 +334,20 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
 
                             selectors.forEach((selector, i) => {
                                 setTimeout(() => {
-                                    const el = document.querySelector(selector) as HTMLElement | null;
+                                    const el = document.querySelector(
+                                        selector,
+                                    ) as HTMLElement | null;
                                     el?.click();
                                 }, i * interval);
                             });
 
                             const off = router.on('finish', () => {
                                 off();
-                                setTimeout(() => runDriver(steps, startIndex + idx + 1), 700);
+                                setTimeout(
+                                    () =>
+                                        runDriver(steps, startIndex + idx + 1),
+                                    700,
+                                );
                             });
                         },
                     },
@@ -321,7 +359,10 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                     ...step,
                     onHighlightStarted: (el: Element | undefined) => {
                         if (el) {
-                            el.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'center' });
+                            el.scrollIntoView({
+                                behavior: 'instant' as ScrollBehavior,
+                                block: 'center',
+                            });
                         }
                     },
                 };
@@ -337,27 +378,32 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
 
 <template>
     <Dialog :open="isModalOpen" @update:open="(v) => !v && closeModal()">
-        <DialogContent class="sm:max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        <DialogContent
+            class="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-5xl"
+        >
             <DialogHeader class="shrink-0">
                 <DialogTitle class="flex items-center gap-2 text-lg">
                     <MapPinned class="h-5 w-5 text-primary" />
                     Panduan Penggunaan Admin Panel
                 </DialogTitle>
                 <DialogDescription>
-                    Pilih kategori menu lalu klik panduan interaktif untuk memulai tur langkah demi langkah.
+                    Pilih kategori menu lalu klik panduan interaktif untuk
+                    memulai tur langkah demi langkah.
                 </DialogDescription>
             </DialogHeader>
 
             <!-- Category filter pills -->
-            <div class="shrink-0 flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
+            <div
+                class="scrollbar-hide -mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-1"
+            >
                 <button
                     v-for="cat in visibleCategories"
                     :key="cat.id"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all border',
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all',
                         selectedCategory === cat.id
-                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                            : 'bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground',
+                            ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                            : 'border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground',
                     ]"
                     @click="selectedCategory = cat.id"
                 >
@@ -367,15 +413,15 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
             </div>
 
             <!-- Tour grid (scrollable) -->
-            <div class="flex-1 overflow-y-auto pr-1 -mr-1">
+            <div class="-mr-1 flex-1 overflow-y-auto pr-1">
                 <div
                     v-if="filteredTours.length > 0"
-                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 py-1"
+                    class="grid grid-cols-1 gap-3 py-1 sm:grid-cols-2 lg:grid-cols-3"
                 >
                     <button
                         v-for="tour in filteredTours"
                         :key="tour.id"
-                        class="group flex items-start gap-3 rounded-lg border p-4 text-left transition-all hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        class="group flex items-start gap-3 rounded-lg border p-4 text-left transition-all hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                         @click="handleStartTour(tour)"
                     >
                         <div
@@ -386,39 +432,54 @@ async function runDriver(steps: TourStep[], startIndex = 0) {
                                 class="h-4 w-4 text-primary"
                             />
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 mb-0.5">
-                                <span class="text-sm font-medium leading-tight">{{ tour.title }}</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="mb-0.5 flex items-center gap-2">
                                 <span
-                                    class="inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium shrink-0"
+                                    class="text-sm leading-tight font-medium"
+                                    >{{ tour.title }}</span
+                                >
+                                <span
+                                    class="inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium"
                                 >
                                     {{ tour.steps.length }} langkah
                                 </span>
                             </div>
-                            <p class="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                            <p
+                                class="line-clamp-2 text-xs leading-relaxed text-muted-foreground"
+                            >
                                 {{ tour.description }}
                             </p>
                         </div>
                         <Play
-                            class="h-3.5 w-3.5 shrink-0 mt-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                            class="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
                         />
                     </button>
                 </div>
 
-                <div v-else class="flex flex-col items-center justify-center py-12 text-center">
-                    <MapPinned class="h-10 w-10 text-muted-foreground/40 mb-3" />
+                <div
+                    v-else
+                    class="flex flex-col items-center justify-center py-12 text-center"
+                >
+                    <MapPinned
+                        class="mb-3 h-10 w-10 text-muted-foreground/40"
+                    />
                     <p class="text-sm text-muted-foreground">
                         Tidak ada panduan tersedia untuk kategori ini.
                     </p>
                 </div>
             </div>
 
-            <p class="shrink-0 text-xs text-muted-foreground text-center pt-2 border-t mt-1">
+            <p
+                class="mt-1 shrink-0 border-t pt-2 text-center text-xs text-muted-foreground"
+            >
                 Tekan
-                <kbd class="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium">
+                <kbd
+                    class="pointer-events-none inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium select-none"
+                >
                     Esc
                 </kbd>
-                atau klik di luar area highlight untuk menghentikan tur kapan saja.
+                atau klik di luar area highlight untuk menghentikan tur kapan
+                saja.
             </p>
         </DialogContent>
     </Dialog>

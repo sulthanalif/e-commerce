@@ -50,9 +50,7 @@ const onSubmit = () => {
         preserveScroll: true,
         onSuccess: () => {
             toast.success(
-                form.id
-                    ? 'Izin berhasil diperbarui.'
-                    : 'Izin berhasil dibuat.',
+                form.id ? 'Izin berhasil diperbarui.' : 'Izin berhasil dibuat.',
             );
             closeSheet();
         },
@@ -107,7 +105,10 @@ defineExpose({
 <template>
     <Sheet v-model:open="isSheetOpen">
         <SheetContent class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md">
-            <SheetHeader class="border-b px-6 py-6" data-tour="permissions-form-header">
+            <SheetHeader
+                class="border-b px-6 py-6"
+                data-tour="permissions-form-header"
+            >
                 <SheetTitle>{{ titleSheet }}</SheetTitle>
                 <SheetDescription>
                     {{ descriptionSheet }}
@@ -121,7 +122,9 @@ defineExpose({
                     class="flex flex-col gap-6"
                 >
                     <div class="grid gap-2" data-tour="permissions-form-body">
-                        <Label for="name" class="font-semibold">Nama Izin</Label>
+                        <Label for="name" class="font-semibold"
+                            >Nama Izin</Label
+                        >
                         <Input
                             id="name"
                             type="text"
@@ -132,14 +135,15 @@ defineExpose({
                         />
                         <InputError :message="form.errors.name" />
                         <p class="text-[0.8rem] text-muted-foreground">
-                            Gunakan konvensi <code>resource-action</code> (cth. post-edit).
+                            Gunakan konvensi <code>resource-action</code> (cth.
+                            post-edit).
                         </p>
                     </div>
                 </form>
             </div>
 
             <SheetFooter
-                class="mt-auto  px-6 py-4 sm:justify-between dark:bg-transparent"
+                class="mt-auto px-6 py-4 sm:justify-between dark:bg-transparent"
             >
                 <Button
                     type="submit"
@@ -149,7 +153,12 @@ defineExpose({
                     <Spinner v-if="isLoading" class="animate-spin" />
                     Simpan
                 </Button>
-                <Button type="button" variant="ghost" data-tour="permissions-sheet-close" @click="closeSheet">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    data-tour="permissions-sheet-close"
+                    @click="closeSheet"
+                >
                     Batal
                 </Button>
             </SheetFooter>

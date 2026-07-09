@@ -2,11 +2,11 @@ import type { DriveStep } from 'driver.js';
 
 export interface TourStep extends DriveStep {
     _navigateTo?: string;
-    _clickBeforeNext?: string;   // selector to auto-click when pressing Next (e.g. to open a sheet)
-    _clickDelay?: number;        // ms to wait after click before advancing (default 450)
+    _clickBeforeNext?: string; // selector to auto-click when pressing Next (e.g. to open a sheet)
+    _clickDelay?: number; // ms to wait after click before advancing (default 450)
     _navigateByClick?: string[]; // chain of selectors clicked in sequence, then wait for Inertia navigation finish
-    _clickIntervalMs?: number;   // ms between each click in _navigateByClick chain (default 400)
-    _scrollIntoView?: boolean;   // instantly scroll element into view before overlay is positioned (for nested scroll containers)
+    _clickIntervalMs?: number; // ms between each click in _navigateByClick chain (default 400)
+    _scrollIntoView?: boolean; // instantly scroll element into view before overlay is positioned (for nested scroll containers)
 }
 
 export interface TourDefinition {
@@ -20,45 +20,49 @@ export interface TourDefinition {
     steps: TourStep[];
 }
 
-import { dashboardTour } from './tourDashboard';
-import { dashboardSalesTour } from './tourDashboardSales';
-import { kategoriTour } from './tourKategori';
-import { produkIndexTour } from './tourProdukIndex';
-import { produkFormTour } from './tourProdukForm';
-import { brandTour } from './tourBrand';
-import { pcPackageTour } from './tourPcPackage';
-import { pcCompatibilityTour } from './tourPcCompatibility';
-import { diskonTour } from './tourDiskon';
-import { reviewsTour } from './tourReviews';
-import { lpHeaderTour } from './tourLpHeader';
-import { lpPartnerBrandTour } from './tourLpPartnerBrand';
-import { lpGamingPcTour } from './tourLpGamingPc';
-import { lpSearchingCategoryTour } from './tourLpSearchingCategory';
-import { lpFeaturedSectionTour } from './tourLpFeaturedSection';
-import { lpWhyChooseUsTour } from './tourLpWhyChooseUs';
-import { lpTestimonialTour } from './tourLpTestimonial';
-import { lpFooterTour } from './tourLpFooter';
-import { lpHelpSupportTour } from './tourLpHelpSupport';
-import { lpEventsTour } from './tourLpEvents';
+import { activityLogTour } from './tourActivityLog';
+import {
+    affiliateSettingsTour,
+    affiliateTour,
+    lpAffiliateTour,
+} from './tourAffiliate';
 import { blogTour } from './tourBlog';
 import { blogKategoriTagTour } from './tourBlogKategoriTag';
-import { karirKategoriTour } from './tourKarirKategori';
-import { karirTour } from './tourKarir';
-import { transaksiTour } from './tourTransaksi';
-import { pesananManualTour } from './tourPesananManual';
-import { voucherTour } from './tourVoucher';
-import { laporanTour } from './tourLaporan';
-import { usersTour } from './tourUsers';
-import { rolesTour } from './tourRoles';
-import { permissionsTour } from './tourPermissions';
-import { activityLogTour } from './tourActivityLog';
+import { brandTour } from './tourBrand';
+import { careerSettingTour } from './tourCareerSetting';
+import { dashboardTour } from './tourDashboard';
+import { dashboardSalesTour } from './tourDashboardSales';
+import { diskonTour } from './tourDiskon';
 import { ipBlacklistTour } from './tourIpBlacklist';
-import { setelanProfilTour } from './tourSetelanProfil';
+import { karirTour } from './tourKarir';
+import { karirKategoriTour } from './tourKarirKategori';
+import { kategoriTour } from './tourKategori';
+import { laporanTour } from './tourLaporan';
+import { lpEventsTour } from './tourLpEvents';
+import { lpFeaturedSectionTour } from './tourLpFeaturedSection';
+import { lpFooterTour } from './tourLpFooter';
+import { lpGamingPcTour } from './tourLpGamingPc';
+import { lpHeaderTour } from './tourLpHeader';
+import { lpHelpSupportTour } from './tourLpHelpSupport';
+import { lpPartnerBrandTour } from './tourLpPartnerBrand';
+import { lpSearchingCategoryTour } from './tourLpSearchingCategory';
+import { lpTestimonialTour } from './tourLpTestimonial';
+import { lpWhyChooseUsTour } from './tourLpWhyChooseUs';
+import { pcCompatibilityTour } from './tourPcCompatibility';
+import { pcPackageTour } from './tourPcPackage';
+import { permissionsTour } from './tourPermissions';
+import { pesananManualTour } from './tourPesananManual';
+import { produkFormTour } from './tourProdukForm';
+import { produkIndexTour } from './tourProdukIndex';
+import { reviewsTour } from './tourReviews';
+import { rolesTour } from './tourRoles';
+import { setelanChatAiTour } from './tourSetelanChatAi';
 import { setelanPembayaranTour } from './tourSetelanPembayaran';
 import { setelanPengirimanTour } from './tourSetelanPengiriman';
-import { careerSettingTour } from './tourCareerSetting';
-import { setelanChatAiTour } from './tourSetelanChatAi';
-import { affiliateTour, affiliateSettingsTour, lpAffiliateTour } from './tourAffiliate';
+import { setelanProfilTour } from './tourSetelanProfil';
+import { transaksiTour } from './tourTransaksi';
+import { usersTour } from './tourUsers';
+import { voucherTour } from './tourVoucher';
 
 export const tours: Record<string, TourDefinition> = {
     dashboard: dashboardTour,

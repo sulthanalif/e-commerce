@@ -1,217 +1,286 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { Head, Link, useForm } from '@inertiajs/vue3'
-import AppLayout from '@/layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import Label from '@/components/ui/label/Label.vue'
-import InputError from '@/components/InputError.vue'
+import InputError from '@/components/InputError.vue';
+import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue';
+import { Button } from '@/components/ui/button';
+import Label from '@/components/ui/label/Label.vue';
 import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
-import { ArrowLeft, Loader2, ShieldCheck, Search, Package, RefreshCw, Plus, X } from 'lucide-vue-next'
-import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue'
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import {
+    ArrowLeft,
+    Loader2,
+    Package,
+    Plus,
+    RefreshCw,
+    Search,
+    ShieldCheck,
+    X,
+} from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 
 interface Slot {
-    key: string
-    label: string
-    icon: string
-    category: string
+    key: string;
+    label: string;
+    icon: string;
+    category: string;
 }
 
 interface SlotProduct {
-    id: string
-    name: string
-    product_code: string | null
-    category_name: string
-    image: string | null
+    id: string;
+    name: string;
+    product_code: string | null;
+    category_name: string;
+    image: string | null;
 }
 
-const imgSrc = (image: string | null) => image ? `/storage/${image}` : '/images/default.jpg'
-const onImgError = (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' }
+const imgSrc = (image: string | null) =>
+    image ? `/storage/${image}` : '/images/default.jpg';
+const onImgError = (e: Event) => {
+    (e.target as HTMLImageElement).src = '/images/default.jpg';
+};
 
 const props = defineProps<{
-    slots: Slot[]
-    slotProducts: SlotProduct[]
-    anchor?: SlotProduct
-    compatibleIds?: string[]
-    configuredIds?: string[]
-}>()
+    slots: Slot[];
+    slotProducts: SlotProduct[];
+    anchor?: SlotProduct;
+    compatibleIds?: string[];
+    configuredIds?: string[];
+}>();
 
-const isEdit = computed(() => !!props.anchor)
+const isEdit = computed(() => !!props.anchor);
 
 // --- Anchor product ---
-const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null)
+const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null);
 
-const anchorSlot = computed(() =>
-    props.slots.find(s => s.category === selectedAnchor.value?.category_name) ?? null
-)
+const anchorSlot = computed(
+    () =>
+        props.slots.find(
+            (s) => s.category === selectedAnchor.value?.category_name,
+        ) ?? null,
+);
 
 const otherSlots = computed(() =>
-    props.slots.filter(s => s.key !== anchorSlot.value?.key)
-)
+    props.slots.filter((s) => s.key !== anchorSlot.value?.key),
+);
 
 // --- Anchor picker modal settings ---
-const anchorModalOpen  = ref(false)
-const anchorSlotFilter = ref('all')
+const anchorModalOpen = ref(false);
+const anchorSlotFilter = ref('all');
 
-const configuredIdSet = computed(() => new Set(props.configuredIds ?? []))
+const configuredIdSet = computed(() => new Set(props.configuredIds ?? []));
 
 const anchorModalOptions = computed(() => {
-    return props.slotProducts.filter(p => {
-        if (configuredIdSet.value.has(p.id)) return false
+    return props.slotProducts.filter((p) => {
+        if (configuredIdSet.value.has(p.id)) return false;
         if (anchorSlotFilter.value && anchorSlotFilter.value !== 'all') {
-            const slot = props.slots.find(s => s.key === anchorSlotFilter.value)
-            if (slot && p.category_name !== slot.category) return false
+            const slot = props.slots.find(
+                (s) => s.key === anchorSlotFilter.value,
+            );
+            if (slot && p.category_name !== slot.category) return false;
         }
-        return true
-    })
-})
+        return true;
+    });
+});
 
 const openAnchorModal = () => {
-    anchorModalOpen.value = true
-}
+    anchorModalOpen.value = true;
+};
 
 const onAnchorSelect = (id: string | string[]) => {
-    const selectedId = Array.isArray(id) ? id[0] : id
-    const found = props.slotProducts.find(p => p.id === selectedId)
+    const selectedId = Array.isArray(id) ? id[0] : id;
+    const found = props.slotProducts.find((p) => p.id === selectedId);
     if (found) {
-        pickAnchor(found)
+        pickAnchor(found);
     }
-}
+};
 
 const pickAnchor = (p: SlotProduct) => {
-    selectedAnchor.value = p
-    selectedIds.value    = []
-}
+    selectedAnchor.value = p;
+    selectedIds.value = [];
+};
 
 const changeAnchor = () => {
-    selectedAnchor.value = null
-    selectedIds.value    = []
-}
+    selectedAnchor.value = null;
+    selectedIds.value = [];
+};
 
 // --- Compatible product selection ---
-const selectedIds = ref<string[]>(props.compatibleIds ?? [])
+const selectedIds = ref<string[]>(props.compatibleIds ?? []);
 
-const activeSlotForModal  = ref<Slot | null>(null)
-const compatibleModalOpen = ref(false)
+const activeSlotForModal = ref<Slot | null>(null);
+const compatibleModalOpen = ref(false);
 
 const activeSlotOptions = computed(() => {
-    if (!activeSlotForModal.value) return []
-    const slot = activeSlotForModal.value
-    return props.slotProducts.filter(p => p.category_name === slot.category)
-})
+    if (!activeSlotForModal.value) return [];
+    const slot = activeSlotForModal.value;
+    return props.slotProducts.filter((p) => p.category_name === slot.category);
+});
 
 const openCompatibleModal = (slot: Slot) => {
-    activeSlotForModal.value  = slot
-    compatibleModalOpen.value = true
-}
+    activeSlotForModal.value = slot;
+    compatibleModalOpen.value = true;
+};
 
 const onCompatibleSelect = (ids: string | string[]) => {
-    if (!activeSlotForModal.value) return
-    const selected = Array.isArray(ids) ? ids : [ids]
-    setValuesForSlot(activeSlotForModal.value.key, selected)
-}
+    if (!activeSlotForModal.value) return;
+    const selected = Array.isArray(ids) ? ids : [ids];
+    setValuesForSlot(activeSlotForModal.value.key, selected);
+};
 
 const removeCompatibleProduct = (slotKey: string, productId: string) => {
-    const current = valuesForSlot(slotKey)
-    const updated = current.filter(id => id !== productId)
-    setValuesForSlot(slotKey, updated)
-}
+    const current = valuesForSlot(slotKey);
+    const updated = current.filter((id) => id !== productId);
+    setValuesForSlot(slotKey, updated);
+};
 
 const getProductById = (id: string): SlotProduct | undefined => {
-    return props.slotProducts.find(p => p.id === id)
-}
+    return props.slotProducts.find((p) => p.id === id);
+};
 
 const slotIdSet = (slotKey: string) => {
-    const slot = props.slots.find(s => s.key === slotKey)
-    if (!slot) return new Set<string>()
-    return new Set(props.slotProducts.filter(p => p.category_name === slot.category).map(p => p.id))
-}
+    const slot = props.slots.find((s) => s.key === slotKey);
+    if (!slot) return new Set<string>();
+    return new Set(
+        props.slotProducts
+            .filter((p) => p.category_name === slot.category)
+            .map((p) => p.id),
+    );
+};
 
 const valuesForSlot = (slotKey: string): string[] => {
-    const ids = slotIdSet(slotKey)
-    return selectedIds.value.filter(id => ids.has(id))
-}
+    const ids = slotIdSet(slotKey);
+    return selectedIds.value.filter((id) => ids.has(id));
+};
 
 const setValuesForSlot = (slotKey: string, values: string[]) => {
-    const ids   = slotIdSet(slotKey)
-    const rest  = selectedIds.value.filter(id => !ids.has(id))
-    selectedIds.value = [...rest, ...values]
-}
+    const ids = slotIdSet(slotKey);
+    const rest = selectedIds.value.filter((id) => !ids.has(id));
+    selectedIds.value = [...rest, ...values];
+};
 
-const totalSelected = computed(() => selectedIds.value.length)
+const totalSelected = computed(() => selectedIds.value.length);
 
 // --- Form submission ---
 const form = useForm({
-    anchor_id:       props.anchor?.id ?? '',
-    compatible_ids:  props.compatibleIds ?? [] as string[],
-})
+    anchor_id: props.anchor?.id ?? '',
+    compatible_ids: props.compatibleIds ?? ([] as string[]),
+});
 
-watch(selectedAnchor, (a) => { form.anchor_id = a?.id ?? '' })
-watch(selectedIds, (v) => { form.compatible_ids = v }, { deep: true })
+watch(selectedAnchor, (a) => {
+    form.anchor_id = a?.id ?? '';
+});
+watch(
+    selectedIds,
+    (v) => {
+        form.compatible_ids = v;
+    },
+    { deep: true },
+);
 
 const onSubmit = () => {
     if (isEdit.value) {
-        form.put(route('master.pc-compatibility.update', props.anchor!.id), { preserveScroll: true })
+        form.put(route('master.pc-compatibility.update', props.anchor!.id), {
+            preserveScroll: true,
+        });
     } else {
-        form.post(route('master.pc-compatibility.store'), { preserveScroll: true })
+        form.post(route('master.pc-compatibility.store'), {
+            preserveScroll: true,
+        });
     }
-}
+};
 
 const breadcrumbs = [
-    { title: 'Kompatibilitas Produk', href: route('master.pc-compatibility.index') },
+    {
+        title: 'Kompatibilitas Produk',
+        href: route('master.pc-compatibility.index'),
+    },
     { title: isEdit.value ? 'Edit' : 'Atur Kompatibilitas' },
-]
+];
 </script>
 
 <template>
     <Head :title="isEdit ? 'Edit Kompatibilitas' : 'Atur Kompatibilitas'" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-6 max-w-4xl mx-auto w-full">
-
+        <div class="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-6">
             <!-- Back + Title -->
             <div class="flex items-center gap-3">
                 <Link :href="route('master.pc-compatibility.index')">
-                    <Button variant="ghost" size="sm" class="gap-1.5 text-muted-foreground">
-                        <ArrowLeft class="w-4 h-4" /> Kembali
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="gap-1.5 text-muted-foreground"
+                    >
+                        <ArrowLeft class="h-4 w-4" /> Kembali
                     </Button>
                 </Link>
                 <div class="h-5 w-px bg-slate-200" />
-                <h1 class="text-xl font-bold text-primary flex items-center gap-2">
-                    <ShieldCheck class="w-5 h-5" />
+                <h1
+                    class="flex items-center gap-2 text-xl font-bold text-primary"
+                >
+                    <ShieldCheck class="h-5 w-5" />
                     {{ isEdit ? 'Edit Kompatibilitas' : 'Atur Kompatibilitas' }}
                 </h1>
             </div>
 
             <!-- Step 1: pilih anchor (create mode only, belum pilih) -->
-            <div v-if="!selectedAnchor" data-tour="pc-compatibility-anchor-picker" class="rounded-xl border bg-white shadow-sm p-6 flex flex-col gap-4">
-                <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/30 p-8 flex flex-col items-center justify-center gap-4 text-center">
-                    <div class="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                        <Package class="w-6 h-6" />
+            <div
+                v-if="!selectedAnchor"
+                data-tour="pc-compatibility-anchor-picker"
+                class="flex flex-col gap-4 rounded-xl border bg-white p-6 shadow-sm"
+            >
+                <div
+                    class="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/30 p-8 text-center"
+                >
+                    <div
+                        class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"
+                    >
+                        <Package class="h-6 w-6" />
                     </div>
                     <div class="max-w-sm">
-                        <h3 class="font-bold text-slate-700">Pilih Produk Utama (Anchor)</h3>
-                        <p class="text-xs text-slate-500 mt-1">
-                            Pilih produk utama terlebih dahulu untuk mulai mengatur daftar produk lain yang kompatibel dengannya.
+                        <h3 class="font-bold text-slate-700">
+                            Pilih Produk Utama (Anchor)
+                        </h3>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Pilih produk utama terlebih dahulu untuk mulai
+                            mengatur daftar produk lain yang kompatibel
+                            dengannya.
                         </p>
                     </div>
-                    
-                    <div class="flex flex-col sm:flex-row gap-3 items-stretch w-full max-w-md pt-2">
+
+                    <div
+                        class="flex w-full max-w-md flex-col items-stretch gap-3 pt-2 sm:flex-row"
+                    >
                         <div class="flex-1">
                             <Select v-model="anchorSlotFilter">
                                 <SelectTrigger class="w-full bg-white">
                                     <SelectValue placeholder="Semua kategori" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">Semua Kategori</SelectItem>
-                                    <SelectItem v-for="s in slots" :key="s.key" :value="s.key">
+                                    <SelectItem value="all"
+                                        >Semua Kategori</SelectItem
+                                    >
+                                    <SelectItem
+                                        v-for="s in slots"
+                                        :key="s.key"
+                                        :value="s.key"
+                                    >
                                         {{ s.icon }} {{ s.label }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button type="button" class="gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold" @click="openAnchorModal">
-                            <Search class="w-4 h-4" /> Cari Produk
+                        <Button
+                            type="button"
+                            class="gap-2 bg-blue-600 font-bold text-white hover:bg-blue-700"
+                            @click="openAnchorModal"
+                        >
+                            <Search class="h-4 w-4" /> Cari Produk
                         </Button>
                     </div>
                 </div>
@@ -219,100 +288,164 @@ const breadcrumbs = [
 
             <!-- Step 2: atur kompatibilitas per komponen lain -->
             <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-6">
-
                 <!-- Selected Anchor Info -->
-                <div class="rounded-xl border bg-white shadow-sm p-5 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
+                <div
+                    class="flex items-center justify-between gap-3 rounded-xl border bg-white p-5 shadow-sm"
+                >
+                    <div class="flex min-w-0 items-center gap-3">
                         <div class="relative h-11 w-11 shrink-0">
-                            <div class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50">
-                                <Package class="w-4 h-4 text-muted-foreground opacity-30" />
+                            <div
+                                class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50"
+                            >
+                                <Package
+                                    class="h-4 w-4 text-muted-foreground opacity-30"
+                                />
                             </div>
-                            <img :src="imgSrc(selectedAnchor.image)" @error="onImgError"
-                                 class="absolute inset-0 h-11 w-11 rounded-md border object-cover bg-white" />
+                            <img
+                                :src="imgSrc(selectedAnchor.image)"
+                                @error="onImgError"
+                                class="absolute inset-0 h-11 w-11 rounded-md border bg-white object-cover"
+                            />
                         </div>
                         <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Produk Utama</p>
-                            <p class="font-semibold flex items-center gap-1.5 truncate">
+                            <p
+                                class="text-xs font-bold tracking-wider text-slate-400 uppercase"
+                            >
+                                Produk Utama
+                            </p>
+                            <p
+                                class="flex items-center gap-1.5 truncate font-semibold"
+                            >
                                 {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
                             </p>
                             <p class="text-xs text-muted-foreground">
-                                {{ selectedAnchor.product_code || '-' }} &bull; {{ selectedAnchor.category_name }}
+                                {{ selectedAnchor.product_code || '-' }} &bull;
+                                {{ selectedAnchor.category_name }}
                             </p>
                         </div>
                     </div>
-                    <Button v-if="!isEdit" type="button" variant="outline" size="sm" class="gap-1.5 shrink-0" @click="changeAnchor">
-                        <RefreshCw class="w-3.5 h-3.5" /> Ganti Produk
+                    <Button
+                        v-if="!isEdit"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="shrink-0 gap-1.5"
+                        @click="changeAnchor"
+                    >
+                        <RefreshCw class="h-3.5 w-3.5" /> Ganti Produk
                     </Button>
                 </div>
                 <InputError :message="form.errors.anchor_id" />
 
                 <!-- Compatible Slots list -->
-                <div data-tour="pc-compatibility-slots" class="rounded-xl border bg-white shadow-sm p-6 flex flex-col gap-6">
+                <div
+                    data-tour="pc-compatibility-slots"
+                    class="flex flex-col gap-6 rounded-xl border bg-white p-6 shadow-sm"
+                >
                     <div>
-                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-1">
-                            Atur Kompatibilitas ({{ totalSelected }} produk dipilih)
+                        <h2
+                            class="mb-1 text-sm font-bold tracking-wider text-slate-400 uppercase"
+                        >
+                            Atur Kompatibilitas ({{ totalSelected }} produk
+                            dipilih)
                         </h2>
                         <p class="text-xs text-slate-500">
-                            Tentukan produk dari komponen lain yang kompatibel dengan produk utama di atas.
+                            Tentukan produk dari komponen lain yang kompatibel
+                            dengan produk utama di atas.
                         </p>
                     </div>
 
                     <div class="flex flex-col gap-4">
-                        <div v-for="slot in otherSlots" :key="slot.key" class="slot-container border rounded-xl bg-slate-50/50 p-4 flex flex-col gap-3">
+                        <div
+                            v-for="slot in otherSlots"
+                            :key="slot.key"
+                            class="slot-container flex flex-col gap-3 rounded-xl border bg-slate-50/50 p-4"
+                        >
                             <!-- Slot Header -->
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                                <Label class="text-xs font-bold flex items-center gap-1.5 text-slate-700 uppercase tracking-wider">
+                            <div
+                                class="flex items-center justify-between border-b border-slate-100 pb-2"
+                            >
+                                <Label
+                                    class="flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-700 uppercase"
+                                >
                                     {{ slot.icon }} {{ slot.label }}
                                 </Label>
-                                <span class="text-xs text-slate-500 font-semibold bg-white px-2 py-0.5 rounded-full border">
-                                    {{ valuesForSlot(slot.key).length }} terpilih
+                                <span
+                                    class="rounded-full border bg-white px-2 py-0.5 text-xs font-semibold text-slate-500"
+                                >
+                                    {{
+                                        valuesForSlot(slot.key).length
+                                    }}
+                                    terpilih
                                 </span>
                             </div>
 
                             <!-- Selected Products Grid -->
-                            <div v-if="valuesForSlot(slot.key).length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div 
-                                    v-for="id in valuesForSlot(slot.key)" 
-                                    :key="id" 
-                                    class="flex items-center gap-2.5 p-2 bg-white border rounded-lg shadow-sm group hover:border-blue-300 transition-colors"
+                            <div
+                                v-if="valuesForSlot(slot.key).length > 0"
+                                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                            >
+                                <div
+                                    v-for="id in valuesForSlot(slot.key)"
+                                    :key="id"
+                                    class="group flex items-center gap-2.5 rounded-lg border bg-white p-2 shadow-sm transition-colors hover:border-blue-300"
                                 >
-                                    <img 
-                                        :src="imgSrc(getProductById(id)?.image)" 
-                                        @error="onImgError" 
-                                        class="w-9 h-9 object-cover rounded-md border shrink-0 bg-white" 
+                                    <img
+                                        :src="imgSrc(getProductById(id)?.image)"
+                                        @error="onImgError"
+                                        class="h-9 w-9 shrink-0 rounded-md border bg-white object-cover"
                                     />
                                     <div class="min-w-0 flex-1">
-                                        <p class="text-xs font-semibold text-slate-800 truncate" :title="getProductById(id)?.name">
+                                        <p
+                                            class="truncate text-xs font-semibold text-slate-800"
+                                            :title="getProductById(id)?.name"
+                                        >
                                             {{ getProductById(id)?.name }}
                                         </p>
-                                        <p class="text-[10px] text-slate-500 truncate">
-                                            {{ getProductById(id)?.product_code || '-' }}
+                                        <p
+                                            class="truncate text-[10px] text-slate-500"
+                                        >
+                                            {{
+                                                getProductById(id)
+                                                    ?.product_code || '-'
+                                            }}
                                         </p>
                                     </div>
-                                    <button 
-                                        type="button" 
-                                        class="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
-                                        @click="removeCompatibleProduct(slot.key, id)"
+                                    <button
+                                        type="button"
+                                        class="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                                        @click="
+                                            removeCompatibleProduct(
+                                                slot.key,
+                                                id,
+                                            )
+                                        "
                                     >
-                                        <X class="w-3.5 h-3.5" />
+                                        <X class="h-3.5 w-3.5" />
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <!-- Empty State -->
-                            <div v-else class="text-center py-5 border border-dashed rounded-lg bg-white/50">
-                                <p class="text-xs text-slate-400 italic">Belum ada produk kompatibel terpilih</p>
+                            <div
+                                v-else
+                                class="rounded-lg border border-dashed bg-white/50 py-5 text-center"
+                            >
+                                <p class="text-xs text-slate-400 italic">
+                                    Belum ada produk kompatibel terpilih
+                                </p>
                             </div>
 
                             <!-- Action Button -->
-                            <Button 
-                                type="button" 
-                                variant="outline" 
-                                size="sm" 
-                                class="w-full gap-1.5 border-dashed border-blue-200 text-blue-600 hover:bg-blue-50/50 font-semibold"
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="w-full gap-1.5 border-dashed border-blue-200 font-semibold text-blue-600 hover:bg-blue-50/50"
                                 @click="openCompatibleModal(slot)"
                             >
-                                <Plus class="w-3.5 h-3.5" /> Pilih Produk Kompatibel
+                                <Plus class="h-3.5 w-3.5" /> Pilih Produk
+                                Kompatibel
                             </Button>
                         </div>
                     </div>
@@ -323,9 +456,20 @@ const breadcrumbs = [
                     <Link :href="route('master.pc-compatibility.index')">
                         <Button type="button" variant="outline">Batal</Button>
                     </Link>
-                    <Button type="submit" :disabled="form.processing" class="gap-2 bg-blue-600 hover:bg-blue-700 font-bold uppercase tracking-widest text-xs">
-                        <Loader2 v-if="form.processing" class="h-3.5 w-3.5 animate-spin" />
-                        {{ isEdit ? 'Simpan Perubahan' : 'Simpan Kompatibilitas' }}
+                    <Button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="gap-2 bg-blue-600 text-xs font-bold tracking-widest uppercase hover:bg-blue-700"
+                    >
+                        <Loader2
+                            v-if="form.processing"
+                            class="h-3.5 w-3.5 animate-spin"
+                        />
+                        {{
+                            isEdit
+                                ? 'Simpan Perubahan'
+                                : 'Simpan Kompatibilitas'
+                        }}
                     </Button>
                 </div>
             </form>

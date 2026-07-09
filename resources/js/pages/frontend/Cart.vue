@@ -1,159 +1,219 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { Head, Link, usePage } from '@inertiajs/vue3'
-import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart, type CartItem } from '@/composables/useCart'
-import { useWishlist } from '@/composables/useWishlist'
-import { useVoucher } from '@/composables/useVoucher'
+import { useCart, type CartItem } from '@/composables/useCart';
+import { useVoucher } from '@/composables/useVoucher';
+import { useWishlist } from '@/composables/useWishlist';
+import LandingLayout from '@/layouts/LandingLayout.vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 interface RecommendedProduct {
-    id: string
-    name: string
-    brand: string
-    price: number
-    originalPrice?: number | null
-    image: string
-    specs: string[]
-    rating: number
-    reviews: number
-    badge?: string | null
-    badgeType?: string | null
-    inStock: boolean
+    id: string;
+    name: string;
+    brand: string;
+    price: number;
+    originalPrice?: number | null;
+    image: string;
+    specs: string[];
+    rating: number;
+    reviews: number;
+    badge?: string | null;
+    badgeType?: string | null;
+    inStock: boolean;
 }
 
-const props = defineProps<{ recommendedProducts?: RecommendedProduct[] }>()
+const props = defineProps<{ recommendedProducts?: RecommendedProduct[] }>();
 
-const { items, totalItems, totalPrice, updateQty, removeItem, clearCart, addItem, getProductSkus, changeVariant, saveProductSkus, refreshSkuPrices } = useCart()
+const {
+    items,
+    totalItems,
+    totalPrice,
+    updateQty,
+    removeItem,
+    clearCart,
+    addItem,
+    getProductSkus,
+    changeVariant,
+    saveProductSkus,
+    refreshSkuPrices,
+} = useCart();
 
 // ─── Real-time stock sync ─────────────────────────────────────
-const stockSyncing = ref(false)
+const stockSyncing = ref(false);
 
 async function syncStock() {
-    const skuIds = items.value.map(i => i.sku_id).filter(Boolean) as string[]
-    if (skuIds.length === 0) return
+    const skuIds = items.value.map((i) => i.sku_id).filter(Boolean) as string[];
+    if (skuIds.length === 0) return;
 
-    stockSyncing.value = true
+    stockSyncing.value = true;
     try {
         const res = await fetch('/cart/sync-stock', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN':
+                    (
+                        document.querySelector(
+                            'meta[name="csrf-token"]',
+                        ) as HTMLMetaElement
+                    )?.content ?? '',
+            },
             body: JSON.stringify({ sku_ids: skuIds }),
-        })
-        if (!res.ok) return
-        const freshSkus: Record<string, any> = await res.json()
+        });
+        if (!res.ok) return;
+        const freshSkus: Record<string, any> = await res.json();
 
         // Group fresh SKU data by product_id using current cart state
-        const byProduct: Record<string, any[]> = {}
+        const byProduct: Record<string, any[]> = {};
         for (const item of items.value) {
-            if (!item.sku_id || !freshSkus[item.sku_id]) continue
-            if (!byProduct[item.id]) byProduct[item.id] = []
-            byProduct[item.id].push(freshSkus[item.sku_id])
+            if (!item.sku_id || !freshSkus[item.sku_id]) continue;
+            if (!byProduct[item.id]) byProduct[item.id] = [];
+            byProduct[item.id].push(freshSkus[item.sku_id]);
         }
 
         // Merge fresh stock/price into cached SKU lists
         for (const [productId, freshList] of Object.entries(byProduct)) {
-            const cached = getProductSkus(productId)
-            const merged = cached.map(s => {
-                const fresh = freshSkus[s.id]
-                return fresh ? { ...s, stock: fresh.stock, price: fresh.price, original_price: fresh.original_price, discount_label: fresh.discount_label } : s
-            })
+            const cached = getProductSkus(productId);
+            const merged = cached.map((s) => {
+                const fresh = freshSkus[s.id];
+                return fresh
+                    ? {
+                          ...s,
+                          stock: fresh.stock,
+                          price: fresh.price,
+                          original_price: fresh.original_price,
+                          discount_label: fresh.discount_label,
+                      }
+                    : s;
+            });
             // Add any SKUs not yet in cache (edge case)
             for (const f of freshList) {
-                if (!merged.find(s => s.id === f.id)) merged.push(f)
+                if (!merged.find((s) => s.id === f.id)) merged.push(f);
             }
-            saveProductSkus(productId, merged)
+            saveProductSkus(productId, merged);
         }
 
         // Sync price on cart items themselves
-        refreshSkuPrices(freshSkus)
+        refreshSkuPrices(freshSkus);
     } finally {
-        stockSyncing.value = false
+        stockSyncing.value = false;
     }
 }
 
 const skuLabel = (productId: string, skuId: string): string => {
-    const sku = getProductSkus(productId).find(s => s.id === skuId)
-    if (!sku) return ''
-    return sku.attributes.map(a => a.value).join(' / ')
-}
+    const sku = getProductSkus(productId).find((s) => s.id === skuId);
+    if (!sku) return '';
+    return sku.attributes.map((a) => a.value).join(' / ');
+};
 
-const hasVariants = (productId: string) => getProductSkus(productId).length >= 1
+const hasVariants = (productId: string) =>
+    getProductSkus(productId).length >= 1;
 
 const skuOriginalPrice = (item: CartItem): number | null => {
-    if (!item.sku_id) return null
-    return getProductSkus(item.id).find(s => s.id === item.sku_id)?.original_price ?? null
-}
+    if (!item.sku_id) return null;
+    return (
+        getProductSkus(item.id).find((s) => s.id === item.sku_id)
+            ?.original_price ?? null
+    );
+};
 
 const onVariantChange = (item: CartItem, newSkuId: string) => {
-    if (!item.sku_id || item.sku_id === newSkuId) return
-    const newSku = getProductSkus(item.id).find(s => s.id === newSkuId)
+    if (!item.sku_id || item.sku_id === newSkuId) return;
+    const newSku = getProductSkus(item.id).find((s) => s.id === newSkuId);
     if (newSku) {
-        changeVariant(item.id, item.sku_id, newSkuId, newSku.price, newSku.image)
-        openDropdown.value = null
+        changeVariant(
+            item.id,
+            item.sku_id,
+            newSkuId,
+            newSku.price,
+            newSku.image,
+        );
+        openDropdown.value = null;
     }
-}
+};
 
 // ─── Custom dropdown state ────────────────────────────────────
-const openDropdown = ref<string | null>(null)
-const dropdownPos  = ref({ top: 0, left: 0, minWidth: 0 })
+const openDropdown = ref<string | null>(null);
+const dropdownPos = ref({ top: 0, left: 0, minWidth: 0 });
 
-const dropdownKey = (item: CartItem) => `${item.id}_${item.sku_id}`
+const dropdownKey = (item: CartItem) => `${item.id}_${item.sku_id}`;
 
 const toggleDropdown = (item: CartItem, e: MouseEvent) => {
-    const key = dropdownKey(item)
+    const key = dropdownKey(item);
     if (openDropdown.value === key) {
-        openDropdown.value = null
-        return
+        openDropdown.value = null;
+        return;
     }
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     dropdownPos.value = {
-        top:      rect.bottom + 6,
-        left:     rect.left,
+        top: rect.bottom + 6,
+        left: rect.left,
         minWidth: Math.max(rect.width, 200),
-    }
-    openDropdown.value = key
-}
+    };
+    openDropdown.value = key;
+};
 
 const closeDropdown = (e: MouseEvent) => {
-    if (!(e.target as HTMLElement).closest('.jp-variant-dropdown, .jp-variant-menu-teleport')) {
-        openDropdown.value = null
+    if (
+        !(e.target as HTMLElement).closest(
+            '.jp-variant-dropdown, .jp-variant-menu-teleport',
+        )
+    ) {
+        openDropdown.value = null;
     }
-}
+};
 
 onMounted(() => {
-    document.addEventListener('click', closeDropdown)
-    window.addEventListener('scroll', () => { openDropdown.value = null }, { passive: true })
-    syncStock()
-})
+    document.addEventListener('click', closeDropdown);
+    window.addEventListener(
+        'scroll',
+        () => {
+            openDropdown.value = null;
+        },
+        { passive: true },
+    );
+    syncStock();
+});
 onUnmounted(() => {
-    document.removeEventListener('click', closeDropdown)
-})
-const { isInWishlist, toggleItem: toggleWishlist } = useWishlist()
-const { productVoucher } = useVoucher()
+    document.removeEventListener('click', closeDropdown);
+});
+const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
+const { productVoucher } = useVoucher();
 
 // ─── Tax ─────────────────────────────────────────────────────
-const page = usePage()
-const storeTax = computed(() => (page.props as any).storeTax as { enabled: boolean; percentage: number })
+const page = usePage();
+const storeTax = computed(
+    () =>
+        (page.props as any).storeTax as {
+            enabled: boolean;
+            percentage: number;
+        },
+);
 
 // ─── Totals ───────────────────────────────────────────────────
-const grandTotal = computed(() => Math.max(0, totalPrice.value))
+const grandTotal = computed(() => Math.max(0, totalPrice.value));
 
 // ─── Recommended Products ─────────────────────────────────────
-const recomProducts = props.recommendedProducts ?? []
+const recomProducts = props.recommendedProducts ?? [];
 
 // ─── Helpers ─────────────────────────────────────────────────
-const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
+const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID');
 
 const badgeClass = (type?: string | null) => {
-    const map: Record<string, string> = { flagship: 'jp-badge-flagship', sale: 'jp-badge-sale', new: 'jp-badge-new', hot: 'jp-badge-hot', value: 'jp-badge-value' }
-    return type ? (map[type] ?? 'jp-badge-new') : ''
-}
+    const map: Record<string, string> = {
+        flagship: 'jp-badge-flagship',
+        sale: 'jp-badge-sale',
+        new: 'jp-badge-new',
+        hot: 'jp-badge-hot',
+        value: 'jp-badge-value',
+    };
+    return type ? (map[type] ?? 'jp-badge-new') : '';
+};
 
 const stars = (rating: number) => {
-    const full = Math.floor(rating)
-    const half = rating % 1 >= 0.5 ? 1 : 0
-    return { full, half, empty: 5 - full - half }
-}
+    const full = Math.floor(rating);
+    const half = rating % 1 >= 0.5 ? 1 : 0;
+    return { full, half, empty: 5 - full - half };
+};
 </script>
 
 <template>
@@ -163,13 +223,19 @@ const stars = (rating: number) => {
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">
-
             <!-- Breadcrumb -->
             <div class="jp-breadcrumb-wrap">
                 <div class="jp-container">
                     <ol class="jp-breadcrumb-list">
-                        <li class="jp-breadcrumb-item"><Link href="/">Home</Link></li>
-                        <li class="jp-breadcrumb-item active" aria-current="page">Keranjang Belanja</li>
+                        <li class="jp-breadcrumb-item">
+                            <Link href="/">Home</Link>
+                        </li>
+                        <li
+                            class="jp-breadcrumb-item active"
+                            aria-current="page"
+                        >
+                            Keranjang Belanja
+                        </li>
                     </ol>
                 </div>
             </div>
@@ -177,50 +243,110 @@ const stars = (rating: number) => {
             <!-- Page Header -->
             <div class="jp-shop-header">
                 <div class="jp-container">
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+                    <div
+                        style="
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            flex-wrap: wrap;
+                            gap: 1rem;
+                        "
+                    >
                         <div>
                             <h1 class="jp-shop-page-title">
-                                <i class="fa-solid fa-bag-shopping" aria-hidden="true" style="color:var(--jp-primary);margin-right:.5rem;"></i>
+                                <i
+                                    class="fa-solid fa-bag-shopping"
+                                    aria-hidden="true"
+                                    style="
+                                        color: var(--jp-primary);
+                                        margin-right: 0.5rem;
+                                    "
+                                ></i>
                                 Keranjang Belanja
                             </h1>
                             <p class="jp-shop-page-desc">
                                 {{ totalItems }} item dalam keranjangmu
-                                <span v-if="stockSyncing" style="font-size:.75rem;color:var(--jp-gray-400);margin-left:.5rem;">
-                                    <i class="fa-solid fa-rotate fa-spin"></i> memeriksa stok...
+                                <span
+                                    v-if="stockSyncing"
+                                    style="
+                                        font-size: 0.75rem;
+                                        color: var(--jp-gray-400);
+                                        margin-left: 0.5rem;
+                                    "
+                                >
+                                    <i class="fa-solid fa-rotate fa-spin"></i>
+                                    memeriksa stok...
                                 </span>
                             </p>
                         </div>
-                        <Link href="/shop" class="jp-btn jp-btn-outline-primary jp-btn-sm">
-                            <i class="fa-solid fa-arrow-left"></i> Lanjut Belanja
+                        <Link
+                            href="/shop"
+                            class="jp-btn jp-btn-outline-primary jp-btn-sm"
+                        >
+                            <i class="fa-solid fa-arrow-left"></i> Lanjut
+                            Belanja
                         </Link>
                     </div>
                 </div>
             </div>
 
             <!-- Cart Content -->
-            <section class="jp-section jp-section-sm" aria-label="Keranjang belanja">
+            <section
+                class="jp-section jp-section-sm"
+                aria-label="Keranjang belanja"
+            >
                 <div class="jp-container">
                     <div class="jp-cart-layout">
-
                         <!-- Cart Main -->
                         <div class="jp-cart-main">
-
                             <div class="jp-cart-card">
                                 <div class="jp-cart-card-header">
-                                    <h2 class="jp-cart-card-title">Produk dalam Keranjang</h2>
+                                    <h2 class="jp-cart-card-title">
+                                        Produk dalam Keranjang
+                                    </h2>
                                 </div>
 
                                 <!-- Empty State -->
-                                <div v-if="items.length === 0" style="padding:var(--jp-space-12);text-align:center;">
-                                    <i class="fa-solid fa-bag-shopping" style="font-size:3rem;color:var(--jp-gray-300);display:block;margin-bottom:var(--jp-space-4);"></i>
-                                    <p style="color:var(--jp-gray-500);font-size:var(--jp-text-lg);margin-bottom:var(--jp-space-5);">Keranjangmu masih kosong.</p>
-                                    <Link href="/shop" class="jp-btn jp-btn-primary">
-                                        <i class="fa-solid fa-store"></i> Mulai Belanja
+                                <div
+                                    v-if="items.length === 0"
+                                    style="
+                                        padding: var(--jp-space-12);
+                                        text-align: center;
+                                    "
+                                >
+                                    <i
+                                        class="fa-solid fa-bag-shopping"
+                                        style="
+                                            font-size: 3rem;
+                                            color: var(--jp-gray-300);
+                                            display: block;
+                                            margin-bottom: var(--jp-space-4);
+                                        "
+                                    ></i>
+                                    <p
+                                        style="
+                                            color: var(--jp-gray-500);
+                                            font-size: var(--jp-text-lg);
+                                            margin-bottom: var(--jp-space-5);
+                                        "
+                                    >
+                                        Keranjangmu masih kosong.
+                                    </p>
+                                    <Link
+                                        href="/shop"
+                                        class="jp-btn jp-btn-primary"
+                                    >
+                                        <i class="fa-solid fa-store"></i> Mulai
+                                        Belanja
                                     </Link>
                                 </div>
 
                                 <!-- Cart Items -->
-                                <div v-else aria-live="polite" aria-label="Daftar produk di keranjang">
+                                <div
+                                    v-else
+                                    aria-live="polite"
+                                    aria-label="Daftar produk di keranjang"
+                                >
                                     <div
                                         v-for="item in items"
                                         :key="`${item.id}_${item.sku_id}`"
@@ -228,163 +354,528 @@ const stars = (rating: number) => {
                                     >
                                         <div class="jp-cart-item-img">
                                             <Link :href="`/product/${item.id}`">
-                                                <img :src="item.image" :alt="item.name" loading="lazy" width="80" height="80" style="width:80px;height:80px;object-fit:contain;" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
+                                                <img
+                                                    :src="item.image"
+                                                    :alt="item.name"
+                                                    loading="lazy"
+                                                    width="80"
+                                                    height="80"
+                                                    style="
+                                                        width: 80px;
+                                                        height: 80px;
+                                                        object-fit: contain;
+                                                    "
+                                                    @error="
+                                                        (
+                                                            $event.target as HTMLImageElement
+                                                        ).src =
+                                                            '/images/default.jpg'
+                                                    "
+                                                />
                                             </Link>
                                         </div>
                                         <div class="jp-cart-item-info">
-                                            <span class="jp-cart-item-brand">{{ item.brand }}</span>
-                                            <Link :href="`/product/${item.id}`" class="jp-cart-item-name">{{ item.name }}</Link>
+                                            <span class="jp-cart-item-brand">{{
+                                                item.brand
+                                            }}</span>
+                                            <Link
+                                                :href="`/product/${item.id}`"
+                                                class="jp-cart-item-name"
+                                                >{{ item.name }}</Link
+                                            >
                                             <!-- Custom variant dropdown -->
-                                            <div v-if="hasVariants(item.id)" class="jp-variant-dropdown">
+                                            <div
+                                                v-if="hasVariants(item.id)"
+                                                class="jp-variant-dropdown"
+                                            >
                                                 <button
                                                     type="button"
                                                     class="jp-variant-trigger"
                                                     :class="{
-                                                        open: openDropdown === dropdownKey(item),
-                                                        'jp-variant-trigger--single': getProductSkus(item.id).length <= 1,
+                                                        open:
+                                                            openDropdown ===
+                                                            dropdownKey(item),
+                                                        'jp-variant-trigger--single':
+                                                            getProductSkus(
+                                                                item.id,
+                                                            ).length <= 1,
                                                     }"
-                                                    :disabled="getProductSkus(item.id).length <= 1"
-                                                    @click.stop="getProductSkus(item.id).length > 1 && toggleDropdown(item, $event)"
+                                                    :disabled="
+                                                        getProductSkus(item.id)
+                                                            .length <= 1
+                                                    "
+                                                    @click.stop="
+                                                        getProductSkus(item.id)
+                                                            .length > 1 &&
+                                                        toggleDropdown(
+                                                            item,
+                                                            $event,
+                                                        )
+                                                    "
                                                 >
-                                                    <i class="fa-solid fa-tag jp-variant-trigger-icon"></i>
-                                                    <span class="jp-variant-trigger-label">{{ skuLabel(item.id, item.sku_id ?? '') || 'Pilih Varian' }}</span>
-                                                    <i class="fa-solid fa-chevron-down jp-variant-trigger-chevron"></i>
+                                                    <i
+                                                        class="fa-solid fa-tag jp-variant-trigger-icon"
+                                                    ></i>
+                                                    <span
+                                                        class="jp-variant-trigger-label"
+                                                        >{{
+                                                            skuLabel(
+                                                                item.id,
+                                                                item.sku_id ??
+                                                                    '',
+                                                            ) || 'Pilih Varian'
+                                                        }}</span
+                                                    >
+                                                    <i
+                                                        class="fa-solid fa-chevron-down jp-variant-trigger-chevron"
+                                                    ></i>
                                                 </button>
                                                 <Teleport to="body">
                                                     <div
-                                                        v-show="openDropdown === dropdownKey(item)"
+                                                        v-show="
+                                                            openDropdown ===
+                                                            dropdownKey(item)
+                                                        "
                                                         class="jp-variant-menu-teleport"
                                                         :style="{
                                                             position: 'fixed',
-                                                            top:  dropdownPos.top  + 'px',
-                                                            left: dropdownPos.left + 'px',
-                                                            minWidth: dropdownPos.minWidth + 'px',
+                                                            top:
+                                                                dropdownPos.top +
+                                                                'px',
+                                                            left:
+                                                                dropdownPos.left +
+                                                                'px',
+                                                            minWidth:
+                                                                dropdownPos.minWidth +
+                                                                'px',
                                                             zIndex: 9999,
                                                         }"
                                                     >
                                                         <button
-                                                            v-for="sku in getProductSkus(item.id)"
+                                                            v-for="sku in getProductSkus(
+                                                                item.id,
+                                                            )"
                                                             :key="sku.id"
                                                             type="button"
                                                             class="jp-variant-option"
                                                             :class="{
-                                                                'jp-variant-option--active': sku.id === item.sku_id,
-                                                                'jp-variant-option--disabled': sku.stock <= 0,
+                                                                'jp-variant-option--active':
+                                                                    sku.id ===
+                                                                    item.sku_id,
+                                                                'jp-variant-option--disabled':
+                                                                    sku.stock <=
+                                                                    0,
                                                             }"
-                                                            :disabled="sku.stock <= 0"
-                                                            @click.stop="onVariantChange(item, sku.id)"
+                                                            :disabled="
+                                                                sku.stock <= 0
+                                                            "
+                                                            @click.stop="
+                                                                onVariantChange(
+                                                                    item,
+                                                                    sku.id,
+                                                                )
+                                                            "
                                                         >
-                                                            <i class="fa-solid fa-check jp-variant-option-check"></i>
-                                                            <span class="jp-variant-option-text">
-                                                                {{ sku.attributes.map(a => a.value).join(' / ') }}
+                                                            <i
+                                                                class="fa-solid fa-check jp-variant-option-check"
+                                                            ></i>
+                                                            <span
+                                                                class="jp-variant-option-text"
+                                                            >
+                                                                {{
+                                                                    sku.attributes
+                                                                        .map(
+                                                                            (
+                                                                                a,
+                                                                            ) =>
+                                                                                a.value,
+                                                                        )
+                                                                        .join(
+                                                                            ' / ',
+                                                                        )
+                                                                }}
                                                             </span>
-                                                            <span v-if="sku.stock <= 0" class="jp-variant-option-badge jp-variant-option-badge--sold">Habis</span>
-                                                            <span v-else-if="sku.stock <= 5" class="jp-variant-option-badge jp-variant-option-badge--low">Sisa {{ sku.stock }}</span>
+                                                            <span
+                                                                v-if="
+                                                                    sku.stock <=
+                                                                    0
+                                                                "
+                                                                class="jp-variant-option-badge jp-variant-option-badge--sold"
+                                                                >Habis</span
+                                                            >
+                                                            <span
+                                                                v-else-if="
+                                                                    sku.stock <=
+                                                                    5
+                                                                "
+                                                                class="jp-variant-option-badge jp-variant-option-badge--low"
+                                                                >Sisa
+                                                                {{
+                                                                    sku.stock
+                                                                }}</span
+                                                            >
                                                         </button>
                                                     </div>
                                                 </Teleport>
                                             </div>
                                         </div>
                                         <div class="jp-cart-item-price">
-                                            <span :class="skuOriginalPrice(item) ? 'jp-price-sale' : ''">{{ fmt(item.price) }}</span>
-                                            <span v-if="skuOriginalPrice(item)" class="jp-price-original" style="display:block;">{{ fmt(skuOriginalPrice(item)!) }}</span>
+                                            <span
+                                                :class="
+                                                    skuOriginalPrice(item)
+                                                        ? 'jp-price-sale'
+                                                        : ''
+                                                "
+                                                >{{ fmt(item.price) }}</span
+                                            >
+                                            <span
+                                                v-if="skuOriginalPrice(item)"
+                                                class="jp-price-original"
+                                                style="display: block"
+                                                >{{
+                                                    fmt(skuOriginalPrice(item)!)
+                                                }}</span
+                                            >
                                         </div>
                                         <div class="jp-cart-item-qty">
-                                            <div class="jp-qty-input" role="group" aria-label="Pilih jumlah">
-                                                <button class="jp-qty-btn" type="button" aria-label="Kurangi jumlah" @click="updateQty(item.id, item.qty - 1, item.sku_id)">−</button>
-                                                <input class="jp-qty-value" type="number" :value="item.qty" min="1" max="99" aria-label="Jumlah" @change="updateQty(item.id, Number(($event.target as HTMLInputElement).value), item.sku_id)">
-                                                <button class="jp-qty-btn" type="button" aria-label="Tambah jumlah" @click="updateQty(item.id, item.qty + 1, item.sku_id)">+</button>
+                                            <div
+                                                class="jp-qty-input"
+                                                role="group"
+                                                aria-label="Pilih jumlah"
+                                            >
+                                                <button
+                                                    class="jp-qty-btn"
+                                                    type="button"
+                                                    aria-label="Kurangi jumlah"
+                                                    @click="
+                                                        updateQty(
+                                                            item.id,
+                                                            item.qty - 1,
+                                                            item.sku_id,
+                                                        )
+                                                    "
+                                                >
+                                                    −
+                                                </button>
+                                                <input
+                                                    class="jp-qty-value"
+                                                    type="number"
+                                                    :value="item.qty"
+                                                    min="1"
+                                                    max="99"
+                                                    aria-label="Jumlah"
+                                                    @change="
+                                                        updateQty(
+                                                            item.id,
+                                                            Number(
+                                                                (
+                                                                    $event.target as HTMLInputElement
+                                                                ).value,
+                                                            ),
+                                                            item.sku_id,
+                                                        )
+                                                    "
+                                                />
+                                                <button
+                                                    class="jp-qty-btn"
+                                                    type="button"
+                                                    aria-label="Tambah jumlah"
+                                                    @click="
+                                                        updateQty(
+                                                            item.id,
+                                                            item.qty + 1,
+                                                            item.sku_id,
+                                                        )
+                                                    "
+                                                >
+                                                    +
+                                                </button>
                                             </div>
                                         </div>
                                         <div class="jp-cart-item-subtotal">
                                             {{ fmt(item.price * item.qty) }}
                                             <div
-                                                v-if="productVoucher?.eligible_product_ids?.length && productVoucher.eligible_product_ids.includes(item.id)"
-                                                style="font-size:var(--jp-text-xs);color:var(--jp-success);font-weight:600;margin-top:2px;white-space:nowrap;"
+                                                v-if="
+                                                    productVoucher
+                                                        ?.eligible_product_ids
+                                                        ?.length &&
+                                                    productVoucher.eligible_product_ids.includes(
+                                                        item.id,
+                                                    )
+                                                "
+                                                style="
+                                                    font-size: var(
+                                                        --jp-text-xs
+                                                    );
+                                                    color: var(--jp-success);
+                                                    font-weight: 600;
+                                                    margin-top: 2px;
+                                                    white-space: nowrap;
+                                                "
                                             >
-                                                <i class="fa-solid fa-ticket" style="font-size:10px;"></i>
-                                                -{{ fmt(productVoucher.product_discounts?.[String(item.id)] ?? 0) }}
+                                                <i
+                                                    class="fa-solid fa-ticket"
+                                                    style="font-size: 10px"
+                                                ></i>
+                                                -{{
+                                                    fmt(
+                                                        productVoucher
+                                                            .product_discounts?.[
+                                                            String(item.id)
+                                                        ] ?? 0,
+                                                    )
+                                                }}
                                             </div>
                                         </div>
-                                        <button class="jp-cart-item-remove" type="button" :aria-label="`Hapus ${item.name}`" @click="removeItem(item.id, item.sku_id)">
-                                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                        <button
+                                            class="jp-cart-item-remove"
+                                            type="button"
+                                            :aria-label="`Hapus ${item.name}`"
+                                            @click="
+                                                removeItem(item.id, item.sku_id)
+                                            "
+                                        >
+                                            <i
+                                                class="fa-solid fa-xmark"
+                                                aria-hidden="true"
+                                            ></i>
                                         </button>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Clear Cart -->
-                            <div v-if="items.length > 0" style="display:flex;justify-content:flex-end;margin-top:var(--jp-space-3);">
-                                <button class="jp-btn jp-btn-ghost jp-btn-sm" type="button" aria-label="Kosongkan keranjang" @click="clearCart()">
-                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            <div
+                                v-if="items.length > 0"
+                                style="
+                                    display: flex;
+                                    justify-content: flex-end;
+                                    margin-top: var(--jp-space-3);
+                                "
+                            >
+                                <button
+                                    class="jp-btn jp-btn-ghost jp-btn-sm"
+                                    type="button"
+                                    aria-label="Kosongkan keranjang"
+                                    @click="clearCart()"
+                                >
+                                    <i
+                                        class="fa-solid fa-trash"
+                                        aria-hidden="true"
+                                    ></i>
                                     Kosongkan Keranjang
                                 </button>
                             </div>
 
                             <!-- Trust Badges -->
-                            <div style="display:flex;flex-wrap:wrap;gap:var(--jp-space-4);margin-top:var(--jp-space-5);padding:var(--jp-space-5);background:var(--jp-bg-surface);border-radius:var(--jp-radius-xl);border:var(--jp-border-width) solid var(--jp-border-color);">
-                                <div class="jp-trust-item" style="padding:0;flex:1;min-width:160px;">
-                                    <div class="jp-trust-icon"><i class="fa-solid fa-shield-halved"></i></div>
-                                    <div><div class="jp-trust-text-title">Garansi Resmi</div><p class="jp-trust-text-desc">Distributor terpercaya</p></div>
+                            <div
+                                style="
+                                    display: flex;
+                                    flex-wrap: wrap;
+                                    gap: var(--jp-space-4);
+                                    margin-top: var(--jp-space-5);
+                                    padding: var(--jp-space-5);
+                                    background: var(--jp-bg-surface);
+                                    border-radius: var(--jp-radius-xl);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                "
+                            >
+                                <div
+                                    class="jp-trust-item"
+                                    style="
+                                        padding: 0;
+                                        flex: 1;
+                                        min-width: 160px;
+                                    "
+                                >
+                                    <div class="jp-trust-icon">
+                                        <i
+                                            class="fa-solid fa-shield-halved"
+                                        ></i>
+                                    </div>
+                                    <div>
+                                        <div class="jp-trust-text-title">
+                                            Garansi Resmi
+                                        </div>
+                                        <p class="jp-trust-text-desc">
+                                            Distributor terpercaya
+                                        </p>
+                                    </div>
                                 </div>
-                                <div class="jp-trust-item" style="padding:0;flex:1;min-width:160px;">
-                                    <div class="jp-trust-icon"><i class="fa-solid fa-truck-fast"></i></div>
-                                    <div><div class="jp-trust-text-title">Pengiriman Cepat</div><p class="jp-trust-text-desc">Same-day Jakarta</p></div>
+                                <div
+                                    class="jp-trust-item"
+                                    style="
+                                        padding: 0;
+                                        flex: 1;
+                                        min-width: 160px;
+                                    "
+                                >
+                                    <div class="jp-trust-icon">
+                                        <i class="fa-solid fa-truck-fast"></i>
+                                    </div>
+                                    <div>
+                                        <div class="jp-trust-text-title">
+                                            Pengiriman Cepat
+                                        </div>
+                                        <p class="jp-trust-text-desc">
+                                            Same-day Jakarta
+                                        </p>
+                                    </div>
                                 </div>
-                                <div class="jp-trust-item" style="padding:0;flex:1;min-width:160px;">
-                                    <div class="jp-trust-icon"><i class="fa-solid fa-rotate"></i></div>
-                                    <div><div class="jp-trust-text-title">Retur 3 Hari</div><p class="jp-trust-text-desc">Jika produk cacat</p></div>
+                                <div
+                                    class="jp-trust-item"
+                                    style="
+                                        padding: 0;
+                                        flex: 1;
+                                        min-width: 160px;
+                                    "
+                                >
+                                    <div class="jp-trust-icon">
+                                        <i class="fa-solid fa-rotate"></i>
+                                    </div>
+                                    <div>
+                                        <div class="jp-trust-text-title">
+                                            Retur 3 Hari
+                                        </div>
+                                        <p class="jp-trust-text-desc">
+                                            Jika produk cacat
+                                        </p>
+                                    </div>
                                 </div>
-                                <div class="jp-trust-item" style="padding:0;flex:1;min-width:160px;">
-                                    <div class="jp-trust-icon"><i class="fa-solid fa-credit-card"></i></div>
-                                    <div><div class="jp-trust-text-title">Cicilan 0%</div><p class="jp-trust-text-desc">Via kartu kredit</p></div>
+                                <div
+                                    class="jp-trust-item"
+                                    style="
+                                        padding: 0;
+                                        flex: 1;
+                                        min-width: 160px;
+                                    "
+                                >
+                                    <div class="jp-trust-icon">
+                                        <i class="fa-solid fa-credit-card"></i>
+                                    </div>
+                                    <div>
+                                        <div class="jp-trust-text-title">
+                                            Cicilan 0%
+                                        </div>
+                                        <p class="jp-trust-text-desc">
+                                            Via kartu kredit
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
-
-                        </div><!-- /cart main -->
+                        </div>
+                        <!-- /cart main -->
 
                         <!-- Order Summary -->
                         <div class="jp-cart-sidebar">
                             <div class="jp-order-summary">
                                 <div class="jp-order-summary-header">
-                                    <h2 class="jp-order-summary-title">Ringkasan Pesanan</h2>
+                                    <h2 class="jp-order-summary-title">
+                                        Ringkasan Pesanan
+                                    </h2>
                                 </div>
                                 <div class="jp-order-summary-body">
                                     <div class="jp-summary-row">
-                                        <span class="jp-summary-label">Subtotal ({{ totalItems }} item)</span>
-                                        <span class="jp-summary-value">{{ fmt(totalPrice) }}</span>
+                                        <span class="jp-summary-label"
+                                            >Subtotal ({{
+                                                totalItems
+                                            }}
+                                            item)</span
+                                        >
+                                        <span class="jp-summary-value">{{
+                                            fmt(totalPrice)
+                                        }}</span>
                                     </div>
 
                                     <!-- Ongkos kirim -->
                                     <div class="jp-summary-row">
                                         <span class="jp-summary-label">
-                                            <i class="fa-solid fa-truck" aria-hidden="true" style="color:var(--jp-primary);font-size:var(--jp-text-xs);"></i>
+                                            <i
+                                                class="fa-solid fa-truck"
+                                                aria-hidden="true"
+                                                style="
+                                                    color: var(--jp-primary);
+                                                    font-size: var(
+                                                        --jp-text-xs
+                                                    );
+                                                "
+                                            ></i>
                                             Ongkos Kirim
-                                            <span style="font-size:10px;color:var(--jp-gray-400);display:block;">Dihitung saat checkout</span>
+                                            <span
+                                                style="
+                                                    font-size: 10px;
+                                                    color: var(--jp-gray-400);
+                                                    display: block;
+                                                "
+                                                >Dihitung saat checkout</span
+                                            >
                                         </span>
                                         <span class="jp-summary-value">
                                             -
                                         </span>
                                     </div>
 
-                                    <hr class="jp-summary-divider">
+                                    <hr class="jp-summary-divider" />
                                     <div class="jp-summary-total-row">
-                                        <span class="jp-summary-total-label">Total</span>
-                                        <span class="jp-summary-total-price">{{ fmt(grandTotal) }}</span>
+                                        <span class="jp-summary-total-label"
+                                            >Total</span
+                                        >
+                                        <span class="jp-summary-total-price">{{
+                                            fmt(grandTotal)
+                                        }}</span>
                                     </div>
-                                    <p v-if="storeTax.enabled" style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:var(--jp-space-2);margin-bottom:0;">
-                                        Sudah termasuk PPN {{ storeTax.percentage }}%
+                                    <p
+                                        v-if="storeTax.enabled"
+                                        style="
+                                            font-size: var(--jp-text-xs);
+                                            color: var(--jp-gray-400);
+                                            margin-top: var(--jp-space-2);
+                                            margin-bottom: 0;
+                                        "
+                                    >
+                                        Sudah termasuk PPN
+                                        {{ storeTax.percentage }}%
                                     </p>
-                                    <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);margin-top:4px;margin-bottom:0;">
+                                    <p
+                                        style="
+                                            font-size: var(--jp-text-xs);
+                                            color: var(--jp-gray-400);
+                                            margin-top: 4px;
+                                            margin-bottom: 0;
+                                        "
+                                    >
                                         + ongkos kirim dihitung saat checkout
                                     </p>
                                 </div>
 
-                                <div class="jp-order-summary-body" style="padding-top:0;">
+                                <div
+                                    class="jp-order-summary-body"
+                                    style="padding-top: 0"
+                                >
                                     <div class="jp-summary-trust">
-                                        <div class="jp-summary-trust-item"><i class="fa-solid fa-lock" aria-hidden="true"></i> Pembayaran 100% aman &amp; terenkripsi</div>
-                                        <div class="jp-summary-trust-item"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Garansi resmi distributor</div>
-                                        <div class="jp-summary-trust-item"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Retur 3 hari jika produk cacat</div>
+                                        <div class="jp-summary-trust-item">
+                                            <i
+                                                class="fa-solid fa-lock"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Pembayaran 100% aman &amp;
+                                            terenkripsi
+                                        </div>
+                                        <div class="jp-summary-trust-item">
+                                            <i
+                                                class="fa-solid fa-shield-halved"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Garansi resmi distributor
+                                        </div>
+                                        <div class="jp-summary-trust-item">
+                                            <i
+                                                class="fa-solid fa-rotate"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Retur 3 hari jika produk cacat
+                                        </div>
                                     </div>
                                 </div>
 
@@ -395,7 +886,10 @@ const stars = (rating: number) => {
                                         class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
                                         aria-label="Lanjut ke checkout"
                                     >
-                                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                        <i
+                                            class="fa-solid fa-lock"
+                                            aria-hidden="true"
+                                        ></i>
                                         Lanjut ke Checkout
                                     </Link>
                                     <button
@@ -404,46 +898,120 @@ const stars = (rating: number) => {
                                         class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
                                         disabled
                                         aria-label="Keranjang kosong"
-                                        style="opacity:0.45;cursor:not-allowed;"
+                                        style="
+                                            opacity: 0.45;
+                                            cursor: not-allowed;
+                                        "
                                     >
-                                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                        <i
+                                            class="fa-solid fa-lock"
+                                            aria-hidden="true"
+                                        ></i>
                                         Lanjut ke Checkout
                                     </button>
                                     <a
                                         href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20mau%20order"
                                         class="jp-btn jp-btn-wa jp-btn-block"
-                                        style="margin-top:var(--jp-space-3);"
-                                        target="_blank" rel="noopener"
+                                        style="margin-top: var(--jp-space-3)"
+                                        target="_blank"
+                                        rel="noopener"
                                         aria-label="Order via WhatsApp"
                                     >
-                                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                        <i
+                                            class="fa-brands fa-whatsapp"
+                                            aria-hidden="true"
+                                        ></i>
                                         Order via WhatsApp
                                     </a>
-                                    <div style="margin-top:var(--jp-space-4);">
-                                        <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-400);text-align:center;margin-bottom:var(--jp-space-2);">Metode Pembayaran</p>
-                                        <div class="jp-payment-badges" style="justify-content:center;">
-                                            <span class="jp-payment-badge">BCA</span>
-                                            <span class="jp-payment-badge">Mandiri</span>
-                                            <span class="jp-payment-badge">BNI</span>
-                                            <span class="jp-payment-badge">GoPay</span>
-                                            <span class="jp-payment-badge">OVO</span>
-                                            <span class="jp-payment-badge">DANA</span>
-                                            <span class="jp-payment-badge">COD</span>
-                                            <span class="jp-payment-badge">Cicilan 0%</span>
+                                    <div style="margin-top: var(--jp-space-4)">
+                                        <p
+                                            style="
+                                                font-size: var(--jp-text-xs);
+                                                color: var(--jp-gray-400);
+                                                text-align: center;
+                                                margin-bottom: var(
+                                                    --jp-space-2
+                                                );
+                                            "
+                                        >
+                                            Metode Pembayaran
+                                        </p>
+                                        <div
+                                            class="jp-payment-badges"
+                                            style="justify-content: center"
+                                        >
+                                            <span class="jp-payment-badge"
+                                                >BCA</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >Mandiri</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >BNI</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >GoPay</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >OVO</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >DANA</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >COD</span
+                                            >
+                                            <span class="jp-payment-badge"
+                                                >Cicilan 0%</span
+                                            >
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- PC Configurator CTA -->
-                            <div style="margin-top:var(--jp-space-5);padding:var(--jp-space-5);background:var(--jp-primary-subtle);border-radius:var(--jp-radius-xl);border:var(--jp-border-width) solid var(--jp-primary);">
-                                <p style="font-size:var(--jp-text-sm);font-weight:var(--jp-fw-semibold);color:var(--jp-primary);margin-bottom:var(--jp-space-3);">
-                                    <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                            <div
+                                style="
+                                    margin-top: var(--jp-space-5);
+                                    padding: var(--jp-space-5);
+                                    background: var(--jp-primary-subtle);
+                                    border-radius: var(--jp-radius-xl);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-primary);
+                                "
+                            >
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-sm);
+                                        font-weight: var(--jp-fw-semibold);
+                                        color: var(--jp-primary);
+                                        margin-bottom: var(--jp-space-3);
+                                    "
+                                >
+                                    <i
+                                        class="fa-solid fa-screwdriver-wrench"
+                                        aria-hidden="true"
+                                    ></i>
                                     Perlu komponen lain?
                                 </p>
-                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-600);margin-bottom:var(--jp-space-3);">Konsultasikan PC build-mu ke tim ahli kami. Gratis!</p>
-                                <Link href="/pc-builder" class="jp-btn jp-btn-primary jp-btn-sm jp-btn-block">
-                                    <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: var(--jp-gray-600);
+                                        margin-bottom: var(--jp-space-3);
+                                    "
+                                >
+                                    Konsultasikan PC build-mu ke tim ahli kami.
+                                    Gratis!
+                                </p>
+                                <Link
+                                    href="/pc-builder"
+                                    class="jp-btn jp-btn-primary jp-btn-sm jp-btn-block"
+                                >
+                                    <i
+                                        class="fa-solid fa-screwdriver-wrench"
+                                        aria-hidden="true"
+                                    ></i>
                                     Cek PC Configurator
                                 </Link>
                             </div>
@@ -453,47 +1021,152 @@ const stars = (rating: number) => {
             </section>
 
             <!-- Recommended Products -->
-            <section v-if="recomProducts.length" class="jp-section-surface jp-section-sm" aria-labelledby="jpRecomTitle">
+            <section
+                v-if="recomProducts.length"
+                class="jp-section-surface jp-section-sm"
+                aria-labelledby="jpRecomTitle"
+            >
                 <div class="jp-container">
                     <div class="jp-section-header">
                         <div class="jp-section-header-left">
                             <div class="jp-section-label">Rekomendasi</div>
-                            <h2 class="jp-section-title" id="jpRecomTitle">Produk yang Mungkin <span class="accent">Kamu Suka</span></h2>
+                            <h2 class="jp-section-title" id="jpRecomTitle">
+                                Produk yang Mungkin
+                                <span class="accent">Kamu Suka</span>
+                            </h2>
                         </div>
                         <div class="jp-section-header-right">
-                            <Link href="/shop" class="jp-see-all">Lihat Semua <i class="fa-solid fa-arrow-right"></i></Link>
+                            <Link href="/shop" class="jp-see-all"
+                                >Lihat Semua
+                                <i class="fa-solid fa-arrow-right"></i
+                            ></Link>
                         </div>
                     </div>
-                    <div class="jp-product-grid" role="list" aria-label="Rekomendasi produk">
-                        <div v-for="p in recomProducts" :key="p.id" class="jp-product-card-wrap" role="listitem">
+                    <div
+                        class="jp-product-grid"
+                        role="list"
+                        aria-label="Rekomendasi produk"
+                    >
+                        <div
+                            v-for="p in recomProducts"
+                            :key="p.id"
+                            class="jp-product-card-wrap"
+                            role="listitem"
+                        >
                             <article class="jp-product-card">
                                 <div class="jp-product-card-img">
                                     <Link :href="`/product/${p.id}`">
-                                        <img :src="p.image" :alt="p.name" loading="lazy" width="300" height="225" @error="($event.target as HTMLImageElement).src = '/images/default.jpg'">
+                                        <img
+                                            :src="p.image"
+                                            :alt="p.name"
+                                            loading="lazy"
+                                            width="300"
+                                            height="225"
+                                            @error="
+                                                (
+                                                    $event.target as HTMLImageElement
+                                                ).src = '/images/default.jpg'
+                                            "
+                                        />
                                     </Link>
-                                    <div v-if="p.badge" class="jp-product-card-badges">
-                                        <span :class="['jp-badge', badgeClass(p.badgeType)]">{{ p.badge }}</span>
+                                    <div
+                                        v-if="p.badge"
+                                        class="jp-product-card-badges"
+                                    >
+                                        <span
+                                            :class="[
+                                                'jp-badge',
+                                                badgeClass(p.badgeType),
+                                            ]"
+                                            >{{ p.badge }}</span
+                                        >
                                     </div>
-                                    <button class="jp-product-card-wishlist" :aria-label="isInWishlist(p.id) ? 'Hapus dari wishlist' : 'Tambah ke wishlist'" @click="toggleWishlist({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })">
-                                        <i :class="isInWishlist(p.id) ? 'fa-solid fa-heart' : 'fa-regular fa-heart'"></i>
+                                    <button
+                                        class="jp-product-card-wishlist"
+                                        :aria-label="
+                                            isInWishlist(p.id)
+                                                ? 'Hapus dari wishlist'
+                                                : 'Tambah ke wishlist'
+                                        "
+                                        @click="
+                                            toggleWishlist({
+                                                id: p.id,
+                                                name: p.name,
+                                                price: p.price,
+                                                image: p.image,
+                                                brand: p.brand,
+                                            })
+                                        "
+                                    >
+                                        <i
+                                            :class="
+                                                isInWishlist(p.id)
+                                                    ? 'fa-solid fa-heart'
+                                                    : 'fa-regular fa-heart'
+                                            "
+                                        ></i>
                                     </button>
                                 </div>
                                 <div class="jp-product-card-body">
-                                    <span class="jp-product-card-brand">{{ p.brand }}</span>
-                                    <h3 class="jp-product-card-name"><Link :href="`/product/${p.id}`">{{ p.name }}</Link></h3>
+                                    <span class="jp-product-card-brand">{{
+                                        p.brand
+                                    }}</span>
+                                    <h3 class="jp-product-card-name">
+                                        <Link :href="`/product/${p.id}`">{{
+                                            p.name
+                                        }}</Link>
+                                    </h3>
                                     <div class="jp-product-card-specs">
-                                        <span v-for="s in p.specs" :key="s" class="jp-spec-chip">{{ s }}</span>
+                                        <span
+                                            v-for="s in p.specs"
+                                            :key="s"
+                                            class="jp-spec-chip"
+                                            >{{ s }}</span
+                                        >
                                     </div>
                                     <div class="jp-product-card-price">
-                                        <div :class="['jp-price', { 'jp-price-sale': p.originalPrice }]">{{ fmt(p.price) }}</div>
-                                        <div v-if="p.originalPrice" class="jp-price-original">{{ fmt(p.originalPrice) }}</div>
+                                        <div
+                                            :class="[
+                                                'jp-price',
+                                                {
+                                                    'jp-price-sale':
+                                                        p.originalPrice,
+                                                },
+                                            ]"
+                                        >
+                                            {{ fmt(p.price) }}
+                                        </div>
+                                        <div
+                                            v-if="p.originalPrice"
+                                            class="jp-price-original"
+                                        >
+                                            {{ fmt(p.originalPrice) }}
+                                        </div>
                                         <div class="jp-rating mt-2">
-                                            <div class="jp-rating-stars" aria-hidden="true">
-                                                <i v-for="n in stars(p.rating).full" :key="`f${n}`" class="fa-solid fa-star"></i>
-                                                <i v-if="stars(p.rating).half" class="fa-solid fa-star-half-stroke"></i>
-                                                <i v-for="n in stars(p.rating).empty" :key="`e${n}`" class="fa-regular fa-star"></i>
+                                            <div
+                                                class="jp-rating-stars"
+                                                aria-hidden="true"
+                                            >
+                                                <i
+                                                    v-for="n in stars(p.rating)
+                                                        .full"
+                                                    :key="`f${n}`"
+                                                    class="fa-solid fa-star"
+                                                ></i>
+                                                <i
+                                                    v-if="stars(p.rating).half"
+                                                    class="fa-solid fa-star-half-stroke"
+                                                ></i>
+                                                <i
+                                                    v-for="n in stars(p.rating)
+                                                        .empty"
+                                                    :key="`e${n}`"
+                                                    class="fa-regular fa-star"
+                                                ></i>
                                             </div>
-                                            <span class="jp-rating-count">({{ p.reviews }})</span>
+                                            <span class="jp-rating-count"
+                                                >({{ p.reviews }})</span
+                                            >
                                         </div>
                                     </div>
                                 </div>
@@ -502,9 +1175,18 @@ const stars = (rating: number) => {
                                         class="jp-btn-cart"
                                         :disabled="!p.inStock"
                                         :title="!p.inStock ? 'Stok habis' : ''"
-                                        @click="addItem({ id: p.id, name: p.name, price: p.price, image: p.image, brand: p.brand })"
+                                        @click="
+                                            addItem({
+                                                id: p.id,
+                                                name: p.name,
+                                                price: p.price,
+                                                image: p.image,
+                                                brand: p.brand,
+                                            })
+                                        "
                                     >
-                                        <i class="fa-solid fa-bag-shopping"></i> {{ p.inStock ? 'Beli' : 'Stok Habis' }}
+                                        <i class="fa-solid fa-bag-shopping"></i>
+                                        {{ p.inStock ? 'Beli' : 'Stok Habis' }}
                                     </button>
                                 </div>
                             </article>
@@ -512,7 +1194,6 @@ const stars = (rating: number) => {
                     </div>
                 </div>
             </section>
-
         </main>
     </LandingLayout>
 </template>
@@ -537,7 +1218,10 @@ const stars = (rating: number) => {
     font-weight: 500;
     color: var(--jp-gray-700, #374151);
     cursor: pointer;
-    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s,
+        background 0.15s;
     white-space: nowrap;
     max-width: 220px;
     line-height: 1.4;
@@ -545,12 +1229,12 @@ const stars = (rating: number) => {
 
 .jp-variant-trigger:hover {
     border-color: var(--jp-primary, #2563eb);
-    background: var(--jp-primary-subtle, rgba(37,99,235,.04));
+    background: var(--jp-primary-subtle, rgba(37, 99, 235, 0.04));
 }
 
 .jp-variant-trigger.open {
     border-color: var(--jp-primary, #2563eb);
-    box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .jp-variant-trigger-icon {
@@ -583,7 +1267,9 @@ const stars = (rating: number) => {
     background: #fff;
     border: 1.5px solid var(--jp-border-color, #e5e7eb);
     border-radius: 10px;
-    box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+    box-shadow:
+        0 8px 28px rgba(0, 0, 0, 0.12),
+        0 2px 8px rgba(0, 0, 0, 0.06);
     padding: 4px;
     overflow: hidden;
 }
@@ -602,7 +1288,9 @@ const stars = (rating: number) => {
     font-weight: 500;
     color: var(--jp-gray-700, #374151);
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
+    transition:
+        background 0.12s,
+        color 0.12s;
     text-align: left;
 }
 
@@ -612,7 +1300,7 @@ const stars = (rating: number) => {
 }
 
 .jp-variant-option--active {
-    background: var(--jp-primary-subtle, rgba(37,99,235,.08)) !important;
+    background: var(--jp-primary-subtle, rgba(37, 99, 235, 0.08)) !important;
     color: var(--jp-primary, #2563eb) !important;
     font-weight: 600;
 }

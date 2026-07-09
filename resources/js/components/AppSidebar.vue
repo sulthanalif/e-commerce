@@ -11,32 +11,51 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { usePanduan } from '@/composables/usePanduan';
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutGrid, ShoppingBag, Globe, ShieldCheck, Ticket, ClipboardList, Settings, BookOpen, Briefcase, BarChart2, MapPinned, Users, Banknote, Scissors } from 'lucide-vue-next';
+import {
+    Banknote,
+    BarChart2,
+    BookOpen,
+    Briefcase,
+    ClipboardList,
+    Globe,
+    LayoutGrid,
+    MapPinned,
+    Scissors,
+    Settings,
+    ShieldCheck,
+    ShoppingBag,
+    Users,
+} from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
-import { usePanduan } from '@/composables/usePanduan';
 
 const { openModal } = usePanduan();
 
 const page = usePage();
 
-const userPermissions = computed(() => (page.props.auth as any).permissions as Record<string, boolean> || {});
-const roleName = computed(() => (page.props.auth as any).roleName as string | undefined);
-const isAffiliate    = computed(() => roleName.value === 'affiliate');
-const isSales        = computed(() => roleName.value === 'sales');
-const isFinance      = computed(() => roleName.value === 'finance');
-const isSuperAdmin   = computed(() => roleName.value === 'superadmin');
+const userPermissions = computed(
+    () =>
+        ((page.props.auth as any).permissions as Record<string, boolean>) || {},
+);
+const roleName = computed(
+    () => (page.props.auth as any).roleName as string | undefined,
+);
+const isAffiliate = computed(() => roleName.value === 'affiliate');
+const isSales = computed(() => roleName.value === 'sales');
+const isFinance = computed(() => roleName.value === 'finance');
+const isSuperAdmin = computed(() => roleName.value === 'superadmin');
 
 const can = (permission: string | string[]) => {
     if (Array.isArray(permission)) {
-        return permission.some(p => !!userPermissions.value[p]);
+        return permission.some((p) => !!userPermissions.value[p]);
     }
 
     return !!userPermissions.value[permission];
-}
+};
 
 interface NavItemWithPermission extends NavItem {
     permission?: string | string[];
@@ -56,7 +75,14 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: ShoppingBag,
         isActive: route().current('master.*') || route().current('discounts.*'),
-        permission: ['category-page', 'product-page', 'brand-page', 'pc-package-page', 'pc-compatibility-page', 'discount-page'],
+        permission: [
+            'category-page',
+            'product-page',
+            'brand-page',
+            'pc-package-page',
+            'pc-compatibility-page',
+            'discount-page',
+        ],
         dataTour: 'katalog-nav',
         items: [
             {
@@ -109,10 +135,18 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: Globe,
         isActive: route().current('landingpage.*'),
         permission: [
-            'landingpage-header-page', 'landingpage-partner-brand-page', 'landingpage-gaming-pc-page',
-            'landingpage-searching-category-page', 'landingpage-featured-section-page',
-            'landingpage-why-choose-us-page', 'landingpage-testimonial-page', 'landingpage-footer-page',
-            'landingpage-help-support-page', 'landingpage-pc-builder-page', 'landingpage-event-page', 'affiliate-landing-page',
+            'landingpage-header-page',
+            'landingpage-partner-brand-page',
+            'landingpage-gaming-pc-page',
+            'landingpage-searching-category-page',
+            'landingpage-featured-section-page',
+            'landingpage-why-choose-us-page',
+            'landingpage-testimonial-page',
+            'landingpage-footer-page',
+            'landingpage-help-support-page',
+            'landingpage-pc-builder-page',
+            'landingpage-event-page',
+            'affiliate-landing-page',
         ],
         items: [
             {
@@ -136,7 +170,9 @@ const rawMainNavItems: NavItemWithPermission[] = [
             {
                 title: 'Telusuri Kategori',
                 href: route('landingpage.searching-category.index'),
-                isActive: route().current('landingpage.searching-category.index'),
+                isActive: route().current(
+                    'landingpage.searching-category.index',
+                ),
                 permission: 'landingpage-searching-category-page',
             },
             {
@@ -193,8 +229,21 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Affiliate',
         href: '#',
         icon: Users,
-        isActive: route().current('affiliates.*') || route().current('affiliate-commissions.*') || route().current('affiliate-withdrawals.*') || route().current('affiliate-commission-rules.*') || route().current('clipper.*') || route().current('clipper-jobs.*') || route().current('admin-settings.clipper.*'),
-        permission: ['affiliate-page', 'affiliate-commission-page', 'affiliate-withdrawal-page', 'affiliate-setting', 'clipper-page'],
+        isActive:
+            route().current('affiliates.*') ||
+            route().current('affiliate-commissions.*') ||
+            route().current('affiliate-withdrawals.*') ||
+            route().current('affiliate-commission-rules.*') ||
+            route().current('clipper.*') ||
+            route().current('clipper-jobs.*') ||
+            route().current('admin-settings.clipper.*'),
+        permission: [
+            'affiliate-page',
+            'affiliate-commission-page',
+            'affiliate-withdrawal-page',
+            'affiliate-setting',
+            'clipper-page',
+        ],
         items: [
             {
                 title: 'Daftar Affiliate',
@@ -266,7 +315,11 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: Briefcase,
         isActive: route().current('careers.*'),
-        permission: ['job-category-page', 'job-posting-page', 'job-application-page'],
+        permission: [
+            'job-category-page',
+            'job-posting-page',
+            'job-application-page',
+        ],
         items: [
             {
                 title: 'Kategori Lowongan',
@@ -315,10 +368,20 @@ const rawMainNavItems: NavItemWithPermission[] = [
         icon: BarChart2,
         isActive: route().current('reports.*'),
         permission: [
-            'laporan-orders','laporan-products','laporan-vouchers','laporan-points','laporan-sales',
-            'laporan-stock','laporan-applications','laporan-reviews',
-            'laporan-keuangan-diskon','laporan-keuangan-midtrans','laporan-keuangan-shipper',
-            'laporan-keuangan-fee-toko','laporan-keuangan-affiliate','laporan-keuangan-clipper',
+            'laporan-orders',
+            'laporan-products',
+            'laporan-vouchers',
+            'laporan-points',
+            'laporan-sales',
+            'laporan-stock',
+            'laporan-applications',
+            'laporan-reviews',
+            'laporan-keuangan-diskon',
+            'laporan-keuangan-midtrans',
+            'laporan-keuangan-shipper',
+            'laporan-keuangan-fee-toko',
+            'laporan-keuangan-affiliate',
+            'laporan-keuangan-clipper',
         ],
         dataTour: 'laporan-nav',
         items: [
@@ -412,8 +475,20 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Manajemen Akses',
         href: '#',
         icon: ShieldCheck,
-        isActive: route().current('users.*') || route().current('roles.*') || route().current('permissions.*') || route().current('activity-logs.*') || route().current('ip-blacklists.*') || route().current('error-logs.*'),
-        permission: ['user-page', 'role-page', 'permission-page', 'activity-log-page', 'ip-blacklist-page'],
+        isActive:
+            route().current('users.*') ||
+            route().current('roles.*') ||
+            route().current('permissions.*') ||
+            route().current('activity-logs.*') ||
+            route().current('ip-blacklists.*') ||
+            route().current('error-logs.*'),
+        permission: [
+            'user-page',
+            'role-page',
+            'permission-page',
+            'activity-log-page',
+            'ip-blacklist-page',
+        ],
         dataTour: 'access-nav',
         items: [
             {
@@ -463,7 +538,14 @@ const rawMainNavItems: NavItemWithPermission[] = [
         href: '#',
         icon: Settings,
         isActive: route().current('admin-settings.*'),
-        permission: ['setting-store', 'setting-shipping', 'setting-payment', 'career-setting-page', 'chat-ai-setting', 'affiliate-setting'],
+        permission: [
+            'setting-store',
+            'setting-shipping',
+            'setting-payment',
+            'career-setting-page',
+            'chat-ai-setting',
+            'affiliate-setting',
+        ],
         items: [
             {
                 title: 'Profil Toko',
@@ -519,32 +601,34 @@ const rawMainNavItems: NavItemWithPermission[] = [
 ];
 
 const mainNavItems = computed(() => {
-    return rawMainNavItems.map(item => {
-        if (item.items) {
-            const filteredChildren = item.items.filter(child => {
-                if (child.superadminOnly && !isSuperAdmin.value) return false;
-                return !child.permission || can(child.permission);
-            });
+    return rawMainNavItems
+        .map((item) => {
+            if (item.items) {
+                const filteredChildren = item.items.filter((child) => {
+                    if (child.superadminOnly && !isSuperAdmin.value)
+                        return false;
+                    return !child.permission || can(child.permission);
+                });
 
-            return {
-                ...item,
-                items: filteredChildren
-            };
-        }
+                return {
+                    ...item,
+                    items: filteredChildren,
+                };
+            }
 
-        return item;
-    }).filter(item => {
+            return item;
+        })
+        .filter((item) => {
+            if (item.permission && !can(item.permission)) {
+                return false;
+            }
 
-        if (item.permission && !can(item.permission)) {
-            return false;
-        }
+            if (item.items) {
+                return item.items.length > 0;
+            }
 
-        if (item.items) {
-            return item.items.length > 0;
-        }
-
-        return true;
-    });
+            return true;
+        });
 });
 
 const salesNavItems: NavItem[] = [
@@ -657,17 +741,21 @@ const rawFinanceNavItems: NavItemWithPermission[] = [
 ];
 
 const financeNavItems = computed(() => {
-    return rawFinanceNavItems.map(item => {
-        if (item.items) {
-            const filteredChildren = item.items.filter(child => !child.permission || can(child.permission));
-            return { ...item, items: filteredChildren };
-        }
-        return item;
-    }).filter(item => {
-        if (item.permission && !can(item.permission)) return false;
-        if (item.items) return item.items.length > 0;
-        return true;
-    });
+    return rawFinanceNavItems
+        .map((item) => {
+            if (item.items) {
+                const filteredChildren = item.items.filter(
+                    (child) => !child.permission || can(child.permission),
+                );
+                return { ...item, items: filteredChildren };
+            }
+            return item;
+        })
+        .filter((item) => {
+            if (item.permission && !can(item.permission)) return false;
+            if (item.items) return item.items.length > 0;
+            return true;
+        });
 });
 
 const footerNavItems: NavItem[] = [
@@ -699,7 +787,17 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="isAffiliate ? affiliateNavItems : isSales ? salesNavItems : isFinance ? financeNavItems : mainNavItems" />
+            <NavMain
+                :items="
+                    isAffiliate
+                        ? affiliateNavItems
+                        : isSales
+                          ? salesNavItems
+                          : isFinance
+                            ? financeNavItems
+                            : mainNavItems
+                "
+            />
         </SidebarContent>
 
         <SidebarFooter>

@@ -7,18 +7,23 @@ interface DataTableOptions {
 }
 
 export function useDataTable({ routeName, componentKey }: DataTableOptions) {
-    
     const updateData = (params: object) => {
-        const currentParams = Object.fromEntries(new URLSearchParams(window.location.search));
+        const currentParams = Object.fromEntries(
+            new URLSearchParams(window.location.search),
+        );
 
-        router.get(route(routeName), {
-            ...currentParams,
-            ...params,
-        }, {
-            preserveState: true,
-            preserveScroll: true,
-            only: [componentKey],
-        });
+        router.get(
+            route(routeName),
+            {
+                ...currentParams,
+                ...params,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                only: [componentKey],
+            },
+        );
     };
 
     const handlePageChange = (page: number) => {

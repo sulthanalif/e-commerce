@@ -1,92 +1,110 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { Dialog, DialogContent } from '@/Components/ui/dialog'
-import { useCart, type ProductSkuData } from '@/composables/useCart'
+import { Dialog, DialogContent } from '@/Components/ui/dialog';
+import { useCart, type ProductSkuData } from '@/composables/useCart';
+import { computed, ref, watch } from 'vue';
 
 export interface ModalProduct {
-    id: string
-    name: string
-    brand: string
-    image: string
-    skus: ProductSkuData[]
+    id: string;
+    name: string;
+    brand: string;
+    image: string;
+    skus: ProductSkuData[];
 }
 
-const props = defineProps<{ product: ModalProduct | null }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ product: ModalProduct | null }>();
+const emit = defineEmits<{ close: [] }>();
 
-const { addItem, saveProductSkus } = useCart()
+const { addItem, saveProductSkus } = useCart();
 
-const selectedAttrs = ref<Record<string, string>>({})
+const selectedAttrs = ref<Record<string, string>>({});
 
-const open = computed(() => props.product !== null)
+const open = computed(() => props.product !== null);
 
 const attributeGroups = computed((): Record<string, string[]> => {
-    const groups: Record<string, string[]> = {}
+    const groups: Record<string, string[]> = {};
     for (const sku of props.product?.skus ?? []) {
         for (const attr of sku.attributes) {
-            if (!groups[attr.name]) groups[attr.name] = []
-            if (!groups[attr.name].includes(attr.value)) groups[attr.name].push(attr.value)
+            if (!groups[attr.name]) groups[attr.name] = [];
+            if (!groups[attr.name].includes(attr.value))
+                groups[attr.name].push(attr.value);
         }
     }
-    return groups
-})
+    return groups;
+});
 
-const hasVariants = computed(() => Object.keys(attributeGroups.value).length > 0)
+const hasVariants = computed(
+    () => Object.keys(attributeGroups.value).length > 0,
+);
 
 const selectedSku = computed((): ProductSkuData | null => {
-    const skus = props.product?.skus ?? []
-    if (!skus.length) return null
-    if (!hasVariants.value) return skus[0]
-    const match = skus.find(sku =>
-        sku.attributes.every(attr => selectedAttrs.value[attr.name] === attr.value)
-    )
-    return match ?? skus[0]
-})
+    const skus = props.product?.skus ?? [];
+    if (!skus.length) return null;
+    if (!hasVariants.value) return skus[0];
+    const match = skus.find((sku) =>
+        sku.attributes.every(
+            (attr) => selectedAttrs.value[attr.name] === attr.value,
+        ),
+    );
+    return match ?? skus[0];
+});
 
 // SKU habis stok tetap tampil tapi tidak bisa dipilih (hanya saat produk punya >1 varian)
 const isVariantValueOutOfStock = (attrName: string, val: string) => {
-    const skus = props.product?.skus ?? []
-    const candidate = { ...selectedAttrs.value, [attrName]: val }
-    const matches = skus.filter(sku => sku.attributes.every(attr => candidate[attr.name] === attr.value))
-    return matches.length > 0 && matches.every(sku => (sku.stock ?? 0) <= 0)
-}
+    const skus = props.product?.skus ?? [];
+    const candidate = { ...selectedAttrs.value, [attrName]: val };
+    const matches = skus.filter((sku) =>
+        sku.attributes.every((attr) => candidate[attr.name] === attr.value),
+    );
+    return matches.length > 0 && matches.every((sku) => (sku.stock ?? 0) <= 0);
+};
 
-const displayImage = computed(() =>
-    selectedSku.value?.image ?? props.product?.image ?? '/images/default.jpg'
-)
+const displayImage = computed(
+    () =>
+        selectedSku.value?.image ??
+        props.product?.image ??
+        '/images/default.jpg',
+);
 
-const displayPrice = computed(() => selectedSku.value?.price ?? 0)
-const displayOriginalPrice = computed(() => selectedSku.value?.original_price ?? null)
-const discountLabel = computed(() => selectedSku.value?.discount_label ?? null)
-const displayStock = computed(() => selectedSku.value?.stock ?? 0)
-const isOutOfStock = computed(() => displayStock.value <= 0)
+const displayPrice = computed(() => selectedSku.value?.price ?? 0);
+const displayOriginalPrice = computed(
+    () => selectedSku.value?.original_price ?? null,
+);
+const discountLabel = computed(() => selectedSku.value?.discount_label ?? null);
+const displayStock = computed(() => selectedSku.value?.stock ?? 0);
+const isOutOfStock = computed(() => displayStock.value <= 0);
 
 const discountPct = computed(() => {
-    if (!displayOriginalPrice.value || !displayPrice.value) return 0
-    return Math.round((1 - displayPrice.value / displayOriginalPrice.value) * 100)
-})
+    if (!displayOriginalPrice.value || !displayPrice.value) return 0;
+    return Math.round(
+        (1 - displayPrice.value / displayOriginalPrice.value) * 100,
+    );
+});
 
-const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID')
+const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID');
 
 const initSelection = () => {
-    const skus = props.product?.skus ?? []
-    if (!skus.length) return
-    const target = skus.find(s => s.original_price !== null) ?? skus[0]
-    if (!target.attributes.length) return
-    const attrs: Record<string, string> = {}
-    for (const attr of target.attributes) attrs[attr.name] = attr.value
-    selectedAttrs.value = attrs
-}
+    const skus = props.product?.skus ?? [];
+    if (!skus.length) return;
+    const target = skus.find((s) => s.original_price !== null) ?? skus[0];
+    if (!target.attributes.length) return;
+    const attrs: Record<string, string> = {};
+    for (const attr of target.attributes) attrs[attr.name] = attr.value;
+    selectedAttrs.value = attrs;
+};
 
-watch(() => props.product, (p) => {
-    if (p) initSelection()
-    else selectedAttrs.value = {}
-}, { immediate: true })
+watch(
+    () => props.product,
+    (p) => {
+        if (p) initSelection();
+        else selectedAttrs.value = {};
+    },
+    { immediate: true },
+);
 
 const handleAddToCart = () => {
-    const p = props.product
-    const sku = selectedSku.value
-    if (!p || !sku || isOutOfStock.value) return
+    const p = props.product;
+    const sku = selectedSku.value;
+    if (!p || !sku || isOutOfStock.value) return;
 
     addItem({
         id: p.id,
@@ -95,23 +113,33 @@ const handleAddToCart = () => {
         price: sku.price,
         image: sku.image ?? p.image,
         brand: p.brand,
-    })
-    if (p.skus?.length) saveProductSkus(p.id, p.skus)
-    emit('close')
-}
+    });
+    if (p.skus?.length) saveProductSkus(p.id, p.skus);
+    emit('close');
+};
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="(v) => { if (!v) emit('close') }">
+    <Dialog
+        :open="open"
+        @update:open="
+            (v) => {
+                if (!v) emit('close');
+            }
+        "
+    >
         <DialogContent class="atc-modal" :show-close-button="false">
-
             <!-- Close button -->
-            <button type="button" class="atc-close" aria-label="Tutup" @click="emit('close')">
+            <button
+                type="button"
+                class="atc-close"
+                aria-label="Tutup"
+                @click="emit('close')"
+            >
                 <i class="fa-solid fa-xmark"></i>
             </button>
 
             <div class="atc-layout">
-
                 <!-- ── Panel kiri: gambar ── -->
                 <div class="atc-img-panel">
                     <div class="atc-img-wrap">
@@ -119,26 +147,39 @@ const handleAddToCart = () => {
                             :src="displayImage"
                             :alt="product?.name"
                             class="atc-img"
-                            @error="($event.target as HTMLImageElement).src = '/images/default.jpg'"
-                        >
+                            @error="
+                                ($event.target as HTMLImageElement).src =
+                                    '/images/default.jpg'
+                            "
+                        />
                     </div>
                     <!-- Badge brand -->
-                    <div v-if="product?.brand" class="atc-brand-badge">{{ product.brand }}</div>
+                    <div v-if="product?.brand" class="atc-brand-badge">
+                        {{ product.brand }}
+                    </div>
                 </div>
 
                 <!-- ── Panel kanan: info ── -->
                 <div class="atc-body">
-
                     <!-- Nama produk -->
                     <h2 class="atc-name">{{ product?.name }}</h2>
 
                     <!-- Harga -->
                     <div class="atc-price-block">
                         <div class="atc-price-row">
-                            <span class="atc-price-main">{{ fmt(displayPrice) }}</span>
-                            <span v-if="discountPct > 0" class="atc-discount-pill">-{{ discountPct }}%</span>
+                            <span class="atc-price-main">{{
+                                fmt(displayPrice)
+                            }}</span>
+                            <span
+                                v-if="discountPct > 0"
+                                class="atc-discount-pill"
+                                >-{{ discountPct }}%</span
+                            >
                         </div>
-                        <div v-if="displayOriginalPrice" class="atc-price-original">
+                        <div
+                            v-if="displayOriginalPrice"
+                            class="atc-price-original"
+                        >
                             {{ fmt(displayOriginalPrice) }}
                         </div>
                     </div>
@@ -161,21 +202,58 @@ const handleAddToCart = () => {
                                     v-for="val in values"
                                     :key="val"
                                     type="button"
-                                    :class="['atc-vbtn', { 'atc-vbtn--active': selectedAttrs[attrName] === val, 'atc-vbtn--disabled': isVariantValueOutOfStock(attrName, val) }]"
-                                    :disabled="isVariantValueOutOfStock(attrName, val)"
+                                    :class="[
+                                        'atc-vbtn',
+                                        {
+                                            'atc-vbtn--active':
+                                                selectedAttrs[attrName] === val,
+                                            'atc-vbtn--disabled':
+                                                isVariantValueOutOfStock(
+                                                    attrName,
+                                                    val,
+                                                ),
+                                        },
+                                    ]"
+                                    :disabled="
+                                        isVariantValueOutOfStock(attrName, val)
+                                    "
                                     @click="selectedAttrs[attrName] = val"
                                 >
                                     {{ val }}
-                                    <span v-if="isVariantValueOutOfStock(attrName, val)" class="atc-vbtn-sold">Habis</span>
+                                    <span
+                                        v-if="
+                                            isVariantValueOutOfStock(
+                                                attrName,
+                                                val,
+                                            )
+                                        "
+                                        class="atc-vbtn-sold"
+                                        >Habis</span
+                                    >
                                 </button>
                             </div>
                         </div>
                     </div>
 
                     <!-- Status stok -->
-                    <div :class="['atc-stock', isOutOfStock ? 'atc-stock--empty' : 'atc-stock--ok']">
-                        <i :class="isOutOfStock ? 'fa-solid fa-circle-xmark' : 'fa-solid fa-circle-check'"></i>
-                        <span>{{ isOutOfStock ? 'Stok habis untuk varian ini' : `Stok tersedia: ${displayStock} unit` }}</span>
+                    <div
+                        :class="[
+                            'atc-stock',
+                            isOutOfStock ? 'atc-stock--empty' : 'atc-stock--ok',
+                        ]"
+                    >
+                        <i
+                            :class="
+                                isOutOfStock
+                                    ? 'fa-solid fa-circle-xmark'
+                                    : 'fa-solid fa-circle-check'
+                            "
+                        ></i>
+                        <span>{{
+                            isOutOfStock
+                                ? 'Stok habis untuk varian ini'
+                                : `Stok tersedia: ${displayStock} unit`
+                        }}</span>
                     </div>
 
                     <!-- Tombol CTA -->
@@ -188,17 +266,15 @@ const handleAddToCart = () => {
                         <i class="fa-solid fa-bag-shopping"></i>
                         Tambah ke Keranjang
                     </button>
-
                 </div>
             </div>
-
         </DialogContent>
     </Dialog>
 </template>
 
 <style scoped>
 /* ── Override DialogContent default padding ── */
-:deep([data-slot="dialog-content"]) {
+:deep([data-slot='dialog-content']) {
     padding: 0;
     gap: 0;
     max-width: 580px;
@@ -223,7 +299,9 @@ const handleAddToCart = () => {
     color: #6b7280;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition:
+        background 0.15s,
+        color 0.15s;
 }
 .atc-close:hover {
     background: rgba(0, 0, 0, 0.12);
@@ -418,7 +496,11 @@ const handleAddToCart = () => {
     font-weight: 500;
     color: #374151;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+    transition:
+        border-color 0.15s,
+        background 0.15s,
+        color 0.15s,
+        box-shadow 0.15s;
     line-height: 1.4;
 }
 
@@ -437,7 +519,7 @@ const handleAddToCart = () => {
 
 .atc-vbtn--disabled {
     cursor: not-allowed;
-    opacity: .5;
+    opacity: 0.5;
     text-decoration: line-through;
 }
 
@@ -489,7 +571,10 @@ const handleAddToCart = () => {
     letter-spacing: 0.04em;
     text-transform: uppercase;
     cursor: pointer;
-    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    transition:
+        background 0.2s,
+        transform 0.15s,
+        box-shadow 0.2s;
 }
 
 .atc-cta:hover:not(:disabled) {

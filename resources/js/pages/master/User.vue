@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import { h, ref, computed } from 'vue';
-import { Head, usePage, useForm, router } from '@inertiajs/vue3';
-import AppLayout from '@/layouts/AppLayout.vue';
-import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
-import { type ColumnDef } from '@tanstack/vue-table';
-import { Pencil, Trash, BadgeCheck, BadgeX, ToggleLeft, ToggleRight } from 'lucide-vue-next';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/AlertDialog.vue';
-import { debounce } from 'lodash';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import DataTable, {
+    type ActionItem,
+} from '@/components/ui/data-table/DataTable.vue';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { PaginatedResponse } from '@/types';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { type ColumnDef } from '@tanstack/vue-table';
+import {
+    BadgeCheck,
+    BadgeX,
+    Pencil,
+    ToggleLeft,
+    ToggleRight,
+    Trash,
+} from 'lucide-vue-next';
+import { computed, h, ref } from 'vue';
 
 // Import Child Form
-import UserForm from '../../components/forms/UserForm.vue';
 import { Card } from '@/components/ui/card';
-import { useDataTable } from '@/composables/useDataTable'; 
+import { useDataTable } from '@/composables/useDataTable';
+import UserForm from '../../components/forms/UserForm.vue';
 // Interfaces
 interface User {
     id: string;
@@ -33,29 +40,31 @@ interface Role {
 
 // Page Props & Permissions
 const page = usePage();
-const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const authPermissions = (page.props.auth as any).permissions as Record<
+    string,
+    boolean
+>;
 
 const canCreate = computed(() => !!authPermissions['user-create']);
 const canEdit = computed(() => !!authPermissions['user-edit']);
 const canDelete = computed(() => !!authPermissions['user-delete']);
 const canToggleActive = computed(() => !!authPermissions['user-toggle-active']);
 
-const props = defineProps<{ users: PaginatedResponse<User>, roles: Role[] }>();
+const props = defineProps<{ users: PaginatedResponse<User>; roles: Role[] }>();
 
-const { 
-    handlePageChange, 
-    handlePerPageChange, 
-    handleSearchChange 
-} = useDataTable({ 
-    routeName: 'users.index', 
-    componentKey: 'users' 
-});
+const { handlePageChange, handlePerPageChange, handleSearchChange } =
+    useDataTable({
+        routeName: 'users.index',
+        componentKey: 'users',
+    });
 
 // Prepare Role Options for Child Component
-const rolesOptions = computed(() => props.roles.map(role => ({
-    value: role.name,
-    label: role.name
-})));
+const rolesOptions = computed(() =>
+    props.roles.map((role) => ({
+        value: role.name,
+        label: role.name,
+    })),
+);
 
 // Ref to Child Component
 const userFormRef = ref<InstanceType<typeof UserForm> | null>(null);
@@ -63,7 +72,7 @@ const userFormRef = ref<InstanceType<typeof UserForm> | null>(null);
 // --- DELETE LOGIC (Parent) ---
 const deleteForm = useForm({
     id: '',
-    name: ''
+    name: '',
 });
 const isDeleteOpen = ref(false);
 const isDeleteLoading = ref(false);
@@ -83,7 +92,7 @@ const onDelete = () => {
         },
         onFinish: () => {
             isDeleteLoading.value = false;
-        }
+        },
     });
 };
 
@@ -92,7 +101,8 @@ const columns: ColumnDef<User>[] = [
     {
         accessorKey: 'name',
         header: 'Name',
-        cell: ({ row }) => h('div', { class: 'font-medium' }, row.getValue('name')),
+        cell: ({ row }) =>
+            h('div', { class: 'font-medium' }, row.getValue('name')),
     },
     {
         accessorKey: 'email',
@@ -104,8 +114,12 @@ const columns: ColumnDef<User>[] = [
         header: 'Roles',
         cell: ({ row }) => {
             const roles = row.original.roles;
-            return h('div', { class: 'flex flex-wrap gap-1' },
-                roles.map(role => h(Badge, { variant: 'outline' }, () => role.name))
+            return h(
+                'div',
+                { class: 'flex flex-wrap gap-1' },
+                roles.map((role) =>
+                    h(Badge, { variant: 'outline' }, () => role.name),
+                ),
             );
         },
     },
@@ -124,12 +138,18 @@ const columns: ColumnDef<User>[] = [
                         onClick: () => doToggleActive(user),
                     },
                     () => [
-                        h(user.is_active ? ToggleRight : ToggleLeft, { class: 'h-3.5 w-3.5' }),
+                        h(user.is_active ? ToggleRight : ToggleLeft, {
+                            class: 'h-3.5 w-3.5',
+                        }),
                         user.is_active ? 'Aktif' : 'Non-aktif',
-                    ]
+                    ],
                 );
             }
-            return h(Badge, { variant: user.is_active ? 'default' : 'secondary' }, () => user.is_active ? 'Aktif' : 'Non-aktif');
+            return h(
+                Badge,
+                { variant: user.is_active ? 'default' : 'secondary' },
+                () => (user.is_active ? 'Aktif' : 'Non-aktif'),
+            );
         },
     },
     {
@@ -139,10 +159,18 @@ const columns: ColumnDef<User>[] = [
             const verified = !!row.original.email_verified_at;
             return h('div', { class: 'flex items-center gap-1.5' }, [
                 h(verified ? BadgeCheck : BadgeX, {
-                    class: verified ? 'h-4 w-4 text-green-500' : 'h-4 w-4 text-muted-foreground',
+                    class: verified
+                        ? 'h-4 w-4 text-green-500'
+                        : 'h-4 w-4 text-muted-foreground',
                 }),
-                h('span', { class: verified ? 'text-sm text-green-600' : 'text-sm text-muted-foreground' },
-                    verified ? 'Terverifikasi' : 'Belum'
+                h(
+                    'span',
+                    {
+                        class: verified
+                            ? 'text-sm text-green-600'
+                            : 'text-sm text-muted-foreground',
+                    },
+                    verified ? 'Terverifikasi' : 'Belum',
                 ),
             ]);
         },
@@ -158,17 +186,26 @@ const doToggleActive = (user: User) => {
 };
 
 const actionList: ActionItem<User>[] = [
-    ...(canEdit.value ? [{
-        label: 'Edit User',
-        icon: Pencil,
-        onClick: (user: User) => userFormRef.value?.openEditModal(user),
-    }] : []),
-    ...(canDelete.value ? [{
-        label: 'Delete User',
-        icon: Trash,
-        class: 'text-red-600 focus:text-red-600',
-        onClick: (user: User) => openDeleteAlert(user),
-    }] : []),
+    ...(canEdit.value
+        ? [
+              {
+                  label: 'Edit User',
+                  icon: Pencil,
+                  onClick: (user: User) =>
+                      userFormRef.value?.openEditModal(user),
+              },
+          ]
+        : []),
+    ...(canDelete.value
+        ? [
+              {
+                  label: 'Delete User',
+                  icon: Trash,
+                  class: 'text-red-600 focus:text-red-600',
+                  onClick: (user: User) => openDeleteAlert(user),
+              },
+          ]
+        : []),
 ];
 
 const breadcrumbs = [{ title: 'Users', href: '/users' }];
@@ -178,15 +215,14 @@ const breadcrumbs = [{ title: 'Users', href: '/users' }];
     <Head title="Users" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 p-4">
-
-            <div class="flex justify-between items-center gap-4">
-                <div class="flex justify-between items-center gap-2">
+            <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center justify-between gap-2">
                     <div>
                         <h2 class="text-2xl font-bold">Users</h2>
                         <p class="text-sm text-gray-500">Kelola data users</p>
                     </div>
                 </div>
-                <div class="flex justify-end items-center gap-2">
+                <div class="flex items-center justify-end gap-2">
                     <div v-if="canCreate">
                         <Button
                             class="w-32"
@@ -201,7 +237,7 @@ const breadcrumbs = [{ title: 'Users', href: '/users' }];
 
             <Card class="w-full px-4" data-tour="users-table">
                 <DataTable
-                    :data="props.users.data" 
+                    :data="props.users.data"
                     :columns="columns"
                     :total="props.users.total"
                     :per-page="props.users.per_page"
@@ -213,13 +249,9 @@ const breadcrumbs = [{ title: 'Users', href: '/users' }];
                     @search-change="handleSearchChange"
                 />
             </Card>
-
         </div>
 
-        <UserForm 
-            ref="userFormRef" 
-            :role-options="rolesOptions" 
-        />
+        <UserForm ref="userFormRef" :role-options="rolesOptions" />
 
         <ConfirmDialog
             v-model:open="isDeleteOpen"

@@ -1,121 +1,139 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { X, Search, Package, Check, SlidersHorizontal } from 'lucide-vue-next'
+import { Check, Package, Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 
 interface SlotProduct {
-    id: string
-    name: string
-    product_code: string | null
-    category_name: string
-    brand_name: string | null
-    image: string | null
+    id: string;
+    name: string;
+    product_code: string | null;
+    category_name: string;
+    brand_name: string | null;
+    image: string | null;
 }
 
-const props = withDefaults(defineProps<{
-    open: boolean
-    slotLabel: string
-    slotIcon: string
-    options: SlotProduct[]
-    multiple?: boolean
-    modelValue?: string | string[] // string for single, string[] for multiple
-}>(), {
-    multiple: false,
-    modelValue: () => []
-})
+const props = withDefaults(
+    defineProps<{
+        open: boolean;
+        slotLabel: string;
+        slotIcon: string;
+        options: SlotProduct[];
+        multiple?: boolean;
+        modelValue?: string | string[]; // string for single, string[] for multiple
+    }>(),
+    {
+        multiple: false,
+        modelValue: () => [],
+    },
+);
 
 const emit = defineEmits<{
-    (e: 'select', value: string | string[]): void
-    (e: 'close'): void
-}>()
+    (e: 'select', value: string | string[]): void;
+    (e: 'close'): void;
+}>();
 
-const query = ref('')
-const selectedBrand = ref('')
+const query = ref('');
+const selectedBrand = ref('');
 
 // Temporary state for multiple selection
-const localSelectedIds = ref<string[]>([])
+const localSelectedIds = ref<string[]>([]);
 
 // Synchronize localSelectedIds when modal opens/changes
-watch(() => props.open, (isOpen) => {
-    if (isOpen) {
-        query.value = ''
-        selectedBrand.value = ''
-        visibleCount.value = PAGE_SIZE
-        if (props.multiple) {
-            localSelectedIds.value = Array.isArray(props.modelValue) 
-                ? [...props.modelValue] 
-                : (props.modelValue ? [props.modelValue as string] : [])
+watch(
+    () => props.open,
+    (isOpen) => {
+        if (isOpen) {
+            query.value = '';
+            selectedBrand.value = '';
+            visibleCount.value = PAGE_SIZE;
+            if (props.multiple) {
+                localSelectedIds.value = Array.isArray(props.modelValue)
+                    ? [...props.modelValue]
+                    : props.modelValue
+                      ? [props.modelValue as string]
+                      : [];
+            }
         }
-    }
-})
+    },
+);
 
 const brands = computed(() => {
-    const all = props.options.map(o => o.brand_name).filter(Boolean)
-    return [...new Set(all)].sort()
-})
+    const all = props.options.map((o) => o.brand_name).filter(Boolean);
+    return [...new Set(all)].sort();
+});
 
 const filtered = computed(() => {
-    const q = query.value.toLowerCase().trim()
-    return props.options.filter(p => {
-        const matchSearch = !q || 
-            p.name.toLowerCase().includes(q) || 
+    const q = query.value.toLowerCase().trim();
+    return props.options.filter((p) => {
+        const matchSearch =
+            !q ||
+            p.name.toLowerCase().includes(q) ||
             (p.product_code ?? '').toLowerCase().includes(q) ||
-            (p.brand_name ?? '').toLowerCase().includes(q)
-        const matchBrand = !selectedBrand.value || p.brand_name === selectedBrand.value
-        return matchSearch && matchBrand
-    })
-})
+            (p.brand_name ?? '').toLowerCase().includes(q);
+        const matchBrand =
+            !selectedBrand.value || p.brand_name === selectedBrand.value;
+        return matchSearch && matchBrand;
+    });
+});
 
 // Scroll load (lazy rendering) settings
-const PAGE_SIZE = 16
-const visibleCount = ref(PAGE_SIZE)
-const visibleOptions = computed(() => filtered.value.slice(0, visibleCount.value))
+const PAGE_SIZE = 16;
+const visibleCount = ref(PAGE_SIZE);
+const visibleOptions = computed(() =>
+    filtered.value.slice(0, visibleCount.value),
+);
 
 const onScroll = (e: Event) => {
-    const el = e.target as HTMLElement
+    const el = e.target as HTMLElement;
     // Trigger load when scrolled near the bottom (within 32px)
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 32) {
-        visibleCount.value = Math.min(visibleCount.value + PAGE_SIZE, filtered.value.length)
+        visibleCount.value = Math.min(
+            visibleCount.value + PAGE_SIZE,
+            filtered.value.length,
+        );
     }
-}
+};
 
 watch([query, selectedBrand], () => {
-    visibleCount.value = PAGE_SIZE
-})
+    visibleCount.value = PAGE_SIZE;
+});
 
-const fmtCode = (code: string | null) => code ? `${code}` : '-'
-const imgSrc = (image: string | null) => image ? `/storage/${image}` : '/images/default.jpg'
-const onImgError = (e: Event) => { (e.target as HTMLImageElement).src = '/images/default.jpg' }
+const fmtCode = (code: string | null) => (code ? `${code}` : '-');
+const imgSrc = (image: string | null) =>
+    image ? `/storage/${image}` : '/images/default.jpg';
+const onImgError = (e: Event) => {
+    (e.target as HTMLImageElement).src = '/images/default.jpg';
+};
 
 // Handle selecting a product
 const handleProductClick = (product: SlotProduct) => {
     if (props.multiple) {
-        const idx = localSelectedIds.value.indexOf(product.id)
+        const idx = localSelectedIds.value.indexOf(product.id);
         if (idx > -1) {
-            localSelectedIds.value.splice(idx, 1)
+            localSelectedIds.value.splice(idx, 1);
         } else {
-            localSelectedIds.value.push(product.id)
+            localSelectedIds.value.push(product.id);
         }
     } else {
-        emit('select', product.id)
-        emit('close')
+        emit('select', product.id);
+        emit('close');
     }
-}
+};
 
 const isSelected = (id: string) => {
     if (props.multiple) {
-        return localSelectedIds.value.includes(id)
+        return localSelectedIds.value.includes(id);
     }
-    return props.modelValue === id
-}
+    return props.modelValue === id;
+};
 
 const saveMultiple = () => {
-    emit('select', localSelectedIds.value)
-    emit('close')
-}
+    emit('select', localSelectedIds.value);
+    emit('close');
+};
 
 const close = () => {
-    emit('close')
-}
+    emit('close');
+};
 </script>
 
 <template>
@@ -123,22 +141,31 @@ const close = () => {
         <Transition name="modal-fade">
             <div v-if="open" class="modal-backdrop" @click.self="close">
                 <div class="modal-container">
-
                     <!-- Header -->
                     <div class="modal-header">
                         <div class="header-slot-info">
                             <span class="slot-icon">{{ slotIcon }}</span>
                             <div>
                                 <p class="modal-title-label">
-                                    {{ multiple ? 'Pilih Kompatibilitas' : 'Pilih Produk Utama' }}
+                                    {{
+                                        multiple
+                                            ? 'Pilih Kompatibilitas'
+                                            : 'Pilih Produk Utama'
+                                    }}
                                 </p>
                                 <p class="modal-slot-name">{{ slotLabel }}</p>
                             </div>
                         </div>
                         <div class="header-right">
-                            <span class="header-count">{{ filtered.length }} produk ditemukan</span>
-                            <button type="button" class="btn-close-modal" @click="close">
-                                <X class="w-5 h-5" />
+                            <span class="header-count"
+                                >{{ filtered.length }} produk ditemukan</span
+                            >
+                            <button
+                                type="button"
+                                class="btn-close-modal"
+                                @click="close"
+                            >
+                                <X class="h-5 w-5" />
                             </button>
                         </div>
                     </div>
@@ -154,18 +181,27 @@ const close = () => {
                                 placeholder="Cari nama atau kode produk..."
                                 autofocus
                             />
-                            <span v-if="query" class="search-clear" @click="query = ''">×</span>
+                            <span
+                                v-if="query"
+                                class="search-clear"
+                                @click="query = ''"
+                                >×</span
+                            >
                         </div>
 
                         <div v-if="brands.length > 0" class="brand-filter">
-                            <SlidersHorizontal class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <SlidersHorizontal
+                                class="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            />
                             <div class="brand-chips">
                                 <button
                                     type="button"
                                     class="brand-chip"
                                     :class="{ active: !selectedBrand }"
                                     @click="selectedBrand = ''"
-                                >Semua</button>
+                                >
+                                    Semua
+                                </button>
                                 <button
                                     type="button"
                                     v-for="brand in brands"
@@ -173,7 +209,9 @@ const close = () => {
                                     class="brand-chip"
                                     :class="{ active: selectedBrand === brand }"
                                     @click="selectedBrand = brand"
-                                >{{ brand }}</button>
+                                >
+                                    {{ brand }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -183,7 +221,9 @@ const close = () => {
                         <div v-if="filtered.length === 0" class="empty-state">
                             <Package class="empty-icon" />
                             <p class="empty-text">Produk tidak ditemukan.</p>
-                            <p class="empty-sub">Coba kata kunci atau filter yang berbeda.</p>
+                            <p class="empty-sub">
+                                Coba kata kunci atau filter yang berbeda.
+                            </p>
                         </div>
 
                         <div v-else class="product-grid">
@@ -202,39 +242,72 @@ const close = () => {
                                         :alt="sku.name"
                                         class="card-img"
                                     />
-                                    <div v-if="isSelected(sku.id)" class="selected-overlay">
+                                    <div
+                                        v-if="isSelected(sku.id)"
+                                        class="selected-overlay"
+                                    >
                                         <div class="checkmark-circle">
-                                            <Check class="w-4 h-4 text-white" />
+                                            <Check class="h-4 w-4 text-white" />
                                         </div>
                                     </div>
                                 </div>
                                 <div class="card-body">
                                     <p class="card-name">{{ sku.name }}</p>
                                     <p class="card-meta">
-                                        <span v-if="sku.brand_name" class="card-brand">{{ sku.brand_name }}</span>
-                                        <span class="card-code"> · {{ fmtCode(sku.product_code) }}</span>
-                                        <span class="card-category"> · {{ sku.category_name }}</span>
+                                        <span
+                                            v-if="sku.brand_name"
+                                            class="card-brand"
+                                            >{{ sku.brand_name }}</span
+                                        >
+                                        <span class="card-code">
+                                            ·
+                                            {{
+                                                fmtCode(sku.product_code)
+                                            }}</span
+                                        >
+                                        <span class="card-category">
+                                            · {{ sku.category_name }}</span
+                                        >
                                     </p>
                                 </div>
                             </button>
                         </div>
 
-                        <p v-if="visibleOptions.length < filtered.length" class="scroll-loading-text">
-                            Scroll untuk memuat lebih banyak... ({{ visibleOptions.length }}/{{ filtered.length }})
+                        <p
+                            v-if="visibleOptions.length < filtered.length"
+                            class="scroll-loading-text"
+                        >
+                            Scroll untuk memuat lebih banyak... ({{
+                                visibleOptions.length
+                            }}/{{ filtered.length }})
                         </p>
                     </div>
 
                     <!-- Footer (Only for multi-select) -->
                     <div v-if="multiple" class="modal-footer">
                         <div class="selected-summary">
-                            <span class="font-semibold text-slate-700">{{ localSelectedIds.length }}</span> produk dipilih
+                            <span class="font-semibold text-slate-700">{{
+                                localSelectedIds.length
+                            }}</span>
+                            produk dipilih
                         </div>
                         <div class="footer-actions">
-                            <button type="button" class="btn-cancel" @click="close">Batal</button>
-                            <button type="button" class="btn-save" @click="saveMultiple">Simpan Pilihan</button>
+                            <button
+                                type="button"
+                                class="btn-cancel"
+                                @click="close"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                class="btn-save"
+                                @click="saveMultiple"
+                            >
+                                Simpan Pilihan
+                            </button>
                         </div>
                     </div>
-
                 </div>
             </div>
         </Transition>
@@ -323,7 +396,9 @@ const close = () => {
     border-radius: 8px;
     display: flex;
     align-items: center;
-    transition: background 0.15s, color 0.15s;
+    transition:
+        background 0.15s,
+        color 0.15s;
 }
 
 .btn-close-modal:hover {
@@ -386,7 +461,9 @@ const close = () => {
     user-select: none;
 }
 
-.search-clear:hover { color: #475569; }
+.search-clear:hover {
+    color: #475569;
+}
 
 /* Brand chips */
 .brand-filter {
@@ -476,7 +553,10 @@ const close = () => {
     border-radius: 10px;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    transition:
+        border-color 0.15s,
+        transform 0.15s,
+        box-shadow 0.15s;
     overflow: hidden;
 }
 
@@ -564,7 +644,9 @@ const close = () => {
     color: #475569;
 }
 
-.card-category { color: #94a3b8; }
+.card-category {
+    color: #94a3b8;
+}
 
 .scroll-loading-text {
     margin-top: 1rem;
@@ -637,7 +719,9 @@ const close = () => {
 
 .modal-fade-enter-active .modal-container,
 .modal-fade-leave-active .modal-container {
-    transition: transform 0.2s ease, opacity 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        opacity 0.2s ease;
 }
 
 .modal-fade-enter-from,

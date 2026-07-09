@@ -1,18 +1,26 @@
 <script setup lang="ts">
-import { h, ref, computed } from 'vue';
-import { Head, usePage, useForm, router } from '@inertiajs/vue3';
-import AppLayout from '@/layouts/AppLayout.vue';
-import DataTable, { type ActionItem } from '@/components/ui/data-table/DataTable.vue';
-import { type ColumnDef } from '@tanstack/vue-table';
-import { Plus, Pencil, Trash2, Eye, Search, X } from 'lucide-vue-next';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ConfirmDialog from '@/components/AlertDialog.vue';
-import { type PaginatedResponse } from '@/types';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import DataTable, {
+    type ActionItem,
+} from '@/components/ui/data-table/DataTable.vue';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useDataTable } from '@/composables/useDataTable';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDateTime } from '@/lib/utils';
+import { type PaginatedResponse } from '@/types';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { type ColumnDef } from '@tanstack/vue-table';
+import { Eye, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
+import { computed, h, ref } from 'vue';
 
 interface BlogCategory {
     id: string;
@@ -32,9 +40,12 @@ interface BlogPost {
 }
 
 const page = usePage();
-const authPermissions = (page.props.auth as any).permissions as Record<string, boolean>;
+const authPermissions = (page.props.auth as any).permissions as Record<
+    string,
+    boolean
+>;
 const canCreate = computed(() => !!authPermissions['blog-post-create']);
-const canEdit   = computed(() => !!authPermissions['blog-post-edit']);
+const canEdit = computed(() => !!authPermissions['blog-post-edit']);
 const canDelete = computed(() => !!authPermissions['blog-post-delete']);
 
 const props = defineProps<{
@@ -42,47 +53,54 @@ const props = defineProps<{
     filters: { search?: string; status?: string };
 }>();
 
-const { handlePageChange, handlePerPageChange, handleSearchChange } = useDataTable({
-    routeName: 'blogs.posts.index',
-    componentKey: 'posts',
-});
+const { handlePageChange, handlePerPageChange, handleSearchChange } =
+    useDataTable({
+        routeName: 'blogs.posts.index',
+        componentKey: 'posts',
+    });
 
 const STATUS_OPTIONS = [
-    { value: '__all__',   label: 'Semua Status' },
+    { value: '__all__', label: 'Semua Status' },
     { value: 'published', label: 'Published / Terjadwal' },
-    { value: 'draft',     label: 'Draft' },
-]
+    { value: 'draft', label: 'Draft' },
+];
 
-const localSearch  = ref(props.filters.search ?? '')
-const statusFilter = ref(props.filters.status || '__all__')
+const localSearch = ref(props.filters.search ?? '');
+const statusFilter = ref(props.filters.status || '__all__');
 
 const applyStatusFilter = (val: string) => {
-    const status = val === '__all__' ? '' : val
-    const current = Object.fromEntries(new URLSearchParams(window.location.search))
-    router.get(route('blogs.posts.index'), {
-        ...current,
-        status: status || undefined,
-        page: 1,
-    }, { preserveState: true, preserveScroll: true, only: ['posts'] })
-}
+    const status = val === '__all__' ? '' : val;
+    const current = Object.fromEntries(
+        new URLSearchParams(window.location.search),
+    );
+    router.get(
+        route('blogs.posts.index'),
+        {
+            ...current,
+            status: status || undefined,
+            page: 1,
+        },
+        { preserveState: true, preserveScroll: true, only: ['posts'] },
+    );
+};
 
 const onStatusSelect = (val: string) => {
-    statusFilter.value = val
-    applyStatusFilter(val)
-}
+    statusFilter.value = val;
+    applyStatusFilter(val);
+};
 
 const clearStatus = () => {
-    statusFilter.value = '__all__'
-    applyStatusFilter('__all__')
-}
+    statusFilter.value = '__all__';
+    applyStatusFilter('__all__');
+};
 
 // Delete
-const deleteForm      = useForm({ id: '', title: '' });
-const isDeleteOpen    = ref(false);
+const deleteForm = useForm({ id: '', title: '' });
+const isDeleteOpen = ref(false);
 const isDeleteLoading = ref(false);
 
 const openDelete = (post: BlogPost) => {
-    deleteForm.id    = post.id;
+    deleteForm.id = post.id;
     deleteForm.title = post.title;
     isDeleteOpen.value = true;
 };
@@ -91,82 +109,143 @@ const onDelete = () => {
     isDeleteLoading.value = true;
     deleteForm.delete(route('blogs.posts.destroy', deleteForm.id), {
         preserveScroll: true,
-        onSuccess: () => { isDeleteOpen.value = false; },
-        onFinish:  () => { isDeleteLoading.value = false; },
+        onSuccess: () => {
+            isDeleteOpen.value = false;
+        },
+        onFinish: () => {
+            isDeleteLoading.value = false;
+        },
     });
 };
 
 const formatDate = (dateStr: string | null) => {
     if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Date(dateStr).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
 };
 
 const columns: ColumnDef<BlogPost>[] = [
     {
         accessorKey: 'title',
         header: 'Judul',
-        cell: ({ row }) => h('div', { class: 'max-w-xs' }, [
-            h('div', { class: 'font-medium line-clamp-2' }, row.getValue('title')),
-            row.original.categories.length > 0
-                ? h('div', { class: 'flex gap-1 mt-1 flex-wrap' }, row.original.categories.map(c =>
-                    h('span', { class: 'text-xs text-muted-foreground' }, c.name)))
-                : null,
-        ]),
+        cell: ({ row }) =>
+            h('div', { class: 'max-w-xs' }, [
+                h(
+                    'div',
+                    { class: 'font-medium line-clamp-2' },
+                    row.getValue('title'),
+                ),
+                row.original.categories.length > 0
+                    ? h(
+                          'div',
+                          { class: 'flex gap-1 mt-1 flex-wrap' },
+                          row.original.categories.map((c) =>
+                              h(
+                                  'span',
+                                  { class: 'text-xs text-muted-foreground' },
+                                  c.name,
+                              ),
+                          ),
+                      )
+                    : null,
+            ]),
     },
     {
         accessorKey: 'author',
         header: 'Penulis',
-        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground' }, row.original.author?.name ?? '—'),
+        cell: ({ row }) =>
+            h(
+                'span',
+                { class: 'text-sm text-muted-foreground' },
+                row.original.author?.name ?? '—',
+            ),
     },
     {
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => {
             const status = row.original.status;
-            const isLive = status === 'published' && row.original.published_at
-                && new Date(row.original.published_at) <= new Date();
+            const isLive =
+                status === 'published' &&
+                row.original.published_at &&
+                new Date(row.original.published_at) <= new Date();
 
-            return h(Badge, {
-                variant: 'outline',
-                class: isLive
-                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                    : status === 'published'
-                        ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
-                        : 'bg-slate-100 text-slate-500 border-slate-200',
-            }, () => isLive ? 'Published' : status === 'published' ? 'Terjadwal' : 'Draft');
+            return h(
+                Badge,
+                {
+                    variant: 'outline',
+                    class: isLive
+                        ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                        : status === 'published'
+                          ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200',
+                },
+                () =>
+                    isLive
+                        ? 'Published'
+                        : status === 'published'
+                          ? 'Terjadwal'
+                          : 'Draft',
+            );
         },
     },
     {
         accessorKey: 'published_at',
         header: 'Tanggal Post',
-        cell: ({ row }) => h('span', { class: 'text-sm text-muted-foreground whitespace-nowrap' }, formatDateTime(row.original.published_at)),
+        cell: ({ row }) =>
+            h(
+                'span',
+                { class: 'text-sm text-muted-foreground whitespace-nowrap' },
+                formatDateTime(row.original.published_at),
+            ),
     },
     {
         accessorKey: 'is_featured',
         header: 'Unggulan',
-        cell: ({ row }) => row.original.is_featured
-            ? h(Badge, { variant: 'outline', class: 'bg-blue-100 text-blue-700 border-blue-200' }, () => 'Ya')
-            : h('span', { class: 'text-muted-foreground text-sm' }, '—'),
+        cell: ({ row }) =>
+            row.original.is_featured
+                ? h(
+                      Badge,
+                      {
+                          variant: 'outline',
+                          class: 'bg-blue-100 text-blue-700 border-blue-200',
+                      },
+                      () => 'Ya',
+                  )
+                : h('span', { class: 'text-muted-foreground text-sm' }, '—'),
     },
 ];
 
 const actionList = computed<ActionItem<BlogPost>[]>(() => [
-    ...(canEdit.value ? [{
-        label: 'Edit Post',
-        icon: Pencil,
-        onClick: (post: BlogPost) => router.visit(route('blogs.posts.edit', post.id)),
-    }] : []),
+    ...(canEdit.value
+        ? [
+              {
+                  label: 'Edit Post',
+                  icon: Pencil,
+                  onClick: (post: BlogPost) =>
+                      router.visit(route('blogs.posts.edit', post.id)),
+              },
+          ]
+        : []),
     {
         label: 'Lihat di FE',
         icon: Eye,
-        onClick: (post: BlogPost) => window.open(route('blog.detail', post.slug), '_blank'),
+        onClick: (post: BlogPost) =>
+            window.open(route('blog.detail', post.slug), '_blank'),
     },
-    ...(canDelete.value ? [{
-        label: 'Hapus Post',
-        icon: Trash2,
-        class: 'text-destructive focus:text-destructive',
-        onClick: (post: BlogPost) => openDelete(post),
-    }] : []),
+    ...(canDelete.value
+        ? [
+              {
+                  label: 'Hapus Post',
+                  icon: Trash2,
+                  class: 'text-destructive focus:text-destructive',
+                  onClick: (post: BlogPost) => openDelete(post),
+              },
+          ]
+        : []),
 ]);
 
 const breadcrumbs = [
@@ -179,18 +258,27 @@ const breadcrumbs = [
     <Head title="Post Blog" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-6 p-6">
-
             <div class="flex items-center justify-between">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight">Post Blog</h1>
-                    <p class="text-sm text-muted-foreground mt-1">Kelola artikel dan publikasi blog.</p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Kelola artikel dan publikasi blog.
+                    </p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" data-tour="blog-add-btn" @click="router.visit(route('blogs.posts.create'))">
+                <Button
+                    v-if="canCreate"
+                    class="gap-2"
+                    data-tour="blog-add-btn"
+                    @click="router.visit(route('blogs.posts.create'))"
+                >
                     <Plus class="h-4 w-4" /> Tulis Post
                 </Button>
             </div>
 
-            <div class="rounded-xl border bg-card shadow-sm overflow-hidden" data-tour="blog-table">
+            <div
+                class="overflow-hidden rounded-xl border bg-card shadow-sm"
+                data-tour="blog-table"
+            >
                 <DataTable
                     :data="props.posts.data"
                     :columns="columns"
@@ -203,28 +291,39 @@ const breadcrumbs = [
                     @per-page-change="handlePerPageChange"
                 >
                     <template #toolbar>
-                        <div class="relative flex-1 max-w-xs">
-                            <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <div class="relative max-w-xs flex-1">
+                            <Search
+                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                            />
                             <Input
                                 v-model="localSearch"
                                 @update:model-value="handleSearchChange"
                                 placeholder="Cari post..."
-                                class="pl-9 h-9"
+                                class="h-9 pl-9"
                             />
                         </div>
-                        <Select :model-value="statusFilter" @update:model-value="onStatusSelect">
+                        <Select
+                            :model-value="statusFilter"
+                            @update:model-value="onStatusSelect"
+                        >
                             <SelectTrigger class="h-9 w-48">
                                 <SelectValue placeholder="Semua Status" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                                <SelectItem
+                                    v-for="opt in STATUS_OPTIONS"
+                                    :key="opt.value"
+                                    :value="opt.value"
+                                >
                                     {{ opt.label }}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
                         <Button
                             v-if="statusFilter !== '__all__'"
-                            variant="ghost" size="sm" class="h-9 px-2"
+                            variant="ghost"
+                            size="sm"
+                            class="h-9 px-2"
                             @click="clearStatus"
                         >
                             <X class="h-4 w-4" />
@@ -232,7 +331,6 @@ const breadcrumbs = [
                     </template>
                 </DataTable>
             </div>
-
         </div>
 
         <ConfirmDialog

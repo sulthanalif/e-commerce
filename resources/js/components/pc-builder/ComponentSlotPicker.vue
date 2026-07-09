@@ -1,56 +1,58 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Plus, RefreshCw, X, Package, Filter } from 'lucide-vue-next'
-import ComponentPickerModal from './ComponentPickerModal.vue'
+import { Filter, Package, Plus, RefreshCw, X } from 'lucide-vue-next';
+import { ref } from 'vue';
+import ComponentPickerModal from './ComponentPickerModal.vue';
 
 interface SkuOption {
-    id: string
-    product_id: string
-    name: string
-    brand: string
-    category: string
-    price: number
-    variant: string
-    image_url: string | null
+    id: string;
+    product_id: string;
+    name: string;
+    brand: string;
+    category: string;
+    price: number;
+    variant: string;
+    image_url: string | null;
 }
 
 interface SlotDef {
-    key: string
-    label: string
-    icon: string
-    required: boolean
+    key: string;
+    label: string;
+    icon: string;
+    required: boolean;
 }
 
 const props = defineProps<{
-    slot: SlotDef
-    selectedSku: SkuOption | undefined
-    options: SkuOption[]
-    hasError: boolean
-    hasWarning?: boolean
-    filterHint?: string | null
-}>()
+    slot: SlotDef;
+    selectedSku: SkuOption | undefined;
+    options: SkuOption[];
+    hasError: boolean;
+    hasWarning?: boolean;
+    filterHint?: string | null;
+}>();
 
 const emit = defineEmits<{
-    (e: 'select', skuId: string | null): void
-}>()
+    (e: 'select', skuId: string | null): void;
+}>();
 
-const modalOpen = ref(false)
+const modalOpen = ref(false);
 
-const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
-const openModal = () => { modalOpen.value = true }
-const onSelect = (id: string) => emit('select', id)
-const clear = () => emit('select', null)
+const openModal = () => {
+    modalOpen.value = true;
+};
+const onSelect = (id: string) => emit('select', id);
+const clear = () => emit('select', null);
 </script>
 
 <template>
     <div
         class="slot-row"
         :class="{
-            'slot-filled':   selectedSku && !hasError && !hasWarning,
-            'slot-warning':  selectedSku && hasWarning && !hasError,
-            'slot-error':    hasError,
-            'slot-empty':    !selectedSku && !hasError,
+            'slot-filled': selectedSku && !hasError && !hasWarning,
+            'slot-warning': selectedSku && hasWarning && !hasError,
+            'slot-error': hasError,
+            'slot-empty': !selectedSku && !hasError,
         }"
     >
         <!-- Slot Identity -->
@@ -62,10 +64,21 @@ const clear = () => emit('select', null)
                     <span v-if="slot.required" class="slot-required">*</span>
                 </span>
                 <span v-if="filterHint" class="slot-filter-hint">
-                    <Filter style="width:.625rem;height:.625rem;display:inline;margin-right:2px;" />
+                    <Filter
+                        style="
+                            width: 0.625rem;
+                            height: 0.625rem;
+                            display: inline;
+                            margin-right: 2px;
+                        "
+                    />
                     {{ filterHint }}
                 </span>
-                <span v-else-if="!slot.required && !selectedSku" class="slot-optional">Opsional</span>
+                <span
+                    v-else-if="!slot.required && !selectedSku"
+                    class="slot-optional"
+                    >Opsional</span
+                >
             </div>
         </div>
 
@@ -85,18 +98,32 @@ const clear = () => emit('select', null)
             <div class="sku-info">
                 <p class="sku-name">{{ selectedSku.name }}</p>
                 <p class="sku-meta">
-                    <span v-if="selectedSku.brand" class="sku-brand">{{ selectedSku.brand }}</span>
-                    <span v-if="selectedSku.variant" class="sku-variant"> · {{ selectedSku.variant }}</span>
+                    <span v-if="selectedSku.brand" class="sku-brand">{{
+                        selectedSku.brand
+                    }}</span>
+                    <span v-if="selectedSku.variant" class="sku-variant">
+                        · {{ selectedSku.variant }}</span
+                    >
                 </p>
             </div>
             <div class="sku-price">{{ fmt(selectedSku.price) }}</div>
             <div class="sku-actions">
-                <button type="button" class="btn-change" @click="openModal" title="Ganti komponen">
-                    <RefreshCw class="w-3.5 h-3.5" />
+                <button
+                    type="button"
+                    class="btn-change"
+                    @click="openModal"
+                    title="Ganti komponen"
+                >
+                    <RefreshCw class="h-3.5 w-3.5" />
                     <span>Ganti</span>
                 </button>
-                <button type="button" class="btn-remove" @click="clear" title="Hapus komponen">
-                    <X class="w-3.5 h-3.5" />
+                <button
+                    type="button"
+                    class="btn-remove"
+                    @click="clear"
+                    title="Hapus komponen"
+                >
+                    <X class="h-3.5 w-3.5" />
                 </button>
             </div>
         </div>
@@ -108,7 +135,7 @@ const clear = () => emit('select', null)
             </p>
             <div class="btn-pick-group">
                 <button type="button" class="btn-pick" @click="openModal">
-                    <Plus class="w-4 h-4" />
+                    <Plus class="h-4 w-4" />
                     Pilih Komponen
                 </button>
                 <span v-if="filterHint" class="filter-count">
@@ -138,7 +165,9 @@ const clear = () => emit('select', null)
     border-radius: 10px;
     border: 1.5px solid #e2e8f0;
     background: #f8fafc;
-    transition: border-color 0.15s, background 0.15s;
+    transition:
+        border-color 0.15s,
+        background 0.15s;
     flex-wrap: wrap;
 }
 
@@ -308,7 +337,9 @@ const clear = () => emit('select', null)
     background: #fff;
     color: #2563eb;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition:
+        background 0.15s,
+        border-color 0.15s;
 }
 
 .btn-change:hover {
@@ -327,7 +358,9 @@ const clear = () => emit('select', null)
     background: #fff;
     color: #ef4444;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition:
+        background 0.15s,
+        border-color 0.15s;
 }
 
 .btn-remove:hover {
@@ -370,7 +403,10 @@ const clear = () => emit('select', null)
     background: #fff;
     color: #3b82f6;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        color 0.15s;
 }
 
 .btn-pick:hover {

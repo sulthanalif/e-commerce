@@ -1,13 +1,13 @@
-import '../css/app.css';
 import 'driver.js/dist/driver.css';
+import '../css/app.css';
 
-import axios from 'axios';
 import { createInertiaApp } from '@inertiajs/vue3';
+import axios from 'axios';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
-import { initializeTheme } from './composables/useAppearance';
 import { ZiggyVue } from 'ziggy-js';
+import { initializeTheme } from './composables/useAppearance';
 
 declare global {
     interface Window {

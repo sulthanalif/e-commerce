@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import AiChatButton from '@/components/AiChatButton.vue';
+import PanduanModal from '@/components/PanduanModal.vue';
+import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItemType } from '@/types';
-import 'vue-sonner/style.css'
-import { Toaster } from '@/components/ui/sonner'
-import PanduanModal from '@/components/PanduanModal.vue';
-import AiChatButton from '@/components/AiChatButton.vue';
-import { watch, onMounted, nextTick } from 'vue';
 import { usePage } from '@inertiajs/vue3';
+import { nextTick, onMounted, watch } from 'vue';
 import { toast } from 'vue-sonner';
-
+import 'vue-sonner/style.css';
 
 interface Props {
     breadcrumbs?: BreadcrumbItemType[];
@@ -37,11 +36,15 @@ onMounted(() => {
     }
 });
 
-watch(() => (page.props as any).flash, (flash) => {
-    nextTick(() => {
-        showToast(flash);
-    });
-}, { deep: true });
+watch(
+    () => (page.props as any).flash,
+    (flash) => {
+        nextTick(() => {
+            showToast(flash);
+        });
+    },
+    { deep: true },
+);
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
 import { X } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 const props = defineProps<{
     modelValue: string[];
@@ -12,7 +12,7 @@ const emit = defineEmits<{
     'update:modelValue': [value: string[]];
 }>();
 
-const inputRef  = ref<HTMLInputElement | null>(null);
+const inputRef = ref<HTMLInputElement | null>(null);
 const inputText = ref('');
 const showDropdown = ref(false);
 
@@ -20,7 +20,9 @@ const filtered = computed(() => {
     const q = inputText.value.trim().toLowerCase();
     if (!q || !props.suggestions?.length) return [];
     return props.suggestions
-        .filter(s => s.toLowerCase().includes(q) && !props.modelValue.includes(s))
+        .filter(
+            (s) => s.toLowerCase().includes(q) && !props.modelValue.includes(s),
+        )
         .slice(0, 8);
 });
 
@@ -51,7 +53,11 @@ const onKeydown = (e: KeyboardEvent) => {
             addTag(inputText.value);
         }
     }
-    if (e.key === 'Backspace' && !inputText.value && props.modelValue.length > 0) {
+    if (
+        e.key === 'Backspace' &&
+        !inputText.value &&
+        props.modelValue.length > 0
+    ) {
         removeTag(props.modelValue.length - 1);
     }
     if (e.key === 'Escape') {
@@ -78,24 +84,32 @@ const onBlur = () => {
 <template>
     <div class="relative">
         <div
-            class="flex flex-wrap gap-1.5 min-h-[38px] w-full rounded-md border border-input bg-white px-2 py-1.5 cursor-text focus-within:ring-2 focus-within:ring-ring/30 transition"
+            class="flex min-h-[38px] w-full cursor-text flex-wrap gap-1.5 rounded-md border border-input bg-white px-2 py-1.5 transition focus-within:ring-2 focus-within:ring-ring/30"
             @click="inputRef?.focus()"
         >
             <span
                 v-for="(tag, i) in modelValue"
                 :key="i"
-                class="inline-flex items-center gap-1 rounded-md bg-primary/10 text-primary text-xs font-medium px-2 py-0.5"
+                class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
             >
                 {{ tag }}
-                <button type="button" @click.stop="removeTag(i)" class="hover:text-destructive transition-colors">
-                    <X class="w-3 h-3" />
+                <button
+                    type="button"
+                    @click.stop="removeTag(i)"
+                    class="transition-colors hover:text-destructive"
+                >
+                    <X class="h-3 w-3" />
                 </button>
             </span>
             <input
                 ref="inputRef"
                 v-model="inputText"
-                :placeholder="modelValue.length === 0 ? (placeholder ?? 'Tambah tag...') : ''"
-                class="flex-1 min-w-24 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+                :placeholder="
+                    modelValue.length === 0
+                        ? (placeholder ?? 'Tambah tag...')
+                        : ''
+                "
+                class="min-w-24 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 @keydown="onKeydown"
                 @input="onInput"
                 @focus="showDropdown = filtered.length > 0"
@@ -106,19 +120,23 @@ const onBlur = () => {
         <!-- Dropdown suggestions -->
         <div
             v-if="showDropdown && filtered.length > 0"
-            class="absolute z-50 top-full mt-1 w-full rounded-md border bg-popover shadow-md overflow-hidden"
+            class="absolute top-full z-50 mt-1 w-full overflow-hidden rounded-md border bg-popover shadow-md"
         >
             <button
                 v-for="tag in filtered"
                 :key="tag"
                 data-tag-option
                 type="button"
-                class="w-full text-left px-3 py-1.5 text-sm hover:bg-accent transition-colors"
+                class="w-full px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
                 @mousedown.prevent="addTag(tag)"
             >
                 {{ tag }}
             </button>
         </div>
     </div>
-    <p class="text-[10px] text-muted-foreground mt-1">Tekan <kbd class="font-mono bg-muted px-1 rounded">Enter</kbd> atau <kbd class="font-mono bg-muted px-1 rounded">,</kbd> untuk tambah tag. Ketik untuk cari tag yang sudah ada.</p>
+    <p class="mt-1 text-[10px] text-muted-foreground">
+        Tekan <kbd class="rounded bg-muted px-1 font-mono">Enter</kbd> atau
+        <kbd class="rounded bg-muted px-1 font-mono">,</kbd> untuk tambah tag.
+        Ketik untuk cari tag yang sudah ada.
+    </p>
 </template>

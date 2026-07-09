@@ -1,298 +1,452 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { Head, Link, usePage, useForm } from '@inertiajs/vue3'
-import LandingLayout from '@/layouts/LandingLayout.vue'
-import { useCart } from '@/composables/useCart'
-import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots'
-import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue'
+import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue';
+import { useCart } from '@/composables/useCart';
+import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots';
+import LandingLayout from '@/layouts/LandingLayout.vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 interface DbComponent {
-    slot: string
-    product_id: string
-    name: string
-    brand: string
-    price: number
-    orig_price: number | null
-    image: string
+    slot: string;
+    product_id: string;
+    name: string;
+    brand: string;
+    price: number;
+    orig_price: number | null;
+    image: string;
 }
 
 interface DbPackage {
-    id: string
-    name: string
-    code: string | null
-    type: string
-    budget_tier: string
-    badge: string | null
-    description: string | null
-    components: Record<string, DbComponent>
-    total_price: number
+    id: string;
+    name: string;
+    code: string | null;
+    type: string;
+    budget_tier: string;
+    badge: string | null;
+    description: string | null;
+    components: Record<string, DbComponent>;
+    total_price: number;
 }
 
 interface HowItWorksStep {
-    title: string
-    desc: string
+    title: string;
+    desc: string;
 }
 
 interface FaqItem {
-    question: string
-    answer: string
+    question: string;
+    answer: string;
 }
 
 interface BuilderSection {
-    hero_badge: string
-    hero_title: string
-    hero_desc: string | null
-    how_it_works: HowItWorksStep[]
-    faq: FaqItem[]
+    hero_badge: string;
+    hero_title: string;
+    hero_desc: string | null;
+    how_it_works: HowItWorksStep[];
+    faq: FaqItem[];
 }
 
 interface SkuOption {
-    id: string
-    product_id: string
-    name: string
-    brand: string
-    category: string
-    price: number
-    variant: string
-    image_url: string | null
-    compatible_product_ids: string[]
+    id: string;
+    product_id: string;
+    name: string;
+    brand: string;
+    category: string;
+    price: number;
+    variant: string;
+    image_url: string | null;
+    compatible_product_ids: string[];
 }
 
-const props = defineProps<{ packages?: DbPackage[]; section?: BuilderSection; products?: SkuOption[] }>()
+const props = defineProps<{
+    packages?: DbPackage[];
+    section?: BuilderSection;
+    products?: SkuOption[];
+}>();
 
-const { addItem } = useCart()
+const { addItem } = useCart();
 
-const page = usePage()
-const isLoggedIn = computed(() => !!(page.props.auth as any)?.user)
+const page = usePage();
+const isLoggedIn = computed(() => !!(page.props.auth as any)?.user);
 
-const currentStep = ref(1)
-const selectedBudget = ref<string | null>(null)
-const selectedKebutuhan = ref<string | null>(null)
-const openFaq = ref<number | null>(null)
-const addedToCart = ref(false)
+const currentStep = ref(1);
+const selectedBudget = ref<string | null>(null);
+const selectedKebutuhan = ref<string | null>(null);
+const openFaq = ref<number | null>(null);
+const addedToCart = ref(false);
 
-const validBudgets = ['0-3jt', '3-5jt', '5-10jt', '10-20jt', '20jt+']
-const validTypes   = ['gaming', 'kreator', 'office', 'workstation', 'bebas']
+const validBudgets = ['0-3jt', '3-5jt', '5-10jt', '10-20jt', '20jt+'];
+const validTypes = ['gaming', 'kreator', 'office', 'workstation', 'bebas'];
 
 onMounted(() => {
-    const params = new URLSearchParams(window.location.search)
-    const budget = params.get('budget')
-    const type   = params.get('type')
+    const params = new URLSearchParams(window.location.search);
+    const budget = params.get('budget');
+    const type = params.get('type');
     if (budget && validBudgets.includes(budget)) {
-        selectedBudget.value = budget
+        selectedBudget.value = budget;
         if (type && validTypes.includes(type)) {
-            selectedKebutuhan.value = type
-            currentStep.value = 3
+            selectedKebutuhan.value = type;
+            currentStep.value = 3;
         } else {
-            currentStep.value = 2
+            currentStep.value = 2;
         }
     }
-})
+});
 
 const budgets = [
-    { key: '0-3jt',   icon: 'fa-solid fa-piggy-bank', title: 'Rp 0 – 3 Juta',   price: 'Starter',           desc: 'Cocok untuk kebutuhan office ringan, browsing, dan multimedia dasar.',                  tag: 'Office Ringan · Browsing' },
-    { key: '3-5jt',   icon: 'fa-solid fa-wallet', title: 'Rp 3 – 5 Juta',   price: 'Entry Level',       desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',              tag: 'Gaming 1080p · Office' },
-    { key: '5-10jt',  icon: 'fa-solid fa-gamepad', title: 'Rp 5 – 10 Juta',  price: 'Mid-Range',         desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',    tag: 'Gaming 1080p-1440p' },
-    { key: '10-20jt', icon: 'fa-solid fa-bolt',    title: 'Rp 10 – 20 Juta', price: 'High-End',          desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',               tag: 'Gaming 1440p-4K · Creator' },
-    { key: '20jt+',   icon: 'fa-solid fa-crown',   title: 'Rp 20 Juta+',     price: 'Flagship / Extreme', desc: 'PC gaming 4K ultra tanpa kompromi. AI workstation & rendering profesional.',          tag: 'Gaming 4K Ultra · AI' },
-]
+    {
+        key: '0-3jt',
+        icon: 'fa-solid fa-piggy-bank',
+        title: 'Rp 0 – 3 Juta',
+        price: 'Starter',
+        desc: 'Cocok untuk kebutuhan office ringan, browsing, dan multimedia dasar.',
+        tag: 'Office Ringan · Browsing',
+    },
+    {
+        key: '3-5jt',
+        icon: 'fa-solid fa-wallet',
+        title: 'Rp 3 – 5 Juta',
+        price: 'Entry Level',
+        desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',
+        tag: 'Gaming 1080p · Office',
+    },
+    {
+        key: '5-10jt',
+        icon: 'fa-solid fa-gamepad',
+        title: 'Rp 5 – 10 Juta',
+        price: 'Mid-Range',
+        desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',
+        tag: 'Gaming 1080p-1440p',
+    },
+    {
+        key: '10-20jt',
+        icon: 'fa-solid fa-bolt',
+        title: 'Rp 10 – 20 Juta',
+        price: 'High-End',
+        desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',
+        tag: 'Gaming 1440p-4K · Creator',
+    },
+    {
+        key: '20jt+',
+        icon: 'fa-solid fa-crown',
+        title: 'Rp 20 Juta+',
+        price: 'Flagship / Extreme',
+        desc: 'PC gaming 4K ultra tanpa kompromi. AI workstation & rendering profesional.',
+        tag: 'Gaming 4K Ultra · AI',
+    },
+];
 
 const kebutuhanList = [
-    { key: 'gaming',      icon: 'fa-solid fa-gamepad',   title: 'Gaming',         price: 'Prioritas: GPU & CPU',        desc: 'Dioptimalkan untuk frame rate tinggi. GPU dan CPU adalah komponen prioritas utama.',           chips: ['FPS Tinggi','Ray Tracing','DLSS'] },
-    { key: 'kreator',     icon: 'fa-solid fa-palette',   title: 'Kreator Konten', price: 'Prioritas: CPU & RAM',        desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',          chips: ['Video Edit 4K','3D Render','AI'] },
-    { key: 'office',      icon: 'fa-solid fa-briefcase', title: 'Office & Kerja', price: 'Prioritas: Efisiensi & Hemat',desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',         chips: ['Multitasking','Hemat Listrik','Handal'] },
-    { key: 'workstation', icon: 'fa-solid fa-server',    title: 'Workstation',    price: 'Prioritas: Core & VRAM',      desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',                    chips: ['CAD / BIM','ML / AI','Simulasi'] },
-    { key: 'bebas',       icon: 'fa-solid fa-shapes',     title: 'Bebas / Lainnya', price: 'Prioritas: Fleksibel',       desc: 'Gak masuk kategori di atas? Ini rekomendasi umum yang bisa disesuaikan lagi lewat konsultasi.', chips: ['Serbaguna','Custom'] },
-]
+    {
+        key: 'gaming',
+        icon: 'fa-solid fa-gamepad',
+        title: 'Gaming',
+        price: 'Prioritas: GPU & CPU',
+        desc: 'Dioptimalkan untuk frame rate tinggi. GPU dan CPU adalah komponen prioritas utama.',
+        chips: ['FPS Tinggi', 'Ray Tracing', 'DLSS'],
+    },
+    {
+        key: 'kreator',
+        icon: 'fa-solid fa-palette',
+        title: 'Kreator Konten',
+        price: 'Prioritas: CPU & RAM',
+        desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',
+        chips: ['Video Edit 4K', '3D Render', 'AI'],
+    },
+    {
+        key: 'office',
+        icon: 'fa-solid fa-briefcase',
+        title: 'Office & Kerja',
+        price: 'Prioritas: Efisiensi & Hemat',
+        desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',
+        chips: ['Multitasking', 'Hemat Listrik', 'Handal'],
+    },
+    {
+        key: 'workstation',
+        icon: 'fa-solid fa-server',
+        title: 'Workstation',
+        price: 'Prioritas: Core & VRAM',
+        desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',
+        chips: ['CAD / BIM', 'ML / AI', 'Simulasi'],
+    },
+    {
+        key: 'bebas',
+        icon: 'fa-solid fa-shapes',
+        title: 'Bebas / Lainnya',
+        price: 'Prioritas: Fleksibel',
+        desc: 'Gak masuk kategori di atas? Ini rekomendasi umum yang bisa disesuaikan lagi lewat konsultasi.',
+        chips: ['Serbaguna', 'Custom'],
+    },
+];
 
 const faqs = computed(() =>
-    (props.section?.faq ?? []).map(f => ({ q: f.question, a: f.answer }))
-)
+    (props.section?.faq ?? []).map((f) => ({ q: f.question, a: f.answer })),
+);
 
-const howItWorksSteps = computed(() => props.section?.how_it_works ?? [])
+const howItWorksSteps = computed(() => props.section?.how_it_works ?? []);
 
 // ─── Find matching packages from DB — bisa lebih dari satu alternatif per Tipe+Budget ───
-const selectedAltIndex = ref(0)
+const selectedAltIndex = ref(0);
 
 const candidatePackages = computed(() => {
-    if (!selectedBudget.value || !selectedKebutuhan.value || !props.packages?.length) return []
+    if (
+        !selectedBudget.value ||
+        !selectedKebutuhan.value ||
+        !props.packages?.length
+    )
+        return [];
     // Backend (PcPackageService::formatForBuilder) sudah ->orderBy('type')->orderBy('order'),
     // jadi urutan array ini otomatis ikut `order` tanpa perlu di-sort ulang di sini.
     return props.packages.filter(
-        p => p.type === selectedKebutuhan.value && p.budget_tier === selectedBudget.value
-    )
-})
+        (p) =>
+            p.type === selectedKebutuhan.value &&
+            p.budget_tier === selectedBudget.value,
+    );
+});
 
-watch([selectedBudget, selectedKebutuhan], () => { selectedAltIndex.value = 0 })
+watch([selectedBudget, selectedKebutuhan], () => {
+    selectedAltIndex.value = 0;
+});
 
-const currentPackage = computed(() => candidatePackages.value[selectedAltIndex.value] ?? null)
+const currentPackage = computed(
+    () => candidatePackages.value[selectedAltIndex.value] ?? null,
+);
 
 // Template aliases to keep template unchanged
-const currentPackageLabel     = computed(() => currentPackage.value?.name ?? '')
-const currentPackageBadge     = computed(() => currentPackage.value?.badge ?? '')
-const currentPackageComponents = computed(() => currentPackage.value?.components ?? {})
-const currentPackageTotalPrice = computed(() => currentPackage.value?.total_price ?? 0)
-const hasPackage               = computed(() => !!currentPackage.value)
-const noPackageForSelection    = computed(() =>
-    !!selectedBudget.value && !!selectedKebutuhan.value && !currentPackage.value
-)
+const currentPackageLabel = computed(() => currentPackage.value?.name ?? '');
+const currentPackageBadge = computed(() => currentPackage.value?.badge ?? '');
+const currentPackageComponents = computed(
+    () => currentPackage.value?.components ?? {},
+);
+const currentPackageTotalPrice = computed(
+    () => currentPackage.value?.total_price ?? 0,
+);
+const hasPackage = computed(() => !!currentPackage.value);
+const noPackageForSelection = computed(
+    () =>
+        !!selectedBudget.value &&
+        !!selectedKebutuhan.value &&
+        !currentPackage.value,
+);
 
 // ─── Cek paket lewat kode (dari admin/sales), langsung lompat ke Rekomendasi ───
-const codeInput = ref('')
-const codeError = ref('')
+const codeInput = ref('');
+const codeError = ref('');
 
 const lookupCode = async () => {
-    const code = codeInput.value.trim().toUpperCase()
-    if (!code) return
+    const code = codeInput.value.trim().toUpperCase();
+    if (!code) return;
 
-    const pkg = props.packages?.find(p => p.code === code)
+    const pkg = props.packages?.find((p) => p.code === code);
     if (!pkg) {
-        codeError.value = 'Kode paket tidak ditemukan. Coba cek lagi kodenya, atau konsultasikan via WhatsApp.'
-        return
+        codeError.value =
+            'Kode paket tidak ditemukan. Coba cek lagi kodenya, atau konsultasikan via WhatsApp.';
+        return;
     }
 
-    codeError.value = ''
-    selectedBudget.value    = pkg.budget_tier
-    selectedKebutuhan.value = pkg.type
+    codeError.value = '';
+    selectedBudget.value = pkg.budget_tier;
+    selectedKebutuhan.value = pkg.type;
     // watch([selectedBudget, selectedKebutuhan]) di atas reset selectedAltIndex ke 0 — tunggu itu
     // selesai dulu baru arahkan ke paket yang sesuai kodenya (bisa jadi bukan alternatif pertama).
-    await nextTick()
-    const idx = candidatePackages.value.findIndex(p => p.id === pkg.id)
-    selectedAltIndex.value = idx >= 0 ? idx : 0
-    currentStep.value = 3
-}
+    await nextTick();
+    const idx = candidatePackages.value.findIndex((p) => p.id === pkg.id);
+    selectedAltIndex.value = idx >= 0 ? idx : 0;
+    currentStep.value = 3;
+};
 
 // ─── Rakit Sendiri — pilih bebas komponen per slot, simpan ke akun kalau login ───
-const builderMode = ref<'recommend' | 'custom'>('recommend')
+const builderMode = ref<'recommend' | 'custom'>('recommend');
 
-interface CustomItem { component_slot: string; product_sku_id: string | null }
-const customItems = ref<CustomItem[]>(SLOTS.map(s => ({ component_slot: s.key, product_sku_id: null })))
-const buildName = ref('')
-const buildSaved = ref(false)
+interface CustomItem {
+    component_slot: string;
+    product_sku_id: string | null;
+}
+const customItems = ref<CustomItem[]>(
+    SLOTS.map((s) => ({ component_slot: s.key, product_sku_id: null })),
+);
+const buildName = ref('');
+const buildSaved = ref(false);
 
 const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
-    const cats = SLOT_CATEGORIES[slotKey] ?? []
-    const all = props.products ?? []
-    return cats.length ? all.filter(p => cats.some(c => p.category.toUpperCase() === c.toUpperCase())) : all
-}
+    const cats = SLOT_CATEGORIES[slotKey] ?? [];
+    const all = props.products ?? [];
+    return cats.length
+        ? all.filter((p) =>
+              cats.some((c) => p.category.toUpperCase() === c.toUpperCase()),
+          )
+        : all;
+};
 
 const selectedCustomSku = (slotKey: string): SkuOption | undefined => {
-    const item = customItems.value.find(i => i.component_slot === slotKey)
-    if (!item?.product_sku_id) return undefined
-    return (props.products ?? []).find(p => p.id === item.product_sku_id)
-}
+    const item = customItems.value.find((i) => i.component_slot === slotKey);
+    if (!item?.product_sku_id) return undefined;
+    return (props.products ?? []).find((p) => p.id === item.product_sku_id);
+};
 
 const setCustomSku = (slotKey: string, skuId: string | null) => {
-    const item = customItems.value.find(i => i.component_slot === slotKey)
-    if (item) item.product_sku_id = skuId
-}
+    const item = customItems.value.find((i) => i.component_slot === slotKey);
+    if (item) item.product_sku_id = skuId;
+};
 
 const resetCustomBuild = () => {
-    customItems.value = SLOTS.map(s => ({ component_slot: s.key, product_sku_id: null }))
-    buildName.value = ''
-}
+    customItems.value = SLOTS.map((s) => ({
+        component_slot: s.key,
+        product_sku_id: null,
+    }));
+    buildName.value = '';
+};
 
 // Toggle kompatibilitas — saat aktif, pilihan slot lain difilter ketat ke produk yang
 // terdaftar kompatibel dengan komponen yang sudah dipilih (pola sama seperti admin Form.vue).
-const enforceCompat = ref(true)
+const enforceCompat = ref(true);
 
 const otherSelectedCustomSkus = (slotKey: string) =>
-    SLOTS.filter(s => s.key !== slotKey)
-        .map(s => ({ slot: s, sku: selectedCustomSku(s.key) }))
-        .filter((x): x is { slot: typeof SLOTS[number]; sku: SkuOption } => !!x.sku)
+    SLOTS.filter((s) => s.key !== slotKey)
+        .map((s) => ({ slot: s, sku: selectedCustomSku(s.key) }))
+        .filter(
+            (x): x is { slot: (typeof SLOTS)[number]; sku: SkuOption } =>
+                !!x.sku,
+        );
 
 const customOptionsForSlot = (slotKey: string): SkuOption[] => {
-    const base = baseOptionsForSlot(slotKey)
-    if (!enforceCompat.value) return base
+    const base = baseOptionsForSlot(slotKey);
+    if (!enforceCompat.value) return base;
 
-    const withPairs = otherSelectedCustomSkus(slotKey).filter(o => o.sku.compatible_product_ids.length > 0)
-    if (!withPairs.length) return base
+    const withPairs = otherSelectedCustomSkus(slotKey).filter(
+        (o) => o.sku.compatible_product_ids.length > 0,
+    );
+    if (!withPairs.length) return base;
 
-    const allowed = new Set(withPairs.flatMap(o => o.sku.compatible_product_ids))
-    return base.filter(sku => allowed.has(sku.product_id))
-}
+    const allowed = new Set(
+        withPairs.flatMap((o) => o.sku.compatible_product_ids),
+    );
+    return base.filter((sku) => allowed.has(sku.product_id));
+};
 
 const customSlotFilterHint = (slotKey: string): string | null => {
-    if (!enforceCompat.value) return null
-    const base = baseOptionsForSlot(slotKey)
+    if (!enforceCompat.value) return null;
+    const base = baseOptionsForSlot(slotKey);
     for (const { slot, sku } of otherSelectedCustomSkus(slotKey)) {
-        if (!sku.compatible_product_ids.length) continue
-        if (base.some(b => sku.compatible_product_ids.includes(b.product_id))) {
-            return `Disesuaikan dengan ${slot.label}: ${sku.name}`
+        if (!sku.compatible_product_ids.length) continue;
+        if (
+            base.some((b) => sku.compatible_product_ids.includes(b.product_id))
+        ) {
+            return `Disesuaikan dengan ${slot.label}: ${sku.name}`;
         }
     }
-    return null
-}
+    return null;
+};
 
 const customTotalPrice = computed(() =>
-    customItems.value.reduce((sum, item) => sum + (selectedCustomSku(item.component_slot)?.price ?? 0), 0)
-)
+    customItems.value.reduce(
+        (sum, item) =>
+            sum + (selectedCustomSku(item.component_slot)?.price ?? 0),
+        0,
+    ),
+);
 
 const customRequiredFilled = computed(() =>
-    SLOTS.filter(s => s.required).every(s => !!customItems.value.find(i => i.component_slot === s.key)?.product_sku_id)
-)
+    SLOTS.filter((s) => s.required).every(
+        (s) =>
+            !!customItems.value.find((i) => i.component_slot === s.key)
+                ?.product_sku_id,
+    ),
+);
 
-const buildForm = useForm({ name: '', items: [] as CustomItem[] })
+const buildForm = useForm({ name: '', items: [] as CustomItem[] });
 
 const saveCustomBuild = () => {
-    buildForm.name = buildName.value
-    buildForm.items = customItems.value.filter(i => i.product_sku_id !== null)
+    buildForm.name = buildName.value;
+    buildForm.items = customItems.value.filter(
+        (i) => i.product_sku_id !== null,
+    );
     buildForm.post(route('pc-builds.store'), {
         preserveScroll: true,
         onSuccess: () => {
-            buildSaved.value = true
-            setTimeout(() => { buildSaved.value = false }, 2500)
+            buildSaved.value = true;
+            setTimeout(() => {
+                buildSaved.value = false;
+            }, 2500);
         },
-    })
-}
+    });
+};
 
 const addCustomToCart = () => {
-    customItems.value.forEach(item => {
-        const sku = selectedCustomSku(item.component_slot)
-        if (!sku) return
-        addItem({ id: sku.product_id, name: sku.name, price: sku.price, image: sku.image_url ?? '/images/default.jpg', brand: sku.brand })
-    })
-    addedToCart.value = true
-    setTimeout(() => { addedToCart.value = false }, 2500)
-}
+    customItems.value.forEach((item) => {
+        const sku = selectedCustomSku(item.component_slot);
+        if (!sku) return;
+        addItem({
+            id: sku.product_id,
+            name: sku.name,
+            price: sku.price,
+            image: sku.image_url ?? '/images/default.jpg',
+            brand: sku.brand,
+        });
+    });
+    addedToCart.value = true;
+    setTimeout(() => {
+        addedToCart.value = false;
+    }, 2500);
+};
 
-const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID')
+const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
 const stepClass = (step: number) => {
-    if (step < currentStep.value) return 'completed'
-    if (step === currentStep.value) return 'active'
-    return ''
-}
+    if (step < currentStep.value) return 'completed';
+    if (step === currentStep.value) return 'active';
+    return '';
+};
 
-const dividerDone = (after: number) => currentStep.value > after
+const dividerDone = (after: number) => currentStep.value > after;
 
-const selectBudget    = (key: string) => { selectedBudget.value = key }
-const selectKebutuhan = (key: string) => { selectedKebutuhan.value = key }
+const selectBudget = (key: string) => {
+    selectedBudget.value = key;
+};
+const selectKebutuhan = (key: string) => {
+    selectedKebutuhan.value = key;
+};
 
-const goNext1 = () => { if (selectedBudget.value) currentStep.value = 2 }
-const goNext2 = () => { if (selectedKebutuhan.value) currentStep.value = 3 }
-const goPrev2 = () => { currentStep.value = 1 }
-const goPrev3 = () => { currentStep.value = 2 }
+const goNext1 = () => {
+    if (selectedBudget.value) currentStep.value = 2;
+};
+const goNext2 = () => {
+    if (selectedKebutuhan.value) currentStep.value = 3;
+};
+const goPrev2 = () => {
+    currentStep.value = 1;
+};
+const goPrev3 = () => {
+    currentStep.value = 2;
+};
 
 const reset = () => {
-    selectedBudget.value    = null
-    selectedKebutuhan.value = null
-    currentStep.value       = 1
-    addedToCart.value       = false
-}
+    selectedBudget.value = null;
+    selectedKebutuhan.value = null;
+    currentStep.value = 1;
+    addedToCart.value = false;
+};
 
 const addAllToCart = () => {
-    if (!currentPackage.value) return
-    Object.values(currentPackage.value.components).forEach(c => {
-        addItem({ id: c.product_id, name: c.name, price: c.price, image: c.image, brand: c.brand })
-    })
-    addedToCart.value = true
-    setTimeout(() => { addedToCart.value = false }, 2500)
-}
+    if (!currentPackage.value) return;
+    Object.values(currentPackage.value.components).forEach((c) => {
+        addItem({
+            id: c.product_id,
+            name: c.name,
+            price: c.price,
+            image: c.image,
+            brand: c.brand,
+        });
+    });
+    addedToCart.value = true;
+    setTimeout(() => {
+        addedToCart.value = false;
+    }, 2500);
+};
 
 const toggleFaq = (idx: number) => {
-    openFaq.value = openFaq.value === idx ? null : idx
-}
+    openFaq.value = openFaq.value === idx ? null : idx;
+};
 </script>
 
 <template>
@@ -302,60 +456,181 @@ const toggleFaq = (idx: number) => {
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">
-
             <!-- Builder Hero -->
             <section class="jp-builder-hero" aria-label="Hero PC Configurator">
                 <div class="jp-container">
                     <div class="jp-builder-hero-inner">
-                        <div class="jp-badge jp-badge-new" style="margin:0 auto var(--jp-space-4);width:fit-content;">
-                            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+                        <div
+                            class="jp-badge jp-badge-new"
+                            style="
+                                margin: 0 auto var(--jp-space-4);
+                                width: fit-content;
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-screwdriver-wrench"
+                                aria-hidden="true"
+                            ></i>
                             {{ section?.hero_badge }}
                         </div>
-                        <h1 class="jp-builder-hero-title">{{ section?.hero_title }}</h1>
+                        <h1 class="jp-builder-hero-title">
+                            {{ section?.hero_title }}
+                        </h1>
                         <p class="jp-builder-hero-desc">
                             {{ section?.hero_desc }}
                         </p>
                         <div class="jp-builder-hero-badges">
-                            <span class="jp-builder-hero-badge"><i class="fa-solid fa-shield-halved"></i> Garansi Resmi</span>
-                            <span class="jp-builder-hero-badge"><i class="fa-solid fa-screwdriver-wrench"></i> Rakit PC Gratis</span>
-                            <span class="jp-builder-hero-badge"><i class="fa-brands fa-whatsapp"></i> Konsultasi Gratis</span>
-                            <span class="jp-builder-hero-badge"><i class="fa-solid fa-truck-fast"></i> Same-Day Jakarta</span>
+                            <span class="jp-builder-hero-badge"
+                                ><i class="fa-solid fa-shield-halved"></i>
+                                Garansi Resmi</span
+                            >
+                            <span class="jp-builder-hero-badge"
+                                ><i class="fa-solid fa-screwdriver-wrench"></i>
+                                Rakit PC Gratis</span
+                            >
+                            <span class="jp-builder-hero-badge"
+                                ><i class="fa-brands fa-whatsapp"></i>
+                                Konsultasi Gratis</span
+                            >
+                            <span class="jp-builder-hero-badge"
+                                ><i class="fa-solid fa-truck-fast"></i> Same-Day
+                                Jakarta</span
+                            >
                         </div>
                     </div>
                 </div>
             </section>
 
             <!-- Mode Toggle -->
-            <section class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:0;" aria-label="Pilih mode rakit PC">
+            <section
+                class="jp-section"
+                style="padding-top: var(--jp-space-6); padding-bottom: 0"
+                aria-label="Pilih mode rakit PC"
+            >
                 <div class="jp-container">
-                    <div style="display:flex;gap:var(--jp-space-2);justify-content:center;flex-wrap:wrap;">
-                        <button type="button" class="jp-btn" :class="builderMode === 'recommend' ? 'jp-btn-primary' : 'jp-btn-ghost'" @click="builderMode = 'recommend'">
-                            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Rekomendasi Otomatis
+                    <div
+                        style="
+                            display: flex;
+                            gap: var(--jp-space-2);
+                            justify-content: center;
+                            flex-wrap: wrap;
+                        "
+                    >
+                        <button
+                            type="button"
+                            class="jp-btn"
+                            :class="
+                                builderMode === 'recommend'
+                                    ? 'jp-btn-primary'
+                                    : 'jp-btn-ghost'
+                            "
+                            @click="builderMode = 'recommend'"
+                        >
+                            <i
+                                class="fa-solid fa-wand-magic-sparkles"
+                                aria-hidden="true"
+                            ></i>
+                            Rekomendasi Otomatis
                         </button>
-                        <button type="button" class="jp-btn" :class="builderMode === 'custom' ? 'jp-btn-primary' : 'jp-btn-ghost'" @click="builderMode = 'custom'">
-                            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Rakit Sendiri
+                        <button
+                            type="button"
+                            class="jp-btn"
+                            :class="
+                                builderMode === 'custom'
+                                    ? 'jp-btn-primary'
+                                    : 'jp-btn-ghost'
+                            "
+                            @click="builderMode = 'custom'"
+                        >
+                            <i
+                                class="fa-solid fa-screwdriver-wrench"
+                                aria-hidden="true"
+                            ></i>
+                            Rakit Sendiri
                         </button>
                     </div>
                 </div>
             </section>
 
             <!-- Cek Kode Paket -->
-            <section v-if="builderMode === 'recommend'" class="jp-section" style="padding-top:var(--jp-space-6);padding-bottom:var(--jp-space-6);" aria-label="Cek kode paket">
+            <section
+                v-if="builderMode === 'recommend'"
+                class="jp-section"
+                style="
+                    padding-top: var(--jp-space-6);
+                    padding-bottom: var(--jp-space-6);
+                "
+                aria-label="Cek kode paket"
+            >
                 <div class="jp-container">
-                    <div style="max-width:520px;margin:0 auto;background:var(--jp-bg-surface);border:var(--jp-border-width) solid var(--jp-border-color);border-radius:var(--jp-radius-lg);padding:var(--jp-space-5);text-align:center;">
-                        <p style="font-size:var(--jp-text-sm);font-weight:600;margin-bottom:var(--jp-space-3);">
-                            <i class="fa-solid fa-ticket" aria-hidden="true" style="color:var(--jp-primary);margin-right:6px;"></i>
+                    <div
+                        style="
+                            max-width: 520px;
+                            margin: 0 auto;
+                            background: var(--jp-bg-surface);
+                            border: var(--jp-border-width) solid
+                                var(--jp-border-color);
+                            border-radius: var(--jp-radius-lg);
+                            padding: var(--jp-space-5);
+                            text-align: center;
+                        "
+                    >
+                        <p
+                            style="
+                                font-size: var(--jp-text-sm);
+                                font-weight: 600;
+                                margin-bottom: var(--jp-space-3);
+                            "
+                        >
+                            <i
+                                class="fa-solid fa-ticket"
+                                aria-hidden="true"
+                                style="
+                                    color: var(--jp-primary);
+                                    margin-right: 6px;
+                                "
+                            ></i>
                             Punya Kode Paket?
                         </p>
-                        <div style="display:flex;gap:var(--jp-space-2);">
-                            <input v-model="codeInput" type="text" placeholder="Contoh: GMR5JT01"
-                                style="flex:1;text-transform:uppercase;padding:.625rem .875rem;border-radius:var(--jp-radius-md);border:var(--jp-border-width) solid var(--jp-border-color);font-size:var(--jp-text-sm);"
-                                maxlength="15" @keydown.enter.prevent="lookupCode" aria-label="Kode paket">
-                            <button class="jp-btn jp-btn-primary" type="button" @click="lookupCode" aria-label="Cek paket">
-                                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Cek
+                        <div style="display: flex; gap: var(--jp-space-2)">
+                            <input
+                                v-model="codeInput"
+                                type="text"
+                                placeholder="Contoh: GMR5JT01"
+                                style="
+                                    flex: 1;
+                                    text-transform: uppercase;
+                                    padding: 0.625rem 0.875rem;
+                                    border-radius: var(--jp-radius-md);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                    font-size: var(--jp-text-sm);
+                                "
+                                maxlength="15"
+                                @keydown.enter.prevent="lookupCode"
+                                aria-label="Kode paket"
+                            />
+                            <button
+                                class="jp-btn jp-btn-primary"
+                                type="button"
+                                @click="lookupCode"
+                                aria-label="Cek paket"
+                            >
+                                <i
+                                    class="fa-solid fa-magnifying-glass"
+                                    aria-hidden="true"
+                                ></i>
+                                Cek
                             </button>
                         </div>
-                        <p v-if="codeError" style="color:var(--jp-danger,#dc2626);font-size:var(--jp-text-xs);margin-top:var(--jp-space-2);">
+                        <p
+                            v-if="codeError"
+                            style="
+                                color: var(--jp-danger, #dc2626);
+                                font-size: var(--jp-text-xs);
+                                margin-top: var(--jp-space-2);
+                            "
+                        >
                             {{ codeError }}
                         </p>
                     </div>
@@ -363,132 +638,353 @@ const toggleFaq = (idx: number) => {
             </section>
 
             <!-- Progress Steps -->
-            <div v-if="builderMode === 'recommend'" class="jp-builder-progress" role="navigation" aria-label="Langkah konfigurasi PC">
+            <div
+                v-if="builderMode === 'recommend'"
+                class="jp-builder-progress"
+                role="navigation"
+                aria-label="Langkah konfigurasi PC"
+            >
                 <div class="jp-container">
                     <div class="jp-builder-progress-inner">
-                        <div :class="['jp-builder-progress-step', stepClass(1)]" :aria-current="currentStep === 1 ? 'step' : undefined">
+                        <div
+                            :class="['jp-builder-progress-step', stepClass(1)]"
+                            :aria-current="
+                                currentStep === 1 ? 'step' : undefined
+                            "
+                        >
                             <div class="jp-step-num">
-                                <i v-if="currentStep > 1" class="fa-solid fa-check" style="font-size:10px;"></i>
+                                <i
+                                    v-if="currentStep > 1"
+                                    class="fa-solid fa-check"
+                                    style="font-size: 10px"
+                                ></i>
                                 <span v-else>1</span>
                             </div>
-                            <span class="jp-builder-progress-step-label">Budget</span>
+                            <span class="jp-builder-progress-step-label"
+                                >Budget</span
+                            >
                         </div>
-                        <div :class="['jp-builder-progress-divider', { done: dividerDone(1) }]"></div>
-                        <div :class="['jp-builder-progress-step', stepClass(2)]" :aria-current="currentStep === 2 ? 'step' : undefined">
+                        <div
+                            :class="[
+                                'jp-builder-progress-divider',
+                                { done: dividerDone(1) },
+                            ]"
+                        ></div>
+                        <div
+                            :class="['jp-builder-progress-step', stepClass(2)]"
+                            :aria-current="
+                                currentStep === 2 ? 'step' : undefined
+                            "
+                        >
                             <div class="jp-step-num">
-                                <i v-if="currentStep > 2" class="fa-solid fa-check" style="font-size:10px;"></i>
+                                <i
+                                    v-if="currentStep > 2"
+                                    class="fa-solid fa-check"
+                                    style="font-size: 10px"
+                                ></i>
                                 <span v-else>2</span>
                             </div>
-                            <span class="jp-builder-progress-step-label">Kebutuhan</span>
+                            <span class="jp-builder-progress-step-label"
+                                >Kebutuhan</span
+                            >
                         </div>
-                        <div :class="['jp-builder-progress-divider', { done: dividerDone(2) }]"></div>
-                        <div :class="['jp-builder-progress-step', stepClass(3)]" :aria-current="currentStep === 3 ? 'step' : undefined">
+                        <div
+                            :class="[
+                                'jp-builder-progress-divider',
+                                { done: dividerDone(2) },
+                            ]"
+                        ></div>
+                        <div
+                            :class="['jp-builder-progress-step', stepClass(3)]"
+                            :aria-current="
+                                currentStep === 3 ? 'step' : undefined
+                            "
+                        >
                             <div class="jp-step-num">3</div>
-                            <span class="jp-builder-progress-step-label">Rekomendasi</span>
+                            <span class="jp-builder-progress-step-label"
+                                >Rekomendasi</span
+                            >
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Builder Panels -->
-            <section v-if="builderMode === 'recommend'" class="jp-section" aria-label="Form konfigurasi PC">
+            <section
+                v-if="builderMode === 'recommend'"
+                class="jp-section"
+                aria-label="Form konfigurasi PC"
+            >
                 <div class="jp-container">
                     <div class="jp-builder-panels">
-
                         <!-- Panel 1: Pilih Budget -->
-                        <div v-if="currentStep === 1" class="jp-builder-panel" role="region" aria-label="Pilih budget">
-                            <h2 class="jp-builder-panel-title">Pilih <span class="accent">Budget</span></h2>
-                            <p class="jp-builder-panel-desc">Berapa budget yang kamu siapkan untuk PC baru? Kami akan menyesuaikan komponen terbaik di rentang tersebut.</p>
+                        <div
+                            v-if="currentStep === 1"
+                            class="jp-builder-panel"
+                            role="region"
+                            aria-label="Pilih budget"
+                        >
+                            <h2 class="jp-builder-panel-title">
+                                Pilih <span class="accent">Budget</span>
+                            </h2>
+                            <p class="jp-builder-panel-desc">
+                                Berapa budget yang kamu siapkan untuk PC baru?
+                                Kami akan menyesuaikan komponen terbaik di
+                                rentang tersebut.
+                            </p>
 
-                            <div class="jp-option-grid" role="group" aria-label="Pilih range budget">
+                            <div
+                                class="jp-option-grid"
+                                role="group"
+                                aria-label="Pilih range budget"
+                            >
                                 <div
-                                    v-for="b in budgets" :key="b.key"
-                                    :class="['jp-option-card', { active: selectedBudget === b.key }]"
-                                    role="radio" :aria-checked="selectedBudget === b.key"
+                                    v-for="b in budgets"
+                                    :key="b.key"
+                                    :class="[
+                                        'jp-option-card',
+                                        { active: selectedBudget === b.key },
+                                    ]"
+                                    role="radio"
+                                    :aria-checked="selectedBudget === b.key"
                                     tabindex="0"
                                     @click="selectBudget(b.key)"
                                     @keydown.enter.prevent="selectBudget(b.key)"
                                     @keydown.space.prevent="selectBudget(b.key)"
                                 >
-                                    <div class="jp-option-check"><i class="fa-solid fa-check"></i></div>
-                                    <div class="jp-option-icon"><i :class="b.icon" aria-hidden="true"></i></div>
-                                    <div class="jp-option-title">{{ b.title }}</div>
-                                    <div class="jp-option-price">{{ b.price }}</div>
-                                    <div class="jp-option-desc">{{ b.desc }}</div>
+                                    <div class="jp-option-check">
+                                        <i class="fa-solid fa-check"></i>
+                                    </div>
+                                    <div class="jp-option-icon">
+                                        <i
+                                            :class="b.icon"
+                                            aria-hidden="true"
+                                        ></i>
+                                    </div>
+                                    <div class="jp-option-title">
+                                        {{ b.title }}
+                                    </div>
+                                    <div class="jp-option-price">
+                                        {{ b.price }}
+                                    </div>
+                                    <div class="jp-option-desc">
+                                        {{ b.desc }}
+                                    </div>
                                     <div class="jp-option-tag">{{ b.tag }}</div>
                                 </div>
                             </div>
 
                             <div class="jp-builder-nav">
                                 <div></div>
-                                <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" :disabled="!selectedBudget" @click="goNext1" aria-label="Lanjut ke pilih kebutuhan">
-                                    Lanjut — Pilih Kebutuhan <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                <button
+                                    class="jp-btn jp-btn-primary jp-btn-lg"
+                                    type="button"
+                                    :disabled="!selectedBudget"
+                                    @click="goNext1"
+                                    aria-label="Lanjut ke pilih kebutuhan"
+                                >
+                                    Lanjut — Pilih Kebutuhan
+                                    <i
+                                        class="fa-solid fa-arrow-right"
+                                        aria-hidden="true"
+                                    ></i>
                                 </button>
                             </div>
                         </div>
 
                         <!-- Panel 2: Pilih Kebutuhan -->
-                        <div v-if="currentStep === 2" class="jp-builder-panel" role="region" aria-label="Pilih kebutuhan PC">
-                            <h2 class="jp-builder-panel-title">Untuk Apa <span class="accent">PC-nya?</span></h2>
-                            <p class="jp-builder-panel-desc">Pilih kebutuhan utama PC kamu. Ini membantu kami memilih komponen dengan prioritas yang tepat untuk kamu.</p>
+                        <div
+                            v-if="currentStep === 2"
+                            class="jp-builder-panel"
+                            role="region"
+                            aria-label="Pilih kebutuhan PC"
+                        >
+                            <h2 class="jp-builder-panel-title">
+                                Untuk Apa <span class="accent">PC-nya?</span>
+                            </h2>
+                            <p class="jp-builder-panel-desc">
+                                Pilih kebutuhan utama PC kamu. Ini membantu kami
+                                memilih komponen dengan prioritas yang tepat
+                                untuk kamu.
+                            </p>
 
-                            <div class="jp-option-grid" role="group" aria-label="Pilih kebutuhan PC">
+                            <div
+                                class="jp-option-grid"
+                                role="group"
+                                aria-label="Pilih kebutuhan PC"
+                            >
                                 <div
-                                    v-for="k in kebutuhanList" :key="k.key"
-                                    :class="['jp-option-card', { active: selectedKebutuhan === k.key }]"
-                                    role="radio" :aria-checked="selectedKebutuhan === k.key"
+                                    v-for="k in kebutuhanList"
+                                    :key="k.key"
+                                    :class="[
+                                        'jp-option-card',
+                                        { active: selectedKebutuhan === k.key },
+                                    ]"
+                                    role="radio"
+                                    :aria-checked="selectedKebutuhan === k.key"
                                     tabindex="0"
                                     @click="selectKebutuhan(k.key)"
-                                    @keydown.enter.prevent="selectKebutuhan(k.key)"
-                                    @keydown.space.prevent="selectKebutuhan(k.key)"
+                                    @keydown.enter.prevent="
+                                        selectKebutuhan(k.key)
+                                    "
+                                    @keydown.space.prevent="
+                                        selectKebutuhan(k.key)
+                                    "
                                 >
-                                    <div class="jp-option-check"><i class="fa-solid fa-check"></i></div>
-                                    <div class="jp-option-icon"><i :class="k.icon" aria-hidden="true"></i></div>
-                                    <div class="jp-option-title">{{ k.title }}</div>
-                                    <div class="jp-option-price">{{ k.price }}</div>
-                                    <div class="jp-option-desc">{{ k.desc }}</div>
-                                    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
-                                        <span v-for="chip in k.chips" :key="chip" class="jp-spec-chip">{{ chip }}</span>
+                                    <div class="jp-option-check">
+                                        <i class="fa-solid fa-check"></i>
+                                    </div>
+                                    <div class="jp-option-icon">
+                                        <i
+                                            :class="k.icon"
+                                            aria-hidden="true"
+                                        ></i>
+                                    </div>
+                                    <div class="jp-option-title">
+                                        {{ k.title }}
+                                    </div>
+                                    <div class="jp-option-price">
+                                        {{ k.price }}
+                                    </div>
+                                    <div class="jp-option-desc">
+                                        {{ k.desc }}
+                                    </div>
+                                    <div
+                                        style="
+                                            display: flex;
+                                            flex-wrap: wrap;
+                                            gap: 4px;
+                                            margin-top: 4px;
+                                        "
+                                    >
+                                        <span
+                                            v-for="chip in k.chips"
+                                            :key="chip"
+                                            class="jp-spec-chip"
+                                            >{{ chip }}</span
+                                        >
                                     </div>
                                 </div>
                             </div>
 
                             <div class="jp-builder-nav">
-                                <button class="jp-btn jp-btn-ghost" type="button" @click="goPrev2" aria-label="Kembali ke pilih budget">
-                                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Kembali
+                                <button
+                                    class="jp-btn jp-btn-ghost"
+                                    type="button"
+                                    @click="goPrev2"
+                                    aria-label="Kembali ke pilih budget"
+                                >
+                                    <i
+                                        class="fa-solid fa-arrow-left"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Kembali
                                 </button>
-                                <button class="jp-btn jp-btn-primary jp-btn-lg" type="button" :disabled="!selectedKebutuhan" @click="goNext2" aria-label="Lihat rekomendasi PC">
-                                    Lihat Rekomendasi <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                <button
+                                    class="jp-btn jp-btn-primary jp-btn-lg"
+                                    type="button"
+                                    :disabled="!selectedKebutuhan"
+                                    @click="goNext2"
+                                    aria-label="Lihat rekomendasi PC"
+                                >
+                                    Lihat Rekomendasi
+                                    <i
+                                        class="fa-solid fa-magnifying-glass"
+                                        aria-hidden="true"
+                                    ></i>
                                 </button>
                             </div>
                         </div>
 
                         <!-- Panel 3: Rekomendasi -->
-                        <div v-if="currentStep === 3" class="jp-builder-panel" role="region" aria-label="Rekomendasi komponen PC">
-                            <div style="display:flex;align-items:center;gap:var(--jp-space-4);margin-bottom:var(--jp-space-6);">
+                        <div
+                            v-if="currentStep === 3"
+                            class="jp-builder-panel"
+                            role="region"
+                            aria-label="Rekomendasi komponen PC"
+                        >
+                            <div
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: var(--jp-space-4);
+                                    margin-bottom: var(--jp-space-6);
+                                "
+                            >
                                 <div>
-                                    <h2 class="jp-builder-panel-title">Rekomendasi <span class="accent">Terbaik</span></h2>
-                                    <p class="jp-builder-panel-desc" style="margin-bottom:0;">Berdasarkan pilihanmu — ini komponen yang kami rekomendasikan.</p>
+                                    <h2 class="jp-builder-panel-title">
+                                        Rekomendasi
+                                        <span class="accent">Terbaik</span>
+                                    </h2>
+                                    <p
+                                        class="jp-builder-panel-desc"
+                                        style="margin-bottom: 0"
+                                    >
+                                        Berdasarkan pilihanmu — ini komponen
+                                        yang kami rekomendasikan.
+                                    </p>
                                 </div>
-                                <button class="jp-btn jp-btn-ghost jp-btn-sm" type="button" style="flex-shrink:0;" @click="reset" aria-label="Reset dan mulai ulang">
-                                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+                                <button
+                                    class="jp-btn jp-btn-ghost jp-btn-sm"
+                                    type="button"
+                                    style="flex-shrink: 0"
+                                    @click="reset"
+                                    aria-label="Reset dan mulai ulang"
+                                >
+                                    <i
+                                        class="fa-solid fa-rotate-left"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Reset
                                 </button>
                             </div>
 
                             <!-- No package found state -->
-                            <div v-if="noPackageForSelection"
-                                 style="text-align:center;padding:var(--jp-space-8);color:var(--jp-gray-500);">
-                                <i class="fa-solid fa-box-open" style="font-size:2.5rem;opacity:.3;display:block;margin-bottom:1rem;"></i>
-                                <p style="font-size:var(--jp-text-sm);">Paket untuk pilihan ini belum tersedia.<br>Hubungi kami untuk konsultasi langsung.</p>
+                            <div
+                                v-if="noPackageForSelection"
+                                style="
+                                    text-align: center;
+                                    padding: var(--jp-space-8);
+                                    color: var(--jp-gray-500);
+                                "
+                            >
+                                <i
+                                    class="fa-solid fa-box-open"
+                                    style="
+                                        font-size: 2.5rem;
+                                        opacity: 0.3;
+                                        display: block;
+                                        margin-bottom: 1rem;
+                                    "
+                                ></i>
+                                <p style="font-size: var(--jp-text-sm)">
+                                    Paket untuk pilihan ini belum tersedia.<br />Hubungi
+                                    kami untuk konsultasi langsung.
+                                </p>
                             </div>
 
                             <!-- Alternatif paket lain untuk Tipe+Budget yang sama -->
-                            <div v-if="candidatePackages.length > 1"
-                                 style="display:flex;flex-wrap:wrap;gap:var(--jp-space-2);margin-bottom:var(--jp-space-4);">
-                                <button v-for="(pkg, i) in candidatePackages" :key="pkg.id" type="button"
+                            <div
+                                v-if="candidatePackages.length > 1"
+                                style="
+                                    display: flex;
+                                    flex-wrap: wrap;
+                                    gap: var(--jp-space-2);
+                                    margin-bottom: var(--jp-space-4);
+                                "
+                            >
+                                <button
+                                    v-for="(pkg, i) in candidatePackages"
+                                    :key="pkg.id"
+                                    type="button"
                                     class="jp-btn jp-btn-sm"
-                                    :class="i === selectedAltIndex ? 'jp-btn-primary' : 'jp-btn-ghost'"
-                                    @click="selectedAltIndex = i">
+                                    :class="
+                                        i === selectedAltIndex
+                                            ? 'jp-btn-primary'
+                                            : 'jp-btn-ghost'
+                                    "
+                                    @click="selectedAltIndex = i"
+                                >
                                     {{ pkg.name }}
                                 </button>
                             </div>
@@ -496,160 +992,525 @@ const toggleFaq = (idx: number) => {
                             <div class="jp-pkg-card" v-if="hasPackage">
                                 <div class="jp-pkg-card-header">
                                     <div>
-                                        <div class="jp-pkg-title">{{ currentPackageLabel }}</div>
-                                        <div style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin-top:4px;">
-                                            Budget: {{ selectedBudget }} · Kebutuhan: {{ selectedKebutuhan }}
+                                        <div class="jp-pkg-title">
+                                            {{ currentPackageLabel }}
+                                        </div>
+                                        <div
+                                            style="
+                                                font-size: var(--jp-text-xs);
+                                                color: var(--jp-gray-500);
+                                                margin-top: 4px;
+                                            "
+                                        >
+                                            Budget: {{ selectedBudget }} ·
+                                            Kebutuhan: {{ selectedKebutuhan }}
                                         </div>
                                     </div>
-                                    <span v-if="currentPackageBadge" class="jp-badge jp-badge-hot">{{ currentPackageBadge }}</span>
+                                    <span
+                                        v-if="currentPackageBadge"
+                                        class="jp-badge jp-badge-hot"
+                                        >{{ currentPackageBadge }}</span
+                                    >
                                 </div>
-                                <div aria-live="polite" aria-label="Daftar komponen rekomendasi">
-                                    <div v-for="(comp, slot) in currentPackageComponents" :key="slot" class="jp-builder-comp-row">
-                                        <div class="jp-builder-comp-slot">{{ String(slot).toUpperCase() }}</div>
-                                        <div class="jp-builder-comp-info" style="display:flex;align-items:center;gap:10px;flex:1;">
-                                            <img v-if="comp.image" :src="comp.image" :alt="comp.name"
-                                                 style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid var(--jp-border-color);flex-shrink:0;">
+                                <div
+                                    aria-live="polite"
+                                    aria-label="Daftar komponen rekomendasi"
+                                >
+                                    <div
+                                        v-for="(
+                                            comp, slot
+                                        ) in currentPackageComponents"
+                                        :key="slot"
+                                        class="jp-builder-comp-row"
+                                    >
+                                        <div class="jp-builder-comp-slot">
+                                            {{ String(slot).toUpperCase() }}
+                                        </div>
+                                        <div
+                                            class="jp-builder-comp-info"
+                                            style="
+                                                display: flex;
+                                                align-items: center;
+                                                gap: 10px;
+                                                flex: 1;
+                                            "
+                                        >
+                                            <img
+                                                v-if="comp.image"
+                                                :src="comp.image"
+                                                :alt="comp.name"
+                                                style="
+                                                    width: 36px;
+                                                    height: 36px;
+                                                    object-fit: contain;
+                                                    border-radius: 6px;
+                                                    border: 1px solid
+                                                        var(--jp-border-color);
+                                                    flex-shrink: 0;
+                                                "
+                                            />
                                             <div>
-                                                <div class="jp-builder-comp-brand">{{ comp.brand }}</div>
-                                                <Link :href="`/product/${comp.product_id}`"
-                                                      class="jp-builder-comp-name"
-                                                      style="color:inherit;text-decoration:none;"
-                                                      @click.stop>
+                                                <div
+                                                    class="jp-builder-comp-brand"
+                                                >
+                                                    {{ comp.brand }}
+                                                </div>
+                                                <Link
+                                                    :href="`/product/${comp.product_id}`"
+                                                    class="jp-builder-comp-name"
+                                                    style="
+                                                        color: inherit;
+                                                        text-decoration: none;
+                                                    "
+                                                    @click.stop
+                                                >
                                                     {{ comp.name }}
                                                 </Link>
                                             </div>
                                         </div>
-                                        <div style="text-align:right;flex-shrink:0;">
-                                            <div class="jp-builder-comp-price" :class="{ 'jp-price-sale': comp.orig_price }">
+                                        <div
+                                            style="
+                                                text-align: right;
+                                                flex-shrink: 0;
+                                            "
+                                        >
+                                            <div
+                                                class="jp-builder-comp-price"
+                                                :class="{
+                                                    'jp-price-sale':
+                                                        comp.orig_price,
+                                                }"
+                                            >
                                                 {{ fmt(comp.price) }}
                                             </div>
-                                            <div v-if="comp.orig_price" style="font-size:10px;color:var(--jp-gray-400);text-decoration:line-through;">
+                                            <div
+                                                v-if="comp.orig_price"
+                                                style="
+                                                    font-size: 10px;
+                                                    color: var(--jp-gray-400);
+                                                    text-decoration: line-through;
+                                                "
+                                            >
                                                 {{ fmt(comp.orig_price) }}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="jp-builder-total-row">
-                                    <span class="jp-builder-total-label">Estimasi Total</span>
-                                    <span class="jp-builder-total-price jp-price jp-price-sale">{{ fmt(currentPackageTotalPrice) }}</span>
+                                    <span class="jp-builder-total-label"
+                                        >Estimasi Total</span
+                                    >
+                                    <span
+                                        class="jp-builder-total-price jp-price jp-price-sale"
+                                        >{{
+                                            fmt(currentPackageTotalPrice)
+                                        }}</span
+                                    >
                                 </div>
                             </div>
 
-                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-3);">
-                                <button class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block" type="button" :disabled="addedToCart" @click="addAllToCart" aria-label="Tambah semua komponen ke keranjang">
-                                    <i :class="addedToCart ? 'fa-solid fa-check' : 'fa-solid fa-cart-plus'" aria-hidden="true"></i>
-                                    {{ addedToCart ? 'Ditambahkan!' : 'Tambah Semua ke Keranjang' }}
+                            <div
+                                style="
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: var(--jp-space-3);
+                                "
+                            >
+                                <button
+                                    class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block"
+                                    type="button"
+                                    :disabled="addedToCart"
+                                    @click="addAllToCart"
+                                    aria-label="Tambah semua komponen ke keranjang"
+                                >
+                                    <i
+                                        :class="
+                                            addedToCart
+                                                ? 'fa-solid fa-check'
+                                                : 'fa-solid fa-cart-plus'
+                                        "
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        addedToCart
+                                            ? 'Ditambahkan!'
+                                            : 'Tambah Semua ke Keranjang'
+                                    }}
                                 </button>
-                                <a href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20sudah%20coba%20PC%20Configurator%20dan%20ingin%20konsultasi%20lebih%20lanjut" class="jp-btn jp-btn-wa jp-btn-lg jp-btn-block" target="_blank" rel="noopener" aria-label="Konsultasi rekomendasi ini via WhatsApp">
-                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Konsultasi via WhatsApp
+                                <a
+                                    href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20sudah%20coba%20PC%20Configurator%20dan%20ingin%20konsultasi%20lebih%20lanjut"
+                                    class="jp-btn jp-btn-wa jp-btn-lg jp-btn-block"
+                                    target="_blank"
+                                    rel="noopener"
+                                    aria-label="Konsultasi rekomendasi ini via WhatsApp"
+                                >
+                                    <i
+                                        class="fa-brands fa-whatsapp"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Konsultasi via WhatsApp
                                 </a>
                             </div>
 
-                            <div style="margin-top:var(--jp-space-5);padding:var(--jp-space-4);background:var(--jp-bg-surface);border-radius:var(--jp-radius-lg);border:var(--jp-border-width) solid var(--jp-border-color);">
-                                <p style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin:0;line-height:var(--jp-lh-relaxed);">
-                                    <i class="fa-solid fa-circle-info" aria-hidden="true" style="color:var(--jp-primary);margin-right:4px;"></i>
-                                    Estimasi harga bisa berubah sewaktu-waktu. Konsultasikan via WhatsApp untuk mendapat harga terbaru dan rekomendasi yang lebih spesifik sesuai game atau software yang kamu gunakan.
+                            <div
+                                style="
+                                    margin-top: var(--jp-space-5);
+                                    padding: var(--jp-space-4);
+                                    background: var(--jp-bg-surface);
+                                    border-radius: var(--jp-radius-lg);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                "
+                            >
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: var(--jp-gray-500);
+                                        margin: 0;
+                                        line-height: var(--jp-lh-relaxed);
+                                    "
+                                >
+                                    <i
+                                        class="fa-solid fa-circle-info"
+                                        aria-hidden="true"
+                                        style="
+                                            color: var(--jp-primary);
+                                            margin-right: 4px;
+                                        "
+                                    ></i>
+                                    Estimasi harga bisa berubah sewaktu-waktu.
+                                    Konsultasikan via WhatsApp untuk mendapat
+                                    harga terbaru dan rekomendasi yang lebih
+                                    spesifik sesuai game atau software yang kamu
+                                    gunakan.
                                 </p>
                             </div>
 
                             <div class="jp-builder-nav">
-                                <button class="jp-btn jp-btn-ghost" type="button" @click="goPrev3" aria-label="Kembali ke pilih kebutuhan">
-                                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Ubah Pilihan
+                                <button
+                                    class="jp-btn jp-btn-ghost"
+                                    type="button"
+                                    @click="goPrev3"
+                                    aria-label="Kembali ke pilih kebutuhan"
+                                >
+                                    <i
+                                        class="fa-solid fa-arrow-left"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Ubah Pilihan
                                 </button>
-                                <Link href="/cart" class="jp-btn jp-btn-primary jp-btn-lg" aria-label="Lihat keranjang belanja">
-                                    <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Lihat Keranjang
+                                <Link
+                                    href="/cart"
+                                    class="jp-btn jp-btn-primary jp-btn-lg"
+                                    aria-label="Lihat keranjang belanja"
+                                >
+                                    <i
+                                        class="fa-solid fa-bag-shopping"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Lihat Keranjang
                                 </Link>
                             </div>
                         </div>
-
                     </div>
                 </div>
             </section>
 
             <!-- Rakit Sendiri -->
-            <section v-if="builderMode === 'custom'" class="jp-section" aria-label="Rakit PC sendiri">
+            <section
+                v-if="builderMode === 'custom'"
+                class="jp-section"
+                aria-label="Rakit PC sendiri"
+            >
                 <div class="jp-container">
                     <div class="jp-builder-panels">
-                        <div class="jp-builder-panel" role="region" aria-label="Pilih komponen sendiri">
-                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--jp-space-4);flex-wrap:wrap;">
+                        <div
+                            class="jp-builder-panel"
+                            role="region"
+                            aria-label="Pilih komponen sendiri"
+                        >
+                            <div
+                                style="
+                                    display: flex;
+                                    align-items: flex-start;
+                                    justify-content: space-between;
+                                    gap: var(--jp-space-4);
+                                    flex-wrap: wrap;
+                                "
+                            >
                                 <div>
-                                    <h2 class="jp-builder-panel-title">Rakit <span class="accent">Sendiri</span></h2>
-                                    <p class="jp-builder-panel-desc">Pilih bebas komponen yang kamu mau — merek dan model terserah kamu.</p>
+                                    <h2 class="jp-builder-panel-title">
+                                        Rakit
+                                        <span class="accent">Sendiri</span>
+                                    </h2>
+                                    <p class="jp-builder-panel-desc">
+                                        Pilih bebas komponen yang kamu mau —
+                                        merek dan model terserah kamu.
+                                    </p>
                                 </div>
-                                <button class="jp-btn jp-btn-ghost jp-btn-sm" type="button" style="flex-shrink:0;" @click="resetCustomBuild" aria-label="Reset pilihan komponen">
-                                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+                                <button
+                                    class="jp-btn jp-btn-ghost jp-btn-sm"
+                                    type="button"
+                                    style="flex-shrink: 0"
+                                    @click="resetCustomBuild"
+                                    aria-label="Reset pilihan komponen"
+                                >
+                                    <i
+                                        class="fa-solid fa-rotate-left"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Reset
                                 </button>
                             </div>
 
-                            <div style="display:flex;align-items:center;gap:.75rem;margin:var(--jp-space-4) 0;padding:var(--jp-space-3) var(--jp-space-4);background:var(--jp-bg-surface);border:var(--jp-border-width) solid var(--jp-border-color);border-radius:var(--jp-radius-lg);">
-                                <button type="button" role="switch" :aria-checked="enforceCompat"
+                            <div
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 0.75rem;
+                                    margin: var(--jp-space-4) 0;
+                                    padding: var(--jp-space-3) var(--jp-space-4);
+                                    background: var(--jp-bg-surface);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                    border-radius: var(--jp-radius-lg);
+                                "
+                            >
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    :aria-checked="enforceCompat"
                                     @click="enforceCompat = !enforceCompat"
                                     :style="{
-                                        position: 'relative', display: 'inline-flex', alignItems: 'center',
-                                        width: '38px', height: '22px', borderRadius: '9999px', flexShrink: '0',
-                                        border: '1px solid ' + (enforceCompat ? 'var(--jp-primary)' : 'var(--jp-border-color)'),
-                                        background: enforceCompat ? 'var(--jp-primary)' : 'var(--jp-gray-200)',
-                                        transition: 'background .15s, border-color .15s', cursor: 'pointer', padding: '0',
+                                        position: 'relative',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        width: '38px',
+                                        height: '22px',
+                                        borderRadius: '9999px',
+                                        flexShrink: '0',
+                                        border:
+                                            '1px solid ' +
+                                            (enforceCompat
+                                                ? 'var(--jp-primary)'
+                                                : 'var(--jp-border-color)'),
+                                        background: enforceCompat
+                                            ? 'var(--jp-primary)'
+                                            : 'var(--jp-gray-200)',
+                                        transition:
+                                            'background .15s, border-color .15s',
+                                        cursor: 'pointer',
+                                        padding: '0',
                                     }"
-                                    aria-label="Aktifkan kompatibilitas">
-                                    <span :style="{
-                                        position: 'absolute', top: '2px',
-                                        left: enforceCompat ? '17px' : '2px',
-                                        width: '16px', height: '16px', borderRadius: '9999px', background: '#fff',
-                                        boxShadow: '0 1px 2px rgba(0,0,0,.25)', transition: 'left .15s',
-                                    }"></span>
+                                    aria-label="Aktifkan kompatibilitas"
+                                >
+                                    <span
+                                        :style="{
+                                            position: 'absolute',
+                                            top: '2px',
+                                            left: enforceCompat
+                                                ? '17px'
+                                                : '2px',
+                                            width: '16px',
+                                            height: '16px',
+                                            borderRadius: '9999px',
+                                            background: '#fff',
+                                            boxShadow:
+                                                '0 1px 2px rgba(0,0,0,.25)',
+                                            transition: 'left .15s',
+                                        }"
+                                    ></span>
                                 </button>
-                                <label style="font-size:var(--jp-text-sm);cursor:pointer;margin:0;" @click="enforceCompat = !enforceCompat">
+                                <label
+                                    style="
+                                        font-size: var(--jp-text-sm);
+                                        cursor: pointer;
+                                        margin: 0;
+                                    "
+                                    @click="enforceCompat = !enforceCompat"
+                                >
                                     <strong>Aktifkan Kompatibilitas</strong>
-                                    <span style="color:var(--jp-gray-500);font-weight:400;">
-                                        — {{ enforceCompat ? 'pilihan dibatasi ke komponen yang kompatibel' : 'semua produk tampil bebas' }}
+                                    <span
+                                        style="
+                                            color: var(--jp-gray-500);
+                                            font-weight: 400;
+                                        "
+                                    >
+                                        —
+                                        {{
+                                            enforceCompat
+                                                ? 'pilihan dibatasi ke komponen yang kompatibel'
+                                                : 'semua produk tampil bebas'
+                                        }}
                                     </span>
                                 </label>
                             </div>
 
-                            <div style="display:flex;flex-direction:column;gap:.75rem;margin-bottom:var(--jp-space-5);">
+                            <div
+                                style="
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: 0.75rem;
+                                    margin-bottom: var(--jp-space-5);
+                                "
+                            >
                                 <ComponentSlotPicker
-                                    v-for="slot in SLOTS" :key="slot.key"
+                                    v-for="slot in SLOTS"
+                                    :key="slot.key"
                                     :slot="slot"
                                     :selected-sku="selectedCustomSku(slot.key)"
                                     :options="customOptionsForSlot(slot.key)"
                                     :has-error="false"
-                                    :filter-hint="customSlotFilterHint(slot.key)"
+                                    :filter-hint="
+                                        customSlotFilterHint(slot.key)
+                                    "
                                     @select="(id) => setCustomSku(slot.key, id)"
                                 />
                             </div>
 
-                            <div style="margin-bottom:var(--jp-space-5);padding:var(--jp-space-4);background:var(--jp-bg-surface);border-radius:var(--jp-radius-lg);border:var(--jp-border-width) solid var(--jp-border-color);display:flex;justify-content:space-between;align-items:center;">
-                                <span style="font-weight:600;">Estimasi Total</span>
-                                <span class="jp-price jp-price-sale" style="font-size:var(--jp-text-lg);">{{ fmt(customTotalPrice) }}</span>
+                            <div
+                                style="
+                                    margin-bottom: var(--jp-space-5);
+                                    padding: var(--jp-space-4);
+                                    background: var(--jp-bg-surface);
+                                    border-radius: var(--jp-radius-lg);
+                                    border: var(--jp-border-width) solid
+                                        var(--jp-border-color);
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                "
+                            >
+                                <span style="font-weight: 600"
+                                    >Estimasi Total</span
+                                >
+                                <span
+                                    class="jp-price jp-price-sale"
+                                    style="font-size: var(--jp-text-lg)"
+                                    >{{ fmt(customTotalPrice) }}</span
+                                >
                             </div>
 
-                            <div style="display:flex;flex-direction:column;gap:var(--jp-space-3);">
-                                <button class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block" type="button" :disabled="customTotalPrice === 0" @click="addCustomToCart" aria-label="Tambah build ke keranjang">
-                                    <i :class="addedToCart ? 'fa-solid fa-check' : 'fa-solid fa-cart-plus'" aria-hidden="true"></i>
-                                    {{ addedToCart ? 'Ditambahkan!' : 'Tambah ke Keranjang' }}
+                            <div
+                                style="
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: var(--jp-space-3);
+                                "
+                            >
+                                <button
+                                    class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block"
+                                    type="button"
+                                    :disabled="customTotalPrice === 0"
+                                    @click="addCustomToCart"
+                                    aria-label="Tambah build ke keranjang"
+                                >
+                                    <i
+                                        :class="
+                                            addedToCart
+                                                ? 'fa-solid fa-check'
+                                                : 'fa-solid fa-cart-plus'
+                                        "
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        addedToCart
+                                            ? 'Ditambahkan!'
+                                            : 'Tambah ke Keranjang'
+                                    }}
                                 </button>
 
-                                <div style="display:flex;gap:var(--jp-space-2);flex-wrap:wrap;">
-                                    <input v-model="buildName" type="text" placeholder="Nama build (contoh: PC Gaming Budget Aku)"
-                                        style="flex:1;min-width:200px;padding:.625rem .875rem;border-radius:var(--jp-radius-md);border:var(--jp-border-width) solid var(--jp-border-color);font-size:var(--jp-text-sm);"
-                                        maxlength="150" aria-label="Nama build">
+                                <div
+                                    style="
+                                        display: flex;
+                                        gap: var(--jp-space-2);
+                                        flex-wrap: wrap;
+                                    "
+                                >
+                                    <input
+                                        v-model="buildName"
+                                        type="text"
+                                        placeholder="Nama build (contoh: PC Gaming Budget Aku)"
+                                        style="
+                                            flex: 1;
+                                            min-width: 200px;
+                                            padding: 0.625rem 0.875rem;
+                                            border-radius: var(--jp-radius-md);
+                                            border: var(--jp-border-width) solid
+                                                var(--jp-border-color);
+                                            font-size: var(--jp-text-sm);
+                                        "
+                                        maxlength="150"
+                                        aria-label="Nama build"
+                                    />
 
-                                    <a v-if="!isLoggedIn" class="jp-btn jp-btn-primary" href="#" data-bs-toggle="offcanvas" data-bs-target="#jpLoginDrawer" aria-label="Login untuk simpan build">
-                                        <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Login untuk Simpan
+                                    <a
+                                        v-if="!isLoggedIn"
+                                        class="jp-btn jp-btn-primary"
+                                        href="#"
+                                        data-bs-toggle="offcanvas"
+                                        data-bs-target="#jpLoginDrawer"
+                                        aria-label="Login untuk simpan build"
+                                    >
+                                        <i
+                                            class="fa-solid fa-right-to-bracket"
+                                            aria-hidden="true"
+                                        ></i>
+                                        Login untuk Simpan
                                     </a>
-                                    <button v-else class="jp-btn jp-btn-primary" type="button"
-                                        :disabled="!customRequiredFilled || !buildName.trim() || buildForm.processing"
-                                        @click="saveCustomBuild" aria-label="Simpan build">
-                                        <i :class="buildSaved ? 'fa-solid fa-check' : 'fa-solid fa-floppy-disk'" aria-hidden="true"></i>
-                                        {{ buildSaved ? 'Tersimpan!' : 'Simpan Build' }}
+                                    <button
+                                        v-else
+                                        class="jp-btn jp-btn-primary"
+                                        type="button"
+                                        :disabled="
+                                            !customRequiredFilled ||
+                                            !buildName.trim() ||
+                                            buildForm.processing
+                                        "
+                                        @click="saveCustomBuild"
+                                        aria-label="Simpan build"
+                                    >
+                                        <i
+                                            :class="
+                                                buildSaved
+                                                    ? 'fa-solid fa-check'
+                                                    : 'fa-solid fa-floppy-disk'
+                                            "
+                                            aria-hidden="true"
+                                        ></i>
+                                        {{
+                                            buildSaved
+                                                ? 'Tersimpan!'
+                                                : 'Simpan Build'
+                                        }}
                                     </button>
                                 </div>
-                                <p v-if="!customRequiredFilled" style="font-size:var(--jp-text-xs);color:var(--jp-gray-500);margin:0;">
-                                    Lengkapi komponen wajib (CPU, RAM, Storage, GPU) untuk menyimpan build.
+                                <p
+                                    v-if="!customRequiredFilled"
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: var(--jp-gray-500);
+                                        margin: 0;
+                                    "
+                                >
+                                    Lengkapi komponen wajib (CPU, RAM, Storage,
+                                    GPU) untuk menyimpan build.
                                 </p>
-                                <p v-if="buildForm.errors.name || buildForm.errors.items" style="font-size:var(--jp-text-xs);color:var(--jp-danger,#dc2626);margin:0;">
-                                    {{ buildForm.errors.name || buildForm.errors.items }}
+                                <p
+                                    v-if="
+                                        buildForm.errors.name ||
+                                        buildForm.errors.items
+                                    "
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: var(--jp-danger, #dc2626);
+                                        margin: 0;
+                                    "
+                                >
+                                    {{
+                                        buildForm.errors.name ||
+                                        buildForm.errors.items
+                                    }}
                                 </p>
                             </div>
                         </div>
@@ -658,45 +1519,122 @@ const toggleFaq = (idx: number) => {
             </section>
 
             <!-- How It Works -->
-            <section class="jp-section-surface jp-section-sm" aria-labelledby="jpHowTitle">
+            <section
+                class="jp-section-surface jp-section-sm"
+                aria-labelledby="jpHowTitle"
+            >
                 <div class="jp-container">
-                    <div style="text-align:center;margin-bottom:var(--jp-space-10);">
-                        <div class="jp-section-label d-inline-flex">Cara Kerja</div>
-                        <h2 class="jp-section-title" id="jpHowTitle">Semudah <span class="accent">3 Langkah</span></h2>
+                    <div
+                        style="
+                            text-align: center;
+                            margin-bottom: var(--jp-space-10);
+                        "
+                    >
+                        <div class="jp-section-label d-inline-flex">
+                            Cara Kerja
+                        </div>
+                        <h2 class="jp-section-title" id="jpHowTitle">
+                            Semudah <span class="accent">3 Langkah</span>
+                        </h2>
                     </div>
-                    <div class="jp-configurator-steps" style="max-width:600px;margin:0 auto;" aria-label="Langkah-langkah konfigurasi">
-                        <div class="jp-config-step" v-for="(step, idx) in howItWorksSteps" :key="idx">
-                            <div class="jp-config-step-number" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</div>
+                    <div
+                        class="jp-configurator-steps"
+                        style="max-width: 600px; margin: 0 auto"
+                        aria-label="Langkah-langkah konfigurasi"
+                    >
+                        <div
+                            class="jp-config-step"
+                            v-for="(step, idx) in howItWorksSteps"
+                            :key="idx"
+                        >
+                            <div
+                                class="jp-config-step-number"
+                                aria-hidden="true"
+                            >
+                                {{ String(idx + 1).padStart(2, '0') }}
+                            </div>
                             <div class="jp-config-step-content">
-                                <div class="jp-config-step-title">{{ step.title }}</div>
-                                <p class="jp-config-step-desc">{{ step.desc }}</p>
+                                <div class="jp-config-step-title">
+                                    {{ step.title }}
+                                </div>
+                                <p class="jp-config-step-desc">
+                                    {{ step.desc }}
+                                </p>
                             </div>
                         </div>
                     </div>
-                    <div style="text-align:center;margin-top:var(--jp-space-8);">
-                        <a href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20konsultasi%20rakit%20PC" class="jp-btn jp-btn-wa jp-btn-lg" target="_blank" rel="noopener" aria-label="Konsultasi via WhatsApp">
-                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Konsultasi Langsung via WhatsApp
+                    <div
+                        style="
+                            text-align: center;
+                            margin-top: var(--jp-space-8);
+                        "
+                    >
+                        <a
+                            href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20konsultasi%20rakit%20PC"
+                            class="jp-btn jp-btn-wa jp-btn-lg"
+                            target="_blank"
+                            rel="noopener"
+                            aria-label="Konsultasi via WhatsApp"
+                        >
+                            <i
+                                class="fa-brands fa-whatsapp"
+                                aria-hidden="true"
+                            ></i>
+                            Konsultasi Langsung via WhatsApp
                         </a>
                     </div>
                 </div>
             </section>
 
             <!-- FAQ -->
-            <section class="jp-section jp-section-sm" aria-labelledby="jpBuilderFaqTitle">
+            <section
+                class="jp-section jp-section-sm"
+                aria-labelledby="jpBuilderFaqTitle"
+            >
                 <div class="jp-container">
-                    <div style="max-width:640px;margin:0 auto;">
-                        <div style="text-align:center;margin-bottom:var(--jp-space-8);">
-                            <h2 class="jp-section-title" id="jpBuilderFaqTitle">Pertanyaan <span class="accent">Seputar Rakit PC</span></h2>
+                    <div style="max-width: 640px; margin: 0 auto">
+                        <div
+                            style="
+                                text-align: center;
+                                margin-bottom: var(--jp-space-8);
+                            "
+                        >
+                            <h2 class="jp-section-title" id="jpBuilderFaqTitle">
+                                Pertanyaan
+                                <span class="accent">Seputar Rakit PC</span>
+                            </h2>
                         </div>
                         <div class="jp-faq-wrap" role="list">
-                            <div v-for="(faq, idx) in faqs" :key="idx" :class="['jp-faq-item', { active: openFaq === idx }]" role="listitem">
-                                <button class="jp-faq-question" type="button" :aria-expanded="openFaq === idx" @click="toggleFaq(idx)">
+                            <div
+                                v-for="(faq, idx) in faqs"
+                                :key="idx"
+                                :class="[
+                                    'jp-faq-item',
+                                    { active: openFaq === idx },
+                                ]"
+                                role="listitem"
+                            >
+                                <button
+                                    class="jp-faq-question"
+                                    type="button"
+                                    :aria-expanded="openFaq === idx"
+                                    @click="toggleFaq(idx)"
+                                >
                                     {{ faq.q }}
                                     <div class="jp-faq-icon" aria-hidden="true">
-                                        <i :class="openFaq === idx ? 'fa-solid fa-minus' : 'fa-solid fa-plus'"></i>
+                                        <i
+                                            :class="
+                                                openFaq === idx
+                                                    ? 'fa-solid fa-minus'
+                                                    : 'fa-solid fa-plus'
+                                            "
+                                        ></i>
                                     </div>
                                 </button>
-                                <div class="jp-faq-answer" v-show="openFaq === idx">
+                                <div
+                                    class="jp-faq-answer"
+                                    v-show="openFaq === idx"
+                                >
                                     <p>{{ faq.a }}</p>
                                 </div>
                             </div>
@@ -704,7 +1642,6 @@ const toggleFaq = (idx: number) => {
                     </div>
                 </div>
             </section>
-
         </main>
     </LandingLayout>
 </template>

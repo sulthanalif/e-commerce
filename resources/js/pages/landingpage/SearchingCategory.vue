@@ -516,9 +516,7 @@ const breadcrumbs = [{ title: 'Searching Category Settings', href: '#' }];
                                                 <p
                                                     class="text-[11px] text-muted-foreground"
                                                 >
-                                                    {{
-                                                        parent.children.length
-                                                    }}
+                                                    {{ parent.children.length }}
                                                     sub-kategori
                                                     <span
                                                         v-if="

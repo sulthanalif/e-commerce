@@ -373,9 +373,7 @@ const breadcrumbs = [
                                 <span
                                     class="rounded-full border bg-white px-2 py-0.5 text-xs font-semibold text-slate-500"
                                 >
-                                    {{
-                                        valuesForSlot(slot.key).length
-                                    }}
+                                    {{ valuesForSlot(slot.key).length }}
                                     terpilih
                                 </span>
                             </div>

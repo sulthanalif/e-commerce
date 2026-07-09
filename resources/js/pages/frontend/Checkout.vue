@@ -1675,7 +1675,7 @@ const submitOrder = async () => {
                                                 <!-- Transfer Bank -->
                                                 <label
                                                     :style="[
-                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;flex-wrap:wrap;',
                                                         paymentType ===
                                                         'bank_transfer'
                                                             ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
@@ -1743,7 +1743,7 @@ const submitOrder = async () => {
                                                 <!-- Midtrans -->
                                                 <label
                                                     :style="[
-                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;flex-wrap:wrap;',
                                                         paymentType ===
                                                         'midtrans'
                                                             ? 'background:#f0fdf4;border:2px solid #22c55e;'
@@ -1903,7 +1903,7 @@ const submitOrder = async () => {
                                                             bank.account_number
                                                         "
                                                         :style="[
-                                                            'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                                            'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;flex-wrap:wrap;',
                                                             selectedBank?.account_number ===
                                                             bank.account_number
                                                                 ? 'background:#eff6ff;border:2px solid var(--jp-primary);'

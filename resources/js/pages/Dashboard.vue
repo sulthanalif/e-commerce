@@ -1005,9 +1005,7 @@ const statusColors: Record<string, string> = {
                             </div>
                             <p class="text-xs text-muted-foreground">
                                 vs
-                                {{
-                                    formatRp(myStats?.lastMonthRevenue ?? 0)
-                                }}
+                                {{ formatRp(myStats?.lastMonthRevenue ?? 0) }}
                                 bulan lalu
                             </p>
                         </CardContent>

@@ -821,6 +821,7 @@ body {
   .jp-payment-option {
     padding : var(--jp-space-3);
     gap     : var(--jp-space-3);
+    flex-wrap: wrap;
   }
 
   .jp-payment-option-icon {

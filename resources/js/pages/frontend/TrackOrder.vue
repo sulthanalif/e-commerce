@@ -737,9 +737,7 @@ const fmtDate = (d: string) =>
                                         class="fa-solid fa-box-open"
                                         style="color: var(--jp-primary)"
                                     ></i>
-                                    Detail Produk ({{
-                                        order.items.length
-                                    }}
+                                    Detail Produk ({{ order.items.length }}
                                     item)
                                 </div>
                                 <div

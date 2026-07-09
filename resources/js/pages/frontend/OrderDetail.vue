@@ -2690,6 +2690,8 @@ const submitReview = async (itemId: string) => {
                                         border: 1px solid var(--jp-gray-100);
                                         border-radius: var(--jp-radius-lg);
                                         padding: 12px 16px;
+                                        flex-wrap: wrap;
+                                        gap: 8px;
                                     "
                                 >
                                     <div
@@ -2697,6 +2699,7 @@ const submitReview = async (itemId: string) => {
                                             display: flex;
                                             align-items: center;
                                             gap: 10px;
+                                            flex-wrap: wrap;
                                         "
                                     >
                                         <span
@@ -2750,6 +2753,7 @@ const submitReview = async (itemId: string) => {
                                     align-items: center;
                                     justify-content: space-between;
                                     gap: 10px;
+                                    flex-wrap: wrap;
                                 "
                             >
                                 <div
@@ -3808,6 +3812,7 @@ const submitReview = async (itemId: string) => {
                                                 display: flex;
                                                 align-items: center;
                                                 gap: var(--jp-space-2);
+                                                flex-wrap: wrap;
                                             "
                                         >
                                             <span

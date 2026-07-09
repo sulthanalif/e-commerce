@@ -926,6 +926,21 @@ body {
     justify-content : center;
   }
 
+  .jp-btn {
+    white-space     : normal !important;
+    text-align      : center;
+  }
+
+  .jp-checkout-actions {
+    flex-direction  : column-reverse !important;
+    gap             : var(--jp-space-2) !important;
+  }
+
+  .jp-checkout-actions .jp-btn {
+    width           : 100% !important;
+    justify-content : center;
+  }
+
 
   /* ──────────────────────────────────────────
    * 🔔 TOAST

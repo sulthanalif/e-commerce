@@ -887,8 +887,12 @@ const submitOrder = async () => {
                                         </div>
                                     </div>
                                     <div
-                                        class="jp-checkout-form-body"
-                                        style="padding-top: 0"
+                                        class="jp-checkout-form-body jp-checkout-actions"
+                                        style="
+                                            padding-top: 0;
+                                            display: flex;
+                                            flex-direction: column;
+                                        "
                                     >
                                         <p
                                             v-if="invalidItems.length > 0"
@@ -916,6 +920,7 @@ const submitOrder = async () => {
                                         <button
                                             type="button"
                                             class="jp-btn jp-btn-primary jp-checkout-next"
+                                            style="flex: 1; width: 100%"
                                             :disabled="
                                                 !validatePanel1() ||
                                                 goNextLoading
@@ -1597,7 +1602,7 @@ const submitOrder = async () => {
                                         </div>
                                     </div>
                                     <div
-                                        class="jp-checkout-form-body"
+                                        class="jp-checkout-form-body jp-checkout-actions"
                                         style="
                                             padding-top: 0;
                                             display: flex;
@@ -1618,6 +1623,7 @@ const submitOrder = async () => {
                                         <button
                                             type="button"
                                             class="jp-btn jp-btn-primary"
+                                            style="flex: 1"
                                             :disabled="!validatePanel2()"
                                             @click="goNext"
                                         >
@@ -2944,7 +2950,7 @@ const submitOrder = async () => {
                                         </div>
                                     </div>
                                     <div
-                                        class="jp-checkout-form-body"
+                                        class="jp-checkout-form-body jp-checkout-actions"
                                         style="
                                             padding-top: 0;
                                             display: flex;

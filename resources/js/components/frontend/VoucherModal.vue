@@ -834,6 +834,7 @@ const isApplied = (code: string) => {
     align-items: center;
     gap: 8px;
     margin-bottom: 2px;
+    flex-wrap: wrap;
 }
 
 .jp-v-card-code {

@@ -82,7 +82,34 @@ const props = defineProps<{
     categories: { id: string; name: string }[];
     brands: { id: string; name: string }[];
     existingTags: string[];
+    fields?: string[];
 }>();
+
+const hasField = (fieldKey: string): boolean => {
+    if (!props.fields || props.fields.length === 0) return true;
+    return props.fields.includes(fieldKey);
+};
+
+const hasInfoDasar = computed(() => {
+    return (
+        hasField('name') ||
+        hasField('product_code') ||
+        hasField('category_id') ||
+        hasField('brand_id') ||
+        hasField('warranty') ||
+        hasField('tags') ||
+        hasField('short_description') ||
+        hasField('description') ||
+        hasField('is_active')
+    );
+});
+
+const gridColsClass = (fields: boolean[]) => {
+    const count = fields.filter(Boolean).length;
+    if (count === 3) return 'md:grid-cols-3';
+    if (count === 2) return 'md:grid-cols-2';
+    return 'md:grid-cols-1';
+};
 
 const deepClone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -347,19 +374,18 @@ const breadcrumbs = [
                         class="h-4 w-4 shrink-0 text-muted-foreground"
                     />
                 </CardHeader>
-
                 <CardContent v-if="expanded.has(row.id)" class="space-y-6 p-5">
                     <!-- ── Info Dasar ── -->
-                    <div class="space-y-4">
+                    <div v-if="hasInfoDasar" class="space-y-4">
                         <p
                             class="border-b pb-1 text-[10px] font-black tracking-widest text-muted-foreground uppercase"
                         >
                             Info Dasar
                         </p>
 
-                        <!-- Name + Status -->
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            <div class="space-y-1.5 md:col-span-2">
+                        <!-- Name + Status + Kode Toko -->
+                        <div v-if="hasField('name') || hasField('is_active') || hasField('product_code')" class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                            <div v-if="hasField('name')" :class="[hasField('is_active') && hasField('product_code') ? 'md:col-span-2' : (hasField('is_active') || hasField('product_code') ? 'md:col-span-3' : 'md:col-span-4')]" class="space-y-1.5">
                                 <Label class="text-xs font-semibold"
                                     >Nama Produk
                                     <span class="text-red-500">*</span></Label
@@ -369,7 +395,16 @@ const breadcrumbs = [
                                     placeholder="Nama produk..."
                                 />
                             </div>
-                            <div class="space-y-1.5">
+                            <div v-if="hasField('product_code')" class="space-y-1.5">
+                                <Label class="text-xs font-semibold"
+                                    >Kode Toko</Label
+                                >
+                                <Input
+                                    v-model="row.product_code"
+                                    placeholder="Kode toko..."
+                                />
+                            </div>
+                            <div v-if="hasField('is_active')" class="space-y-1.5">
                                 <Label class="text-xs font-semibold"
                                     >Status</Label
                                 >
@@ -401,8 +436,8 @@ const breadcrumbs = [
                         </div>
 
                         <!-- Category + Brand + Warranty -->
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            <div class="space-y-1.5">
+                        <div v-if="hasField('category_id') || hasField('brand_id') || hasField('warranty')" class="grid grid-cols-1 gap-4" :class="gridColsClass([hasField('category_id'), hasField('brand_id'), hasField('warranty')])">
+                            <div v-if="hasField('category_id')" class="space-y-1.5">
                                 <Label class="text-xs font-semibold"
                                     >Kategori
                                     <span class="text-red-500">*</span></Label
@@ -413,7 +448,7 @@ const breadcrumbs = [
                                     placeholder="Pilih kategori..."
                                 />
                             </div>
-                            <div class="space-y-1.5">
+                            <div v-if="hasField('brand_id')" class="space-y-1.5">
                                 <Label class="text-xs font-semibold"
                                     >Brand</Label
                                 >
@@ -423,7 +458,7 @@ const breadcrumbs = [
                                     placeholder="Pilih brand..."
                                 />
                             </div>
-                            <div class="space-y-1.5">
+                            <div v-if="hasField('warranty')" class="space-y-1.5">
                                 <Label class="text-xs font-semibold"
                                     >Garansi</Label
                                 >
@@ -435,7 +470,7 @@ const breadcrumbs = [
                         </div>
 
                         <!-- Tags -->
-                        <div class="space-y-1.5">
+                        <div v-if="hasField('tags')" class="space-y-1.5">
                             <Label class="text-xs font-semibold">Tags</Label>
                             <TagInput
                                 v-model="row.tags"
@@ -445,7 +480,7 @@ const breadcrumbs = [
                         </div>
 
                         <!-- Short description -->
-                        <div class="space-y-1.5">
+                        <div v-if="hasField('short_description')" class="space-y-1.5">
                             <Label class="text-xs font-semibold"
                                 >Deskripsi Singkat</Label
                             >
@@ -458,7 +493,7 @@ const breadcrumbs = [
                         </div>
 
                         <!-- Description -->
-                        <div class="space-y-1.5">
+                        <div v-if="hasField('description')" class="space-y-1.5">
                             <Label class="text-xs font-semibold"
                                 >Deskripsi Lengkap</Label
                             >
@@ -470,7 +505,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- ── Gambar ── -->
-                    <div class="space-y-2">
+                    <div v-if="hasField('images')" class="space-y-2">
                         <p
                             class="border-b pb-1 text-[10px] font-black tracking-widest text-muted-foreground uppercase"
                         >
@@ -533,7 +568,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- ── Varian / Atribut ── -->
-                    <div class="space-y-3">
+                    <div v-if="hasField('attributes')" class="space-y-3">
                         <div
                             class="flex items-center justify-between border-b pb-1"
                         >
@@ -624,7 +659,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- ── Spesifikasi Teknis ── -->
-                    <div class="space-y-3">
+                    <div v-if="hasField('specifications')" class="space-y-3">
                         <div
                             class="flex items-center justify-between border-b pb-1"
                         >
@@ -717,7 +752,7 @@ const breadcrumbs = [
                     </div>
 
                     <!-- ── Performance Data ── -->
-                    <div class="space-y-3">
+                    <div v-if="hasField('performance')" class="space-y-3">
                         <p
                             class="border-b pb-1 text-[10px] font-black tracking-widest text-muted-foreground uppercase"
                         >

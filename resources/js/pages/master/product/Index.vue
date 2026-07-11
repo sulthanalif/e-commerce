@@ -538,12 +538,19 @@ const actionList = computed<ActionItem<Product>[]>(() => [
 
 // ─── Field definitions ────────────────────────────────
 const PRODUCT_FIELDS = [
-    { key: 'product_code', label: 'Kode Toko' },
     { key: 'name', label: 'Nama' },
-    { key: 'brand_id', label: 'Brand' },
+    { key: 'product_code', label: 'Kode Toko' },
     { key: 'category_id', label: 'Kategori' },
+    { key: 'brand_id', label: 'Brand' },
     { key: 'warranty', label: 'Garansi' },
     { key: 'tags', label: 'Tags' },
+    { key: 'short_description', label: 'Deskripsi Singkat' },
+    { key: 'description', label: 'Deskripsi Lengkap' },
+    { key: 'is_active', label: 'Status Aktif' },
+    { key: 'images', label: 'Gambar' },
+    { key: 'attributes', label: 'Varian / Atribut' },
+    { key: 'specifications', label: 'Spesifikasi Teknis' },
+    { key: 'performance', label: 'Performa Game/App' },
 ];
 
 const SKU_FIELDS = [
@@ -693,18 +700,11 @@ const openBulkProduct = () => {
 };
 
 const proceedProductStep2 = () => {
-    bulkProductRows.value = props.products.data
-        .filter((p) => selectedIds.value.has(p.id))
-        .map((p) => ({
-            id: p.id,
-            product_code: p.product_code ?? null,
-            name: p.name,
-            brand_id: p.brand_id ?? null,
-            category_id: p.category_id ?? '',
-            warranty: p.warranty ?? null,
-            tags: p.tags?.join(', ') ?? '',
-        }));
-    productStep.value = 2;
+    isBulkProductOpen.value = false;
+    router.get(route('master.products.bulk-edit'), {
+        ids: Array.from(selectedIds.value),
+        fields: selectedProductFields.value,
+    });
 };
 
 const saveBulkProduct = async () => {

@@ -212,6 +212,7 @@ class ProductController extends Controller implements HasMiddleware
     public function bulkEditPage(Request $request)
     {
         $ids = $request->validate(['ids' => 'required|array', 'ids.*' => 'string'])['ids'];
+        $fields = $request->input('fields', []);
 
         $products = Product::whereIn('id', $ids)
             ->with([
@@ -260,6 +261,7 @@ class ProductController extends Controller implements HasMiddleware
             'categories'   => $this->categoryService->getParents()->map(fn ($c) => ['id' => (string) $c->id, 'name' => $c->name]),
             'brands'       => $this->brandService->getAllBrands()->map(fn ($b) => ['id' => (string) $b->id, 'name' => $b->name]),
             'existingTags' => $this->getExistingTags(),
+            'fields'       => $fields,
         ]);
     }
 

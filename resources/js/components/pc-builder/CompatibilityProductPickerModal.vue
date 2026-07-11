@@ -126,6 +126,17 @@ const isSelected = (id: string) => {
     return props.modelValue === id;
 };
 
+const selectAllFiltered = () => {
+    const currentSet = new Set(localSelectedIds.value);
+    filtered.value.forEach((p) => currentSet.add(p.id));
+    localSelectedIds.value = Array.from(currentSet);
+};
+
+const deselectAllFiltered = () => {
+    const currentFilteredIds = new Set(filtered.value.map((p) => p.id));
+    localSelectedIds.value = localSelectedIds.value.filter((id) => !currentFilteredIds.has(id));
+};
+
 const saveMultiple = () => {
     emit('select', localSelectedIds.value);
     emit('close');
@@ -285,11 +296,28 @@ const close = () => {
 
                     <!-- Footer (Only for multi-select) -->
                     <div v-if="multiple" class="modal-footer">
-                        <div class="selected-summary">
-                            <span class="font-semibold text-slate-700">{{
-                                localSelectedIds.length
-                            }}</span>
-                            produk dipilih
+                        <div class="footer-left">
+                            <div class="selected-summary">
+                                <span class="font-semibold text-slate-700">{{
+                                    localSelectedIds.length
+                                }}</span>
+                                produk dipilih
+                            </div>
+                            <div class="footer-divider"></div>
+                            <button
+                                type="button"
+                                class="btn-select-all"
+                                @click="selectAllFiltered"
+                            >
+                                Pilih Semua ({{ filtered.length }})
+                            </button>
+                            <button
+                                type="button"
+                                class="btn-deselect-all"
+                                @click="deselectAllFiltered"
+                            >
+                                Hapus Semua
+                            </button>
                         </div>
                         <div class="footer-actions">
                             <button
@@ -709,6 +737,52 @@ const close = () => {
 
 .btn-save:hover {
     background: #1d4ed8;
+}
+
+.footer-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.footer-divider {
+    width: 1px;
+    height: 16px;
+    background: #e2e8f0;
+}
+
+.btn-select-all {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #2563eb;
+    background: #eff6ff;
+    border: 1.5px solid #bfdbfe;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.btn-select-all:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+}
+
+.btn-deselect-all {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #ef4444;
+    background: #fef2f2;
+    border: 1.5px solid #fca5a5;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.btn-deselect-all:hover {
+    background: #fee2e2;
+    border-color: #f87171;
 }
 
 /* Transition */

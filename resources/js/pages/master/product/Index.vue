@@ -1995,7 +1995,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
             <DialogContent
                 :class="
                     productStep === 1
-                        ? 'max-w-sm'
+                        ? 'max-w-2xl'
                         : 'max-h-[92vh] w-[95vw] !max-w-[95vw] sm:!max-w-[95vw]'
                 "
                 class="flex flex-col"
@@ -2015,7 +2015,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                 </DialogHeader>
 
                 <!-- Step 1: pilih kolom -->
-                <div v-if="productStep === 1" class="mt-4 flex flex-col gap-2">
+                <div v-if="productStep === 1" class="mt-4 space-y-3">
                     <label
                         class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors hover:bg-muted/40"
                         :class="
@@ -2049,24 +2049,27 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             >Pilih Semua</span
                         >
                     </label>
-                    <label
-                        v-for="f in PRODUCT_FIELDS"
-                        :key="f.key"
-                        class="flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-muted/40"
-                        :class="
-                            selectedProductFields.includes(f.key)
-                                ? 'border-primary bg-primary/5'
-                                : 'border-muted'
-                        "
-                    >
-                        <input
-                            type="checkbox"
-                            :value="f.key"
-                            v-model="selectedProductFields"
-                            class="h-4 w-4 accent-primary"
-                        />
-                        <span class="text-sm font-medium">{{ f.label }}</span>
-                    </label>
+
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <label
+                            v-for="f in PRODUCT_FIELDS"
+                            :key="f.key"
+                            class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/40"
+                            :class="
+                                selectedProductFields.includes(f.key)
+                                    ? 'border-primary bg-primary/5'
+                                    : 'border-muted'
+                            "
+                        >
+                            <input
+                                type="checkbox"
+                                :value="f.key"
+                                v-model="selectedProductFields"
+                                class="h-4 w-4 accent-primary"
+                            />
+                            <span class="truncate text-xs font-semibold text-foreground/80">{{ f.label }}</span>
+                        </label>
+                    </div>
                 </div>
 
                 <!-- Step 2: tabel edit -->

@@ -313,27 +313,86 @@ const customOptionsForSlot = (slotKey: string): SkuOption[] => {
     const base = baseOptionsForSlot(slotKey);
     if (!enforceCompat.value) return base;
 
-    const withPairs = otherSelectedCustomSkus(slotKey).filter(
-        (o) => o.sku.compatible_product_ids.length > 0,
+    const baseProductIds = new Set(
+        base
+            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
+            .map((sku) => sku.product_id.toLowerCase())
     );
-    if (!withPairs.length) return base;
 
-    const allowed = new Set(
-        withPairs.flatMap((o) => o.sku.compatible_product_ids),
-    );
-    return base.filter((sku) => allowed.has(sku.product_id));
+    // Find all other selected SKUs that restrict this slotKey's category
+    const restrictingSkus = otherSelectedCustomSkus(slotKey).filter((o) => {
+        if (!o.sku) return false;
+        const compatIds = o.sku.compatible_product_ids || [];
+        const restricts = compatIds.some((id) => {
+            if (!id || typeof id !== 'string') return false;
+            return baseProductIds.has(id.toLowerCase());
+        });
+        console.log(`[PC Builder Debug] Slot: ${slotKey} | Checking other slot: ${o.slot.key} (${o.sku.name}) | compatIds count: ${compatIds.length} | restricts: ${restricts}`);
+        return restricts;
+    });
+
+    console.log(`[PC Builder Debug] Slot: ${slotKey} | Base options count: ${base.length} | Restricting slots count: ${restrictingSkus.length}`);
+
+    if (!restrictingSkus.length) return base;
+
+    // Filter base options: a candidate SKU must have its product_id compatible with ALL restricting SKUs
+    const filtered = base.filter((sku) => {
+        if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+        return restrictingSkus.every((o) => {
+            const compatIds = (o.sku.compatible_product_ids || [])
+                .filter((id) => id && typeof id === 'string')
+                .map((id) => id.toLowerCase());
+            return compatIds.includes(sku.product_id.toLowerCase());
+        });
+    });
+
+    console.log(`[PC Builder Debug] Slot: ${slotKey} | Filtered options count: ${filtered.length}`);
+
+    // FALLBACK: If filtered results are empty, show all base options instead of a blank screen
+    if (filtered.length === 0) {
+        console.log(`[PC Builder Debug] Slot: ${slotKey} | Filter returned 0 options. Falling back to all base options.`);
+        return base;
+    }
+
+    return filtered;
 };
 
 const customSlotFilterHint = (slotKey: string): string | null => {
     if (!enforceCompat.value) return null;
     const base = baseOptionsForSlot(slotKey);
-    for (const { slot, sku } of otherSelectedCustomSkus(slotKey)) {
-        if (!sku.compatible_product_ids.length) continue;
-        if (
-            base.some((b) => sku.compatible_product_ids.includes(b.product_id))
-        ) {
-            return `Disesuaikan dengan ${slot.label}: ${sku.name}`;
+    const baseProductIds = new Set(
+        base
+            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
+            .map((sku) => sku.product_id.toLowerCase())
+    );
+
+    const restricting = otherSelectedCustomSkus(slotKey).filter((o) => {
+        if (!o.sku) return false;
+        const compatIds = o.sku.compatible_product_ids || [];
+        return compatIds.some((id) => {
+            if (!id || typeof id !== 'string') return false;
+            return baseProductIds.has(id.toLowerCase());
+        });
+    });
+
+    if (restricting.length > 0) {
+        // Evaluate if filtered count would be 0
+        const filteredCount = base.filter((sku) => {
+            if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+            return restricting.every((o) => {
+                const compatIds = (o.sku.compatible_product_ids || [])
+                    .filter((id) => id && typeof id === 'string')
+                    .map((id) => id.toLowerCase());
+                return compatIds.includes(sku.product_id.toLowerCase());
+            });
+        }).length;
+
+        if (filteredCount === 0) {
+            return `Menampilkan semua (tidak ada kecocokan yang pas dengan ${restricting.map((r) => r.slot.label).join(', ')})`;
         }
+
+        const labels = restricting.map((r) => r.slot.label).join(', ');
+        return `Disesuaikan dengan ${labels}`;
     }
     return null;
 };

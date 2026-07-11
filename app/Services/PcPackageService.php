@@ -179,8 +179,19 @@ class PcPackageService
 
     public function productOptions(): array
     {
+        $categories = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'STORAGE', 'PSU & UPS', 'PC CASE', 'KIPAS & HEATSINK'];
+
+        // Pre-fetch compatibilities to avoid N+1 and model instantiation overhead (47k+ rows)
+        $compatMap = \Illuminate\Support\Facades\DB::table('product_compatibilities')
+            ->select('product_id', 'compatible_product_id')
+            ->get()
+            ->groupBy('product_id')
+            ->map(fn($rows) => $rows->pluck('compatible_product_id')->values()->toArray())
+            ->toArray();
+
         return Product::where('is_active', true)
-            ->with(['brand', 'category', 'skus.attributeValues', 'skus.image', 'images', 'compatibleProducts:id'])
+            ->whereHas('category', fn ($q) => $q->whereIn('name', $categories))
+            ->with(['brand', 'category', 'skus.attributeValues', 'skus.image', 'images'])
             ->get()
             ->flatMap(fn ($p) => $p->skus->map(fn ($sku) => [
                 'id'         => $sku->id,
@@ -198,7 +209,7 @@ class PcPackageService
                     ->map(fn ($row) => ['label' => $row['label'] ?? '', 'value' => $row['value'] ?? ''])
                     ->values()
                     ->toArray(),
-                'compatible_product_ids' => $p->compatibleProducts->pluck('id')->values()->toArray(),
+                'compatible_product_ids' => $compatMap[$p->id] ?? [],
             ]))
             ->values()
             ->toArray();

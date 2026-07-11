@@ -37,11 +37,15 @@ const brands = computed(() => {
 const filtered = computed(() => {
     const q = query.value.toLowerCase().trim();
     return props.options.filter((p) => {
+        const nameLower = (p.name || '').toLowerCase();
+        const brandLower = (p.brand || '').toLowerCase();
+        const variantLower = (p.variant || '').toLowerCase();
+
         const matchSearch =
             !q ||
-            p.name.toLowerCase().includes(q) ||
-            p.brand.toLowerCase().includes(q) ||
-            p.variant.toLowerCase().includes(q);
+            nameLower.includes(q) ||
+            brandLower.includes(q) ||
+            variantLower.includes(q);
         const matchBrand =
             !selectedBrand.value || p.brand === selectedBrand.value;
         return matchSearch && matchBrand;

@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
             JobPostingSeeder::class,
             AffiliateSectionSeeder::class,
             AffiliatePermissionSeeder::class,
+            PcCompatibilitySeeder::class,
         ]);
 
         $superadmin = \App\Models\User::where('email', 'superadmin@gmail.com')->first();

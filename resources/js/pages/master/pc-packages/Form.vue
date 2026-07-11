@@ -173,28 +173,80 @@ const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
     const base = baseOptionsForSlot(slotKey);
     if (!form.enforce_compatibility) return base;
 
-    const withPairs = otherSelectedSkus(slotKey).filter(
-        (o) => o.sku.compatible_product_ids.length > 0,
+    const baseProductIds = new Set(
+        base
+            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
+            .map((sku) => sku.product_id.toLowerCase())
     );
-    if (!withPairs.length) return base;
 
-    const allowed = new Set(
-        withPairs.flatMap((o) => o.sku.compatible_product_ids),
-    );
-    return base.filter((sku) => allowed.has(sku.product_id));
+    // Find all other selected SKUs that restrict this slotKey's category
+    const restrictingSkus = otherSelectedSkus(slotKey).filter((o) => {
+        if (!o.sku) return false;
+        const compatIds = o.sku.compatible_product_ids || [];
+        return compatIds.some((id) => {
+            if (!id || typeof id !== 'string') return false;
+            return baseProductIds.has(id.toLowerCase());
+        });
+    });
+
+    if (!restrictingSkus.length) return base;
+
+    // Filter base options: a candidate SKU must have its product_id compatible with ALL restricting SKUs
+    const filtered = base.filter((sku) => {
+        if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+        return restrictingSkus.every((o) => {
+            const compatIds = (o.sku.compatible_product_ids || [])
+                .filter((id) => id && typeof id === 'string')
+                .map((id) => id.toLowerCase());
+            return compatIds.includes(sku.product_id.toLowerCase());
+        });
+    });
+
+    // FALLBACK: If filtered results are empty, show all base options instead of a blank screen
+    if (filtered.length === 0) {
+        return base;
+    }
+
+    return filtered;
 };
 
 // Returns a hint label when a slot's options are being filtered by compatibility
 const slotFilterHint = (slotKey: string): string | null => {
     if (!form.enforce_compatibility) return null;
     const base = baseOptionsForSlot(slotKey);
-    for (const { slot, sku } of otherSelectedSkus(slotKey)) {
-        if (!sku.compatible_product_ids.length) continue;
-        if (
-            base.some((b) => sku.compatible_product_ids.includes(b.product_id))
-        ) {
-            return `Disesuaikan dengan ${slot.label}: ${sku.name}`;
+    const baseProductIds = new Set(
+        base
+            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
+            .map((sku) => sku.product_id.toLowerCase())
+    );
+
+    const restricting = otherSelectedSkus(slotKey).filter((o) => {
+        if (!o.sku) return false;
+        const compatIds = o.sku.compatible_product_ids || [];
+        return compatIds.some((id) => {
+            if (!id || typeof id !== 'string') return false;
+            return baseProductIds.has(id.toLowerCase());
+        });
+    });
+
+    if (restricting.length > 0) {
+        // Evaluate if filtered count would be 0
+        const filteredCount = base.filter((sku) => {
+            if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+            return restricting.every((o) => {
+                const compatIds = (o.sku.compatible_product_ids || [])
+                    .filter((id) => id && typeof id === 'string')
+                    .map((id) => id.toLowerCase());
+                return compatIds.includes(sku.product_id.toLowerCase());
+            });
+        }).length;
+
+        if (filteredCount === 0) {
+            return `Menampilkan semua (tidak ada kecocokan yang pas dengan ${restricting.map((r) => r.slot.label).join(', ')})`;
         }
+
+        const labels = restricting.map((r) => r.slot.label).join(', ');
+        return `Disesuaikan dengan ${labels}`;
     }
     return null;
 };
@@ -219,15 +271,24 @@ const compatibilityWarnings = computed((): CompatWarning[] => {
 
     const warnings: CompatWarning[] = [];
     for (const { slot, sku } of filled) {
-        if (!sku.compatible_product_ids.length) continue;
+        const compatIds = (sku.compatible_product_ids || [])
+            .filter((id) => id && typeof id === 'string')
+            .map((id) => id.toLowerCase());
+
+        if (!compatIds.length) continue;
         const others = filled.filter((f) => f.slot.key !== slot.key);
         if (!others.length) continue;
 
-        const hasMatch = others.some(
-            (o) =>
-                sku.compatible_product_ids.includes(o.sku.product_id) ||
-                o.sku.compatible_product_ids.includes(sku.product_id),
-        );
+        const hasMatch = others.some((o) => {
+            if (!o.sku || !o.sku.product_id || typeof o.sku.product_id !== 'string') return false;
+            const otherCompatIds = (o.sku.compatible_product_ids || [])
+                .filter((id) => id && typeof id === 'string')
+                .map((id) => id.toLowerCase());
+            
+            return compatIds.includes(o.sku.product_id.toLowerCase()) ||
+                otherCompatIds.includes(sku.product_id.toLowerCase());
+        });
+
         if (!hasMatch) {
             warnings.push({
                 slot: slot.key,

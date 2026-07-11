@@ -651,6 +651,7 @@ const toggleStatus = (product: Product) => {
     );
 };
 
+const isBulkStatusOpen = ref(false);
 const bulkStatusLoading = ref(false);
 const bulkToggleStatus = async () => {
     bulkStatusLoading.value = true;
@@ -658,6 +659,7 @@ const bulkToggleStatus = async () => {
         await axios.patch(route('master.products.bulk-toggle-status'), {
             ids: Array.from(selectedIds.value),
         });
+        isBulkStatusOpen.value = false;
         selectedIds.value = new Set();
         router.reload();
     } finally {
@@ -766,7 +768,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             variant="outline"
                             class="gap-2 border-slate-300 text-slate-600 hover:bg-slate-50"
                             :disabled="bulkStatusLoading"
-                            @click="bulkToggleStatus"
+                            @click="isBulkStatusOpen = true"
                         >
                             <ToggleRight class="h-4 w-4" /> Ganti Status
                             <Badge
@@ -789,11 +791,7 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                         <Button
                             variant="outline"
                             class="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50"
-                            @click="
-                                router.get(route('master.products.bulk-edit'), {
-                                    ids: Array.from(selectedIds),
-                                })
-                            "
+                            @click="openBulkProduct"
                         >
                             <ClipboardList class="h-4 w-4" /> Edit Produk
                             <Badge
@@ -1980,6 +1978,16 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
             variant="destructive"
             :is-loading="bulkDeleteLoading"
             @confirm="bulkDestroy"
+        />
+
+        <ConfirmDialog
+            v-model:open="isBulkStatusOpen"
+            title="Ubah Status Produk Terpilih?"
+            :description="`Apakah Anda yakin ingin mengubah status aktif/non-aktif untuk ${selectedIds.size} produk terpilih?`"
+            confirm-text="Ya, Ubah Status"
+            variant="default"
+            :is-loading="bulkStatusLoading"
+            @confirm="bulkToggleStatus"
         />
 
         <!-- Bulk Product Update Dialog -->

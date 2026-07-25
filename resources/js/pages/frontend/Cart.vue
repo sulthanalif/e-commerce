@@ -214,6 +214,36 @@ const stars = (rating: number) => {
     const half = rating % 1 >= 0.5 ? 1 : 0;
     return { full, half, empty: 5 - full - half };
 };
+
+const whatsappUrl = computed(() => {
+    if (items.value.length === 0) return '#';
+
+    let message = 'Halo Jaya PC Jakarta,\n\nSaya ingin memesan produk berikut dari keranjang belanja saya:\n\n';
+
+    items.value.forEach((item, index) => {
+        const variant = item.sku_id ? skuLabel(item.id, item.sku_id) : '';
+        const itemPrice = fmt(item.price);
+        const itemSubtotal = fmt(item.price * item.qty);
+
+        message += `*${index + 1}. ${item.brand} - ${item.name}*\n`;
+        if (variant) {
+            message += `   - Varian: ${variant}\n`;
+        }
+        message += `   - Jumlah: ${item.qty}x\n`;
+        message += `   - Harga Satuan: ${itemPrice}\n`;
+        message += `   - Subtotal: ${itemSubtotal}\n\n`;
+    });
+
+    message += `*Total Item:* ${totalItems.value} barang\n`;
+    message += `*Total Pembayaran:* ${fmt(grandTotal.value)}\n\n`;
+    message += `Mohon diinformasikan ketersediaan stok dan kelanjutan proses pemesanannya. Terima kasih!`;
+
+    const rawPhone = page.props.helpSupport?.whatsapp_number || (page.props as any).siteHeader?.number || '6281280097479';
+    const cleanPhone = String(rawPhone).replace(/\D/g, '');
+    const finalPhone = cleanPhone.startsWith('0') ? '62' + cleanPhone.slice(1) : cleanPhone;
+
+    return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
+});
 </script>
 
 <template>
@@ -880,6 +910,8 @@ const stars = (rating: number) => {
                                 </div>
 
                                 <div class="jp-order-summary-footer">
+                                    <!-- Checkout button is hidden temporarily (order via WhatsApp is preferred for now) -->
+                                    <!--
                                     <Link
                                         v-if="items.length > 0"
                                         href="/checkout"
@@ -909,10 +941,11 @@ const stars = (rating: number) => {
                                         ></i>
                                         Lanjut ke Checkout
                                     </button>
+                                    -->
                                     <a
-                                        href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20mau%20order"
-                                        class="jp-btn jp-btn-wa jp-btn-block"
-                                        style="margin-top: var(--jp-space-3)"
+                                        v-if="items.length > 0"
+                                        :href="whatsappUrl"
+                                        class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
                                         target="_blank"
                                         rel="noopener"
                                         aria-label="Order via WhatsApp"
@@ -923,6 +956,23 @@ const stars = (rating: number) => {
                                         ></i>
                                         Order via WhatsApp
                                     </a>
+                                    <button
+                                        v-else
+                                        type="button"
+                                        class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                        disabled
+                                        aria-label="Keranjang kosong"
+                                        style="
+                                            opacity: 0.45;
+                                            cursor: not-allowed;
+                                        "
+                                    >
+                                        <i
+                                            class="fa-brands fa-whatsapp"
+                                            aria-hidden="true"
+                                        ></i>
+                                        Order via WhatsApp
+                                    </button>
                                     <div style="margin-top: var(--jp-space-4)">
                                         <p
                                             style="

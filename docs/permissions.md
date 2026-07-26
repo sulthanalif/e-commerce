@@ -81,6 +81,10 @@
 | `landingpage-event-create` | ✓ | ✓ | — | — | — |
 | `landingpage-event-edit` | ✓ | ✓ | — | — | — |
 | `landingpage-event-delete` | ✓ | ✓ | — | — | — |
+| `landingpage-series-page` | ✓ | ✓ | — | — | — |
+| `landingpage-series-create` | ✓ | ✓ | — | — | — |
+| `landingpage-series-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-series-delete` | ✓ | ✓ | — | — | — |
 | **Blog** |
 | `blog-page` | ✓ | ✓ | — | — | — |
 | `blog-post-create` | ✓ | ✓ | — | — | — |

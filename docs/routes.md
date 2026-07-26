@@ -44,6 +44,8 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | GET | `/wishlist` | `wishlist` | Inertia render |
 | GET | `/track-order` | `track-order` | `OrderTrackingController@index` |
 | GET | `/event/{slug}` | `event.show` | `EventPageController@show` |
+| GET | `/series` | `series.index` | `SeriesPageController@index` |
+| GET | `/series/{slug}` | `series.show` | `SeriesPageController@show` |
 | GET | `/careers` | `careers.index` | `CareerController@index` |
 | POST | `/careers/{id}/apply` | `careers.apply` | `CareerController@apply` |
 | GET | `/careers/{slug}` | `careers.show` | `CareerController@show` |
@@ -157,7 +159,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 
 ### Landing Page CMS
 Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
-`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `pc-builder-section`, `events`, `affiliate`
+`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `pc-builder-section`, `events`, `series`, `affiliate`
 
 ### Affiliate (Admin)
 | Method | URL | Route Name |

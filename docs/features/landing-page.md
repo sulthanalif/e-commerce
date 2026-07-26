@@ -21,6 +21,7 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 | Help & Support | `Landingpage/HelpSupportController.php` | `HelpSupport.php` | `landingpage/HelpSupport.vue` |
 | PC Builder (hero/cara kerja/FAQ) | `Landingpage/PcBuilderSectionController.php` | `PcBuilderSection.php` | `landingpage/PcBuilderSection.vue` |
 | Event Promo | `Landingpage/EventController.php` | `Event.php` | `landingpage/Events.vue` |
+| Series / Portfolio | `Landingpage/SeriesController.php` (admin) + `SeriesPageController.php` (publik) | `Series.php` | `landingpage/Series/{Index,Form}.vue` (admin) · `frontend/Series{Page,Index}.vue` (publik) |
 | Affiliate Section | `Landingpage/AffiliateLandingpageController.php` | `AffiliateSection.php` | `landingpage/Affiliate.vue` |
 
 **Frontend publik:** `LandingPageController.php` mengambil semua section dan render ke `Welcome.vue`.
@@ -43,7 +44,15 @@ CRUD    /landingpage/partner-brand          → landingpage.partner-brand.*
 GET/PUT /landingpage/help-support           → landingpage.help-support.*
 GET/PUT /landingpage/pc-builder-section     → landingpage.pc-builder-section.*
 CRUD    /landingpage/events                 → landingpage.events.*
+CRUD    /landingpage/series                 → landingpage.series.*
 GET/PUT /landingpage/affiliate              → landingpage.affiliate.*
+```
+
+**Halaman publik Series** (di luar prefix `/landingpage/`, tanpa auth):
+
+```
+GET /series           → series.index (listing semua series aktif)  → frontend/SeriesIndex.vue
+GET /series/{slug}     → series.show  (halaman showcase satu series) → frontend/SeriesPage.vue
 ```
 
 ---
@@ -54,6 +63,25 @@ GET/PUT /landingpage/affiliate              → landingpage.affiliate.*
 - Bisa diattach ke `discount_id` (diskon yang berlaku saat event)
 - Punya tanggal mulai dan selesai (datetime)
 - Gambar event (banner)
+
+---
+
+## Series / Portfolio
+
+Halaman showcase produk bertema (mis. koleksi rakitan / kolaborasi), meniru pola **Event** tapi diperkaya blok portfolio. Full CRUD (banyak entry, berbasis `slug`).
+
+- **Admin CRUD:** `SeriesController` (pola sama dengan `EventController` — `HasMiddleware`, `index/create/store/edit/update/destroy`).
+- **Publik:** `SeriesPageController@show($slug)` (pola `EventPageController`) render `frontend/SeriesPage.vue`; `@index` render listing `frontend/SeriesIndex.vue`.
+- **Konten (kolom `series`):**
+  - `name`, `slug` (unik), `is_active`, `sort_order`, `tagline`, `hero_description`, `story`, `theme_color`, `hero_image`.
+  - `config` (JSON) — `bg_color`, `text_color`, `btn_color`, `btn_text_color`, `cta_text`, `cta_link`.
+  - `feature_blocks` (JSON) — `[{title, description, image, layout: left|right}]`, blok gambar/teks bergantian.
+  - `gallery` (JSON) — array path gambar.
+  - `specs` (JSON) — `[{label, value}]`, tabel spesifikasi.
+  - `product_ids` (JSON) — produk katalog yang ditampilkan (pola sama `FeaturedSection`).
+- **Produk:** di-resolve oleh `App\Support\SeriesProductMapper::map($product_ids)` → bentuk kartu produk yang cocok dengan `AddToCartModal` (`ModalProduct`). Mapper ini mengekstrak logika mapping yang juga dipakai `LandingPageController` (featured/partner-brand).
+- **Gambar:** hero, gambar tiap feature block, dan gallery di-upload via `ImageHandler` ke folder `series/`. DB menyimpan path mentah; controller publik menambahkan prefix `/storage/`.
+- **CTA:** jika `config.cta_link` diisi → tombol mengarah ke link tsb; jika kosong → tombol "Order via WhatsApp" (nomor dari `helpSupport.whatsapp_number` / `siteHeader.number`, pola sama seperti keranjang).
 
 ---
 
@@ -96,3 +124,7 @@ Beda dari section lain di file ini — bukan dikonsumsi oleh `Welcome.vue`, tapi
 | `landingpage-event-create` | Buat event |
 | `landingpage-event-edit` | Edit event |
 | `landingpage-event-delete` | Hapus event |
+| `landingpage-series-page` | Akses halaman CMS Series / Portfolio |
+| `landingpage-series-create` | Buat series |
+| `landingpage-series-edit` | Edit series |
+| `landingpage-series-delete` | Hapus series |

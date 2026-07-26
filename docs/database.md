@@ -457,6 +457,7 @@ Aturan kompatibilitas komponen PC.
 | partner_brand_sections | PartnerBrandSection | Brand partner |
 | help_supports | HelpSupport | Info bantuan + jam operasional |
 | events | Event | Event promo |
+| series | Series | Halaman showcase produk bertema (`/series/{slug}`); kolom JSON: config, feature_blocks, gallery, specs, product_ids |
 | affiliate_sections | AffiliateSection | Konten landing affiliate |
 | pc_builder_sections | PcBuilderSection | Hero, Cara Kerja, FAQ di halaman publik `/pc-builder` |
 | appearances | Appearance | Setting tampilan global |

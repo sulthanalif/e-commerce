@@ -146,6 +146,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'landingpage-help-support-page',
             'landingpage-pc-builder-page',
             'landingpage-event-page',
+            'landingpage-series-page',
             'affiliate-landing-page',
         ],
         items: [
@@ -216,6 +217,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.events.index'),
                 isActive: route().current('landingpage.events.*'),
                 permission: 'landingpage-event-page',
+            },
+            {
+                title: 'Series / Portfolio',
+                href: route('landingpage.series.index'),
+                isActive: route().current('landingpage.series.*'),
+                permission: 'landingpage-series-page',
             },
             {
                 title: 'Halaman Affiliate',

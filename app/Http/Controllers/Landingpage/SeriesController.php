@@ -125,10 +125,10 @@ class SeriesController extends Controller implements HasMiddleware
 
     private function buildData(SeriesRequest $request, ?Series $existing): array
     {
-        // Hero image
+        // Hero image (wider cap for a crisp large hero)
         $heroPath = $existing?->getRawOriginal('hero_image');
         if ($request->hasFile('hero_image')) {
-            $heroPath = ImageHandler::upload($request->file('hero_image'), 'series', $heroPath);
+            $heroPath = ImageHandler::upload($request->file('hero_image'), 'series', $heroPath, 1600);
         } elseif ($request->boolean('remove_hero_image') && $heroPath) {
             ImageHandler::delete($heroPath);
             $heroPath = null;
@@ -140,7 +140,7 @@ class SeriesController extends Controller implements HasMiddleware
         $featureBlocks = collect($blocks)->map(function ($block, $i) use ($blockFiles) {
             $image = $block['image'] ?? null;
             if (! empty($blockFiles[$i])) {
-                $image = ImageHandler::upload($blockFiles[$i], 'series');
+                $image = ImageHandler::upload($blockFiles[$i], 'series', null, 1200);
             }
             return [
                 'title'       => $block['title'] ?? '',
@@ -153,7 +153,7 @@ class SeriesController extends Controller implements HasMiddleware
         // Gallery — kept paths + newly uploaded files.
         $gallery = array_values(array_filter($request->input('gallery', []) ?? []));
         foreach (($request->file('gallery_files', []) ?? []) as $file) {
-            if ($file) $gallery[] = ImageHandler::upload($file, 'series');
+            if ($file) $gallery[] = ImageHandler::upload($file, 'series', null, 1200);
         }
 
         // Specs — drop empty rows.

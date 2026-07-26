@@ -387,6 +387,11 @@ const breadcrumbs = [
                             </div>
                         </CardHeader>
                         <CardContent class="space-y-4">
+                            <p class="rounded-md bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                                <span class="font-semibold text-foreground">Ukuran gambar blok:</span>
+                                tampil rasio 4:3 di halaman. Rekomendasi
+                                <span class="font-semibold">1200×900px</span> agar tajam. JPG/PNG/WEBP, maks. 3 MB.
+                            </p>
                             <p
                                 v-if="blocks.length === 0"
                                 class="py-4 text-center text-sm text-muted-foreground"
@@ -488,6 +493,11 @@ const breadcrumbs = [
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
+                            <p class="mb-3 rounded-md bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                                <span class="font-semibold text-foreground">Ukuran galeri:</span>
+                                rasio bebas (tampil masonry). Rekomendasi sisi terpanjang
+                                <span class="font-semibold">min. 1200px</span> (mis. 1200×1200px atau 1600×1200px). JPG/PNG/WEBP, maks. 3 MB.
+                            </p>
                             <div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
                                 <div
                                     v-for="(g, i) in gallery"
@@ -759,9 +769,13 @@ const breadcrumbs = [
                                         @change="onHeroImage"
                                     />
                                 </label>
-                                <p class="text-[10px] text-muted-foreground">
-                                    JPG, PNG, WEBP · Maks. 3 MB
-                                </p>
+                                <div class="space-y-0.5 text-[10px] leading-relaxed text-muted-foreground">
+                                    <p>
+                                        <span class="font-semibold text-foreground">Rekomendasi:</span>
+                                        1600×1200px (rasio 4:3) · min. 1200×900px
+                                    </p>
+                                    <p>JPG, PNG, WEBP · Maks. 3 MB</p>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>

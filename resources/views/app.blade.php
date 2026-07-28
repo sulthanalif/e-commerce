@@ -84,6 +84,7 @@
             <link rel="stylesheet" href="/fe/assets/css/pages/cart.css">
             <link rel="stylesheet" href="/fe/assets/css/pages/about.css">
             <link rel="stylesheet" href="/fe/assets/css/pages/pc-builder.css?v=2">
+            <link rel="stylesheet" href="/fe/assets/css/pages/portfolio.css?v=3">
             <link rel="stylesheet" href="/fe/assets/css/product.css">
         @endif
 

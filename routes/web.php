@@ -10,7 +10,7 @@ use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Landingpage\FeaturedSectionController;
 use App\Http\Controllers\Landingpage\EventController;
-use App\Http\Controllers\Landingpage\SeriesController;
+use App\Http\Controllers\Landingpage\PortfolioController as PortfolioSectionController;
 use App\Http\Controllers\Landingpage\HelpSupportController;
 use App\Http\Controllers\Landingpage\PcBuilderSectionController;
 use App\Http\Controllers\Landingpage\FooterController;
@@ -118,8 +118,8 @@ Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wis
 Route::post('/products/stock-status', [ShopController::class, 'stockStatus'])->name('products.stock-status');
 Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('track-order');
 Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, 'show'])->name('event.show');
-Route::get('/series', [\App\Http\Controllers\SeriesPageController::class, 'index'])->name('series.index');
-Route::get('/series/{slug}', [\App\Http\Controllers\SeriesPageController::class, 'show'])->name('series.show');
+Route::get('/portfolio', [\App\Http\Controllers\PortfolioController::class, 'index'])->name('portfolio');
+Route::get('/portfolio/{package}', [\App\Http\Controllers\PortfolioController::class, 'show'])->name('portfolio.build');
 
 // Karir (publik) — route exact & POST sebelum wildcard
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
@@ -396,7 +396,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('pc-builder-section', [PcBuilderSectionController::class, 'index'])->name('pc-builder-section.index');
             Route::put('pc-builder-section', [PcBuilderSectionController::class, 'update'])->name('pc-builder-section.update');
             Route::resource('events', EventController::class)->except(['show']);
-            Route::resource('series', SeriesController::class)->except(['show']);
+            Route::get('portfolio', [PortfolioSectionController::class, 'index'])->name('portfolio.index');
+            Route::put('portfolio', [PortfolioSectionController::class, 'update'])->name('portfolio.update');
             Route::get('affiliate', [AffiliateLandingpageController::class, 'index'])->name('affiliate.index');
             Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');
         });

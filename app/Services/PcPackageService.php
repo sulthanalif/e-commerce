@@ -114,6 +114,25 @@ class PcPackageService
             ->get();
     }
 
+    /**
+     * Paket terpilih untuk halaman Portfolio, urut sesuai pilihan admin.
+     *
+     * @param  array<int,string>  $ids
+     */
+    public function formatByIds(array $ids): array
+    {
+        if (empty($ids)) {
+            return [];
+        }
+
+        $byId = collect($this->formatForBuilder($this->getAllForBuilder()))
+            // Paket tanpa komponen tidak bisa ditampilkan maupun dikustomisasi.
+            ->filter(fn ($p) => ! empty($p['components']))
+            ->keyBy('id');
+
+        return collect($ids)->map(fn ($id) => $byId->get($id))->filter()->values()->toArray();
+    }
+
     public function formatForBuilder($packages): array
     {
         return $packages->map(function ($pkg) {
@@ -177,9 +196,20 @@ class PcPackageService
         return '20jt+';
     }
 
-    public function productOptions(): array
+    /**
+     * @param  array<int,string>|null  $slots  Batasi ke slot tertentu (null = semua slot).
+     */
+    public function productOptions(?array $slots = null): array
     {
-        $categories = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'STORAGE', 'PSU & UPS', 'PC CASE', 'KIPAS & HEATSINK'];
+        $map = $slots
+            ? array_intersect_key(PcPackage::SLOT_CATEGORIES, array_flip($slots))
+            : PcPackage::SLOT_CATEGORIES;
+
+        if (empty($map)) {
+            return [];
+        }
+
+        $categories = array_merge(...array_values($map));
 
         // Pre-fetch compatibilities to avoid N+1 and model instantiation overhead (47k+ rows)
         $compatMap = \Illuminate\Support\Facades\DB::table('product_compatibilities')

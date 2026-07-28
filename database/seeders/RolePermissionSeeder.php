@@ -60,7 +60,7 @@ class RolePermissionSeeder extends Seeder
             'landingpage-help-support-page', 'landingpage-help-support-edit',
             'landingpage-pc-builder-page', 'landingpage-pc-builder-edit',
             'landingpage-event-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
-            'landingpage-series-page', 'landingpage-series-create', 'landingpage-series-edit', 'landingpage-series-delete',
+            'landingpage-portfolio-page', 'landingpage-portfolio-edit',
 
             // Blog
             'blog-page',
@@ -121,7 +121,7 @@ class RolePermissionSeeder extends Seeder
             'landingpage-help-support-page', 'landingpage-help-support-edit',
             'landingpage-pc-builder-page', 'landingpage-pc-builder-edit',
             'landingpage-event-page', 'landingpage-event-create', 'landingpage-event-edit', 'landingpage-event-delete',
-            'landingpage-series-page', 'landingpage-series-create', 'landingpage-series-edit', 'landingpage-series-delete',
+            'landingpage-portfolio-page', 'landingpage-portfolio-edit',
 
             // Blog
             'blog-page',

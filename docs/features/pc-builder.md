@@ -37,7 +37,14 @@ PcPackage
     └── quantity
 ```
 
+Slot komponen didefinisikan di dua tempat yang harus selaras:
+`PcPackage::SLOT_CATEGORIES` (PHP) dan `resources/js/composables/usePcSlots.ts` (frontend).
+
 **Halaman publik:** `/pc-builder` → `PcPackageController@builderIndex`
+
+PC Package juga dipakai ulang oleh halaman **Portfolio** (`/portfolio`) — admin memilih
+paket mana yang dipamerkan, lalu pengunjung bisa mengganti komponennya di
+`/portfolio/{package}`. Lihat [landing-page.md](landing-page.md#portfolio).
 
 Konten hero, "Cara Kerja", dan FAQ di halaman ini dikelola terpisah lewat `PcBuilderSection` — lihat [landing-page.md](landing-page.md#pc-builder-section).
 
@@ -58,6 +65,8 @@ PcCompatibilityRule
 ```
 
 Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
+Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —
+dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
 ---
 

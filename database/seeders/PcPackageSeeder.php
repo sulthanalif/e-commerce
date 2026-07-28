@@ -32,6 +32,29 @@ class PcPackageSeeder extends Seeder
             return ProductSku::where('sku_code', $skuCode)->value('id');
         };
 
+        // Katalog produksi tidak selalu berisi SKU dari products.json — kalau kode di
+        // bawah tidak ketemu, ambil SKU nyata dari kategori slot tsb pada posisi harga
+        // yang sepadan dengan budget_tier paket. Tanpa ini paket ter-seed tanpa komponen.
+        $skusBySlot = [];
+        foreach (PcPackage::SLOT_CATEGORIES as $slot => $categories) {
+            $skusBySlot[$slot] = ProductSku::whereHas(
+                'product',
+                fn ($q) => $q->where('is_active', true)
+                    ->whereHas('category', fn ($cq) => $cq->whereIn('name', $categories))
+            )->orderBy('price')->pluck('id')->all();
+        }
+
+        // `position` unik per paket supaya dua paket di budget_tier sama tidak
+        // menghasilkan komponen yang persis kembar.
+        $fallbackSid = function (string $slot, float $position) use ($skusBySlot): ?string {
+            $pool = $skusBySlot[$slot] ?? [];
+            if (empty($pool)) {
+                return null;
+            }
+
+            return $pool[min(count($pool) - 1, (int) round((count($pool) - 1) * $position))];
+        };
+
         // Catatan: dibangun dari 26 produk / 36 SKU bawaan `database/seeders/data/products.json`
         // (satu-satunya sumber produk yang benar-benar reproducible via ProductSeeder). Katalog
         // ini kecil dan mulai dari harga menengah ke atas, jadi tidak semua kombinasi
@@ -45,15 +68,16 @@ class PcPackageSeeder extends Seeder
             [
                 'meta' => [
                     'code'                  => 'GMRRINGKAS',
-                    'name'                  => 'Gaming Ringkas — Ryzen 5 7600X & RX 7600',
+                    'name'                  => 'Gaming Ringkas',
                     'type'                  => 'gaming',
                     'budget_tier'           => '5-10jt',
                     'badge'                 => 'PALING TERJANGKAU',
-                    'description'           => 'Kombinasi Ryzen 5 7600X dan RX 7600 8GB untuk gaming 1080p tanpa menguras kantong.',
+                    'description'           => 'Komponen wajib saja — CPU, GPU, RAM, dan SSD — untuk gaming 1080p tanpa menguras kantong.',
                     'is_active'             => true,
                     'enforce_compatibility' => true,
                     'order'                 => 1,
                 ],
+                'position' => 0.15,
                 'slots' => [
                     'cpu' => 'PRD-AMD-CPU-0002-TRAY',
                     'gpu' => 'PRD-GIGABYTE-GPU-0001-OC',
@@ -67,15 +91,16 @@ class PcPackageSeeder extends Seeder
             [
                 'meta' => [
                     'code'                  => 'GMRVALUE',
-                    'name'                  => 'Gaming Value — Ryzen 5 7600X Full Build',
+                    'name'                  => 'Gaming Value — Full Build',
                     'type'                  => 'gaming',
                     'budget_tier'           => '10-20jt',
                     'badge'                 => 'BEST SELLER',
-                    'description'           => 'Rakitan lengkap Ryzen 5 7600X + RX 7600 dengan case, PSU, dan cooler — siap pakai langsung.',
+                    'description'           => 'Rakitan lengkap dengan case, PSU, dan cooler — siap pakai langsung tanpa tambahan apa pun.',
                     'is_active'             => true,
                     'enforce_compatibility' => true,
                     'order'                 => 2,
                 ],
+                'position' => 0.45,
                 'slots' => [
                     'cpu'     => 'PRD-AMD-CPU-0002-TRAY',
                     'gpu'     => 'PRD-GIGABYTE-GPU-0001-OC',
@@ -94,15 +119,16 @@ class PcPackageSeeder extends Seeder
             [
                 'meta' => [
                     'code'                  => 'GMRALT02',
-                    'name'                  => 'Gaming Alternatif — Ryzen 9 7900X & RX 7600',
+                    'name'                  => 'Gaming Alternatif',
                     'type'                  => 'gaming',
                     'budget_tier'           => '10-20jt',
                     'badge'                 => null,
-                    'description'           => 'Alternatif lain di rentang yang sama: Ryzen 9 7900X dipasangkan dengan RX 7600 8GB.',
+                    'description'           => 'Alternatif di rentang harga yang sama dengan prioritas prosesor lebih tinggi.',
                     'is_active'             => true,
                     'enforce_compatibility' => true,
                     'order'                 => 3,
                 ],
+                'position' => 0.6,
                 'slots' => [
                     'cpu'     => 'PRD-AMD-CPU-0001-TRAY',
                     'gpu'     => 'PRD-GIGABYTE-GPU-0001-OC',
@@ -120,15 +146,16 @@ class PcPackageSeeder extends Seeder
             [
                 'meta' => [
                     'code'                  => 'KRTKONTEN',
-                    'name'                  => 'Kreator Konten — Ryzen 9 7900X & RTX 4060',
+                    'name'                  => 'Kreator Konten',
                     'type'                  => 'kreator',
                     'budget_tier'           => '20jt+',
                     'badge'                 => 'KREATOR PILIHAN',
-                    'description'           => 'Ryzen 9 7900X dan RTX 4060 8GB untuk video editing, rendering, dan streaming.',
+                    'description'           => 'Diseimbangkan untuk video editing, rendering, dan streaming — banyak core dan memori lega.',
                     'is_active'             => true,
                     'enforce_compatibility' => true,
                     'order'                 => 4,
                 ],
+                'position' => 0.85,
                 'slots' => [
                     'cpu'     => 'PRD-AMD-CPU-0001-BOX',
                     'gpu'     => 'PRD-MSI-GPU-0001-BLACKEDITION',
@@ -146,15 +173,16 @@ class PcPackageSeeder extends Seeder
             [
                 'meta' => [
                     'code'                  => 'WKSFLAGSHIP',
-                    'name'                  => 'Workstation Flagship — Core i9 & 64GB RAM',
+                    'name'                  => 'Workstation Flagship',
                     'type'                  => 'workstation',
                     'budget_tier'           => '20jt+',
                     'badge'                 => 'FLAGSHIP',
-                    'description'           => 'Core i9-14900K, RTX 4070 Super, dan RAM 64GB DDR5 untuk CAD, simulasi, dan machine learning.',
+                    'description'           => 'Konfigurasi tertinggi untuk CAD, simulasi, dan machine learning.',
                     'is_active'             => true,
                     'enforce_compatibility' => true,
                     'order'                 => 5,
                 ],
+                'position' => 1.0,
                 'slots' => [
                     'cpu'     => 'PRD-INTEL-CPU-0001-BOX',
                     'gpu'     => 'PRD-ASUS-GPU-0001-OCEDITION',
@@ -168,18 +196,28 @@ class PcPackageSeeder extends Seeder
             ],
         ];
 
+        $filled = 0;
         foreach ($packages as $pkg) {
             $package = PcPackage::create($pkg['meta']);
 
             foreach ($pkg['slots'] as $slot => $skuCode) {
-                $skuId = $sid($skuCode);
+                $skuId = $sid($skuCode) ?? $fallbackSid($slot, $pkg['position']);
                 if ($skuId) {
                     PcPackageItem::create([
                         'package_id'     => $package->id,
                         'product_sku_id' => $skuId,
                         'component_slot' => $slot,
                     ]);
+                    $filled++;
                 }
+            }
+        }
+
+        $this->command->info('PcPackageSeeder: '.count($packages)." paket, {$filled} komponen terisi.");
+
+        foreach (PcPackage::withCount('items')->get() as $p) {
+            if ($p->items_count === 0) {
+                $this->command->warn("  ! {$p->name} tidak dapat komponen — kategori produknya kosong.");
             }
         }
     }

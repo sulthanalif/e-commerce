@@ -33,6 +33,7 @@ class PcPackage extends Model
 
     protected $fillable = [
         'user_id',
+        'builder_category_id',
         'name',
         'code',
         'type',
@@ -59,5 +60,10 @@ class PcPackage extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function builderCategory()
+    {
+        return $this->belongsTo(PcBuilderCategory::class, 'builder_category_id');
     }
 }

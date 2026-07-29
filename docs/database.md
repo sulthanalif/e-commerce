@@ -433,16 +433,36 @@ Pivot: `blog_post_category`, `blog_post_tag`
 
 ---
 
+### pc_builder_categories
+Bentuk rakitan PC — `name`, `description`, `is_active`. Tiga baris bawaan (PC, PC Mini,
+PC AIO) dibuat langsung oleh migration, bukan seeder, karena migration berikutnya butuh
+id "PC" untuk backfill. Sumbu **terpisah** dari `pc_packages.type` (gaming/office/dst)
+yang menyatakan peruntukan, bukan bentuk.
+
+---
+
 ### pc_packages & pc_package_items
 Preset rakitan PC (lihat [pc-builder.md](features/pc-builder.md)).
+
+`builder_category_id` nullable FK → `pc_builder_categories`. Wajib diisi untuk paket
+bikinan admin (divalidasi di controller); build milik pelanggan (`user_id` terisi)
+membiarkannya null karena halaman "Rakit Sendiri" tidak memilih bentuk rakitan.
 
 `pc_package_items` boleh punya **beberapa baris untuk `component_slot` yang sama**
 (slot `ram` & `ssd`), masing-masing dengan kolom `quantity`.
 
 ---
 
-### pc_compatibility_rules
-Aturan kompatibilitas komponen PC.
+### product_compatibilities
+Pasangan komponen yang cocok, **di-scope per kategori builder**:
+`builder_category_id` + `product_id` + `compatible_product_id`, unique `pc_compat_unique`.
+Produk yang sama bisa punya daftar pasangan berbeda di PC vs PC Mini.
+
+Tiap pasangan disimpan dua baris (bolak-balik) supaya lookup jalan dari sisi mana pun;
+`is_primary` menandai baris milik anchor — sisi itulah yang tampil di daftar admin.
+
+Index `pc_compat_product_idx` ada khusus supaya FK `product_id` tetap punya index setelah
+unique lama `(product_id, compatible_product_id)` dibuang.
 
 ---
 

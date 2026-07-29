@@ -2,6 +2,7 @@
 import InputError from '@/components/InputError.vue';
 import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue';
 import { Button } from '@/components/ui/button';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import Label from '@/components/ui/label/Label.vue';
 import {
     Select,
@@ -48,12 +49,25 @@ const onImgError = (e: Event) => {
 const props = defineProps<{
     slots: Slot[];
     slotProducts: SlotProduct[];
+    builderCategories: { id: string; name: string }[];
     anchor?: SlotProduct;
+    builderCategoryId?: string;
     compatibleIds?: string[];
-    configuredIds?: string[];
 }>();
 
 const isEdit = computed(() => !!props.anchor);
+
+// Aturan kompatibilitas selalu milik satu kategori builder — harus dipilih
+// duluan sebelum anchor & komponen pasangannya bisa disentuh.
+const builderCategoryId = ref(props.builderCategoryId ?? '');
+const builderCategoryOptions = computed(() =>
+    props.builderCategories.map((c) => ({ value: c.id, label: c.name })),
+);
+const builderCategoryName = computed(
+    () =>
+        props.builderCategories.find((c) => c.id === builderCategoryId.value)
+            ?.name ?? '',
+);
 
 // --- Anchor product ---
 const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null);
@@ -73,11 +87,8 @@ const otherSlots = computed(() =>
 const anchorModalOpen = ref(false);
 const anchorSlotFilter = ref('all');
 
-const configuredIdSet = computed(() => new Set(props.configuredIds ?? []));
-
 const anchorModalOptions = computed(() => {
     return props.slotProducts.filter((p) => {
-        if (configuredIdSet.value.has(p.id)) return false;
         if (anchorSlotFilter.value && anchorSlotFilter.value !== 'all') {
             const slot = props.slots.find(
                 (s) => s.key === anchorSlotFilter.value,
@@ -168,12 +179,21 @@ const totalSelected = computed(() => selectedIds.value.length);
 
 // --- Form submission ---
 const form = useForm({
+    builder_category_id: props.builderCategoryId ?? '',
     anchor_id: props.anchor?.id ?? '',
     compatible_ids: props.compatibleIds ?? ([] as string[]),
 });
 
 watch(selectedAnchor, (a) => {
     form.anchor_id = a?.id ?? '';
+});
+// Ganti kategori = set aturan yang lain sama sekali, jadi pilihan direset.
+watch(builderCategoryId, (id) => {
+    form.builder_category_id = id;
+    if (!isEdit.value) {
+        selectedAnchor.value = null;
+        selectedIds.value = [];
+    }
 });
 watch(
     selectedIds,
@@ -184,6 +204,8 @@ watch(
 );
 
 const onSubmit = () => {
+    if (!form.builder_category_id) return;
+
     if (isEdit.value) {
         form.put(route('master.pc-compatibility.update', props.anchor!.id), {
             preserveScroll: true,
@@ -228,9 +250,48 @@ const breadcrumbs = [
                 </h1>
             </div>
 
+            <!-- Step 0: kategori builder — aturan selalu milik satu kategori -->
+            <div class="flex flex-col gap-2 rounded-xl border bg-white p-6 shadow-sm">
+                <Label class="text-xs font-bold tracking-wider text-slate-400 uppercase"
+                    >Kategori Builder <span class="text-red-500">*</span></Label
+                >
+                <div class="max-w-md">
+                    <ComboBox
+                        v-model="builderCategoryId"
+                        :options="builderCategoryOptions"
+                        :disabled="isEdit"
+                        placeholder="Pilih kategori builder..."
+                        search-placeholder="Cari kategori..."
+                    />
+                </div>
+                <p class="text-xs text-slate-500">
+                    <template v-if="isEdit">
+                        Aturan ini milik kategori
+                        <strong>{{ builderCategoryName }}</strong
+                        >. Untuk kategori lain, buat aturan baru dari halaman
+                        daftar.
+                    </template>
+                    <template v-else>
+                        Aturan kompatibilitas berlaku per bentuk rakitan. Produk
+                        yang sama bisa punya daftar pasangan berbeda di PC, PC
+                        Mini, dan PC AIO.
+                    </template>
+                </p>
+                <InputError :message="form.errors.builder_category_id" />
+            </div>
+
+            <!-- Belum pilih kategori: kunci langkah berikutnya -->
+            <div
+                v-if="!builderCategoryId"
+                class="rounded-xl border border-dashed bg-slate-50/50 p-8 text-center text-sm text-slate-500"
+            >
+                Pilih kategori builder dulu untuk mulai menentukan produk utama
+                dan pasangannya.
+            </div>
+
             <!-- Step 1: pilih anchor (create mode only, belum pilih) -->
             <div
-                v-if="!selectedAnchor"
+                v-else-if="!selectedAnchor"
                 data-tour="pc-compatibility-anchor-picker"
                 class="flex flex-col gap-4 rounded-xl border bg-white p-6 shadow-sm"
             >

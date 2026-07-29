@@ -119,6 +119,7 @@ class PcPackageMultiSlotTest extends TestCase
 
         // Cuma GPU — tanpa CPU/RAM/Storage, dan 2 unit di slot non-multi.
         $response = $this->actingAs($user)->post(route('master.pc-packages.store'), [
+            'builder_category_id'   => \App\Models\PcBuilderCategory::where('name', 'PC')->value('id'),
             'name'                  => 'Paket Upgrade GPU',
             'code'                  => 'UPGPU1',
             'type'                  => 'gaming',
@@ -149,6 +150,7 @@ class PcPackageMultiSlotTest extends TestCase
         );
 
         $response = $this->actingAs($user)->post(route('master.pc-packages.store'), [
+            'builder_category_id'   => \App\Models\PcBuilderCategory::where('name', 'PC')->value('id'),
             'name'                  => 'Paket Kosong',
             'code'                  => 'KOSONG1',
             'type'                  => 'gaming',

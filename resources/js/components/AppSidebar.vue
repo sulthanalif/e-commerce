@@ -79,6 +79,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'category-page',
             'product-page',
             'brand-page',
+            'pc-builder-category-page',
             'pc-package-page',
             'pc-compatibility-page',
             'discount-page',
@@ -102,6 +103,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('master.brands.index'),
                 isActive: route().current('master.brands.*'),
                 permission: 'brand-page',
+            },
+            {
+                title: 'Kategori Builder',
+                href: route('master.pc-builder-categories.index'),
+                isActive: route().current('master.pc-builder-categories.*'),
+                permission: 'pc-builder-category-page',
             },
             {
                 title: 'Paket PC Builder',

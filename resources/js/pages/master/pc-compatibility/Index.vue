@@ -17,19 +17,24 @@ import {
     ShieldCheck,
     Trash2,
 } from 'lucide-vue-next';
-import { computed, h, ref } from 'vue';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
+import { computed, h, ref, watch } from 'vue';
 
 interface ConfiguredProduct {
     id: string;
     name: string;
     product_code: string | null;
     category_name: string;
+    builder_category_id: string;
+    builder_category_name: string;
     compatible_count: number;
     image: string | null;
 }
 
 const props = defineProps<{
     configuredProducts: PaginatedResponse<ConfiguredProduct>;
+    builderCategories: { id: string; name: string }[];
+    filters: { builder_category_id: string | null };
 }>();
 
 const page = usePage();
@@ -42,11 +47,21 @@ const canCreate = computed(() => !!authPermissions['pc-compatibility-create']);
 const canEdit = computed(() => !!authPermissions['pc-compatibility-edit']);
 const canDelete = computed(() => !!authPermissions['pc-compatibility-delete']);
 
-const { handlePageChange, handlePerPageChange, handleSearchChange } =
+const { handlePageChange, handlePerPageChange, handleSearchChange, handleFilterChange } =
     useDataTable({
         routeName: 'master.pc-compatibility.index',
         componentKey: 'configuredProducts',
     });
+
+const filterBuilderCategory = ref(props.filters.builder_category_id ?? '');
+const builderCategoryOptions = computed(() => [
+    { value: '', label: 'Semua Kategori Builder' },
+    ...props.builderCategories.map((c) => ({ value: c.id, label: c.name })),
+]);
+
+watch(filterBuilderCategory, (v) =>
+    handleFilterChange({ builder_category_id: v || null }),
+);
 
 const breadcrumbs = [
     {
@@ -104,8 +119,21 @@ const columns: ColumnDef<ConfiguredProduct>[] = [
             ]),
     },
     {
+        id: 'builder_category',
+        header: 'Kategori Builder',
+        cell: ({ row }) =>
+            h(
+                Badge,
+                {
+                    variant: 'outline',
+                    class: 'border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700',
+                },
+                () => row.original.builder_category_name,
+            ),
+    },
+    {
         accessorKey: 'category_name',
-        header: 'Kategori',
+        header: 'Kategori Produk',
         cell: ({ row }) =>
             h(
                 Badge,
@@ -141,6 +169,9 @@ const onDelete = () => {
     router.delete(
         route('master.pc-compatibility.destroy', deleteTarget.value.id),
         {
+            data: {
+                builder_category_id: deleteTarget.value.builder_category_id,
+            },
             preserveScroll: true,
             onSuccess: () => {
                 isDeleteOpen.value = false;
@@ -159,7 +190,10 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
                   label: 'Edit Kompatibilitas',
                   icon: Pencil,
                   onClick: (p: ConfiguredProduct) =>
-                      router.get(route('master.pc-compatibility.edit', p.id)),
+                      router.get(
+                          route('master.pc-compatibility.edit', p.id),
+                          { builder_category_id: p.builder_category_id },
+                      ),
               },
           ]
         : []),
@@ -230,7 +264,18 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
                     @page-change="handlePageChange"
                     @per-page-change="handlePerPageChange"
                     @search-change="handleSearchChange"
-                />
+                >
+                    <template #filters>
+                        <div class="w-56">
+                            <ComboBox
+                                v-model="filterBuilderCategory"
+                                :options="builderCategoryOptions"
+                                placeholder="Semua Kategori Builder"
+                                search-placeholder="Cari kategori..."
+                            />
+                        </div>
+                    </template>
+                </DataTable>
             </div>
         </div>
 
@@ -238,7 +283,7 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
         <ConfirmDialog
             v-model:open="isDeleteOpen"
             title="Hapus Kompatibilitas Produk?"
-            :description="`Semua pasangan kompatibilitas untuk '${deleteTarget?.name}' akan dihapus permanen. Lanjutkan?`"
+            :description="`Pasangan kompatibilitas '${deleteTarget?.name}' di kategori builder '${deleteTarget?.builder_category_name}' akan dihapus permanen. Kategori builder lain tidak terpengaruh. Lanjutkan?`"
             confirm-text="Ya, Hapus"
             variant="destructive"
             :is-loading="isDeleteLoading"

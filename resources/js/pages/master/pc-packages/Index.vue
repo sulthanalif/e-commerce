@@ -35,6 +35,7 @@ interface PcPackage {
     enforce_compatibility: boolean;
     order: number;
     items_count: number;
+    builder_category: { id: string; name: string } | null;
 }
 
 const page = usePage();
@@ -121,6 +122,16 @@ const columns: ColumnDef<PcPackage>[] = [
         header: 'Nama Paket',
         cell: ({ row }) =>
             h('div', { class: 'font-semibold' }, row.getValue('name')),
+    },
+    {
+        id: 'builder_category',
+        header: 'Kategori Builder',
+        cell: ({ row }) =>
+            h(
+                'div',
+                { class: 'text-sm text-muted-foreground' },
+                row.original.builder_category?.name ?? '—',
+            ),
     },
     {
         accessorKey: 'type',

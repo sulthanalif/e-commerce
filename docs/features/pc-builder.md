@@ -2,7 +2,8 @@
 
 ## Deskripsi
 
-Dua komponen: **PC Package** (preset rakitan admin) dan **Compatibility Rules** (aturan kompatibilitas antar komponen).
+Tiga komponen: **Kategori Builder** (bentuk rakitan), **PC Package** (preset rakitan admin),
+dan **Compatibility Rules** (aturan kompatibilitas antar komponen — di-scope per kategori builder).
 
 ---
 
@@ -10,15 +11,51 @@ Dua komponen: **PC Package** (preset rakitan admin) dan **Compatibility Rules** 
 
 | Komponen | Path |
 |----------|------|
+| Controller (admin) | `app/Http/Controllers/Master/PcBuilderCategoryController.php` |
 | Controller (admin) | `app/Http/Controllers/Master/PcPackageController.php` |
 | Controller (admin) | `app/Http/Controllers/Master/PcCompatibilityController.php` |
 | Service | `app/Services/PcPackageService.php` |
+| Model | `app/Models/PcBuilderCategory.php` |
 | Model | `app/Models/PcPackage.php` |
 | Model | `app/Models/PcPackageItem.php` |
-| Model | `app/Models/PcCompatibilityRule.php` |
+| Vue (admin) | `resources/js/pages/master/PcBuilderCategory.vue` |
 | Vue (admin) | `resources/js/pages/master/pc-packages/` |
 | Vue (admin) | `resources/js/pages/master/pc-compatibility/` |
 | Vue (publik) | (dirender via frontend pages) |
+
+---
+
+## Kategori Builder
+
+Menu **Katalog → Kategori Builder**. CRUD sederhana (`name`, `description`, `is_active`)
+dengan tiga isi bawaan: PC, PC Mini, PC AIO. Perannya dua:
+
+1. **Mengelompokkan paket** — tiap paket admin wajib punya satu kategori builder.
+2. **Menentukan aturan kompatibilitas yang berlaku** — lihat bagian berikutnya.
+
+Kategori yang masih dipakai paket ditolak saat dihapus (kalau lolos, aturan
+kompatibilitasnya ikut hilang lewat cascade).
+
+Permission: `pc-builder-category-page/create/edit/delete`. Seperti menu lain, harus
+terdaftar di tiga tempat: `RolePermissionSeeder`, whitelist `HandleInertiaRequests`,
+dan entri `AppSidebar.vue`.
+
+### Kompatibilitas di-scope per kategori builder
+
+Satu produk anchor bisa punya daftar pasangan **berbeda** per bentuk rakitan — mobo yang
+sama cocok dengan casing ATX di "PC" tapi casing SFF di "PC Mini". Karena itu form
+Kompatibilitas PC mengunci pemilihan produk sampai kategori builder dipilih, dan
+`syncPairs()` hanya menghapus/menulis ulang baris milik kategori itu saja.
+
+Alurnya di form paket: ganti kategori builder → `router.reload({ only: ['products'] })`
+mengambil ulang `productOptions()` dengan `builderCategoryId` baru, jadi filter
+`enforce_compatibility` memakai aturan kategori yang sesuai. Isian form tidak hilang
+karena `router.reload` sudah preserve state secara bawaan.
+
+`PcPackageService::productOptions($slots, $builderCategoryId)` dengan `$builderCategoryId`
+**null** mengembalikan gabungan aturan semua kategori. Itu yang dipakai halaman pelanggan
+(`/pc-builder`, Portfolio), yang memang tidak meminta pengunjung memilih bentuk rakitan —
+filternya jadi lebih longgar, tidak pernah lebih ketat.
 
 ---
 
@@ -126,6 +163,7 @@ dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
 | Route | Deskripsi |
 |-------|-----------|
+| `master.pc-builder-categories.*` | CRUD Kategori Builder (admin) |
 | `master.pc-packages.*` | CRUD PC Package (admin) |
-| `master.pc-compatibility.*` | CRUD Compatibility Rule (admin) |
+| `master.pc-compatibility.*` | CRUD Compatibility Rule (admin) — `edit`/`destroy` butuh `builder_category_id` |
 | `pc-builder` | Halaman publik PC Builder |

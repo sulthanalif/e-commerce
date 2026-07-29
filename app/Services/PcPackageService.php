@@ -12,6 +12,7 @@ class PcPackageService
     public function getAll(string $search = '', int $perPage = 10)
     {
         return PcPackage::withCount('items')
+            ->with('builderCategory:id,name')
             ->whereNull('user_id')
             ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->orderBy('type')
@@ -53,6 +54,7 @@ class PcPackageService
     {
         $package = PcPackage::create([
             'user_id'                => $data['user_id'] ?? null,
+            'builder_category_id'    => $data['builder_category_id'] ?? null,
             'name'                   => $data['name'],
             'code'                   => $data['code'] ?: null,
             'type'                   => $data['type'],
@@ -72,6 +74,7 @@ class PcPackageService
     public function update(PcPackage $package, array $data): PcPackage
     {
         $package->update([
+            'builder_category_id'    => $data['builder_category_id'] ?? $package->builder_category_id,
             'name'                   => $data['name'],
             'code'                   => $data['code'] ?: null,
             'type'                   => $data['type'],
@@ -227,7 +230,7 @@ class PcPackageService
     /**
      * @param  array<int,string>|null  $slots  Batasi ke slot tertentu (null = semua slot).
      */
-    public function productOptions(?array $slots = null): array
+    public function productOptions(?array $slots = null, ?string $builderCategoryId = null): array
     {
         $map = $slots
             ? array_intersect_key(PcPackage::SLOT_CATEGORIES, array_flip($slots))
@@ -239,9 +242,12 @@ class PcPackageService
 
         $categories = array_merge(...array_values($map));
 
-        // Pre-fetch compatibilities to avoid N+1 and model instantiation overhead (47k+ rows)
+        // Pre-fetch compatibilities to avoid N+1 and model instantiation overhead (47k+ rows).
+        // $builderCategoryId null = gabungan semua kategori builder; dipakai halaman
+        // pelanggan yang memang tidak memilih bentuk rakitan.
         $compatMap = \Illuminate\Support\Facades\DB::table('product_compatibilities')
             ->select('product_id', 'compatible_product_id')
+            ->when($builderCategoryId, fn ($q) => $q->where('builder_category_id', $builderCategoryId))
             ->get()
             ->groupBy('product_id')
             ->map(fn($rows) => $rows->pluck('compatible_product_id')->values()->toArray())

@@ -106,6 +106,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | DELETE | `/master/reviews/bulk-destroy` | `master.reviews.bulk-destroy` | `ReviewAdminController@bulkDestroy` |
 | PATCH | `/master/reviews/{id}/approve` | `master.reviews.approve` | `ReviewAdminController@approve` |
 | DELETE | `/master/reviews/{id}` | `master.reviews.destroy` | `ReviewAdminController@destroy` |
+| GET/POST/PUT/DELETE | `/master/pc-builder-categories/*` | `master.pc-builder-categories.*` | `PcBuilderCategoryController` (index/store/update/destroy) |
 | GET/POST/PUT/DELETE | `/master/pc-packages/*` | `master.pc-packages.*` | `PcPackageController` |
 | GET/POST/PUT/DELETE | `/master/pc-compatibility/*` | `master.pc-compatibility.*` | `PcCompatibilityController` |
 

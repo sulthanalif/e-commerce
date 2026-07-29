@@ -2,6 +2,7 @@
 import InputError from '@/components/InputError.vue';
 import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue';
 import { Button } from '@/components/ui/button';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import Input from '@/components/ui/input/Input.vue';
 import Label from '@/components/ui/label/Label.vue';
 import {
@@ -14,7 +15,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     AlertTriangle,
@@ -54,6 +55,7 @@ interface PackageItem {
 
 interface ExistingPackage {
     id: string;
+    builder_category_id: string | null;
     name: string;
     code: string | null;
     type: string;
@@ -68,6 +70,7 @@ interface ExistingPackage {
 
 const props = defineProps<{
     products: SkuOption[];
+    builderCategories: { id: string; name: string }[];
     package?: ExistingPackage;
 }>();
 
@@ -93,6 +96,7 @@ const buildInitialItems = (): PackageItem[] =>
     });
 
 const form = useForm({
+    builder_category_id: props.package?.builder_category_id ?? '',
     name: props.package?.name ?? '',
     code: props.package?.code ?? '',
     type: props.package?.type ?? 'gaming',
@@ -106,6 +110,28 @@ const form = useForm({
 });
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+const builderCategoryOptions = computed(() =>
+    props.builderCategories.map((c) => ({ value: c.id, label: c.name })),
+);
+
+// Aturan kompatibilitas beda per kategori builder, jadi `products` harus
+// diambil ulang dari server. preserveState menjaga isian form yang sudah ada.
+const reloadingProducts = ref(false);
+watch(
+    () => form.builder_category_id,
+    (id) => {
+        if (!id) return;
+        reloadingProducts.value = true;
+        // router.reload sudah preserveState & preserveScroll secara bawaan,
+        // jadi isian form yang sedang dikerjakan tidak ikut hilang.
+        router.reload({
+            only: ['products'],
+            data: { builder_category_id: id },
+            onFinish: () => (reloadingProducts.value = false),
+        });
+    },
+);
 
 const generateCode = () => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -433,7 +459,7 @@ const onSubmit = () => {
     submitAttempted.value = true;
 
     const items = form.items.filter((i) => i.product_sku_id !== null);
-    if (!items.length) return;
+    if (!items.length || !form.builder_category_id) return;
 
     const payload = { ...form.data(), items };
 
@@ -492,6 +518,37 @@ const onSubmit = () => {
                         >
                             Informasi Paket
                         </p>
+
+                        <div class="grid gap-1.5">
+                            <Label class="text-xs font-semibold"
+                                >Kategori Builder
+                                <span class="text-red-500">*</span></Label
+                            >
+                            <ComboBox
+                                v-model="form.builder_category_id"
+                                :options="builderCategoryOptions"
+                                placeholder="Pilih kategori builder..."
+                                search-placeholder="Cari kategori..."
+                            />
+                            <p class="text-[11px] text-slate-400">
+                                Menentukan aturan kompatibilitas yang dipakai
+                                untuk memfilter komponen di bawah.
+                                <span
+                                    v-if="reloadingProducts"
+                                    class="text-blue-600"
+                                    >Memuat ulang komponen…</span
+                                >
+                            </p>
+                            <InputError
+                                :message="form.errors.builder_category_id"
+                            />
+                            <p
+                                v-if="submitAttempted && !form.builder_category_id"
+                                class="text-[11px] text-red-600"
+                            >
+                                Kategori builder wajib dipilih.
+                            </p>
+                        </div>
 
                         <div class="grid gap-1.5">
                             <Label class="text-xs font-semibold"

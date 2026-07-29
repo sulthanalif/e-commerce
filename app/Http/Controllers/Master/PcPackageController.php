@@ -52,16 +52,30 @@ class PcPackageController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        // Kompatibilitas berbeda per kategori builder, jadi daftar komponen
+        // dimuat ulang (partial reload) tiap kategori di form diganti.
+        $builderCategoryId = $request->string('builder_category_id')->toString() ?: null;
+
         return Inertia::render('master/pc-packages/Form', [
-            'products' => $this->service->productOptions(),
+            'products'          => $this->service->productOptions(null, $builderCategoryId),
+            'builderCategories' => $this->builderCategoryOptions(),
         ]);
+    }
+
+    private function builderCategoryOptions(): array
+    {
+        return \App\Models\PcBuilderCategory::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->toArray();
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
+            'builder_category_id'           => ['required', 'string', 'exists:pc_builder_categories,id'],
             'name'                          => 'required|string|max:150',
             'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')],
             'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',
@@ -84,7 +98,7 @@ class PcPackageController extends Controller implements HasMiddleware
             ->with('success', 'Paket PC berhasil ditambahkan.');
     }
 
-    public function edit(PcPackage $pcPackage)
+    public function edit(Request $request, PcPackage $pcPackage)
     {
         $package = $this->service->findById($pcPackage->id);
 
@@ -94,15 +108,20 @@ class PcPackageController extends Controller implements HasMiddleware
             'quantity'       => max(1, (int) $i->quantity),
         ])->toArray();
 
+        $builderCategoryId = $request->string('builder_category_id')->toString()
+            ?: $package->builder_category_id;
+
         return Inertia::render('master/pc-packages/Form', [
-            'package'  => array_merge($package->toArray(), ['items' => $items]),
-            'products' => $this->service->productOptions(),
+            'package'           => array_merge($package->toArray(), ['items' => $items]),
+            'products'          => $this->service->productOptions(null, $builderCategoryId),
+            'builderCategories' => $this->builderCategoryOptions(),
         ]);
     }
 
     public function update(Request $request, PcPackage $pcPackage)
     {
         $data = $request->validate([
+            'builder_category_id'           => ['required', 'string', 'exists:pc_builder_categories,id'],
             'name'                          => 'required|string|max:150',
             'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')->ignore($pcPackage->id)],
             'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',

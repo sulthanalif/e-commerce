@@ -495,13 +495,15 @@ const rawMainNavItems: NavItemWithPermission[] = [
             route().current('permissions.*') ||
             route().current('activity-logs.*') ||
             route().current('ip-blacklists.*') ||
-            route().current('error-logs.*'),
+            route().current('error-logs.*') ||
+            route().current('login-schedule.*'),
         permission: [
             'user-page',
             'role-page',
             'permission-page',
             'activity-log-page',
             'ip-blacklist-page',
+            'login-schedule-page',
         ],
         dataTour: 'access-nav',
         items: [
@@ -538,6 +540,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 isActive: route().current('ip-blacklists.*'),
                 permission: 'ip-blacklist-page',
                 dataTour: 'access-nav-ip-blacklist',
+            },
+            {
+                title: 'Jadwal Login',
+                href: route('login-schedule.index'),
+                isActive: route().current('login-schedule.*'),
+                permission: 'login-schedule-page',
             },
             {
                 title: 'Log Error',

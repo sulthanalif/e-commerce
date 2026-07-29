@@ -46,6 +46,7 @@ use App\Http\Controllers\Careers\JobCategoryController;
 use App\Http\Controllers\Careers\JobPostingController;
 use App\Http\Controllers\Careers\JobApplicationController;
 use App\Http\Controllers\Frontend\CareerController;
+use App\Http\Controllers\LoginScheduleController;
 use App\Http\Controllers\Settings\CareerSettingController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Affiliate\AdminAffiliateController;
@@ -125,7 +126,7 @@ Route::get('/portfolio/{package}', [\App\Http\Controllers\PortfolioController::c
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
 Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply')->middleware('throttle:3,60');
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
 
@@ -173,6 +174,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->middleware('can:ip-blacklist-toggle');
             Route::get('error-logs', [\App\Http\Controllers\ErrorLogController::class, 'index'])
                 ->name('error-logs.index');
+            Route::middleware('can:login-schedule-page')->group(function () {
+                Route::get('login-schedule', [LoginScheduleController::class, 'index'])->name('login-schedule.index');
+                Route::put('login-schedule', [LoginScheduleController::class, 'update'])->name('login-schedule.update');
+            });
         });
 
         Route::prefix('master')->name('master.')->middleware('throttle:60,1')->group(function () {
@@ -482,13 +487,13 @@ Route::get('/careers/{slug}', [CareerController::class, 'show'])->name('careers.
 
 // Affiliate publik
 Route::get('/affiliate', [AffiliateController::class, 'index'])->name('affiliate.landing');
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
     Route::get('/affiliate/daftar', [AffiliateController::class, 'registerForm'])->name('affiliate.register');
     Route::post('/affiliate/daftar', [AffiliateController::class, 'register'])->name('affiliate.register.store');
 });
 
 // Affiliate dashboard (role: affiliate atau admin/superadmin)
-Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
+Route::middleware(['auth', 'active', 'login.schedule', 'role:affiliate|superadmin|admin|sales'])
     ->prefix('affiliate-dashboard')->name('affiliate-dashboard.')
     ->group(function () {
         Route::get('/', [AffiliateDashboardController::class, 'index'])->name('index');
@@ -506,7 +511,7 @@ Route::middleware(['auth', 'active', 'role:affiliate|superadmin|admin|sales'])
     });
 
 // Sales dashboard (role: sales atau superadmin)
-Route::middleware(['auth', 'active', 'role:sales|superadmin'])
+Route::middleware(['auth', 'active', 'login.schedule', 'role:sales|superadmin'])
     ->prefix('sales-dashboard')->name('sales-dashboard.')
     ->group(function () {
         Route::get('/', [\App\Http\Controllers\Sales\SalesDashboardController::class, 'index'])->name('index');

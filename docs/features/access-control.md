@@ -24,6 +24,7 @@ Manajemen user, role, permission (via Spatie Laravel Permission), audit log akti
 | Vue (admin) | `resources/js/pages/access/` |
 | Middleware | `app/Http/Middleware/EnsureUserIsActive.php` |
 | Middleware | `app/Http/Middleware/CheckIpBlacklist.php` |
+| Middleware | `app/Http/Middleware/EnsureWithinLoginSchedule.php` |
 | Seeder | `database/seeders/RolePermissionSeeder.php` |
 | Seeder | `database/seeders/AffiliatePermissionSeeder.php` |
 
@@ -84,6 +85,60 @@ ActivityLog
 
 ---
 
+## Jadwal Login
+
+Membatasi jam & hari akun staff boleh masuk. Diatur super admin di
+**Manajemen Akses → Jadwal Login** (`login-schedule.index`).
+
+Satu jendela waktu global, bukan aturan per role. Tersimpan sebagai satu baris JSON di
+`store_settings` dengan key `login_schedule` — tidak ada tabel sendiri.
+
+| Komponen | Path |
+|----------|------|
+| Service | `app/Services/LoginScheduleService.php` |
+| Controller | `app/Http/Controllers/LoginScheduleController.php` |
+| Request | `app/Http/Requests/LoginScheduleRequest.php` |
+| Langkah pipeline login | `app/Actions/Fortify/RejectLoginOutsideSchedule.php` |
+| Middleware | `app/Http/Middleware/EnsureWithinLoginSchedule.php` (alias `login.schedule`) |
+| Vue (admin) | `resources/js/pages/access/LoginSchedule.vue` |
+| Vue (banner) | `resources/js/components/LoginScheduleBanner.vue` |
+
+### Siapa yang kena
+
+```
+(anggota role terpilih − excluded_user_ids) + included_user_ids
+```
+
+- `is_active` false → seluruh aturan diabaikan, konfigurasinya tetap tersimpan.
+- **Super admin selalu dikecualikan** supaya tidak bisa mengunci dirinya sendiri. Role
+  `superadmin`, `user`, dan `affiliate` tidak muncul sebagai pilihan
+  (`LoginScheduleService::UNSCHEDULABLE_ROLES`).
+- `excluded_user_ids` disimpan datar, bukan per role. UI mengelompokkannya di bawah tiap
+  role, tapi user yang dikecualikan tetap dikecualikan lepas dari role mana pun.
+
+### Dua titik penegakan
+
+1. **Saat login** — `RejectLoginOutsideSchedule` disisipkan ke pipeline login Fortify lewat
+   `Fortify::authenticateThrough()` di `FortifyServiceProvider::configureLoginPipeline()`,
+   diletakkan **setelah** `AttemptToAuthenticate` supaya pesan penolakan tidak membocorkan
+   keberadaan akun. Errornya di key `email`, jadi langsung tampil di drawer login.
+2. **Saat request** — middleware `login.schedule` menendang sesi yang masih terbuka setelah
+   jam tutup. Ditempel di grup `['auth', 'active', 'login.schedule']` di `routes/web.php`.
+   Titik ini juga yang menangkap user 2FA, karena login 2FA tidak lewat pipeline di atas.
+
+Banner hitung-mundur muncul `LoginScheduleService::WARN_MINUTES` (10) menit sebelum tutup.
+Waktu tutupnya dikirim sekali lewat shared prop `loginSchedule` di `HandleInertiaRequests`;
+banner menghitung sendiri di klien, tanpa polling, lalu memanggil `POST /logout` saat nol.
+
+### Batasan
+
+- Jendela yang melewati tengah malam (mis. 22:00–06:00) ditolak validasi `after:start_time`.
+- Zona waktu ikut `config('app.timezone')` = `Asia/Jakarta`. Tidak ada zona waktu per user.
+- `config()` di-cache `rememberForever` dan dibersihkan di `save()`. Mengubah baris
+  `store_settings` langsung dari database tidak akan terbaca sampai cache dihapus.
+
+---
+
 ## Permission yang Dibutuhkan
 
 | Aksi | Permission |
@@ -94,3 +149,5 @@ ActivityLog
 | Kelola permission | `permission-page`, `permission-create`, `permission-edit`, `permission-delete` |
 | Lihat activity log | `activity-log-page` |
 | Kelola IP blacklist | `ip-blacklist-*` |
+| Lihat jadwal login | `login-schedule-page` (hanya superadmin) |
+| Ubah jadwal login | `login-schedule-edit` (hanya superadmin) |

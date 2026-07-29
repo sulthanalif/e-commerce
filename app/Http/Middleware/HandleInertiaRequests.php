@@ -134,6 +134,7 @@ class HandleInertiaRequests extends Middleware
                         'ip-blacklist-delete','ip-blacklist-toggle',
                         'setting-store','setting-shipping','setting-payment',
                         'appearance-edit','career-setting-page','career-setting-edit','chat-ai-setting',
+                        'login-schedule-page','login-schedule-edit',
                         'finance-dashboard','laporan-keuangan',
                         'laporan-keuangan-diskon','laporan-keuangan-midtrans','laporan-keuangan-shipper',
                         'laporan-keuangan-fee-toko','laporan-keuangan-affiliate','laporan-keuangan-clipper',
@@ -147,6 +148,19 @@ class HandleInertiaRequests extends Middleware
                     );
                 },
             ],
+            // Hanya terisi untuk user yang kena jadwal login dan jendelanya sedang buka —
+            // banner hitung-mundur menghitung sendiri di klien, tanpa polling.
+            'loginSchedule' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) return null;
+
+                $endsAt = app(\App\Services\LoginScheduleService::class)->windowEndsAt($user);
+
+                return $endsAt ? [
+                    'ends_at'      => $endsAt->toIso8601String(),
+                    'warn_minutes' => \App\Services\LoginScheduleService::WARN_MINUTES,
+                ] : null;
+            },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
                 'success'       => fn () => $request->session()->get('success'),

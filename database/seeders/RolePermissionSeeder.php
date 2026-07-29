@@ -32,6 +32,7 @@ class RolePermissionSeeder extends Seeder
             'setting-store', 'setting-shipping', 'setting-payment',
             'chat-ai-setting',
             'career-setting-page', 'career-setting-edit',
+            'login-schedule-page', 'login-schedule-edit',
 
             // Keamanan
             'activity-log-page',

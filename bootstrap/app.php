@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'login.schedule' => \App\Http\Middleware\EnsureWithinLoginSchedule::class,
             'ip.blacklist' => \App\Http\Middleware\CheckIpBlacklist::class,
             'admin.access' => \App\Http\Middleware\EnsureAdminAccess::class,
         ]);

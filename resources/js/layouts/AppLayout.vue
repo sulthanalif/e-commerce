@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AiChatButton from '@/components/AiChatButton.vue';
+import LoginScheduleBanner from '@/components/LoginScheduleBanner.vue';
 import PanduanModal from '@/components/PanduanModal.vue';
 import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
@@ -53,5 +54,6 @@ watch(
         <Toaster />
         <PanduanModal />
         <AiChatButton />
+        <LoginScheduleBanner />
     </AppLayout>
 </template>

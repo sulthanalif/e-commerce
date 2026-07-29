@@ -157,6 +157,14 @@ const props = defineProps<{
         category: string | null;
         category_slug: string | null;
     }[];
+    gamingPC?: {
+        configurator_title?: string | null;
+        hero_title?: string | null;
+        hero_description?: string | null;
+        stats?: { label: string; value: string }[] | null;
+        budgets?: { id: string; label: string }[] | null;
+        usages?: { id: string; icon: string; label: string }[] | null;
+    } | null;
 }>();
 
 const modalProduct = ref<ModalProduct | null>(null);
@@ -344,21 +352,64 @@ watch(
     },
 );
 
+// ─── Stat bar hero (dari GamingPc.stats) ─────────────────────
+const heroStats = computed(() =>
+    props.gamingPC?.stats?.length
+        ? props.gamingPC.stats
+        : [
+              { value: '5.000+', label: 'Pelanggan Puas' },
+              { value: '500+', label: 'Produk Tersedia' },
+              { value: '4.9', label: 'Rating Toko' },
+              { value: '✓ Garansi', label: 'Resmi Distributor' },
+          ],
+);
+
 // ─── PC Configurator ─────────────────────────────────────────
-const selectedBudget = ref('5-10jt');
-const selectedKebutuhan = ref('gaming');
-const budgets = [
-    { id: '3-5jt', label: 'Rp 3–5 Juta' },
-    { id: '5-10jt', label: 'Rp 5–10 Juta' },
-    { id: '10-20jt', label: 'Rp 10–20 Juta' },
-    { id: '20jt+', label: 'Rp 20 Juta+' },
-];
-const kebutuhans = [
-    { id: 'gaming', icon: 'fa-solid fa-gamepad', label: 'Gaming' },
-    { id: 'kreator', icon: 'fa-solid fa-palette', label: 'Kreator' },
-    { id: 'office', icon: 'fa-solid fa-briefcase', label: 'Office' },
-    { id: 'workstation', icon: 'fa-solid fa-server', label: 'Workstation' },
-];
+const budgets = computed(() =>
+    props.gamingPC?.budgets?.length
+        ? props.gamingPC.budgets
+        : [
+              { id: '3-5jt', label: 'Rp 3–5 Juta' },
+              { id: '5-10jt', label: 'Rp 5–10 Juta' },
+              { id: '10-20jt', label: 'Rp 10–20 Juta' },
+              { id: '20jt+', label: 'Rp 20 Juta+' },
+          ],
+);
+const kebutuhans = computed(() =>
+    props.gamingPC?.usages?.length
+        ? props.gamingPC.usages
+        : [
+              { id: 'gaming', icon: 'fa-solid fa-gamepad', label: 'Gaming' },
+              { id: 'kreator', icon: 'fa-solid fa-palette', label: 'Kreator' },
+              { id: 'office', icon: 'fa-solid fa-briefcase', label: 'Office' },
+              {
+                  id: 'workstation',
+                  icon: 'fa-solid fa-server',
+                  label: 'Workstation',
+              },
+          ],
+);
+
+// ponytail: dibaca sekali saat mount — props landing page tidak berubah tanpa reload
+const selectedBudget = ref(
+    budgets.value.find((b) => b.id === '5-10jt')?.id ??
+        budgets.value[0]?.id ??
+        '',
+);
+const selectedKebutuhan = ref(
+    kebutuhans.value.find((k) => k.id === 'gaming')?.id ??
+        kebutuhans.value[0]?.id ??
+        '',
+);
+
+/** hero_title cuma 1 kolom; kata terakhir dipakai sebagai accent biru. */
+const configTitle = computed(() => {
+    const t = props.gamingPC?.hero_title?.trim() || 'Rakit PC Impianmu';
+    const i = t.lastIndexOf(' ');
+    return i < 0
+        ? { main: t, accent: '' }
+        : { main: t.slice(0, i), accent: t.slice(i + 1) };
+});
 
 // ─── Category icon mapping (Lucide → FontAwesome) ────────────
 const catIconMap: Record<string, string> = {
@@ -876,25 +927,13 @@ onUnmounted(() => {
             <div class="jp-hero-stats">
                 <div class="jp-container">
                     <div class="jp-hero-stats-inner">
-                        <div class="jp-hero-stat-item">
-                            <div class="jp-hero-stat-number">5.000+</div>
-                            <div class="jp-hero-stat-label">Pelanggan Puas</div>
-                        </div>
-                        <div class="jp-hero-stat-item">
-                            <div class="jp-hero-stat-number">500+</div>
-                            <div class="jp-hero-stat-label">
-                                Produk Tersedia
-                            </div>
-                        </div>
-                        <div class="jp-hero-stat-item">
-                            <div class="jp-hero-stat-number">4.9</div>
-                            <div class="jp-hero-stat-label">Rating Toko</div>
-                        </div>
-                        <div class="jp-hero-stat-item">
-                            <div class="jp-hero-stat-number">✓ Garansi</div>
-                            <div class="jp-hero-stat-label">
-                                Resmi Distributor
-                            </div>
+                        <div
+                            v-for="(s, i) in heroStats"
+                            :key="i"
+                            class="jp-hero-stat-item"
+                        >
+                            <div class="jp-hero-stat-number">{{ s.value }}</div>
+                            <div class="jp-hero-stat-label">{{ s.label }}</div>
                         </div>
                     </div>
                 </div>
@@ -1723,14 +1762,19 @@ onUnmounted(() => {
             <div class="jp-container">
                 <div class="mb-5 text-center">
                     <div class="jp-section-label d-inline-flex">
-                        PC Configurator
+                        {{ gamingPC?.configurator_title || 'PC Configurator' }}
                     </div>
                     <h2 class="jp-section-title" id="jpConfigTitle">
-                        Rakit PC <span class="accent">Impianmu</span>
+                        {{ configTitle.main }}
+                        <span v-if="configTitle.accent" class="accent">{{
+                            configTitle.accent
+                        }}</span>
                     </h2>
                     <p class="jp-section-desc mx-auto">
-                        Pilih budget dan kebutuhan, kami carikan rekomendasi
-                        komponen terbaik.
+                        {{
+                            gamingPC?.hero_description ||
+                            'Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik.'
+                        }}
                     </p>
                 </div>
                 <div class="jp-configurator-wrap">

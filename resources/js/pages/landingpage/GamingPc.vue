@@ -21,6 +21,7 @@ import {
     Trash,
     Wallet,
 } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { toast } from 'vue-sonner';
 
 interface GamingPcData {
@@ -65,6 +66,15 @@ const submit = () => {
 };
 
 const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
+
+/** Sama seperti Home.vue: kata terakhir judul jadi accent biru. */
+const previewTitle = computed(() => {
+    const t = form.hero_title?.trim() || 'Rakit PC Impianmu';
+    const i = t.lastIndexOf(' ');
+    return i < 0
+        ? { main: t, accent: '' }
+        : { main: t.slice(0, i), accent: t.slice(i + 1) };
+});
 </script>
 
 <template>
@@ -111,15 +121,18 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                                 <Label>Judul Utama (Headline)</Label>
                                 <Input
                                     v-model="form.hero_title"
-                                    placeholder="BUILD YOUR PERFECT..."
+                                    placeholder="Rakit PC Impianmu"
                                 />
+                                <p class="text-[10px] text-muted-foreground">
+                                    Kata terakhir otomatis diwarnai biru.
+                                </p>
                             </div>
                             <div class="space-y-2">
                                 <Label>Deskripsi Hero</Label>
                                 <Textarea
                                     v-model="form.hero_description"
                                     rows="4"
-                                    placeholder="Rakit PC impianmu..."
+                                    placeholder="Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik."
                                 />
                             </div>
                         </CardContent>
@@ -129,10 +142,17 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                         <CardHeader
                             class="flex flex-row items-center justify-between"
                         >
-                            <CardTitle class="flex items-center gap-2 text-lg"
-                                ><BarChart3 class="h-4 w-4 text-primary" />
-                                Statistik</CardTitle
-                            >
+                            <div>
+                                <CardTitle
+                                    class="flex items-center gap-2 text-lg"
+                                    ><BarChart3 class="h-4 w-4 text-primary" />
+                                    Statistik</CardTitle
+                                >
+                                <CardDescription class="mt-1"
+                                    >Tampil di stat bar bawah hero, bukan di
+                                    widget configurator.</CardDescription
+                                >
+                            </div>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -356,7 +376,7 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                                 margin-bottom: 0.6rem;
                             "
                         >
-                            PC Configurator
+                            {{ form.configurator_title || 'PC Configurator' }}
                         </div>
                         <h3
                             style="
@@ -366,8 +386,12 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                                 margin-bottom: 0.4rem;
                             "
                         >
-                            Rakit PC
-                            <span style="color: #2563eb">Impianmu</span>
+                            {{ previewTitle.main }}
+                            <span
+                                v-if="previewTitle.accent"
+                                style="color: #2563eb"
+                                >{{ previewTitle.accent }}</span
+                            >
                         </h3>
                         <p
                             style="
@@ -377,8 +401,10 @@ const breadcrumbs = [{ title: 'Gaming PC Settings', href: '#' }];
                                 margin: 0 auto;
                             "
                         >
-                            Pilih budget dan kebutuhan, kami carikan rekomendasi
-                            komponen terbaik.
+                            {{
+                                form.hero_description ||
+                                'Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik.'
+                            }}
                         </p>
                     </div>
 

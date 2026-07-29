@@ -25,6 +25,8 @@ class JobPosting extends Model
         'expired_at'   => 'datetime',
     ];
 
+    protected $appends = ['is_expired'];
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(JobCategory::class, 'job_category_id');
@@ -35,10 +37,25 @@ class JobPosting extends Model
         return $this->hasMany(JobApplication::class);
     }
 
+    public function getIsExpiredAttribute(): bool
+    {
+        return $this->expired_at !== null && $this->expired_at->isPast();
+    }
+
+    /** Lolos gating penuh: bisa dibuka detailnya dan dilamar. */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
+        return $query->listed()
             ->where(fn ($q) => $q->whereNull('expired_at')->orWhere('expired_at', '>=', now()));
+    }
+
+    /**
+     * Boleh muncul di daftar publik — termasuk yang sudah kedaluwarsa.
+     * Yang kedaluwarsa tetap tampil tapi tidak bisa diklik/dilamar.
+     */
+    public function scopeListed(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()));
     }
 }

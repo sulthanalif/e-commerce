@@ -21,7 +21,7 @@ class CareerController extends Controller
 
     public function index(Request $request)
     {
-        $postings = $this->postingService->paginateActive(
+        $postings = $this->postingService->paginateListed(
             perPage: 12,
             categorySlug: $request->input('category'),
             employmentType: $request->input('type'),
@@ -84,9 +84,6 @@ class CareerController extends Controller
         if ($posting->published_at && $posting->published_at->isFuture()) {
             return false;
         }
-        if ($posting->expired_at && $posting->expired_at->isPast()) {
-            return false;
-        }
-        return true;
+        return ! $posting->is_expired;
     }
 }

@@ -18,12 +18,14 @@ class JobPostingService
             ->paginate($perPage);
     }
 
-    public function paginateActive(int $perPage = 12, ?string $categorySlug = null, ?string $employmentType = null): LengthAwarePaginator
+    /** Daftar publik: yang kedaluwarsa tetap ikut, tapi diurutkan paling bawah. */
+    public function paginateListed(int $perPage = 12, ?string $categorySlug = null, ?string $employmentType = null): LengthAwarePaginator
     {
         return JobPosting::with('category')
-            ->active()
+            ->listed()
             ->when($categorySlug, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('slug', $categorySlug)))
             ->when($employmentType, fn ($q) => $q->where('employment_type', $employmentType))
+            ->orderByRaw('CASE WHEN expired_at IS NOT NULL AND expired_at < ? THEN 1 ELSE 0 END', [now()])
             ->orderByDesc('published_at')
             ->paginate($perPage);
     }

@@ -164,12 +164,13 @@ class LandingpageSeeder extends Seeder
 
         // ── 2. GAMING PC CONFIGURATOR ─────────────────────────────────────
         GamingPc::updateOrCreate(['id' => 1], [
-            'hero_title'         => 'BUILD YOUR PERFECT GAMING PC',
-            'hero_description'   => 'Rakit PC impianmu dengan komponen pilihan. Sesuaikan budget dan game favoritmu — dari entry-level hingga enthusiast rig.',
+            'hero_title'         => 'Rakit PC Impianmu',
+            'hero_description'   => 'Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik.',
             'stats'              => [
-                ['label' => 'Pelanggan', 'value' => '5K+'],
-                ['label' => 'Produk',    'value' => '500+'],
-                ['label' => 'Rating',    'value' => '4.9★'],
+                ['label' => 'Pelanggan Puas',    'value' => '5.000+'],
+                ['label' => 'Produk Tersedia',   'value' => '500+'],
+                ['label' => 'Rating Toko',       'value' => '4.9'],
+                ['label' => 'Resmi Distributor', 'value' => '✓ Garansi'],
             ],
             'configurator_title' => 'PC CONFIGURATOR',
             'budgets'            => [

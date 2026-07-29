@@ -19,6 +19,7 @@ interface JobPosting {
     salary_range: string | null;
     quota: number;
     expired_at: string | null;
+    is_expired: boolean;
     category: JobCategory | null;
     created_at: string;
 }
@@ -260,30 +261,38 @@ const isExpiringSoon = (dateStr: string | null) => {
                         "
                         role="list"
                     >
-                        <Link
+                        <component
+                            :is="posting.is_expired ? 'div' : Link"
                             v-for="posting in props.postings.data"
                             :key="posting.id"
-                            :href="route('careers.show', posting.slug)"
+                            :href="
+                                posting.is_expired
+                                    ? undefined
+                                    : route('careers.show', posting.slug)
+                            "
+                            :aria-disabled="
+                                posting.is_expired ? 'true' : undefined
+                            "
                             role="listitem"
-                            style="
+                            :style="`
                                 display: block;
                                 background: var(--jp-bg-card);
                                 border: 1px solid var(--jp-border);
                                 border-radius: var(--jp-radius-xl);
                                 padding: var(--jp-space-5);
                                 text-decoration: none;
-                                transition:
-                                    transform 0.15s,
-                                    box-shadow 0.15s;
+                                transition: transform .15s, box-shadow .15s;
+                                ${posting.is_expired ? 'opacity:.6; cursor:not-allowed;' : ''}
+                            `"
+                            :onmouseover="
+                                posting.is_expired
+                                    ? undefined
+                                    : `this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(0,0,0,.12)';`
                             "
-                            onmouseover="
-                                this.style.transform = 'translateY(-2px)';
-                                this.style.boxShadow =
-                                    '0 8px 24px rgba(0,0,0,.12)';
-                            "
-                            onmouseout="
-                                this.style.transform = '';
-                                this.style.boxShadow = '';
+                            :onmouseout="
+                                posting.is_expired
+                                    ? undefined
+                                    : `this.style.transform='';this.style.boxShadow='';`
                             "
                         >
                             <div
@@ -435,7 +444,11 @@ const isExpiringSoon = (dateStr: string | null) => {
                                         class="fa-regular fa-calendar-xmark"
                                         aria-hidden="true"
                                     ></i>
-                                    Deadline:
+                                    {{
+                                        posting.is_expired
+                                            ? 'Ditutup'
+                                            : 'Deadline'
+                                    }}:
                                     {{ formatDeadline(posting.expired_at) }}
                                 </span>
                                 <span
@@ -447,6 +460,17 @@ const isExpiringSoon = (dateStr: string | null) => {
                                     >Terbuka</span
                                 >
                                 <span
+                                    v-if="posting.is_expired"
+                                    style="
+                                        font-size: var(--jp-text-sm);
+                                        font-weight: 600;
+                                        color: var(--jp-gray-400);
+                                    "
+                                >
+                                    Lowongan Ditutup
+                                </span>
+                                <span
+                                    v-else
                                     style="
                                         font-size: var(--jp-text-sm);
                                         font-weight: 600;
@@ -460,7 +484,7 @@ const isExpiringSoon = (dateStr: string | null) => {
                                     ></i>
                                 </span>
                             </div>
-                        </Link>
+                        </component>
                     </div>
 
                     <!-- Pagination -->

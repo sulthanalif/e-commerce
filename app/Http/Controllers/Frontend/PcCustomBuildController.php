@@ -28,6 +28,7 @@ class PcCustomBuildController extends Controller
     {
         $data = $request->validate([
             'name'                    => 'required|string|max:150',
+            'builder_category_id'     => 'nullable|string|exists:pc_builder_categories,id',
             // Tidak ada slot wajib — build boleh berisi kombinasi apa pun,
             // asal minimal satu komponen.
             'items'                   => 'required|array|min:1',
@@ -42,6 +43,7 @@ class PcCustomBuildController extends Controller
 
         $this->service->create([
             'user_id'               => $request->user()->id,
+            'builder_category_id'   => $data['builder_category_id'] ?? null,
             'name'                  => $data['name'],
             'code'                  => null,
             'type'                  => 'custom',

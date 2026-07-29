@@ -72,6 +72,7 @@ class PcBuilderCategoryController extends Controller implements HasMiddleware
 
         $name = $pcBuilderCategory->name;
         $pcBuilderCategory->delete();
+        \App\Services\PcPackageService::flushProductOptionsCache();
         ActivityLog::record('pc-builder-category', 'delete', "Menghapus kategori builder: {$name}");
 
         return back()->with('success', 'Kategori builder berhasil dihapus.');

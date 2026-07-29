@@ -6,6 +6,7 @@ use App\Helpers\ImageHandler;
 use App\Models\PcPackage;
 use App\Models\PcPackageItem;
 use App\Models\Product;
+use Illuminate\Support\Facades\Cache;
 
 class PcPackageService
 {
@@ -230,7 +231,36 @@ class PcPackageService
     /**
      * @param  array<int,string>|null  $slots  Batasi ke slot tertentu (null = semua slot).
      */
+    /**
+     * Menyusun daftar komponen itu mahal: ~2.500 SKU dengan varian, gambar, dan
+     * spesifikasi — sekitar 7 detik dan 2 MB JSON. Tanpa cache, tiap pindah tab
+     * di halaman PC Builder pengunjung menunggu selama itu lagi.
+     *
+     * Versinya di-bump lewat flushProductOptionsCache() saat aturan kompatibilitas
+     * berubah. Perubahan produk sendiri menyusul paling lama 10 menit.
+     */
     public function productOptions(?array $slots = null, ?string $builderCategoryId = null): array
+    {
+        $version = Cache::get(self::OPTIONS_VERSION_KEY, 1);
+        $key     = 'pc-builder-options:v' . $version . ':'
+            . md5(json_encode($slots)) . ':' . ($builderCategoryId ?? 'all');
+
+        return Cache::remember($key, now()->addMinutes(10), fn () => $this->buildProductOptions($slots, $builderCategoryId));
+    }
+
+    private const OPTIONS_VERSION_KEY = 'pc-builder-options-version';
+
+    /** Dipanggil saat aturan kompatibilitas atau kategori builder berubah. */
+    public static function flushProductOptionsCache(): void
+    {
+        Cache::put(
+            self::OPTIONS_VERSION_KEY,
+            Cache::get(self::OPTIONS_VERSION_KEY, 1) + 1,
+            now()->addYear(),
+        );
+    }
+
+    private function buildProductOptions(?array $slots, ?string $builderCategoryId): array
     {
         $map = $slots
             ? array_intersect_key(PcPackage::SLOT_CATEGORIES, array_flip($slots))

@@ -4,7 +4,7 @@ import { useCart } from '@/composables/useCart';
 import { usePcCompat } from '@/composables/usePcCompat';
 import { SLOTS } from '@/composables/usePcSlots';
 import LandingLayout from '@/layouts/LandingLayout.vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 interface DbComponent {
@@ -68,6 +68,9 @@ const props = defineProps<{
     products?: SkuOption[];
     /** budget_tier => unit komponen terjual, dari PcPackageService::soldByBudgetTier. */
     soldByTier?: Record<string, number>;
+    /** Urut sesuai dibuat — yang pertama (PC) jadi tab "Rakit Sendiri". */
+    builderCategories?: { id: string; name: string }[];
+    activeBuilderCategoryId?: string;
 }>();
 
 const { addItem } = useCart();
@@ -289,6 +292,42 @@ const lookupCode = async () => {
 // ─── Rakit Sendiri — pilih bebas komponen per slot, simpan ke akun kalau login ───
 const builderMode = ref<'recommend' | 'custom'>('recommend');
 
+/**
+ * Satu tab rakit per kategori builder. Tab pertama (PC) tetap dinamai
+ * "Rakit Sendiri" seperti sebelumnya; sisanya memakai nama kategorinya.
+ */
+const buildTabs = computed(() =>
+    (props.builderCategories ?? []).map((c, i) => ({
+        id: c.id,
+        label: i === 0 ? 'Rakit Sendiri' : c.name,
+        icon: i === 0 ? 'fa-screwdriver-wrench' : 'fa-desktop',
+    })),
+);
+
+const activeCategoryId = ref(props.activeBuilderCategoryId ?? '');
+const activeCategoryName = computed(
+    () =>
+        (props.builderCategories ?? []).find(
+            (c) => c.id === activeCategoryId.value,
+        )?.name ?? '',
+);
+
+// Rakitannya tetap satu — yang berganti cuma daftar komponen yang boleh dipilih,
+// karena aturan kompatibilitas beda per kategori builder.
+const switchingCategory = ref(false);
+const openBuildTab = (id: string) => {
+    builderMode.value = 'custom';
+    if (id === activeCategoryId.value) return;
+
+    activeCategoryId.value = id;
+    switchingCategory.value = true;
+    router.reload({
+        only: ['products', 'activeBuilderCategoryId'],
+        data: { builder_category_id: id },
+        onFinish: () => (switchingCategory.value = false),
+    });
+};
+
 interface CustomItem {
     component_slot: string;
     product_sku_id: string | null;
@@ -383,10 +422,15 @@ const customHasItems = computed(() =>
     customItems.value.some((i) => !!i.product_sku_id),
 );
 
-const buildForm = useForm({ name: '', items: [] as CustomItem[] });
+const buildForm = useForm({
+    name: '',
+    builder_category_id: '' as string,
+    items: [] as CustomItem[],
+});
 
 const saveCustomBuild = () => {
     buildForm.name = buildName.value;
+    buildForm.builder_category_id = activeCategoryId.value;
     buildForm.items = customItems.value.filter(
         (i) => i.product_sku_id !== null,
     );
@@ -568,20 +612,24 @@ const toggleFaq = (idx: number) => {
                             Rekomendasi Otomatis
                         </button>
                         <button
+                            v-for="tab in buildTabs"
+                            :key="tab.id"
                             type="button"
                             class="jp-btn"
                             :class="
-                                builderMode === 'custom'
+                                builderMode === 'custom' &&
+                                activeCategoryId === tab.id
                                     ? 'jp-btn-primary'
                                     : 'jp-btn-ghost'
                             "
-                            @click="builderMode = 'custom'"
+                            @click="openBuildTab(tab.id)"
                         >
                             <i
-                                class="fa-solid fa-screwdriver-wrench"
+                                class="fa-solid"
+                                :class="tab.icon"
                                 aria-hidden="true"
                             ></i>
-                            Rakit Sendiri
+                            {{ tab.label }}
                         </button>
                     </div>
                 </div>
@@ -1294,11 +1342,21 @@ const toggleFaq = (idx: number) => {
                                 <div>
                                     <h2 class="jp-builder-panel-title">
                                         Rakit
-                                        <span class="accent">Sendiri</span>
+                                        <span class="accent">{{
+                                            activeCategoryName || 'Sendiri'
+                                        }}</span>
                                     </h2>
                                     <p class="jp-builder-panel-desc">
                                         Pilih bebas komponen yang kamu mau —
-                                        merek dan model terserah kamu.
+                                        merek dan model terserah kamu. Pilihan
+                                        komponen mengikuti kompatibilitas
+                                        <strong>{{ activeCategoryName }}</strong
+                                        >.
+                                        <span
+                                            v-if="switchingCategory"
+                                            style="color: var(--jp-primary)"
+                                            >Memuat komponen…</span
+                                        >
                                     </p>
                                 </div>
                                 <button

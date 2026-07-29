@@ -31,15 +31,28 @@ class PcPackageController extends Controller implements HasMiddleware
     }
 
     // Frontend: public PC Builder page
-    public function builderIndex()
+    public function builderIndex(Request $request)
     {
-        $raw         = $this->service->getAllForBuilder();
-        $packages    = $this->service->formatForBuilder($raw);
-        $section     = $this->sectionService->getOrCreate();
-        $products    = $this->service->productOptions();
-        $soldByTier  = $this->service->soldByBudgetTier();
+        // Tiap tab "rakit sendiri" = satu kategori builder, dan kompatibilitasnya
+        // ikut kategori itu. Urut id (ULID) = urut dibuat, jadi PC selalu pertama.
+        $builderCategories = \App\Models\PcBuilderCategory::where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'name']);
 
-        return Inertia::render('frontend/PcBuilder', compact('packages', 'section', 'products', 'soldByTier'));
+        $activeBuilderCategoryId = $request->string('builder_category_id')->toString()
+            ?: (string) $builderCategories->first()?->id;
+
+        // Closure, bukan nilai jadi: pindah tab cuma minta `products`, jadi paket
+        // dan statistik penjualan tidak ikut dihitung ulang.
+        return Inertia::render('frontend/PcBuilder', [
+            'packages'   => fn () => $this->service->formatForBuilder($this->service->getAllForBuilder()),
+            'section'    => fn () => $this->sectionService->getOrCreate(),
+            'products'   => fn () => $this->service->productOptions(null, $activeBuilderCategoryId ?: null),
+            'soldByTier' => fn () => $this->service->soldByBudgetTier(),
+
+            'builderCategories'       => $builderCategories,
+            'activeBuilderCategoryId' => $activeBuilderCategoryId,
+        ]);
     }
 
     public function index(Request $request)

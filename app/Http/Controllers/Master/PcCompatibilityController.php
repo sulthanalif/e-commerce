@@ -121,6 +121,8 @@ class PcCompatibilityController extends Controller implements HasMiddleware
                 ->orWhere('compatible_product_id', $product->id))
             ->delete();
 
+        \App\Services\PcPackageService::flushProductOptionsCache();
+
         return redirect()->route('master.pc-compatibility.index')
             ->with('success', 'Kompatibilitas produk berhasil dihapus.');
     }
@@ -150,6 +152,8 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         if (! empty($rows)) {
             DB::table('product_compatibilities')->insert($rows);
         }
+
+        \App\Services\PcPackageService::flushProductOptionsCache();
     }
 
     private function builderCategoryOptions(): array

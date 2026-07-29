@@ -189,6 +189,65 @@ class PcBuilderCategoryTest extends TestCase
         $this->assertSame([$smlCase->product_id], $pairsIn($mini->id), 'Aturan PC Mini tidak boleh menimpa aturan PC.');
     }
 
+    /** Halaman publik: tab rakit = kategori builder, dan kompatibilitas ikut tab. */
+    public function test_public_builder_page_serves_tabs_and_scopes_compatibility(): void
+    {
+        $pc   = PcBuilderCategory::where('name', 'PC')->firstOrFail();
+        $mini = PcBuilderCategory::where('name', 'PC Mini')->firstOrFail();
+
+        $mobo    = $this->sku('MOTHERBOARD');
+        $bigCase = $this->sku('PC CASE');
+        $smlCase = $this->sku('PC CASE');
+
+        DB::table('product_compatibilities')->insert([
+            ['builder_category_id' => $pc->id, 'product_id' => $mobo->product_id, 'compatible_product_id' => $bigCase->product_id, 'is_primary' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['builder_category_id' => $mini->id, 'product_id' => $mobo->product_id, 'compatible_product_id' => $smlCase->product_id, 'is_primary' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $compatOf = function ($props) use ($mobo) {
+            $row = collect($props['products'])->firstWhere('product_id', $mobo->product_id);
+
+            return $row['compatible_product_ids'];
+        };
+
+        // Tanpa parameter: default ke kategori pertama (PC).
+        $default = $this->get(route('pc-builder'))->assertOk()->viewData('page')['props'];
+        $this->assertSame($pc->id, $default['activeBuilderCategoryId']);
+        $this->assertSame(
+            ['PC', 'PC Mini', 'PC AIO'],
+            collect($default['builderCategories'])->pluck('name')->all(),
+            'Tab harus urut sesuai dibuat, PC dulu.',
+        );
+        $this->assertSame([$bigCase->product_id], $compatOf($default));
+
+        // Pindah tab PC Mini -> kompatibilitasnya ikut ganti.
+        $onMini = $this->get(route('pc-builder', ['builder_category_id' => $mini->id]))
+            ->assertOk()->viewData('page')['props'];
+        $this->assertSame([$smlCase->product_id], $compatOf($onMini));
+    }
+
+    public function test_customer_build_records_its_builder_category(): void
+    {
+        $mini = PcBuilderCategory::where('name', 'PC Mini')->firstOrFail();
+        $gpu  = $this->sku('GPU');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('pc-builds.store'), [
+                'name'                => 'Rakitan Mini',
+                'builder_category_id' => $mini->id,
+                'items'               => [
+                    ['component_slot' => 'gpu', 'product_sku_id' => $gpu->id, 'quantity' => 1],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            $mini->id,
+            PcPackage::where('user_id', $user->id)->value('builder_category_id'),
+        );
+    }
+
     /** productOptions() memfilter compatible_product_ids sesuai kategori builder. */
     public function test_product_options_only_expose_rules_of_the_requested_category(): void
     {

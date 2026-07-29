@@ -53,9 +53,36 @@ mengambil ulang `productOptions()` dengan `builderCategoryId` baru, jadi filter
 karena `router.reload` sudah preserve state secara bawaan.
 
 `PcPackageService::productOptions($slots, $builderCategoryId)` dengan `$builderCategoryId`
-**null** mengembalikan gabungan aturan semua kategori. Itu yang dipakai halaman pelanggan
-(`/pc-builder`, Portfolio), yang memang tidak meminta pengunjung memilih bentuk rakitan —
-filternya jadi lebih longgar, tidak pernah lebih ketat.
+**null** mengembalikan gabungan aturan semua kategori — filternya jadi lebih longgar, tidak
+pernah lebih ketat. Dipakai Portfolio, yang tidak meminta pengunjung memilih bentuk rakitan.
+
+### Tab kategori di halaman publik
+
+`/pc-builder` punya empat tab: **Rekomendasi Otomatis**, lalu satu tab rakit per kategori
+builder aktif. Tab kategori pertama (PC) tetap dinamai **"Rakit Sendiri"** seperti dulu;
+sisanya memakai nama kategorinya (PC Mini, PC AIO). Urutannya `orderBy('id')` — ULID urut
+waktu dibuat, jadi PC selalu pertama dan kategori baru dari admin menempel di belakang.
+
+Pindah tab memicu `router.reload({ only: ['products'] })` dengan `builder_category_id` tab
+tersebut. **Rakitannya tidak direset** — komponen yang sudah dipilih tetap terbawa, yang
+berganti cuma daftar pilihan dan peringatan kompatibilitasnya. Build yang disimpan
+pelanggan ikut mencatat `builder_category_id` tab tempat ia dirakit.
+
+### Kenapa productOptions() di-cache
+
+Menyusun daftar komponen memakan ~7 detik dan ~2 MB JSON (2.500-an SKU dengan varian,
+gambar, spesifikasi). Tanpa cache, tiap klik tab pengunjung menunggu selama itu lagi.
+Hasilnya di-cache 10 menit per (slots × kategori builder), dan versinya di-bump lewat
+`PcPackageService::flushProductOptionsCache()` saat aturan kompatibilitas atau kategori
+builder berubah. Perubahan produk sendiri menyusul paling lama 10 menit.
+
+`builderIndex()` mengirim `packages`, `section`, `products`, `soldByTier` sebagai **closure**,
+bukan nilai jadi — supaya partial reload yang cuma minta `products` tidak ikut menghitung
+ulang paket dan statistik penjualan.
+
+> Sisa latensi pindah tab (~3 detik) datang dari `HandleInertiaRequests::share()`: request
+> Inertia apa pun di aplikasi ini butuh ~3 detik walau responsnya cuma 222 byte. Itu
+> masalah lama yang berlaku di semua halaman, bukan khusus PC Builder.
 
 ---
 

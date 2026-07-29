@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class ProductController extends Controller implements HasMiddleware
@@ -30,7 +31,7 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkSetCategoryBrand', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkSetUniform', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
             new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
@@ -262,6 +263,7 @@ class ProductController extends Controller implements HasMiddleware
             'brands'       => $this->brandService->getAllBrands()->map(fn ($b) => ['id' => (string) $b->id, 'name' => $b->name]),
             'existingTags' => $this->getExistingTags(),
             'fields'       => $fields,
+            'uniform'      => $request->boolean('uniform'),
         ]);
     }
 
@@ -342,6 +344,7 @@ class ProductController extends Controller implements HasMiddleware
         'is_active'         => 'Status aktif',
         'specifications'    => 'Spesifikasi',
         'performance_data'  => 'Data performa',
+        'performance'       => 'Data performa',
         'attribute_names'   => 'Nama atribut',
     ];
 
@@ -456,22 +459,74 @@ class ProductController extends Controller implements HasMiddleware
         return response()->json(['success' => true]);
     }
 
-    public function bulkSetCategoryBrand(Request $request)
+    /**
+     * Kolom yang boleh disamakan ke semua produk sekaligus, dipetakan dari key
+     * field di UI ke kolom tabel. Nama & kode toko tidak masuk (harus unik),
+     * begitu juga gambar & varian (isinya per-produk).
+     */
+    private const UNIFORM_COLUMNS = [
+        'category_id'       => 'category_id',
+        'brand_id'          => 'brand_id',
+        'warranty'          => 'warranty',
+        'tags'              => 'tags',
+        'is_active'         => 'is_active',
+        'short_description' => 'short_description',
+        'description'       => 'description',
+        'specifications'    => 'specifications',
+        'performance'       => 'performance_data',
+    ];
+
+    public function bulkSetUniform(Request $request)
     {
+        $fields = array_intersect(
+            (array) $request->input('fields', []),
+            array_keys(self::UNIFORM_COLUMNS),
+        );
+
+        if (empty($fields)) {
+            return response()->json(['message' => 'Tidak ada kolom yang bisa disamakan.'], 422);
+        }
+
+        $required = fn (string $f) => Rule::requiredIf(in_array($f, $fields, true));
+
         $data = $request->validate([
-            'ids'         => ['required', 'array'],
-            'ids.*'       => ['string', 'exists:products,id'],
-            'category_id' => ['nullable', 'required_without:brand_id', 'string', 'exists:categories,id'],
-            'brand_id'    => ['nullable', 'required_without:category_id', 'string', 'exists:brands,id'],
+            'ids'                                    => ['required', 'array'],
+            'ids.*'                                  => ['string', 'exists:products,id'],
+            'values'                                 => ['required', 'array'],
+            // Kategori wajib terisi kalau dipilih — kolomnya not-null di DB.
+            'values.category_id'                     => [$required('category_id'), 'nullable', 'string', 'exists:categories,id'],
+            'values.brand_id'                        => ['nullable', 'string', 'exists:brands,id'],
+            'values.warranty'                        => ['nullable', 'string', 'max:100'],
+            'values.tags'                            => ['nullable', 'array'],
+            'values.tags.*'                          => ['string', 'max:100'],
+            'values.is_active'                       => ['nullable', 'boolean'],
+            'values.short_description'               => ['nullable', 'string'],
+            'values.description'                     => ['nullable', 'string'],
+            'values.specifications'                  => ['nullable', 'array'],
+            'values.specifications.*.section'        => ['nullable', 'string', 'max:255'],
+            'values.specifications.*.rows'           => ['nullable', 'array'],
+            'values.specifications.*.rows.*.label'   => ['nullable', 'string', 'max:255'],
+            'values.specifications.*.rows.*.value'   => ['nullable', 'string', 'max:1000'],
+            'values.performance_data'                => ['nullable', 'array'],
         ]);
 
-        $this->service->bulkSetCategoryBrand($data['ids'], $data['category_id'] ?? null, $data['brand_id'] ?? null);
+        $updates = [];
+        foreach ($fields as $field) {
+            $column = self::UNIFORM_COLUMNS[$field];
+            $value  = $data['values'][$field === 'performance' ? 'performance_data' : $field] ?? null;
 
-        $what = implode(' & ', array_filter([
-            isset($data['category_id']) ? 'kategori' : null,
-            isset($data['brand_id']) ? 'brand' : null,
-        ]));
-        ActivityLog::record('product', 'bulk_update', "Samakan {$what} " . count($data['ids']) . ' produk');
+            $updates[$column] = match ($column) {
+                'is_active' => (bool) $value,
+                'tags', 'specifications', 'performance_data' => ! empty($value) ? $value : null,
+                'brand_id'  => $value ?: null,
+                default     => $value !== '' ? $value : null,
+            };
+        }
+
+        $this->service->bulkSetUniform($data['ids'], $updates);
+
+        $labels = implode(', ', array_map(fn ($f) => self::BULK_FIELD_LABELS[$f] ?? $f, $fields));
+        ActivityLog::record('product', 'bulk_update', "Samakan {$labels} untuk " . count($data['ids']) . ' produk');
 
         return response()->json(['success' => true]);
     }

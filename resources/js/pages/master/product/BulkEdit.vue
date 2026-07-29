@@ -83,30 +83,8 @@ const props = defineProps<{
     brands: { id: string; name: string }[];
     existingTags: string[];
     fields?: string[];
+    uniform?: boolean;
 }>();
-
-// Mode "samakan": satu dropdown untuk semua produk, bukan form per-produk.
-const SET_KEYS = ['set_category', 'set_brand'];
-const isSetMode = computed(
-    () =>
-        !!props.fields?.length && props.fields.every((f) => SET_KEYS.includes(f)),
-);
-const setCategory = computed(() => !!props.fields?.includes('set_category'));
-const setBrand = computed(() => !!props.fields?.includes('set_brand'));
-const bulkCategoryId = ref('');
-const bulkBrandId = ref('');
-const setModeReady = computed(
-    () =>
-        (!setCategory.value || !!bulkCategoryId.value) &&
-        (!setBrand.value || !!bulkBrandId.value),
-);
-const setModeTitle = computed(() =>
-    setCategory.value && setBrand.value
-        ? 'Samakan Kategori & Brand'
-        : setCategory.value
-          ? 'Samakan Kategori Produk'
-          : 'Samakan Brand Produk',
-);
 
 const hasField = (fieldKey: string): boolean => {
     if (!props.fields || props.fields.length === 0) return true;
@@ -149,8 +127,37 @@ const rows = ref<BulkProduct[]>(
     })),
 );
 
+// ── Mode "samakan" ────────────────────────────────────────
+// Satu baris virtual dengan bentuk yang sama seperti produk, supaya template
+// kartu di bawah bisa dipakai ulang apa adanya.
+const UNIFORM_ID = '__uniform__';
+const uniformRow = ref<BulkProduct>({
+    id: UNIFORM_ID,
+    product_code: null,
+    online_code: null,
+    name: '',
+    category_id: '',
+    brand_id: null,
+    short_description: '',
+    description: '',
+    warranty: '',
+    tags: [],
+    is_active: true,
+    images: [],
+    specifications: [],
+    performance_data: { gaming: [], office: [], editing: [] },
+    attributes: [],
+});
+const cards = computed(() => (props.uniform ? [uniformRow.value] : rows.value));
+// Kategori not-null di DB, jadi kalau kolomnya dipilih harus terisi.
+const uniformReady = computed(
+    () => !hasField('category_id') || !!uniformRow.value.category_id,
+);
+
 // ── Accordion ─────────────────────────────────────────────
-const expanded = ref<Set<string>>(new Set(props.products.map((p) => p.id)));
+const expanded = ref<Set<string>>(
+    new Set([UNIFORM_ID, ...props.products.map((p) => p.id)]),
+);
 const toggle = (id: string) =>
     expanded.value.has(id) ? expanded.value.delete(id) : expanded.value.add(id);
 const expandAll = () => rows.value.forEach((p) => expanded.value.add(p.id));
@@ -176,11 +183,23 @@ const saveAll = async () => {
     saving.value = true;
     error.value = null;
     try {
-        if (isSetMode.value) {
-            await axios.patch(route('master.products.bulk-set-category-brand'), {
+        if (props.uniform) {
+            const u = uniformRow.value;
+            await axios.patch(route('master.products.bulk-set-uniform'), {
                 ids: rows.value.map((p) => p.id),
-                category_id: setCategory.value ? bulkCategoryId.value : null,
-                brand_id: setBrand.value ? bulkBrandId.value : null,
+                fields: props.fields ?? [],
+                // Backend hanya memakai key yang ada di `fields`.
+                values: {
+                    category_id: u.category_id,
+                    brand_id: u.brand_id || null,
+                    warranty: u.warranty,
+                    tags: u.tags,
+                    is_active: u.is_active,
+                    short_description: u.short_description,
+                    description: u.description,
+                    specifications: u.specifications,
+                    performance_data: u.performance_data,
+                },
             });
             router.visit(route('master.products.index'), { replace: true });
             return;
@@ -316,14 +335,18 @@ const breadcrumbs = [
             >
                 <div>
                     <h2 class="text-lg font-bold">
-                        {{ isSetMode ? setModeTitle : 'Edit Massal Produk' }}
+                        {{
+                            uniform
+                                ? 'Samakan Semua Produk'
+                                : 'Edit Massal Produk'
+                        }}
                     </h2>
                     <p class="text-xs text-muted-foreground">
                         {{ rows.length }} produk dipilih
                     </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <template v-if="!isSetMode">
+                    <template v-if="!uniform">
                         <button
                             type="button"
                             class="text-xs text-muted-foreground underline"
@@ -349,7 +372,7 @@ const breadcrumbs = [
                     </Button>
                     <Button
                         size="sm"
-                        :disabled="saving || (isSetMode && !setModeReady)"
+                        :disabled="saving || (uniform && !uniformReady)"
                         @click="saveAll"
                         class="gap-1.5"
                     >
@@ -371,88 +394,30 @@ const breadcrumbs = [
                 {{ error }}
             </div>
 
-            <!-- Mode samakan kategori / brand -->
-            <Card v-if="isSetMode" class="border shadow-sm">
-                <CardContent class="space-y-5 p-5">
-                    <div
-                        class="grid grid-cols-1 gap-4"
-                        :class="
-                            setCategory && setBrand ? 'md:grid-cols-2' : ''
-                        "
-                    >
-                        <div v-if="setCategory" class="space-y-1.5">
-                            <Label class="text-xs font-semibold"
-                                >Kategori Baru
-                                <span class="text-red-500">*</span></Label
-                            >
-                            <ComboBox
-                                v-model="bulkCategoryId"
-                                :options="categoryOptions"
-                                placeholder="Pilih kategori..."
-                            />
-                        </div>
-                        <div v-if="setBrand" class="space-y-1.5">
-                            <Label class="text-xs font-semibold"
-                                >Brand Baru
-                                <span class="text-red-500">*</span></Label
-                            >
-                            <ComboBox
-                                v-model="bulkBrandId"
-                                :options="brandOptions"
-                                placeholder="Pilih brand..."
-                            />
-                        </div>
-                    </div>
-
-                    <p class="text-xs text-muted-foreground">
-                        Semua produk di bawah akan dipindah ke nilai tersebut.
-                        Kode online & SKU ikut disesuaikan.
-                    </p>
-
-                    <div class="divide-y rounded-lg border">
-                        <div
-                            v-for="row in rows"
-                            :key="row.id"
-                            class="flex items-center justify-between gap-3 px-4 py-2.5"
-                        >
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium">
-                                    {{ row.name }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ row.online_code ?? row.product_code ?? '—' }}
-                                </p>
-                            </div>
-                            <span
-                                class="shrink-0 text-xs text-muted-foreground"
-                            >
-                                <template v-if="setCategory">{{
-                                    categoryName(row.category_id)
-                                }}</template>
-                                <template v-if="setCategory && setBrand">
-                                    ·
-                                </template>
-                                <template v-if="setBrand">{{
-                                    brandName(row.brand_id)
-                                }}</template>
-                            </span>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            <!-- Product cards -->
+            <!-- Kartu edit: satu per produk, atau satu kartu bersama di mode samakan -->
             <Card
-                v-for="row in isSetMode ? [] : rows"
+                v-for="row in cards"
                 :key="row.id"
                 class="overflow-hidden border shadow-sm"
             >
                 <!-- Accordion toggle -->
                 <CardHeader
-                    class="flex cursor-pointer flex-row items-center justify-between border-b px-5 py-3 transition-colors hover:bg-muted/30"
-                    @click="toggle(row.id)"
+                    class="flex flex-row items-center justify-between border-b px-5 py-3 transition-colors"
+                    :class="
+                        uniform ? '' : 'cursor-pointer hover:bg-muted/30'
+                    "
+                    @click="uniform || toggle(row.id)"
                 >
-                    <div class="flex min-w-0 items-center gap-3">
+                    <div v-if="uniform" class="min-w-0">
+                        <p class="text-sm font-semibold">
+                            Nilai untuk Semua Produk
+                        </p>
+                        <p class="text-[11px] text-muted-foreground">
+                            Diterapkan ke {{ rows.length }} produk terpilih —
+                            nilai lama akan ditimpa
+                        </p>
+                    </div>
+                    <div v-else class="flex min-w-0 items-center gap-3">
                         <div
                             :class="[
                                 'h-2 w-2 shrink-0 rounded-full',
@@ -476,11 +441,11 @@ const breadcrumbs = [
                         </div>
                     </div>
                     <ChevronDown
-                        v-if="!expanded.has(row.id)"
+                        v-if="!uniform && !expanded.has(row.id)"
                         class="h-4 w-4 shrink-0 text-muted-foreground"
                     />
                     <ChevronUp
-                        v-else
+                        v-else-if="!uniform"
                         class="h-4 w-4 shrink-0 text-muted-foreground"
                     />
                 </CardHeader>
@@ -1151,6 +1116,53 @@ const breadcrumbs = [
                             >
                                 <Plus class="mr-1 h-3 w-3" /> Tambah Aplikasi
                             </Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <!-- Daftar produk yang kena dampak (mode samakan) -->
+            <Card v-if="uniform" class="border shadow-sm">
+                <CardHeader class="border-b px-5 py-3">
+                    <p class="text-sm font-semibold">
+                        Produk Terpilih ({{ rows.length }})
+                    </p>
+                </CardHeader>
+                <CardContent class="p-0">
+                    <div class="divide-y">
+                        <div
+                            v-for="row in rows"
+                            :key="row.id"
+                            class="flex items-center justify-between gap-3 px-5 py-2.5"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium">
+                                    {{ row.name }}
+                                </p>
+                                <p
+                                    class="font-mono text-[11px] text-muted-foreground"
+                                >
+                                    {{ row.online_code ?? row.product_code ?? '—' }}
+                                </p>
+                            </div>
+                            <span
+                                class="shrink-0 text-xs text-muted-foreground"
+                            >
+                                <template v-if="hasField('category_id')">{{
+                                    categoryName(row.category_id)
+                                }}</template>
+                                <template
+                                    v-if="
+                                        hasField('category_id') &&
+                                        hasField('brand_id')
+                                    "
+                                >
+                                    ·
+                                </template>
+                                <template v-if="hasField('brand_id')">{{
+                                    brandName(row.brand_id)
+                                }}</template>
+                            </span>
                         </div>
                     </div>
                 </CardContent>

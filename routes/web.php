@@ -192,7 +192,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::delete('bulk-destroy',         [ProductController::class, 'bulkDestroy'])->name('bulk-destroy');
                 Route::patch('bulk-toggle-status',   [ProductController::class, 'bulkToggleStatus'])->name('bulk-toggle-status');
                 Route::patch('bulk-update',           [ProductController::class, 'bulkUpdateProducts'])->name('bulk-update');
-                Route::patch('bulk-set-category-brand', [ProductController::class, 'bulkSetCategoryBrand'])->name('bulk-set-category-brand');
+                Route::patch('bulk-set-uniform',      [ProductController::class, 'bulkSetUniform'])->name('bulk-set-uniform');
                 Route::get('bulk-edit',               [ProductController::class, 'bulkEditPage'])->name('bulk-edit');
                 Route::delete('images/{image}',       [ProductController::class, 'deleteProductImage'])->name('images.delete');
                 Route::post('{product}/images',       [ProductController::class, 'addProductImage'])->name('images.add');

@@ -384,24 +384,25 @@ class ProductService
     }
 
     /**
-     * Samakan kategori dan/atau brand beberapa produk sekaligus. Argumen null =
-     * field itu tidak diubah. online_code & sku_code turunan ikut di-regenerate,
-     * sama seperti edit produk satuan.
+     * Terapkan satu set nilai yang sama ke banyak produk sekaligus. Key yang
+     * tidak ada di $updates tidak disentuh. Kalau category_id / brand_id ikut
+     * berubah, online_code & sku_code turunan di-regenerate seperti edit satuan.
      */
-    public function bulkSetCategoryBrand(array $ids, ?string $categoryId, ?string $brandId): void
+    public function bulkSetUniform(array $ids, array $updates): void
     {
-        foreach (Product::with('skus')->whereIn('id', $ids)->get() as $product) {
-            $this->applyCodeChange(
-                $product,
-                $brandId ?? $product->brand_id,
-                $categoryId ?? (string) $product->category_id,
-                null,
-            );
+        $touchesCode = array_key_exists('category_id', $updates) || array_key_exists('brand_id', $updates);
 
-            $product->update(array_filter([
-                'category_id' => $categoryId,
-                'brand_id'    => $brandId,
-            ]));
+        foreach (Product::with('skus')->whereIn('id', $ids)->get() as $product) {
+            if ($touchesCode) {
+                $this->applyCodeChange(
+                    $product,
+                    array_key_exists('brand_id', $updates) ? $updates['brand_id'] : $product->brand_id,
+                    (string) ($updates['category_id'] ?? $product->category_id),
+                    null,
+                );
+            }
+
+            $product->update($updates);
         }
     }
 

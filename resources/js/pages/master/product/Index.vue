@@ -553,13 +553,12 @@ const PRODUCT_FIELDS = [
     { key: 'performance', label: 'Performa Game/App' },
 ];
 
-// Mode "samakan": boleh dikombinasikan sesama SET_FIELDS, tapi tidak dengan
-// kolom per-produk di atas (lihat toggleSetField + watcher di bawah).
-const SET_FIELDS = [
-    { key: 'set_category', label: 'Samakan Kategori' },
-    { key: 'set_brand', label: 'Samakan Brand' },
-];
-const SET_KEYS = SET_FIELDS.map((f) => f.key);
+// Tidak bisa disamakan: unik per produk (kode & nama) atau isinya memang
+// per-produk (gambar & varian).
+const UNIFORM_LOCKED = ['product_code', 'name', 'images', 'attributes'];
+const uniformFields = computed(() =>
+    PRODUCT_FIELDS.filter((f) => !UNIFORM_LOCKED.includes(f.key)),
+);
 
 const SKU_FIELDS = [
     { key: 'price', label: 'Harga (Rp)' },
@@ -700,37 +699,34 @@ const bulkProductSaving = ref(false);
 const bulkProductError = ref<string | null>(null);
 const bulkProductRows = ref<ProductRow[]>([]);
 
-const toggleSetField = (key: string) => {
-    const cur = selectedProductFields.value;
-    // Datang dari mode kolom biasa -> buang semuanya, mulai mode "samakan".
-    if (!cur.every((k) => SET_KEYS.includes(k))) {
-        selectedProductFields.value = [key];
-        return;
-    }
-    selectedProductFields.value = cur.includes(key)
-        ? cur.filter((k) => k !== key)
-        : [...cur, key];
-};
-
-// Centang kolom per-produk -> mode "samakan" otomatis lepas.
-watch(
-    selectedProductFields,
-    (v) => {
-        if (
-            v.some((k) => SET_KEYS.includes(k)) &&
-            v.some((k) => !SET_KEYS.includes(k))
-        ) {
-            selectedProductFields.value = v.filter(
-                (k) => !SET_KEYS.includes(k),
-            );
-        }
-    },
-    { deep: true },
+// Mode "samakan": isi sekali, berlaku untuk semua produk terpilih.
+const uniformMode = ref(false);
+const productFieldOptions = computed(() =>
+    uniformMode.value ? uniformFields.value : PRODUCT_FIELDS,
 );
+
+watch(uniformMode, (on) => {
+    if (on) {
+        selectedProductFields.value = selectedProductFields.value.filter(
+            (k) => !UNIFORM_LOCKED.includes(k),
+        );
+    }
+});
+
+const allFieldsSelected = computed(
+    () =>
+        selectedProductFields.value.length === productFieldOptions.value.length,
+);
+const toggleAllFields = () => {
+    selectedProductFields.value = allFieldsSelected.value
+        ? []
+        : productFieldOptions.value.map((f) => f.key);
+};
 
 const openBulkProduct = () => {
     productStep.value = 1;
     selectedProductFields.value = [];
+    uniformMode.value = false;
     bulkProductError.value = null;
     isBulkProductOpen.value = true;
 };
@@ -740,6 +736,7 @@ const proceedProductStep2 = () => {
     router.get(route('master.products.bulk-edit'), {
         ids: Array.from(selectedIds.value),
         fields: selectedProductFields.value,
+        ...(uniformMode.value ? { uniform: 1 } : {}),
     });
 };
 
@@ -2052,92 +2049,88 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
 
                 <!-- Step 1: pilih kolom -->
                 <div v-if="productStep === 1" class="mt-4 space-y-3">
-                    <label
-                        class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors hover:bg-muted/40"
-                        :class="
-                            selectedProductFields.length ===
-                            PRODUCT_FIELDS.length
-                                ? 'border-primary bg-primary/5'
-                                : 'border-muted'
-                        "
-                    >
-                        <input
-                            type="checkbox"
-                            :checked="
-                                selectedProductFields.length ===
-                                PRODUCT_FIELDS.length
-                            "
-                            :indeterminate="
-                                selectedProductFields.length > 0 &&
-                                selectedProductFields.length <
-                                    PRODUCT_FIELDS.length
-                            "
-                            class="h-4 w-4 accent-primary"
-                            @change="
-                                selectedProductFields =
-                                    selectedProductFields.length ===
-                                    PRODUCT_FIELDS.length
-                                        ? []
-                                        : PRODUCT_FIELDS.map((f) => f.key)
-                            "
-                        />
-                        <span class="text-sm font-medium text-muted-foreground"
-                            >Pilih Semua</span
-                        >
-                    </label>
-
-                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <label
-                            v-for="f in PRODUCT_FIELDS"
-                            :key="f.key"
-                            class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/40"
+                            class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors hover:bg-muted/40"
                             :class="
-                                selectedProductFields.includes(f.key)
+                                allFieldsSelected
                                     ? 'border-primary bg-primary/5'
                                     : 'border-muted'
                             "
                         >
                             <input
                                 type="checkbox"
+                                :checked="allFieldsSelected"
+                                :indeterminate="
+                                    selectedProductFields.length > 0 &&
+                                    !allFieldsSelected
+                                "
+                                class="h-4 w-4 accent-primary"
+                                @change="toggleAllFields"
+                            />
+                            <span
+                                class="text-sm font-medium text-muted-foreground"
+                                >Pilih Semua</span
+                            >
+                        </label>
+
+                        <label
+                            class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors hover:bg-muted/40"
+                            :class="
+                                uniformMode
+                                    ? 'border-primary bg-primary/5'
+                                    : 'border-muted'
+                            "
+                        >
+                            <input
+                                type="checkbox"
+                                v-model="uniformMode"
+                                class="h-4 w-4 accent-primary"
+                            />
+                            <span class="min-w-0">
+                                <span class="block text-sm font-medium"
+                                    >Samakan Semua Produk</span
+                                >
+                                <span
+                                    class="block text-[11px] text-muted-foreground"
+                                    >Isi sekali, berlaku untuk semua produk
+                                    terpilih</span
+                                >
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <label
+                            v-for="f in PRODUCT_FIELDS"
+                            :key="f.key"
+                            class="flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors"
+                            :class="[
+                                uniformMode && UNIFORM_LOCKED.includes(f.key)
+                                    ? 'cursor-not-allowed border-muted opacity-40'
+                                    : 'cursor-pointer hover:bg-muted/40',
+                                selectedProductFields.includes(f.key)
+                                    ? 'border-primary bg-primary/5'
+                                    : 'border-muted',
+                            ]"
+                            :title="
+                                uniformMode && UNIFORM_LOCKED.includes(f.key)
+                                    ? 'Tidak bisa disamakan — nilainya unik/khusus per produk'
+                                    : undefined
+                            "
+                        >
+                            <input
+                                type="checkbox"
                                 :value="f.key"
                                 v-model="selectedProductFields"
+                                :disabled="
+                                    uniformMode &&
+                                    UNIFORM_LOCKED.includes(f.key)
+                                "
                                 class="h-4 w-4 accent-primary"
                             />
                             <span class="truncate text-xs font-semibold text-foreground/80">{{ f.label }}</span>
                         </label>
-                    </div>
-
-                    <div class="rounded-lg border border-dashed p-3">
-                        <p class="mb-2 text-xs text-muted-foreground">
-                            Atau set satu nilai untuk semua produk terpilih —
-                            boleh dipilih keduanya, tapi tidak bisa digabung
-                            dengan kolom di atas.
-                        </p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <label
-                                v-for="f in SET_FIELDS"
-                                :key="f.key"
-                                class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/40"
-                                :class="
-                                    selectedProductFields.includes(f.key)
-                                        ? 'border-primary bg-primary/5'
-                                        : 'border-muted'
-                                "
-                            >
-                                <input
-                                    type="checkbox"
-                                    :checked="
-                                        selectedProductFields.includes(f.key)
-                                    "
-                                    class="h-4 w-4 accent-primary"
-                                    @change="toggleSetField(f.key)"
-                                />
-                                <span
-                                    class="truncate text-xs font-semibold text-foreground/80"
-                                    >{{ f.label }}</span
-                                >
-                            </label>
-                        </div>
                     </div>
                 </div>
 

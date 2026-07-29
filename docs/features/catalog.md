@@ -125,22 +125,34 @@ Tersedia saat satu atau lebih produk dicentang di tabel:
 
 Toggle status satu produk juga tersedia langsung di kolom Status tabel (tanpa perlu bulk select).
 
-### Mode "Samakan" (Kategori / Brand)
+### Mode "Samakan Semua Produk"
 
-Di dialog pilih-kolom **Update Produk** ada grup terpisah berisi **Samakan Kategori** dan **Samakan Brand**.
-Keduanya boleh dicentang bersamaan, tapi tidak bisa digabung dengan kolom per-produk di atasnya — mencentang
-salah satu grup otomatis melepas grup lainnya.
+Di dialog pilih-kolom **Update Produk** ada checkbox mode di samping **Pilih Semua**: **Samakan Semua
+Produk** ("Isi sekali, berlaku untuk semua produk terpilih"). Ini sakelar, bukan kolom — kolom yang dicentang
+tetap dari daftar yang sama.
 
-Alurnya: pilih opsi → halaman `master/product/BulkEdit` tampil dalam mode khusus (dropdown kategori dan/atau
-brand di atas + daftar produk terpilih beserta nilai lamanya) → Simpan memindahkan semua produk sekaligus
-lewat `PATCH master.products.bulk-set-category-brand` → `ProductService::bulkSetCategoryBrand()`.
+| Mode | Halaman `master/product/BulkEdit` |
+|------|-----------------------------------|
+| **OFF** (default) | Satu kartu per produk, tiap produk diisi sendiri-sendiri → `PATCH master.products.bulk-update` |
+| **ON** | Satu kartu berisi nilai bersama + kartu daftar produk terpilih → `PATCH master.products.bulk-set-uniform` |
 
-Argumen `null` di service berarti field itu tidak diubah, jadi satu endpoint melayani ketiga kombinasi
-(kategori saja, brand saja, keduanya). Validasi pakai `required_without` supaya minimal satu terisi.
+Kartu mode ON memakai template kartu yang sama, cuma di-render sekali dengan baris virtual `uniformRow`
+(id `__uniform__`), jadi tidak ada form kedua yang perlu dirawat.
 
-Berbeda dengan bulk update biasa yang hanya menimpa `category_id`, mode ini memakai `applyCodeChange()` yang
-sama dengan edit produk satuan: `online_code` di-regenerate, `sku_code` turunan ikut dipindah ke kode baru,
-dan referensi `AffiliateSkuRate` / `AffiliateCommissionRuleSku` ikut di-update.
+**Kolom yang dikunci saat mode ON** (`UNIFORM_LOCKED` di `Index.vue`, `UNIFORM_COLUMNS` di controller):
+Nama & Kode Toko (harus unik per produk), Gambar & Varian/Atribut (isinya per-produk). Checkbox-nya
+di-disable dan diredupkan. Sisanya boleh: Kategori, Brand, Garansi, Tags, Status Aktif, Deskripsi Singkat,
+Deskripsi Lengkap, Spesifikasi, Performa.
+
+Semantiknya **timpa**, bukan merge — Tags lama dibuang dan diganti persis dengan yang diisi, supaya semua
+produk benar-benar identik. Kategori wajib terisi kalau dipilih (kolomnya not-null di DB, divalidasi pakai
+`Rule::requiredIf`).
+
+`ProductService::bulkSetUniform($ids, $updates)` menerima array kolom → nilai; key yang tidak ada tidak
+disentuh. Kalau `category_id` / `brand_id` ikut berubah, `applyCodeChange()` dipanggil seperti edit produk
+satuan: `online_code` di-regenerate, `sku_code` turunan ikut pindah, dan referensi `AffiliateSkuRate` /
+`AffiliateCommissionRuleSku` ikut di-update. Bulk update biasa (mode OFF) **tidak** melakukan ini — dia
+cuma menimpa `category_id`.
 
 ---
 

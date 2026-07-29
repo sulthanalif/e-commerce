@@ -71,13 +71,12 @@ class PcPackageController extends Controller implements HasMiddleware
             'is_active'                     => 'required|boolean',
             'enforce_compatibility'         => 'required|boolean',
             'order'                         => 'required|integer|min:0',
-            'items'                         => 'array',
+            'items'                         => 'required|array|min:1',
             'items.*.component_slot'        => 'required|string',
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
             'items.*.quantity'              => 'nullable|integer|min:1|max:99',
         ]);
 
-        $this->service->validateRequiredSlots($data['items'] ?? []);
         $this->service->create($data);
         ActivityLog::record('product', 'create', "Membuat paket PC: {$data['name']}", PcPackage::class, null, $data['name']);
 
@@ -113,13 +112,12 @@ class PcPackageController extends Controller implements HasMiddleware
             'is_active'                     => 'required|boolean',
             'enforce_compatibility'         => 'required|boolean',
             'order'                         => 'required|integer|min:0',
-            'items'                         => 'array',
+            'items'                         => 'required|array|min:1',
             'items.*.component_slot'        => 'required|string',
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
             'items.*.quantity'              => 'nullable|integer|min:1|max:99',
         ]);
 
-        $this->service->validateRequiredSlots($data['items'] ?? []);
         $this->service->update($pcPackage, $data);
         ActivityLog::record('product', 'update', "Mengubah paket PC: {$data['name']}", PcPackage::class, $pcPackage->id, $data['name']);
 

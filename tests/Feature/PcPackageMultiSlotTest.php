@@ -7,9 +7,11 @@ use App\Models\Category;
 use App\Models\PcPackage;
 use App\Models\Product;
 use App\Models\ProductSku;
+use App\Models\User;
 use App\Services\PcPackageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class PcPackageMultiSlotTest extends TestCase
@@ -82,7 +84,8 @@ class PcPackageMultiSlotTest extends TestCase
         $this->assertEquals(3_500_000, $formatted['total_price'], 'Total harus mengalikan harga dengan qty.');
     }
 
-    public function test_gpu_is_optional_but_cpu_ram_storage_are_not(): void
+    /** Slot wajib sekarang cuma berlaku di build pelanggan, bukan di paket admin. */
+    public function test_custom_build_still_requires_cpu_ram_storage(): void
     {
         $service = app(PcPackageService::class);
 
@@ -98,5 +101,60 @@ class PcPackageMultiSlotTest extends TestCase
             ['component_slot' => 'cpu'],
             ['component_slot' => 'gpu'],
         ]);
+    }
+
+    /** Paket admin: tidak ada slot wajib, dan slot non-multi pun boleh qty > 1. */
+    public function test_admin_package_accepts_any_slot_combination_with_quantity(): void
+    {
+        $gpu = $this->sku('GPU', 4_000_000);
+
+        $user = User::factory()->create();
+        $user->givePermissionTo(
+            Permission::firstOrCreate(['name' => 'pc-package-create', 'guard_name' => 'web']),
+        );
+
+        // Cuma GPU — tanpa CPU/RAM/Storage, dan 2 unit di slot non-multi.
+        $response = $this->actingAs($user)->post(route('master.pc-packages.store'), [
+            'name'                  => 'Paket Upgrade GPU',
+            'code'                  => 'UPGPU1',
+            'type'                  => 'gaming',
+            'budget_tier'           => '5-10jt',
+            'is_active'             => true,
+            'enforce_compatibility' => false,
+            'order'                 => 0,
+            'items'                 => [
+                ['component_slot' => 'gpu', 'product_sku_id' => $gpu->id, 'quantity' => 2],
+            ],
+        ]);
+
+        $response->assertRedirect(route('master.pc-packages.index'));
+        $response->assertSessionHasNoErrors();
+
+        $package = PcPackage::where('code', 'UPGPU1')->with('items')->firstOrFail();
+
+        $this->assertCount(1, $package->items);
+        $this->assertSame('gpu', $package->items->first()->component_slot);
+        $this->assertSame(2, (int) $package->items->first()->quantity);
+    }
+
+    public function test_admin_package_rejects_empty_component_list(): void
+    {
+        $user = User::factory()->create();
+        $user->givePermissionTo(
+            Permission::firstOrCreate(['name' => 'pc-package-create', 'guard_name' => 'web']),
+        );
+
+        $response = $this->actingAs($user)->post(route('master.pc-packages.store'), [
+            'name'                  => 'Paket Kosong',
+            'code'                  => 'KOSONG1',
+            'type'                  => 'gaming',
+            'budget_tier'           => '5-10jt',
+            'is_active'             => true,
+            'enforce_compatibility' => false,
+            'order'                 => 0,
+            'items'                 => [],
+        ]);
+
+        $response->assertSessionHasErrors('items');
     }
 }

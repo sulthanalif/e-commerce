@@ -73,6 +73,10 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.package);
 
+// Di form paket, tidak ada komponen yang wajib — admin bebas bikin paket
+// upgrade (mis. GPU saja). Slot wajib tetap berlaku di builder pelanggan.
+const FORM_SLOTS = SLOTS.map((s) => ({ ...s, required: false }));
+
 // Satu baris per slot, kecuali slot multi (RAM/Storage) yang boleh punya
 // beberapa baris — jumlah barisnya mengikuti data paket yang sudah tersimpan.
 const buildInitialItems = (): PackageItem[] =>
@@ -427,22 +431,15 @@ const filledSlots = computed(
     () => SLOTS.filter((s) => !!selectedSku(s.key)).length,
 );
 
-const requiredTotal = SLOTS.filter((s) => s.required).length;
-const requiredFilled = computed(
-    () => SLOTS.filter((s) => s.required && !!selectedSku(s.key)).length,
-);
-
 const submitAttempted = ref(false);
 
 const onSubmit = () => {
     submitAttempted.value = true;
 
-    if (requiredFilled.value < requiredTotal) return;
+    const items = form.items.filter((i) => i.product_sku_id !== null);
+    if (!items.length) return;
 
-    const payload = {
-        ...form.data(),
-        items: form.items.filter((i) => i.product_sku_id !== null),
-    };
+    const payload = { ...form.data(), items };
 
     if (isEdit.value) {
         form.transform(() => payload).put(
@@ -761,19 +758,6 @@ const onSubmit = () => {
                             Ringkasan
                         </p>
                         <div class="flex justify-between text-sm">
-                            <span class="text-slate-600">Komponen wajib</span>
-                            <span
-                                class="font-bold"
-                                :class="
-                                    requiredFilled === requiredTotal
-                                        ? 'text-emerald-600'
-                                        : 'text-destructive'
-                                "
-                            >
-                                {{ requiredFilled }} / {{ requiredTotal }}
-                            </span>
-                        </div>
-                        <div class="flex justify-between text-sm">
                             <span class="text-slate-600">Total komponen</span>
                             <span class="font-bold text-slate-800"
                                 >{{ filledSlots }} / {{ SLOTS.length }}</span
@@ -812,26 +796,23 @@ const onSubmit = () => {
                             Pilih Komponen — klik slot untuk membuka pencarian
                             produk
                         </p>
-                        <!-- Required slots error banner (hanya muncul setelah klik submit) -->
+                        <!-- Semua slot opsional, tapi paket kosong tidak ada isinya -->
                         <div
-                            v-if="
-                                submitAttempted &&
-                                requiredFilled < requiredTotal
-                            "
+                            v-if="submitAttempted && filledSlots === 0"
                             class="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
                         >
                             <AlertTriangle class="h-4 w-4 flex-shrink-0" />
-                            Mohon lengkapi semua komponen wajib sebelum
-                            menyimpan paket.
+                            Pilih minimal satu komponen sebelum menyimpan paket.
                         </div>
                         <InputError :message="form.errors.items" class="mb-3" />
 
                         <div class="flex flex-col gap-3">
-                            <template v-for="slot in SLOTS" :key="slot.key">
+                            <template v-for="slot in FORM_SLOTS" :key="slot.key">
                                 <ComponentSlotPicker
                                     v-for="(row, i) in rowsForSlot(slot.key)"
                                     :key="row.index"
                                     :slot="slot"
+                                    show-qty
                                     :selected-sku="
                                         skuById(row.item.product_sku_id)
                                     "

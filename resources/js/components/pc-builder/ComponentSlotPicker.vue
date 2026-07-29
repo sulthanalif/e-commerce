@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Filter, Package, Plus, RefreshCw, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ComponentPickerModal from './ComponentPickerModal.vue';
 
 interface SkuOption {
@@ -32,6 +32,8 @@ const props = withDefaults(
         filterHint?: string | null;
         /** Jumlah unit komponen ini. Slot multi (RAM/Storage) bisa >1. */
         qty?: number;
+        /** Tampilkan stepper qty untuk slot apa pun, bukan cuma slot multi. */
+        showQty?: boolean;
         /** Baris kedua dst. di slot yang sama — labelnya disembunyikan biar tidak berulang. */
         hideLabel?: boolean;
         /** Tombol X menghapus barisnya, bukan cuma mengosongkan pilihan. */
@@ -57,6 +59,8 @@ const onSelect = (id: string) => emit('select', id);
 const clear = () => (props.removable ? emit('remove') : emit('select', null));
 
 const setQty = (n: number) => emit('update:qty', Math.min(99, Math.max(1, n)));
+
+const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
 </script>
 
 <template>
@@ -124,7 +128,7 @@ const setQty = (n: number) => emit('update:qty', Math.min(99, Math.max(1, n)));
                     >
                 </p>
             </div>
-            <div class="sku-qty" v-if="slot.multi">
+            <div class="sku-qty" v-if="qtyVisible">
                 <button
                     type="button"
                     class="qty-btn"

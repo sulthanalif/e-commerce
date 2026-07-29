@@ -125,6 +125,19 @@ Tersedia saat satu atau lebih produk dicentang di tabel:
 
 Toggle status satu produk juga tersedia langsung di kolom Status tabel (tanpa perlu bulk select).
 
+### Mode "Samakan Kategori"
+
+Di dialog pilih-kolom **Update Produk** ada satu opsi eksklusif: **Samakan Kategori**. Opsi ini tidak bisa
+dikombinasikan dengan kolom lain — mencentangnya melepas centang kolom lain, dan sebaliknya.
+
+Alurnya: pilih opsi ini → halaman `master/product/BulkEdit` tampil dalam mode khusus (satu dropdown kategori
+di atas + daftar produk terpilih beserta kategori lamanya) → Simpan memindahkan semua produk ke kategori itu
+lewat `PATCH master.products.bulk-set-category` → `ProductService::bulkSetCategory()`.
+
+Berbeda dengan bulk update biasa yang hanya menimpa `category_id`, mode ini memakai `applyCodeChange()` yang
+sama dengan edit produk satuan: `online_code` di-regenerate, `sku_code` turunan ikut dipindah ke kode baru,
+dan referensi `AffiliateSkuRate` / `AffiliateCommissionRuleSku` ikut di-update.
+
 ---
 
 ## Review Produk

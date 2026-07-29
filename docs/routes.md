@@ -96,6 +96,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | DELETE | `/master/products/bulk-destroy` | `master.products.bulk-destroy` | `ProductController@bulkDestroy` [can:product-delete] |
 | PATCH | `/master/products/bulk-toggle-status` | `master.products.bulk-toggle-status` | `ProductController@bulkToggleStatus` [can:product-edit] |
 | PATCH | `/master/products/bulk-update` | `master.products.bulk-update` | `ProductController@bulkUpdateProducts` [can:product-edit] |
+| PATCH | `/master/products/bulk-set-category` | `master.products.bulk-set-category` | `ProductController@bulkSetCategory` [can:product-edit] |
 | PATCH | `/master/products/{product}/toggle-status` | `master.products.toggle-status` | `ProductController@toggleStatus` [can:product-edit] |
 | POST | `/master/products/{product}/preview-code-change` | `master.products.preview-code-change` | `ProductController@previewCodeChange` [can:product-edit] |
 | GET/POST/PUT/DELETE | `/master/brands/*` | `master.brands.*` | `BrandController` |

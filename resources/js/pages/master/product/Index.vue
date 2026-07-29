@@ -45,7 +45,7 @@ import {
     Upload,
     X,
 } from 'lucide-vue-next';
-import { computed, h, ref } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 interface Product {
@@ -553,6 +553,9 @@ const PRODUCT_FIELDS = [
     { key: 'performance', label: 'Performa Game/App' },
 ];
 
+// Mode khusus: tidak bisa dikombinasikan dengan kolom lain (lihat watcher di bawah).
+const SET_CATEGORY = 'set_category';
+
 const SKU_FIELDS = [
     { key: 'price', label: 'Harga (Rp)' },
     { key: 'stock', label: 'Stok' },
@@ -691,6 +694,17 @@ const selectedProductFields = ref<string[]>([]);
 const bulkProductSaving = ref(false);
 const bulkProductError = ref<string | null>(null);
 const bulkProductRows = ref<ProductRow[]>([]);
+
+// Centang kolom lain -> mode "samakan kategori" otomatis lepas.
+watch(
+    selectedProductFields,
+    (v) => {
+        if (v.length > 1 && v.includes(SET_CATEGORY)) {
+            selectedProductFields.value = v.filter((k) => k !== SET_CATEGORY);
+        }
+    },
+    { deep: true },
+);
 
 const openBulkProduct = () => {
     productStep.value = 1;
@@ -2070,6 +2084,33 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                             <span class="truncate text-xs font-semibold text-foreground/80">{{ f.label }}</span>
                         </label>
                     </div>
+
+                    <label
+                        class="flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-muted/40"
+                        :class="
+                            selectedProductFields.includes(SET_CATEGORY)
+                                ? 'border-primary bg-primary/5'
+                                : 'border-muted'
+                        "
+                    >
+                        <input
+                            type="checkbox"
+                            :checked="selectedProductFields.includes(SET_CATEGORY)"
+                            class="h-4 w-4 accent-primary"
+                            @change="
+                                selectedProductFields =
+                                    selectedProductFields.includes(SET_CATEGORY)
+                                        ? []
+                                        : [SET_CATEGORY]
+                            "
+                        />
+                        <span class="text-xs font-semibold text-foreground/80">
+                            Samakan Kategori
+                            <span class="ml-1 font-normal text-muted-foreground">
+                                — set satu kategori untuk semua produk terpilih (tidak bisa digabung kolom lain)
+                            </span>
+                        </span>
+                    </label>
                 </div>
 
                 <!-- Step 2: tabel edit -->

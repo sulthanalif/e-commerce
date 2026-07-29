@@ -383,6 +383,18 @@ class ProductService
         return $product->load(['skus.attributeValues', 'images', 'category']);
     }
 
+    /**
+     * Samakan kategori beberapa produk sekaligus. online_code & sku_code turunan
+     * ikut di-regenerate, sama seperti edit produk satuan.
+     */
+    public function bulkSetCategory(array $ids, string $categoryId): void
+    {
+        foreach (Product::with('skus')->whereIn('id', $ids)->get() as $product) {
+            $this->applyCodeChange($product, $product->brand_id, $categoryId, null);
+            $product->update(['category_id' => $categoryId]);
+        }
+    }
+
     private function persistProductUpdate(string $id, StoreProductDto $dto, string $slug, array $uploadedImages): Product
     {
         $product = Product::with('skus')->findOrFail($id);

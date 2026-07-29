@@ -30,7 +30,7 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkSetCategory', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
             new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
@@ -453,6 +453,20 @@ class ProductController extends Controller implements HasMiddleware
             $product->update($updates);
         }
 
+        return response()->json(['success' => true]);
+    }
+
+    public function bulkSetCategory(Request $request)
+    {
+        $data = $request->validate([
+            'ids'         => ['required', 'array'],
+            'ids.*'       => ['string', 'exists:products,id'],
+            'category_id' => ['required', 'string', 'exists:categories,id'],
+        ]);
+
+        $this->service->bulkSetCategory($data['ids'], $data['category_id']);
+
+        ActivityLog::record('product', 'bulk_update', 'Samakan kategori ' . count($data['ids']) . ' produk');
         return response()->json(['success' => true]);
     }
 

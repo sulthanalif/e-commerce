@@ -85,6 +85,10 @@ const props = defineProps<{
     fields?: string[];
 }>();
 
+// Mode "samakan kategori": satu dropdown untuk semua produk, bukan form per-produk.
+const isSetCategory = computed(() => props.fields?.[0] === 'set_category');
+const bulkCategoryId = ref('');
+
 const hasField = (fieldKey: string): boolean => {
     if (!props.fields || props.fields.length === 0) return true;
     return props.fields.includes(fieldKey);
@@ -140,6 +144,8 @@ const categoryOptions = computed(() =>
 const brandOptions = computed(() =>
     props.brands.map((b) => ({ value: b.id, label: b.name })),
 );
+const categoryName = (id: string) =>
+    props.categories.find((c) => c.id === id)?.name ?? '—';
 
 // ── Save all ──────────────────────────────────────────────
 const saving = ref(false);
@@ -149,6 +155,14 @@ const saveAll = async () => {
     saving.value = true;
     error.value = null;
     try {
+        if (isSetCategory.value) {
+            await axios.patch(route('master.products.bulk-set-category'), {
+                ids: rows.value.map((p) => p.id),
+                category_id: bulkCategoryId.value,
+            });
+            router.visit(route('master.products.index'), { replace: true });
+            return;
+        }
         await axios.patch(route('master.products.bulk-update'), {
             products: rows.value.map((p) => ({
                 id: p.id,
@@ -279,27 +293,35 @@ const breadcrumbs = [
                 class="sticky top-0 z-20 flex items-center justify-between rounded-xl border bg-white/90 px-5 py-3 shadow-sm backdrop-blur-md"
             >
                 <div>
-                    <h2 class="text-lg font-bold">Edit Massal Produk</h2>
+                    <h2 class="text-lg font-bold">
+                        {{
+                            isSetCategory
+                                ? 'Samakan Kategori Produk'
+                                : 'Edit Massal Produk'
+                        }}
+                    </h2>
                     <p class="text-xs text-muted-foreground">
                         {{ rows.length }} produk dipilih
                     </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        class="text-xs text-muted-foreground underline"
-                        @click="expandAll"
-                    >
-                        Buka Semua
-                    </button>
-                    <span class="text-muted-foreground">·</span>
-                    <button
-                        type="button"
-                        class="text-xs text-muted-foreground underline"
-                        @click="collapseAll"
-                    >
-                        Tutup Semua
-                    </button>
+                    <template v-if="!isSetCategory">
+                        <button
+                            type="button"
+                            class="text-xs text-muted-foreground underline"
+                            @click="expandAll"
+                        >
+                            Buka Semua
+                        </button>
+                        <span class="text-muted-foreground">·</span>
+                        <button
+                            type="button"
+                            class="text-xs text-muted-foreground underline"
+                            @click="collapseAll"
+                        >
+                            Tutup Semua
+                        </button>
+                    </template>
                     <Button
                         variant="outline"
                         size="sm"
@@ -309,7 +331,7 @@ const breadcrumbs = [
                     </Button>
                     <Button
                         size="sm"
-                        :disabled="saving"
+                        :disabled="saving || (isSetCategory && !bulkCategoryId)"
                         @click="saveAll"
                         class="gap-1.5"
                     >
@@ -331,9 +353,52 @@ const breadcrumbs = [
                 {{ error }}
             </div>
 
+            <!-- Mode samakan kategori -->
+            <Card v-if="isSetCategory" class="border shadow-sm">
+                <CardContent class="space-y-5 p-5">
+                    <div class="space-y-1.5">
+                        <Label class="text-xs font-semibold"
+                            >Kategori Baru
+                            <span class="text-red-500">*</span></Label
+                        >
+                        <ComboBox
+                            v-model="bulkCategoryId"
+                            :options="categoryOptions"
+                            placeholder="Pilih kategori..."
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Semua produk di bawah akan dipindah ke kategori ini.
+                            Kode online & SKU ikut disesuaikan.
+                        </p>
+                    </div>
+
+                    <div class="divide-y rounded-lg border">
+                        <div
+                            v-for="row in rows"
+                            :key="row.id"
+                            class="flex items-center justify-between gap-3 px-4 py-2.5"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium">
+                                    {{ row.name }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ row.online_code ?? row.product_code ?? '—' }}
+                                </p>
+                            </div>
+                            <span
+                                class="shrink-0 text-xs text-muted-foreground"
+                            >
+                                {{ categoryName(row.category_id) }}
+                            </span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             <!-- Product cards -->
             <Card
-                v-for="row in rows"
+                v-for="row in isSetCategory ? [] : rows"
                 :key="row.id"
                 class="overflow-hidden border shadow-sm"
             >

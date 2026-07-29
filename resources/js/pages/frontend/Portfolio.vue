@@ -18,7 +18,8 @@ interface Build {
     type: string;
     badge: string | null;
     description: string | null;
-    components: Record<string, Component>;
+    /** Satu slot bisa berisi beberapa komponen — kartu cukup pakai yang pertama. */
+    components: Record<string, Component[]>;
     total_price: number;
 }
 interface FeatureBlock {
@@ -51,13 +52,13 @@ const slotLabel = (key: string) =>
 // Tiga komponen paling menjual dipakai sebagai ringkasan di kartu.
 const HIGHLIGHT_SLOTS = ['cpu', 'gpu', 'ram'];
 const highlights = (b: Build) =>
-    HIGHLIGHT_SLOTS.map((k) => b.components[k]).filter(Boolean);
+    HIGHLIGHT_SLOTS.map((k) => b.components[k]?.[0]).filter(Boolean);
 
 // Gambar kartu: casing dulu (paling merepresentasikan build), lalu GPU, lalu apa saja.
 const buildImage = (b: Build) =>
-    b.components.case?.image ??
-    b.components.gpu?.image ??
-    Object.values(b.components)[0]?.image ??
+    b.components.case?.[0]?.image ??
+    b.components.gpu?.[0]?.image ??
+    Object.values(b.components).flat()[0]?.image ??
     '/images/default.jpg';
 
 const ctaLink = computed(() => props.portfolio.config?.cta_link || null);

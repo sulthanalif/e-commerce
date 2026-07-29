@@ -32,13 +32,44 @@ PcPackage
 ├── thumbnail
 ├── is_active
 └── PcPackageItem (hasMany)
-    ├── component_type (cpu, gpu, ram, storage, motherboard, dll)
+    ├── component_slot (cpu, gpu, ram, ssd, mobo, psu, case, cooling)
     ├── product_sku_id → ProductSku
     └── quantity
 ```
 
 Slot komponen didefinisikan di dua tempat yang harus selaras:
 `PcPackage::SLOT_CATEGORIES` (PHP) dan `resources/js/composables/usePcSlots.ts` (frontend).
+
+### Slot multi & jumlah
+
+Satu slot boleh berisi **beberapa komponen berbeda**, masing-masing dengan
+`quantity` sendiri — mis. Storage = SSD 1TB ×1 + HDD 2TB ×2, atau RAM 16GB ×2.
+
+| Konstanta | Isi | Arti |
+|-----------|-----|------|
+| `PcPackage::MULTI_SLOTS` | `ram`, `ssd` | Slot yang boleh punya lebih dari satu baris |
+| `PcPackage::REQUIRED_SLOTS` | `cpu`, `ram`, `ssd` | Slot wajib. **GPU tidak wajib** — build office/server boleh mengandalkan iGPU |
+
+Padanan frontend: flag `multi` dan `required` di `SLOTS` (`usePcSlots.ts`).
+
+Karena itu `PcPackageService::formatForBuilder()` mengembalikan
+`components` sebagai `Record<slot, Component[]>` (list, bukan satu komponen),
+dan `total_price` menjumlahkan `price × qty`.
+
+Berlaku di tiga tempat: form paket admin, "Rakit Sendiri" (`/pc-builder`),
+dan kustomisasi build Portfolio (`/portfolio/{package}` — pengunjung juga bisa
+menambah sendiri baris RAM/Storage di luar bawaan paket).
+
+### Tier "Paling Laku"
+
+`PcPackageService::soldByBudgetTier()` menghitung unit komponen terjual per
+`budget_tier` dari order berstatus paid/processing/shipping/completed. Tier
+dengan angka tertinggi diberi badge **Paling Laku** di Step 1 `/pc-builder` dan
+digeser ke urutan pertama.
+
+Ini heuristik: order tidak menyimpan referensi ke PC Package, jadi yang dihitung
+adalah SKU terjual yang kebetulan jadi bagian paket di tier tersebut. Selama
+belum ada order tercatat, tidak ada tier yang diberi badge.
 
 **Halaman publik:** `/pc-builder` → `PcPackageController@builderIndex`
 

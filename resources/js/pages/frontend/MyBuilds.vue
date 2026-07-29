@@ -1,28 +1,36 @@
 <script setup lang="ts">
+import { SLOTS } from '@/composables/usePcSlots';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Package, Trash2, Wrench } from 'lucide-vue-next';
 
 interface BuildComponent {
+    item_id: string;
     slot: string;
     product_id: string;
     name: string;
     brand: string;
     price: number;
     orig_price: number | null;
+    qty: number;
     image: string;
 }
 
 interface Build {
     id: string;
     name: string;
-    components: Record<string, BuildComponent>;
+    /** Satu slot bisa berisi beberapa komponen (mis. Storage = SSD + HDD). */
+    components: Record<string, BuildComponent[]>;
     total_price: number;
 }
 
 defineProps<{ builds: Build[] }>();
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+/** Komponen build diratakan jadi satu daftar, urut sesuai urutan slot baku. */
+const flatComponents = (build: Build) =>
+    SLOTS.flatMap((s) => build.components[s.key] ?? []);
 
 const deleteBuild = (id: string) => {
     if (!confirm('Hapus build ini?')) return;
@@ -162,12 +170,12 @@ const deleteBuild = (id: string) => {
                             </div>
                             <div>
                                 <div
-                                    v-for="(comp, slot) in build.components"
-                                    :key="slot"
+                                    v-for="comp in flatComponents(build)"
+                                    :key="comp.item_id"
                                     class="jp-builder-comp-row"
                                 >
                                     <div class="jp-builder-comp-slot">
-                                        {{ String(slot).toUpperCase() }}
+                                        {{ comp.slot.toUpperCase() }}
                                     </div>
                                     <div
                                         class="jp-builder-comp-info"
@@ -205,6 +213,14 @@ const deleteBuild = (id: string) => {
                                                 "
                                             >
                                                 {{ comp.name }}
+                                                <span
+                                                    v-if="comp.qty > 1"
+                                                    style="
+                                                        font-weight: 700;
+                                                        color: var(--jp-primary);
+                                                    "
+                                                    >× {{ comp.qty }}</span
+                                                >
                                             </Link>
                                         </div>
                                     </div>
@@ -215,7 +231,7 @@ const deleteBuild = (id: string) => {
                                         "
                                     >
                                         <div class="jp-builder-comp-price">
-                                            {{ fmt(comp.price) }}
+                                            {{ fmt(comp.price * comp.qty) }}
                                         </div>
                                     </div>
                                 </div>

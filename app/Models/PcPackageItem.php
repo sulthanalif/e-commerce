@@ -14,6 +14,11 @@ class PcPackageItem extends Model
         'package_id',
         'product_sku_id',
         'component_slot',
+        'quantity',
+    ];
+
+    protected $casts = [
+        'quantity' => 'integer',
     ];
 
     public function sku()

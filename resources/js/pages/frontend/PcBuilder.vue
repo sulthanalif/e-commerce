@@ -8,12 +8,14 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 interface DbComponent {
+    item_id: string;
     slot: string;
     product_id: string;
     name: string;
     brand: string;
     price: number;
     orig_price: number | null;
+    qty: number;
     image: string;
 }
 
@@ -25,7 +27,8 @@ interface DbPackage {
     budget_tier: string;
     badge: string | null;
     description: string | null;
-    components: Record<string, DbComponent>;
+    /** Per slot bisa berisi beberapa komponen — mis. Storage = SSD + HDD. */
+    components: Record<string, DbComponent[]>;
     total_price: number;
 }
 
@@ -63,6 +66,8 @@ const props = defineProps<{
     packages?: DbPackage[];
     section?: BuilderSection;
     products?: SkuOption[];
+    /** budget_tier => unit komponen terjual, dari PcPackageService::soldByBudgetTier. */
+    soldByTier?: Record<string, number>;
 }>();
 
 const { addItem } = useCart();
@@ -136,6 +141,25 @@ const budgets = [
         tag: 'Gaming 4K Ultra · AI',
     },
 ];
+
+// ─── Tier "Paling Laku" ───────────────────────────────────────
+// Ditandai dari penjualan yang benar-benar tercatat; selama belum ada order
+// masuk, tidak ada tier yang diberi badge dan urutannya tetap dari termurah.
+const popularTier = computed(() => {
+    const sold = Object.entries(props.soldByTier ?? {}).filter(([, n]) => n > 0);
+    if (!sold.length) return null;
+    return sold.sort((a, b) => b[1] - a[1])[0][0];
+});
+
+const orderedBudgets = computed(() =>
+    popularTier.value
+        ? [...budgets].sort(
+              (a, b) =>
+                  Number(b.key === popularTier.value) -
+                  Number(a.key === popularTier.value),
+          )
+        : budgets,
+);
 
 const kebutuhanList = [
     {
@@ -219,6 +243,12 @@ const currentPackageBadge = computed(() => currentPackage.value?.badge ?? '');
 const currentPackageComponents = computed(
     () => currentPackage.value?.components ?? {},
 );
+
+// Slot bisa berisi beberapa komponen (Storage = SSD + HDD), jadi tabel rekomendasi
+// merender per komponen, urut sesuai urutan slot baku.
+const flatComponents = computed(() =>
+    SLOTS.flatMap((s) => currentPackageComponents.value[s.key] ?? []),
+);
 const currentPackageTotalPrice = computed(
     () => currentPackage.value?.total_price ?? 0,
 );
@@ -262,29 +292,71 @@ const builderMode = ref<'recommend' | 'custom'>('recommend');
 interface CustomItem {
     component_slot: string;
     product_sku_id: string | null;
+    quantity: number;
 }
-const customItems = ref<CustomItem[]>(
-    SLOTS.map((s) => ({ component_slot: s.key, product_sku_id: null })),
-);
+
+const emptyCustomItems = (): CustomItem[] =>
+    SLOTS.map((s) => ({
+        component_slot: s.key,
+        product_sku_id: null,
+        quantity: 1,
+    }));
+
+const customItems = ref<CustomItem[]>(emptyCustomItems());
 const buildName = ref('');
 const buildSaved = ref(false);
 
-const selectedCustomSku = (slotKey: string): SkuOption | undefined => {
-    const item = customItems.value.find((i) => i.component_slot === slotKey);
-    if (!item?.product_sku_id) return undefined;
-    return (props.products ?? []).find((p) => p.id === item.product_sku_id);
-};
+const customSkuById = (id: string | null): SkuOption | undefined =>
+    id ? (props.products ?? []).find((p) => p.id === id) : undefined;
 
-const setCustomSku = (slotKey: string, skuId: string | null) => {
-    const item = customItems.value.find((i) => i.component_slot === slotKey);
+/** Baris satu slot + posisinya di `customItems`. Slot multi bisa punya beberapa. */
+const customRows = (slotKey: string) =>
+    customItems.value
+        .map((item, index) => ({ item, index }))
+        .filter((r) => r.item.component_slot === slotKey);
+
+/** Komponen pertama yang terisi — acuan filter kompatibilitas slot lain. */
+const selectedCustomSku = (slotKey: string): SkuOption | undefined =>
+    customSkuById(
+        customRows(slotKey).find((r) => r.item.product_sku_id)?.item
+            .product_sku_id ?? null,
+    );
+
+const setCustomSkuAt = (index: number, skuId: string | null) => {
+    const item = customItems.value[index];
     if (item) item.product_sku_id = skuId;
 };
 
-const resetCustomBuild = () => {
-    customItems.value = SLOTS.map((s) => ({
-        component_slot: s.key,
+const setCustomQtyAt = (index: number, qty: number) => {
+    const item = customItems.value[index];
+    if (item) item.quantity = qty;
+};
+
+const addCustomRow = (slotKey: string) => {
+    const rows = customRows(slotKey);
+    const after = rows.length
+        ? rows[rows.length - 1].index
+        : customItems.value.length - 1;
+    customItems.value.splice(after + 1, 0, {
+        component_slot: slotKey,
         product_sku_id: null,
-    }));
+        quantity: 1,
+    });
+};
+
+const removeCustomRow = (index: number) => {
+    const slotKey = customItems.value[index]?.component_slot;
+    // Baris terakhir sebuah slot dikosongkan, bukan dihapus — slot harus tetap ada.
+    if (customRows(slotKey).length <= 1) {
+        setCustomSkuAt(index, null);
+        setCustomQtyAt(index, 1);
+        return;
+    }
+    customItems.value.splice(index, 1);
+};
+
+const resetCustomBuild = () => {
+    customItems.value = emptyCustomItems();
     buildName.value = '';
 };
 
@@ -299,17 +371,15 @@ const {
 const customTotalPrice = computed(() =>
     customItems.value.reduce(
         (sum, item) =>
-            sum + (selectedCustomSku(item.component_slot)?.price ?? 0),
+            sum +
+            (customSkuById(item.product_sku_id)?.price ?? 0) *
+                (item.quantity || 1),
         0,
     ),
 );
 
 const customRequiredFilled = computed(() =>
-    SLOTS.filter((s) => s.required).every(
-        (s) =>
-            !!customItems.value.find((i) => i.component_slot === s.key)
-                ?.product_sku_id,
-    ),
+    SLOTS.filter((s) => s.required).every((s) => !!selectedCustomSku(s.key)),
 );
 
 const buildForm = useForm({ name: '', items: [] as CustomItem[] });
@@ -332,15 +402,17 @@ const saveCustomBuild = () => {
 
 const addCustomToCart = () => {
     customItems.value.forEach((item) => {
-        const sku = selectedCustomSku(item.component_slot);
+        const sku = customSkuById(item.product_sku_id);
         if (!sku) return;
-        addItem({
-            id: sku.product_id,
-            name: sku.name,
-            price: sku.price,
-            image: sku.image_url ?? '/images/default.jpg',
-            brand: sku.brand,
-        });
+        for (let n = 0; n < (item.quantity || 1); n++) {
+            addItem({
+                id: sku.product_id,
+                name: sku.name,
+                price: sku.price,
+                image: sku.image_url ?? '/images/default.jpg',
+                brand: sku.brand,
+            });
+        }
     });
     addedToCart.value = true;
     setTimeout(() => {
@@ -387,15 +459,19 @@ const reset = () => {
 
 const addAllToCart = () => {
     if (!currentPackage.value) return;
-    Object.values(currentPackage.value.components).forEach((c) => {
-        addItem({
-            id: c.product_id,
-            name: c.name,
-            price: c.price,
-            image: c.image,
-            brand: c.brand,
+    Object.values(currentPackage.value.components)
+        .flat()
+        .forEach((c) => {
+            for (let n = 0; n < (c.qty || 1); n++) {
+                addItem({
+                    id: c.product_id,
+                    name: c.name,
+                    price: c.price,
+                    image: c.image,
+                    brand: c.brand,
+                });
+            }
         });
-    });
     addedToCart.value = true;
     setTimeout(() => {
         addedToCart.value = false;
@@ -697,7 +773,7 @@ const toggleFaq = (idx: number) => {
                                 aria-label="Pilih range budget"
                             >
                                 <div
-                                    v-for="b in budgets"
+                                    v-for="b in orderedBudgets"
                                     :key="b.key"
                                     :class="[
                                         'jp-option-card',
@@ -712,6 +788,16 @@ const toggleFaq = (idx: number) => {
                                 >
                                     <div class="jp-option-check">
                                         <i class="fa-solid fa-check"></i>
+                                    </div>
+                                    <div
+                                        v-if="b.key === popularTier"
+                                        class="jp-option-popular"
+                                    >
+                                        <i
+                                            class="fa-solid fa-fire"
+                                            aria-hidden="true"
+                                        ></i>
+                                        Paling Laku
                                     </div>
                                     <div class="jp-option-icon">
                                         <i
@@ -975,14 +1061,12 @@ const toggleFaq = (idx: number) => {
                                     aria-label="Daftar komponen rekomendasi"
                                 >
                                     <div
-                                        v-for="(
-                                            comp, slot
-                                        ) in currentPackageComponents"
-                                        :key="slot"
+                                        v-for="comp in flatComponents"
+                                        :key="comp.item_id"
                                         class="jp-builder-comp-row"
                                     >
                                         <div class="jp-builder-comp-slot">
-                                            {{ String(slot).toUpperCase() }}
+                                            {{ comp.slot.toUpperCase() }}
                                         </div>
                                         <div
                                             class="jp-builder-comp-info"
@@ -1023,6 +1107,16 @@ const toggleFaq = (idx: number) => {
                                                     @click.stop
                                                 >
                                                     {{ comp.name }}
+                                                    <span
+                                                        v-if="comp.qty > 1"
+                                                        style="
+                                                            font-weight: 700;
+                                                            color: var(
+                                                                --jp-primary
+                                                            );
+                                                        "
+                                                        >× {{ comp.qty }}</span
+                                                    >
                                                 </Link>
                                             </div>
                                         </div>
@@ -1039,7 +1133,7 @@ const toggleFaq = (idx: number) => {
                                                         comp.orig_price,
                                                 }"
                                             >
-                                                {{ fmt(comp.price) }}
+                                                {{ fmt(comp.price * comp.qty) }}
                                             </div>
                                             <div
                                                 v-if="comp.orig_price"
@@ -1312,18 +1406,52 @@ const toggleFaq = (idx: number) => {
                                     margin-bottom: var(--jp-space-5);
                                 "
                             >
-                                <ComponentSlotPicker
-                                    v-for="slot in SLOTS"
-                                    :key="slot.key"
-                                    :slot="slot"
-                                    :selected-sku="selectedCustomSku(slot.key)"
-                                    :options="customOptionsForSlot(slot.key)"
-                                    :has-error="false"
-                                    :filter-hint="
-                                        customSlotFilterHint(slot.key)
-                                    "
-                                    @select="(id) => setCustomSku(slot.key, id)"
-                                />
+                                <template v-for="slot in SLOTS" :key="slot.key">
+                                    <ComponentSlotPicker
+                                        v-for="(row, i) in customRows(slot.key)"
+                                        :key="row.index"
+                                        :slot="slot"
+                                        :selected-sku="
+                                            customSkuById(
+                                                row.item.product_sku_id,
+                                            )
+                                        "
+                                        :options="
+                                            customOptionsForSlot(slot.key)
+                                        "
+                                        :has-error="false"
+                                        :filter-hint="
+                                            i === 0
+                                                ? customSlotFilterHint(slot.key)
+                                                : null
+                                        "
+                                        :qty="row.item.quantity"
+                                        :hide-label="i > 0"
+                                        :removable="
+                                            customRows(slot.key).length > 1
+                                        "
+                                        @select="
+                                            (id) =>
+                                                setCustomSkuAt(row.index, id)
+                                        "
+                                        @update:qty="
+                                            (q) => setCustomQtyAt(row.index, q)
+                                        "
+                                        @remove="removeCustomRow(row.index)"
+                                    />
+                                    <button
+                                        v-if="
+                                            slot.multi &&
+                                            !!selectedCustomSku(slot.key)
+                                        "
+                                        :key="`add-${slot.key}`"
+                                        type="button"
+                                        class="jp-add-slot-row"
+                                        @click="addCustomRow(slot.key)"
+                                    >
+                                        + Tambah {{ slot.short }}
+                                    </button>
+                                </template>
                             </div>
 
                             <div

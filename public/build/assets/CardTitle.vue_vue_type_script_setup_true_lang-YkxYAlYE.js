@@ -1,0 +1,1 @@
+import{c as o}from"./utils-BsH_aI9I.js";import{d as n,a as t,H as r,n as l,e as c,o as m}from"./app-rQ5capf8.js";const f=n({__name:"CardTitle",props:{class:{}},setup(s){const e=s;return(a,p)=>(m(),t("h3",{"data-slot":"card-title",class:l(c(o)("leading-none font-semibold",e.class))},[r(a.$slots,"default")],2))}});export{f as _};

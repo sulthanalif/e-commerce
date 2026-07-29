@@ -8,6 +8,8 @@ const props = defineProps<{
     subtotal: number;
     cartItems: CartItem[];
     shippingCost?: number;
+    /** Keranjang belum tahu ongkir, jadi voucher ongkir disembunyikan di sana. */
+    productOnly?: boolean;
 }>();
 
 const emit = defineEmits(['close']);
@@ -107,7 +109,9 @@ const filteredVouchers = computed(() => {
     const estShipping = props.shippingCost ?? 25000;
     let list = [...availableVouchers.value];
 
-    if (activeTab.value === 'product') {
+    if (props.productOnly) {
+        list = list.filter((v) => v.type === 'product_discount');
+    } else if (activeTab.value === 'product') {
         list = list.filter((v) => v.type === 'product_discount');
     } else if (activeTab.value === 'shipping') {
         list = list.filter((v) => v.type === 'shipping_discount');
@@ -310,7 +314,7 @@ const isApplied = (code: string) => {
                         </div>
 
                         <!-- Tab Navigation -->
-                        <div class="jp-v-tabs">
+                        <div v-if="!productOnly" class="jp-v-tabs">
                             <button
                                 type="button"
                                 class="jp-v-tab"

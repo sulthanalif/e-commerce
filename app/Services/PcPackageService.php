@@ -133,30 +133,43 @@ class PcPackageService
         return collect($ids)->map(fn ($id) => $byId->get($id))->filter()->values()->toArray();
     }
 
+    /**
+     * `components` dikelompokkan per slot sebagai LIST, bukan satu komponen.
+     * Slot RAM & Storage bisa berisi beberapa item berbeda (SSD + HDD, dua
+     * keping RAM), dan tiap item punya `qty` sendiri.
+     */
     public function formatForBuilder($packages): array
     {
         return $packages->map(function ($pkg) {
-            $components = $pkg->items->map(function ($item) {
-                $sku  = $item->sku;
-                $p    = $sku->product;
-                $raw  = (float) $sku->price;
+            $components = $pkg->items
+                // SKU bisa terhapus setelah paket dibuat — jangan sampai halaman ikut mati.
+                ->filter(fn ($item) => $item->sku && $item->sku->product)
+                ->map(function ($item) {
+                    $sku  = $item->sku;
+                    $p    = $sku->product;
+                    $raw  = (float) $sku->price;
 
-                $di         = $sku->discountItems->first();
-                $finalPrice = $di
-                    ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value))
-                    : $raw;
+                    $di         = $sku->discountItems->first();
+                    $finalPrice = $di
+                        ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value))
+                        : $raw;
 
-                return [
-                    'slot'       => $item->component_slot,
-                    'product_id' => $p->id,
-                    'sku_id'     => $sku->id,
-                    'name'       => $p->name,
-                    'brand'      => $p->brand?->name ?? '',
-                    'price'      => $finalPrice,
-                    'orig_price' => $di ? $raw : null,
-                    'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/' . $pci : '/images/default.jpg',
-                ];
-            })->keyBy('slot')->toArray();
+                    return [
+                        'item_id'    => $item->id,
+                        'slot'       => $item->component_slot,
+                        'product_id' => $p->id,
+                        'sku_id'     => $sku->id,
+                        'name'       => $p->name,
+                        'brand'      => $p->brand?->name ?? '',
+                        'price'      => $finalPrice,
+                        'orig_price' => $di ? $raw : null,
+                        'qty'        => max(1, (int) $item->quantity),
+                        'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/' . $pci : '/images/default.jpg',
+                    ];
+                })
+                ->groupBy('slot')
+                ->map(fn ($group) => $group->values()->toArray())
+                ->toArray();
 
             return [
                 'id'          => $pkg->id,
@@ -167,20 +180,50 @@ class PcPackageService
                 'badge'       => $pkg->badge,
                 'description' => $pkg->description,
                 'components'  => $components,
-                'total_price' => collect($components)->sum('price'),
+                'total_price' => collect($components)->flatten(1)->sum(fn ($c) => $c['price'] * $c['qty']),
             ];
         })->toArray();
     }
 
+    /** Status order yang dianggap benar-benar terjual. */
+    private const SOLD_STATUSES = ['paid', 'processing', 'shipping', 'completed'];
+
+    /**
+     * Jumlah komponen terjual per budget tier, dipakai frontend untuk menandai
+     * tier "Paling Laku".
+     *
+     * Order tidak menyimpan referensi ke PC Package, jadi ini heuristik: unit
+     * SKU terjual yang kebetulan jadi bagian paket di tier tersebut. Cukup untuk
+     * mengurutkan popularitas, bukan angka penjualan paket yang akurat.
+     *
+     * ponytail: kalau nanti butuh angka beneran, simpan package_id di order_items
+     * saat checkout dan hitung langsung dari situ.
+     *
+     * @return array<string,int>  budget_tier => unit terjual
+     */
+    public function soldByBudgetTier(): array
+    {
+        return \Illuminate\Support\Facades\DB::table('order_items as oi')
+            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+            ->join('pc_package_items as pi', 'pi.product_sku_id', '=', 'oi.product_sku_id')
+            ->join('pc_packages as p', 'p.id', '=', 'pi.package_id')
+            ->whereIn('o.status', self::SOLD_STATUSES)
+            ->whereNull('p.user_id')
+            ->where('p.is_active', true)
+            ->groupBy('p.budget_tier')
+            ->pluck(\Illuminate\Support\Facades\DB::raw('SUM(oi.quantity)'), 'p.budget_tier')
+            ->map(fn ($n) => (int) $n)
+            ->toArray();
+    }
+
     public function validateRequiredSlots(array $items): void
     {
-        $required = ['cpu', 'gpu', 'ram', 'ssd'];
         $submitted = array_column($items, 'component_slot');
-        $missing   = array_diff($required, $submitted);
+        $missing   = array_diff(PcPackage::REQUIRED_SLOTS, $submitted);
 
         if (!empty($missing)) {
-            $labels = ['cpu' => 'CPU', 'gpu' => 'GPU', 'ram' => 'RAM', 'ssd' => 'Storage'];
-            $names  = implode(', ', array_map(fn ($s) => $labels[$s], $missing));
+            $labels = ['cpu' => 'CPU', 'ram' => 'RAM', 'ssd' => 'Storage'];
+            $names  = implode(', ', array_map(fn ($s) => $labels[$s] ?? $s, $missing));
             throw ValidationException::withMessages([
                 'items' => "Komponen wajib belum dipilih: {$names}.",
             ]);
@@ -256,6 +299,7 @@ class PcPackageService
                 'package_id'     => $package->id,
                 'product_sku_id' => $item['product_sku_id'],
                 'component_slot' => $item['component_slot'],
+                'quantity'       => max(1, (int) ($item['quantity'] ?? 1)),
             ]);
         }
     }

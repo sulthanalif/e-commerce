@@ -24,6 +24,16 @@ class PcPackage extends Model
         'cooling' => ['KIPAS & HEATSINK'],
     ];
 
+    /**
+     * Slot yang boleh diisi lebih dari satu komponen berbeda — mis. Storage
+     * SSD + HDD, atau dua keping RAM dengan varian berbeda. Slot lain tetap
+     * satu komponen (tapi jumlahnya bisa >1 lewat `quantity`).
+     */
+    public const MULTI_SLOTS = ['ram', 'ssd'];
+
+    /** Slot yang wajib ada di sebuah build. GPU sengaja tidak wajib — banyak build pakai iGPU. */
+    public const REQUIRED_SLOTS = ['cpu', 'ram', 'ssd'];
+
     protected $fillable = [
         'user_id',
         'name',
@@ -44,7 +54,9 @@ class PcPackage extends Model
 
     public function items()
     {
-        return $this->hasMany(PcPackageItem::class, 'package_id');
+        // Urut id (ULID = urut waktu buat) supaya beberapa item dalam satu slot
+        // selalu tampil dengan urutan yang sama di setiap halaman.
+        return $this->hasMany(PcPackageItem::class, 'package_id')->orderBy('id');
     }
 
     public function user()

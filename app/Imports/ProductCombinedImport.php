@@ -179,7 +179,7 @@ class ProductCombinedImport
         $attrNames = [];
         foreach ($groupRows as $r) {
             for ($i = 1; $i <= 4; $i++) {
-                $n = trim($r["attribute_{$i}_name"] ?? '');
+                $n = self::cleanCell($r["attribute_{$i}_name"] ?? '');
                 if ($n !== '') $attrNames[] = $n;
             }
         }
@@ -260,8 +260,8 @@ class ProductCombinedImport
         $attributeMap  = [];
 
         for ($i = 1; array_key_exists("attribute_{$i}_name", $row); $i++) {
-            $name  = $row["attribute_{$i}_name"]  ?? '';
-            $value = $row["attribute_{$i}_value"] ?? '';
+            $name  = self::cleanCell($row["attribute_{$i}_name"]  ?? '');
+            $value = self::cleanCell($row["attribute_{$i}_value"] ?? '');
             if ($name !== '' && $value !== '') {
                 if (! isset($this->attributeCache[$name])) {
                     $this->attributeCache[$name] = ProductAttribute::firstOrCreate(['name' => $name]);
@@ -322,6 +322,20 @@ class ProductCombinedImport
         }
 
         $this->skus++;
+    }
+
+    /**
+     * Sel yang isinya RUMUS, bukan hasilnya, dianggap kosong.
+     *
+     * Import pernah menelan 445 nama atribut berbentuk `=_xlfn.IFS(...)` (rumus
+     * tanpa cached value di file XLSX-nya). Nama sepanjang itu lolos ke DB dan
+     * bikin bulk edit produk menolak seluruh batch.
+     */
+    private static function cleanCell(mixed $cell): string
+    {
+        $value = trim((string) $cell);
+
+        return str_starts_with($value, '=') ? '' : $value;
     }
 
     private function variantFingerprint(array $attributeMap): string

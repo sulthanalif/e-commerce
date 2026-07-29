@@ -49,6 +49,7 @@ interface SkuOption {
 interface PackageItem {
     component_slot: string;
     product_sku_id: string | null;
+    quantity: number;
 }
 
 interface ExistingPackage {
@@ -72,17 +73,24 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.package);
 
-const buildInitialItems = (): PackageItem[] => {
-    return SLOTS.map((slot) => {
-        const existing = props.package?.items?.find(
+// Satu baris per slot, kecuali slot multi (RAM/Storage) yang boleh punya
+// beberapa baris — jumlah barisnya mengikuti data paket yang sudah tersimpan.
+const buildInitialItems = (): PackageItem[] =>
+    SLOTS.flatMap((slot) => {
+        const existing = (props.package?.items ?? []).filter(
             (i) => i.component_slot === slot.key,
         );
-        return {
+        if (!existing.length) {
+            return [
+                { component_slot: slot.key, product_sku_id: null, quantity: 1 },
+            ];
+        }
+        return existing.map((i) => ({
             component_slot: slot.key,
-            product_sku_id: existing?.product_sku_id ?? null,
-        };
+            product_sku_id: i.product_sku_id,
+            quantity: Math.max(1, i.quantity ?? 1),
+        }));
     });
-};
 
 const form = useForm({
     name: props.package?.name ?? '',
@@ -148,15 +156,51 @@ const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
         : props.products;
 };
 
-const selectedSku = (slot: string): SkuOption | undefined => {
-    const item = form.items.find((i) => i.component_slot === slot);
-    if (!item?.product_sku_id) return undefined;
-    return props.products.find((p) => p.id === item.product_sku_id);
+const skuById = (id: string | null): SkuOption | undefined =>
+    id ? props.products.find((p) => p.id === id) : undefined;
+
+/** Baris-baris satu slot beserta posisinya di `form.items` (untuk edit langsung). */
+const rowsForSlot = (slotKey: string) =>
+    form.items
+        .map((item, index) => ({ item, index }))
+        .filter((r) => r.item.component_slot === slotKey);
+
+/** Komponen pertama yang terisi di slot — jadi acuan pengecekan kompatibilitas. */
+const selectedSku = (slot: string): SkuOption | undefined =>
+    skuById(
+        rowsForSlot(slot).find((r) => r.item.product_sku_id)?.item
+            .product_sku_id ?? null,
+    );
+
+const setSkuAt = (index: number, skuId: string | null) => {
+    const item = form.items[index];
+    if (item) item.product_sku_id = skuId;
 };
 
-const setSku = (slot: string, skuId: string | null) => {
-    const item = form.items.find((i) => i.component_slot === slot);
-    if (item) item.product_sku_id = skuId;
+const setQtyAt = (index: number, qty: number) => {
+    const item = form.items[index];
+    if (item) item.quantity = qty;
+};
+
+const addRow = (slotKey: string) => {
+    const rows = rowsForSlot(slotKey);
+    const after = rows.length ? rows[rows.length - 1].index : form.items.length - 1;
+    form.items.splice(after + 1, 0, {
+        component_slot: slotKey,
+        product_sku_id: null,
+        quantity: 1,
+    });
+};
+
+const removeRow = (index: number) => {
+    const slotKey = form.items[index]?.component_slot;
+    // Slot harus selalu punya minimal satu baris — baris terakhir dikosongkan, bukan dihapus.
+    if (rowsForSlot(slotKey).length <= 1) {
+        setSkuAt(index, null);
+        setQtyAt(index, 1);
+        return;
+    }
+    form.items.splice(index, 1);
 };
 
 const otherSelectedSkus = (slotKey: string) =>
@@ -315,10 +359,11 @@ const hasCompatibilityData = computed(
 );
 
 const totalPrice = computed(() =>
-    form.items.reduce((sum, item) => {
-        const p = props.products.find((pr) => pr.id === item.product_sku_id);
-        return sum + (p?.price ?? 0);
-    }, 0),
+    form.items.reduce(
+        (sum, item) =>
+            sum + (skuById(item.product_sku_id)?.price ?? 0) * (item.quantity || 1),
+        0,
+    ),
 );
 
 // --- Rentang Budget: "Otomatis" menyesuaikan total harga komponen, atau di-set manual ---
@@ -377,20 +422,14 @@ const budgetMismatch = computed(() => {
     return null;
 });
 
+/** Jumlah slot yang sudah terisi (bukan jumlah baris — satu slot bisa banyak baris). */
 const filledSlots = computed(
-    () => form.items.filter((i) => i.product_sku_id).length,
+    () => SLOTS.filter((s) => !!selectedSku(s.key)).length,
 );
 
 const requiredTotal = SLOTS.filter((s) => s.required).length;
 const requiredFilled = computed(
-    () =>
-        SLOTS.filter(
-            (s) =>
-                s.required &&
-                form.items.find(
-                    (i) => i.component_slot === s.key && i.product_sku_id,
-                ),
-        ).length,
+    () => SLOTS.filter((s) => s.required && !!selectedSku(s.key)).length,
 );
 
 const submitAttempted = ref(false);
@@ -398,14 +437,7 @@ const submitAttempted = ref(false);
 const onSubmit = () => {
     submitAttempted.value = true;
 
-    const missingRequired = SLOTS.filter(
-        (s) =>
-            s.required &&
-            !form.items.find(
-                (i) => i.component_slot === s.key && i.product_sku_id,
-            ),
-    );
-    if (missingRequired.length > 0) return;
+    if (requiredFilled.value < requiredTotal) return;
 
     const payload = {
         ...form.data(),
@@ -795,17 +827,44 @@ const onSubmit = () => {
                         <InputError :message="form.errors.items" class="mb-3" />
 
                         <div class="flex flex-col gap-3">
-                            <ComponentSlotPicker
-                                v-for="slot in SLOTS"
-                                :key="slot.key"
-                                :slot="slot"
-                                :selected-sku="selectedSku(slot.key)"
-                                :options="skuOptionsForSlot(slot.key)"
-                                :has-error="false"
-                                :has-warning="slotsWithWarning.has(slot.key)"
-                                :filter-hint="slotFilterHint(slot.key)"
-                                @select="(id) => setSku(slot.key, id)"
-                            />
+                            <template v-for="slot in SLOTS" :key="slot.key">
+                                <ComponentSlotPicker
+                                    v-for="(row, i) in rowsForSlot(slot.key)"
+                                    :key="row.index"
+                                    :slot="slot"
+                                    :selected-sku="
+                                        skuById(row.item.product_sku_id)
+                                    "
+                                    :options="skuOptionsForSlot(slot.key)"
+                                    :has-error="false"
+                                    :has-warning="
+                                        i === 0 && slotsWithWarning.has(slot.key)
+                                    "
+                                    :filter-hint="
+                                        i === 0
+                                            ? slotFilterHint(slot.key)
+                                            : null
+                                    "
+                                    :qty="row.item.quantity"
+                                    :hide-label="i > 0"
+                                    :removable="
+                                        rowsForSlot(slot.key).length > 1
+                                    "
+                                    @select="(id) => setSkuAt(row.index, id)"
+                                    @update:qty="(q) => setQtyAt(row.index, q)"
+                                    @remove="removeRow(row.index)"
+                                />
+                                <!-- Slot multi: RAM/Storage boleh diisi beberapa komponen berbeda -->
+                                <button
+                                    v-if="slot.multi && !!selectedSku(slot.key)"
+                                    :key="`add-${slot.key}`"
+                                    type="button"
+                                    class="self-start rounded-lg border border-dashed border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-600 transition hover:border-blue-500 hover:bg-blue-50"
+                                    @click="addRow(slot.key)"
+                                >
+                                    + Tambah {{ slot.short }}
+                                </button>
+                            </template>
                         </div>
 
                         <!-- Compatibility Warnings -->

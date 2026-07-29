@@ -330,9 +330,45 @@ class ProductController extends Controller implements HasMiddleware
         return back()->with('success', $product->is_active ? 'Produk diaktifkan.' : 'Produk dinonaktifkan.');
     }
 
+    private const BULK_FIELD_LABELS = [
+        'product_code'      => 'Kode toko',
+        'name'              => 'Nama produk',
+        'brand_id'          => 'Brand',
+        'category_id'       => 'Kategori',
+        'warranty'          => 'Garansi',
+        'tags'              => 'Tag',
+        'short_description' => 'Deskripsi singkat',
+        'description'       => 'Deskripsi',
+        'is_active'         => 'Status aktif',
+        'specifications'    => 'Spesifikasi',
+        'performance_data'  => 'Data performa',
+        'attribute_names'   => 'Nama atribut',
+    ];
+
+    /**
+     * Ubah "products.495.attribute_names.1" jadi pesan yang menyebut produknya.
+     * Tanpa ini admin cuma dapat nomor indeks dan tidak tahu baris mana yang salah.
+     */
+    private function bulkErrorMessage(array $errors, array $rows): string
+    {
+        $key = (string) array_key_first($errors);
+        $msg = $errors[$key][0] ?? 'Data tidak valid.';
+
+        if (preg_match('/^products\.(\d+)\.([a-z_]+)/', $key, $m)) {
+            $name  = $rows[$m[1]]['name'] ?? 'produk #' . ($m[1] + 1);
+            $label = self::BULK_FIELD_LABELS[$m[2]] ?? $m[2];
+            $msg   = str_replace($key, $label, $msg);
+
+            return "\"{$name}\" — {$msg}";
+        }
+
+        return $msg;
+    }
+
     public function bulkUpdateProducts(Request $request)
     {
-        $data = $request->validate([
+        $rows      = $request->input('products', []);
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'products'                                     => ['required', 'array'],
             'products.*.id'                                => ['required', 'string', 'exists:products,id'],
             'products.*.product_code'                      => ['nullable', 'string', 'max:30'],
@@ -351,8 +387,19 @@ class ProductController extends Controller implements HasMiddleware
             'products.*.specifications.*.rows.*.value'     => ['nullable', 'string', 'max:1000'],
             'products.*.performance_data'                  => ['nullable', 'array'],
             'products.*.attribute_names'                   => ['nullable', 'array'],
-            'products.*.attribute_names.*'                 => ['nullable', 'string', 'max:100'],
+            // Ikut lebar kolom product_attributes.name (varchar 255). Batas 100 di sini
+            // pernah menolak seluruh batch gara-gara nama atribut lama hasil import.
+            'products.*.attribute_names.*'                 => ['nullable', 'string', 'max:255'],
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $this->bulkErrorMessage($validator->errors()->toArray(), $rows),
+                'errors'  => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        $data = $validator->validated();
 
         // Cek duplikat product_code dalam satu request
         $codes = array_filter(array_column($data['products'], 'product_code'));

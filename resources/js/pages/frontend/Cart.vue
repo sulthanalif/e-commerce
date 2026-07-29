@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import VoucherModal from '@/components/frontend/VoucherModal.vue';
 import { useCart, type CartItem } from '@/composables/useCart';
 import { useVoucher } from '@/composables/useVoucher';
 import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface RecommendedProduct {
     id: string;
@@ -177,7 +178,33 @@ onUnmounted(() => {
     document.removeEventListener('click', closeDropdown);
 });
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
-const { productVoucher } = useVoucher();
+const {
+    productVoucher,
+    productDiscount,
+    voucherMsg,
+    applyVoucher,
+    removeProductVoucher,
+} = useVoucher();
+
+// ─── Voucher ─────────────────────────────────────────────────
+const showVoucherModal = ref(false);
+const cartItemsPayload = computed(() =>
+    items.value.map((i) => ({
+        product_id: String(i.id),
+        price: i.price,
+        qty: i.qty,
+    })),
+);
+
+// Voucher tersimpan di localStorage, jadi diskonnya basi begitu isi keranjang
+// berubah. Hitung ulang ke server; kalau sudah tidak memenuhi syarat, lepas.
+watch([totalPrice, () => items.value.length], async () => {
+    const code = productVoucher.value?.code;
+    if (!code) return;
+    await applyVoucher(code, totalPrice.value, cartItemsPayload.value);
+    if (voucherMsg.value?.type === 'error') removeProductVoucher();
+    voucherMsg.value = null;
+});
 
 // ─── Tax ─────────────────────────────────────────────────────
 const page = usePage();
@@ -190,7 +217,9 @@ const storeTax = computed(
 );
 
 // ─── Totals ───────────────────────────────────────────────────
-const grandTotal = computed(() => Math.max(0, totalPrice.value));
+const grandTotal = computed(() =>
+    Math.max(0, totalPrice.value - productDiscount.value),
+);
 
 // ─── Recommended Products ─────────────────────────────────────
 const recomProducts = props.recommendedProducts ?? [];
@@ -235,6 +264,10 @@ const whatsappUrl = computed(() => {
     });
 
     message += `*Total Item:* ${totalItems.value} barang\n`;
+    if (productVoucher.value) {
+        message += `*Subtotal:* ${fmt(totalPrice.value)}\n`;
+        message += `*Voucher ${productVoucher.value.code}:* -${fmt(productDiscount.value)}\n`;
+    }
     message += `*Total Pembayaran:* ${fmt(grandTotal.value)}\n\n`;
     message += `Mohon diinformasikan ketersediaan stok dan kelanjutan proses pemesanannya. Terima kasih!`;
 
@@ -818,32 +851,85 @@ const whatsappUrl = computed(() => {
                                         }}</span>
                                     </div>
 
-                                    <!-- Ongkos kirim -->
-                                    <div class="jp-summary-row">
-                                        <span class="jp-summary-label">
+                                    <!-- Voucher -->
+                                    <button
+                                        type="button"
+                                        class="jp-voucher-trigger"
+                                        :class="{ applied: !!productVoucher }"
+                                        :aria-label="
+                                            productVoucher
+                                                ? `Voucher ${productVoucher.code} terpasang, ubah voucher`
+                                                : 'Pilih voucher'
+                                        "
+                                        @click="showVoucherModal = true"
+                                    >
+                                        <span class="jp-voucher-trigger-icon">
                                             <i
-                                                class="fa-solid fa-truck"
+                                                class="fa-solid fa-ticket"
                                                 aria-hidden="true"
-                                                style="
-                                                    color: var(--jp-primary);
-                                                    font-size: var(
-                                                        --jp-text-xs
-                                                    );
-                                                "
                                             ></i>
-                                            Ongkos Kirim
+                                        </span>
+                                        <span class="jp-voucher-trigger-text">
                                             <span
-                                                style="
-                                                    font-size: 10px;
-                                                    color: var(--jp-gray-400);
-                                                    display: block;
-                                                "
-                                                >Dihitung saat checkout</span
+                                                class="jp-voucher-trigger-title"
                                             >
+                                                {{
+                                                    productVoucher
+                                                        ? productVoucher.code
+                                                        : 'Pakai Voucher'
+                                                }}
+                                            </span>
+                                            <span
+                                                class="jp-voucher-trigger-sub"
+                                            >
+                                                {{
+                                                    productVoucher
+                                                        ? `Hemat ${fmt(productDiscount)} — ketuk untuk ganti`
+                                                        : 'Ketuk untuk lihat voucher yang tersedia'
+                                                }}
+                                            </span>
                                         </span>
-                                        <span class="jp-summary-value">
-                                            -
+                                        <span
+                                            v-if="productVoucher"
+                                            class="jp-voucher-trigger-remove"
+                                            role="button"
+                                            tabindex="0"
+                                            aria-label="Hapus voucher"
+                                            @click.stop="removeProductVoucher"
+                                            @keydown.enter.stop.prevent="
+                                                removeProductVoucher
+                                            "
+                                        >
+                                            <i
+                                                class="fa-solid fa-xmark"
+                                                aria-hidden="true"
+                                            ></i>
                                         </span>
+                                        <i
+                                            v-else
+                                            class="fa-solid fa-chevron-right jp-voucher-trigger-chevron"
+                                            aria-hidden="true"
+                                        ></i>
+                                    </button>
+
+                                    <div
+                                        v-if="productVoucher"
+                                        class="jp-summary-row"
+                                    >
+                                        <span
+                                            class="jp-summary-label"
+                                            style="color: var(--jp-success)"
+                                        >
+                                            Diskon Voucher
+                                        </span>
+                                        <span
+                                            class="jp-summary-value"
+                                            style="
+                                                color: var(--jp-success);
+                                                font-weight: 700;
+                                            "
+                                            >-{{ fmt(productDiscount) }}</span
+                                        >
                                     </div>
 
                                     <hr class="jp-summary-divider" />
@@ -866,16 +952,6 @@ const whatsappUrl = computed(() => {
                                     >
                                         Sudah termasuk PPN
                                         {{ storeTax.percentage }}%
-                                    </p>
-                                    <p
-                                        style="
-                                            font-size: var(--jp-text-xs);
-                                            color: var(--jp-gray-400);
-                                            margin-top: 4px;
-                                            margin-bottom: 0;
-                                        "
-                                    >
-                                        + ongkos kirim dihitung saat checkout
                                     </p>
                                 </div>
 
@@ -1245,10 +1321,123 @@ const whatsappUrl = computed(() => {
                 </div>
             </section>
         </main>
+
+        <VoucherModal
+            :show="showVoucherModal"
+            :subtotal="totalPrice"
+            :cart-items="cartItemsPayload"
+            product-only
+            @close="showVoucherModal = false"
+        />
     </LandingLayout>
 </template>
 
 <style scoped>
+/* ── Voucher trigger (ringkasan pesanan) ──────────────── */
+.jp-voucher-trigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 12px 0;
+    padding: 12px;
+    border: 1.5px dashed var(--jp-primary, #2563eb);
+    border-radius: 10px;
+    background: var(--jp-primary-subtle, rgba(37, 99, 235, 0.05));
+    cursor: pointer;
+    text-align: left;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+
+.jp-voucher-trigger:hover {
+    background: rgba(37, 99, 235, 0.1);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.15);
+}
+
+.jp-voucher-trigger:focus-visible {
+    outline: 2px solid var(--jp-primary, #2563eb);
+    outline-offset: 2px;
+}
+
+.jp-voucher-trigger.applied {
+    border-style: solid;
+    border-color: #86efac;
+    background: #f0fdf4;
+}
+
+.jp-voucher-trigger.applied:hover {
+    background: #dcfce7;
+    box-shadow: 0 2px 8px rgba(22, 163, 74, 0.15);
+}
+
+.jp-voucher-trigger-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--jp-primary, #2563eb);
+    color: #fff;
+    font-size: 14px;
+}
+
+.jp-voucher-trigger.applied .jp-voucher-trigger-icon {
+    background: #16a34a;
+}
+
+.jp-voucher-trigger-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.jp-voucher-trigger-title {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--jp-primary, #2563eb);
+    line-height: 1.3;
+}
+
+.jp-voucher-trigger.applied .jp-voucher-trigger-title {
+    color: #15803d;
+    font-family: monospace;
+    letter-spacing: 0.5px;
+}
+
+.jp-voucher-trigger-sub {
+    display: block;
+    font-size: 11px;
+    color: var(--jp-gray-500, #6b7280);
+    line-height: 1.4;
+    margin-top: 1px;
+}
+
+.jp-voucher-trigger-chevron {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--jp-primary, #2563eb);
+}
+
+.jp-voucher-trigger-remove {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--jp-gray-400, #9ca3af);
+    font-size: 13px;
+}
+
+.jp-voucher-trigger-remove:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
 /* ── Variant dropdown trigger ─────────────────────────── */
 .jp-variant-dropdown {
     position: relative;

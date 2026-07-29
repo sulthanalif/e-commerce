@@ -33,12 +33,13 @@ class PcPackageController extends Controller implements HasMiddleware
     // Frontend: public PC Builder page
     public function builderIndex()
     {
-        $raw      = $this->service->getAllForBuilder();
-        $packages = $this->service->formatForBuilder($raw);
-        $section  = $this->sectionService->getOrCreate();
-        $products = $this->service->productOptions();
+        $raw         = $this->service->getAllForBuilder();
+        $packages    = $this->service->formatForBuilder($raw);
+        $section     = $this->sectionService->getOrCreate();
+        $products    = $this->service->productOptions();
+        $soldByTier  = $this->service->soldByBudgetTier();
 
-        return Inertia::render('frontend/PcBuilder', compact('packages', 'section', 'products'));
+        return Inertia::render('frontend/PcBuilder', compact('packages', 'section', 'products', 'soldByTier'));
     }
 
     public function index(Request $request)
@@ -73,6 +74,7 @@ class PcPackageController extends Controller implements HasMiddleware
             'items'                         => 'array',
             'items.*.component_slot'        => 'required|string',
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
+            'items.*.quantity'              => 'nullable|integer|min:1|max:99',
         ]);
 
         $this->service->validateRequiredSlots($data['items'] ?? []);
@@ -90,6 +92,7 @@ class PcPackageController extends Controller implements HasMiddleware
         $items = $package->items->map(fn ($i) => [
             'component_slot' => $i->component_slot,
             'product_sku_id' => $i->product_sku_id,
+            'quantity'       => max(1, (int) $i->quantity),
         ])->toArray();
 
         return Inertia::render('master/pc-packages/Form', [
@@ -113,6 +116,7 @@ class PcPackageController extends Controller implements HasMiddleware
             'items'                         => 'array',
             'items.*.component_slot'        => 'required|string',
             'items.*.product_sku_id'        => 'required|exists:product_skus,id',
+            'items.*.quantity'              => 'nullable|integer|min:1|max:99',
         ]);
 
         $this->service->validateRequiredSlots($data['items'] ?? []);

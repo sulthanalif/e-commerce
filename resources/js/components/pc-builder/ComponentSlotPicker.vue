@@ -19,19 +19,31 @@ interface SlotDef {
     label: string;
     icon: string;
     required: boolean;
+    multi?: boolean;
 }
 
-const props = defineProps<{
-    slot: SlotDef;
-    selectedSku: SkuOption | undefined;
-    options: SkuOption[];
-    hasError: boolean;
-    hasWarning?: boolean;
-    filterHint?: string | null;
-}>();
+const props = withDefaults(
+    defineProps<{
+        slot: SlotDef;
+        selectedSku: SkuOption | undefined;
+        options: SkuOption[];
+        hasError: boolean;
+        hasWarning?: boolean;
+        filterHint?: string | null;
+        /** Jumlah unit komponen ini. Slot multi (RAM/Storage) bisa >1. */
+        qty?: number;
+        /** Baris kedua dst. di slot yang sama — labelnya disembunyikan biar tidak berulang. */
+        hideLabel?: boolean;
+        /** Tombol X menghapus barisnya, bukan cuma mengosongkan pilihan. */
+        removable?: boolean;
+    }>(),
+    { qty: 1 },
+);
 
 const emit = defineEmits<{
     (e: 'select', skuId: string | null): void;
+    (e: 'update:qty', qty: number): void;
+    (e: 'remove'): void;
 }>();
 
 const modalOpen = ref(false);
@@ -42,7 +54,9 @@ const openModal = () => {
     modalOpen.value = true;
 };
 const onSelect = (id: string) => emit('select', id);
-const clear = () => emit('select', null);
+const clear = () => (props.removable ? emit('remove') : emit('select', null));
+
+const setQty = (n: number) => emit('update:qty', Math.min(99, Math.max(1, n)));
 </script>
 
 <template>
@@ -56,12 +70,16 @@ const clear = () => emit('select', null);
         }"
     >
         <!-- Slot Identity -->
-        <div class="slot-label-col">
-            <span class="slot-emoji">{{ slot.icon }}</span>
+        <div class="slot-label-col" :class="{ 'slot-label-ghost': hideLabel }">
+            <span class="slot-emoji">{{ hideLabel ? '↳' : slot.icon }}</span>
             <div class="slot-label-text">
                 <span class="slot-name">
-                    {{ slot.label }}
-                    <span v-if="slot.required" class="slot-required">*</span>
+                    {{ hideLabel ? 'Tambahan' : slot.label }}
+                    <span
+                        v-if="slot.required && !hideLabel"
+                        class="slot-required"
+                        >*</span
+                    >
                 </span>
                 <span v-if="filterHint" class="slot-filter-hint">
                     <Filter
@@ -106,7 +124,33 @@ const clear = () => emit('select', null);
                     >
                 </p>
             </div>
-            <div class="sku-price">{{ fmt(selectedSku.price) }}</div>
+            <div class="sku-qty" v-if="slot.multi">
+                <button
+                    type="button"
+                    class="qty-btn"
+                    :disabled="qty <= 1"
+                    @click="setQty(qty - 1)"
+                    aria-label="Kurangi jumlah"
+                >
+                    −
+                </button>
+                <span class="qty-value">{{ qty }}</span>
+                <button
+                    type="button"
+                    class="qty-btn"
+                    :disabled="qty >= 99"
+                    @click="setQty(qty + 1)"
+                    aria-label="Tambah jumlah"
+                >
+                    +
+                </button>
+            </div>
+            <div class="sku-price">
+                {{ fmt(selectedSku.price * qty) }}
+                <span v-if="qty > 1" class="sku-price-unit"
+                    >{{ fmt(selectedSku.price) }} × {{ qty }}</span
+                >
+            </div>
             <div class="sku-actions">
                 <button
                     type="button"
@@ -121,7 +165,7 @@ const clear = () => emit('select', null);
                     type="button"
                     class="btn-remove"
                     @click="clear"
-                    title="Hapus komponen"
+                    :title="removable ? 'Hapus baris ini' : 'Hapus komponen'"
                 >
                     <X class="h-3.5 w-3.5" />
                 </button>
@@ -316,6 +360,60 @@ const clear = () => emit('select', null);
     color: #1d4ed8;
     white-space: nowrap;
     flex-shrink: 0;
+    text-align: right;
+}
+
+.sku-price-unit {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 500;
+    color: #94a3b8;
+}
+
+/* Qty stepper — hanya untuk slot multi (RAM/Storage) */
+.sku-qty {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.qty-btn {
+    width: 24px;
+    height: 26px;
+    border: none;
+    background: none;
+    color: #475569;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.qty-btn:hover:not(:disabled) {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.qty-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.qty-value {
+    min-width: 18px;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.slot-label-ghost {
+    opacity: 0.7;
 }
 
 .sku-actions {

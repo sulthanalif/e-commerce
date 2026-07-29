@@ -436,6 +436,9 @@ Pivot: `blog_post_category`, `blog_post_tag`
 ### pc_packages & pc_package_items
 Preset rakitan PC (lihat [pc-builder.md](features/pc-builder.md)).
 
+`pc_package_items` boleh punya **beberapa baris untuk `component_slot` yang sama**
+(slot `ram` & `ssd`), masing-masing dengan kolom `quantity`.
+
 ---
 
 ### pc_compatibility_rules

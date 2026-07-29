@@ -31,12 +31,14 @@ class PcCustomBuildController extends Controller
             'items'                   => 'array',
             'items.*.component_slot' => 'required|string',
             'items.*.product_sku_id' => 'required|exists:product_skus,id',
+            'items.*.quantity'       => 'nullable|integer|min:1|max:99',
         ]);
 
         $this->service->validateRequiredSlots($data['items'] ?? []);
 
-        $skuIds = collect($data['items'] ?? [])->pluck('product_sku_id');
-        $total  = ProductSku::whereIn('id', $skuIds)->sum('price');
+        $items = collect($data['items'] ?? []);
+        $price = ProductSku::whereIn('id', $items->pluck('product_sku_id'))->pluck('price', 'id');
+        $total = $items->sum(fn ($i) => (float) ($price[$i['product_sku_id']] ?? 0) * max(1, (int) ($i['quantity'] ?? 1)));
 
         $this->service->create([
             'user_id'               => $request->user()->id,

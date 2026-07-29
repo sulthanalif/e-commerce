@@ -421,6 +421,79 @@
   white-space: nowrap;
 }
 
+/* Stepper jumlah — hanya slot multi (RAM/Storage) */
+.jp-pfb-qty {
+  display      : inline-flex;
+  align-items  : center;
+  gap          : 2px;
+  border       : 1.5px solid var(--jp-border-color);
+  border-radius: 6px;
+  background   : var(--jp-white);
+  overflow     : hidden;
+}
+
+.jp-pfb-qty button {
+  width      : 22px;
+  height     : 22px;
+  border     : none;
+  background : none;
+  color      : var(--jp-gray-700);
+  font-size  : var(--jp-text-sm);
+  font-weight: var(--jp-fw-bold);
+  cursor     : pointer;
+  line-height: 1;
+}
+
+.jp-pfb-qty button:hover:not(:disabled) {
+  background: var(--jp-primary-subtle);
+  color     : var(--jp-primary);
+}
+
+.jp-pfb-qty button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.jp-pfb-qty > span {
+  min-width  : 16px;
+  text-align : center;
+  font-size  : var(--jp-text-xs);
+  font-weight: var(--jp-fw-bold);
+}
+
+.jp-pfb-line-remove {
+  display      : inline-flex;
+  align-items  : center;
+  justify-content: center;
+  width        : 20px;
+  height       : 20px;
+  border-radius: 5px;
+  color        : var(--jp-gray-400);
+  font-size    : 12px;
+  cursor       : pointer;
+}
+
+.jp-pfb-line-remove:hover { background: #fee2e2; color: #dc2626; }
+
+/* Tambah komponen di slot multi */
+.jp-pfb-add {
+  display      : inline-flex;
+  align-items  : center;
+  gap          : 6px;
+  margin       : 0 0 10px;
+  padding      : 7px 14px;
+  border       : 1.5px dashed var(--jp-primary);
+  border-radius: 8px;
+  background   : var(--jp-white);
+  color        : var(--jp-primary);
+  font-size    : var(--jp-text-xs);
+  font-weight  : var(--jp-fw-bold);
+  cursor       : pointer;
+  transition   : background var(--jp-transition-fast), border-style var(--jp-transition-fast);
+}
+
+.jp-pfb-add:hover {
+  background  : var(--jp-primary-subtle);
+  border-style: solid;
+}
+
 .jp-pfb-slot-toggle {
   display    : inline-flex;
   align-items: center;

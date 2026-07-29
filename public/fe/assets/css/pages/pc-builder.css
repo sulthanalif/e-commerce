@@ -196,6 +196,45 @@
   box-shadow       : var(--jp-shadow-primary);
 }
 
+/* Tombol tambah komponen untuk slot multi (RAM/Storage) */
+.jp-add-slot-row {
+  align-self     : flex-start;
+  padding        : 6px 14px;
+  border         : 1.5px dashed var(--jp-primary);
+  border-radius  : 8px;
+  background     : var(--jp-white);
+  color          : var(--jp-primary);
+  font-size      : var(--jp-text-xs);
+  font-weight    : var(--jp-fw-bold);
+  cursor         : pointer;
+  transition     : background var(--jp-transition-fast), border-color var(--jp-transition-fast);
+}
+
+.jp-add-slot-row:hover {
+  background   : var(--jp-primary-subtle);
+  border-style : solid;
+}
+
+/* Badge tier terlaris — hanya muncul kalau ada penjualan tercatat */
+.jp-option-popular {
+  position        : absolute;
+  top             : calc(var(--jp-space-4) * -1);
+  left            : var(--jp-space-5);
+  display         : inline-flex;
+  align-items     : center;
+  gap             : 5px;
+  padding         : 4px 10px;
+  border-radius   : var(--jp-radius-full);
+  background      : linear-gradient(135deg, #f97316, #ef4444);
+  color           : #fff;
+  font-size       : 10px;
+  font-weight     : var(--jp-fw-bold);
+  letter-spacing  : 0.05em;
+  text-transform  : uppercase;
+  box-shadow      : 0 2px 8px rgba(239, 68, 68, 0.35);
+  white-space     : nowrap;
+}
+
 .jp-option-check {
   position        : absolute;
   top             : var(--jp-space-4);

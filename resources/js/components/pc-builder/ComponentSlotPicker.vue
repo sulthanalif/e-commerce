@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Filter, Package, Plus, RefreshCw, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import ComponentPickerModal from './ComponentPickerModal.vue';
 
 interface SkuOption {
@@ -18,7 +18,6 @@ interface SlotDef {
     key: string;
     label: string;
     icon: string;
-    required: boolean;
     multi?: boolean;
 }
 
@@ -30,10 +29,8 @@ const props = withDefaults(
         hasError: boolean;
         hasWarning?: boolean;
         filterHint?: string | null;
-        /** Jumlah unit komponen ini. Slot multi (RAM/Storage) bisa >1. */
+        /** Jumlah unit komponen ini — berlaku untuk semua slot (mis. 2 GPU). */
         qty?: number;
-        /** Tampilkan stepper qty untuk slot apa pun, bukan cuma slot multi. */
-        showQty?: boolean;
         /** Baris kedua dst. di slot yang sama — labelnya disembunyikan biar tidak berulang. */
         hideLabel?: boolean;
         /** Tombol X menghapus barisnya, bukan cuma mengosongkan pilihan. */
@@ -59,8 +56,6 @@ const onSelect = (id: string) => emit('select', id);
 const clear = () => (props.removable ? emit('remove') : emit('select', null));
 
 const setQty = (n: number) => emit('update:qty', Math.min(99, Math.max(1, n)));
-
-const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
 </script>
 
 <template>
@@ -79,11 +74,6 @@ const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
             <div class="slot-label-text">
                 <span class="slot-name">
                     {{ hideLabel ? 'Tambahan' : slot.label }}
-                    <span
-                        v-if="slot.required && !hideLabel"
-                        class="slot-required"
-                        >*</span
-                    >
                 </span>
                 <span v-if="filterHint" class="slot-filter-hint">
                     <Filter
@@ -96,9 +86,7 @@ const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
                     />
                     {{ filterHint }}
                 </span>
-                <span
-                    v-else-if="!slot.required && !selectedSku"
-                    class="slot-optional"
+                <span v-else-if="!selectedSku" class="slot-optional"
                     >Opsional</span
                 >
             </div>
@@ -128,7 +116,7 @@ const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
                     >
                 </p>
             </div>
-            <div class="sku-qty" v-if="qtyVisible">
+            <div class="sku-qty">
                 <button
                     type="button"
                     class="qty-btn"
@@ -261,11 +249,6 @@ const qtyVisible = computed(() => props.showQty ?? !!props.slot.multi);
     color: #334155;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-}
-
-.slot-required {
-    color: #ef4444;
-    margin-left: 2px;
 }
 
 .slot-optional {

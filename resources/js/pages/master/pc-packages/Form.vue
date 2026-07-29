@@ -73,10 +73,6 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.package);
 
-// Di form paket, tidak ada komponen yang wajib — admin bebas bikin paket
-// upgrade (mis. GPU saja). Slot wajib tetap berlaku di builder pelanggan.
-const FORM_SLOTS = SLOTS.map((s) => ({ ...s, required: false }));
-
 // Satu baris per slot, kecuali slot multi (RAM/Storage) yang boleh punya
 // beberapa baris — jumlah barisnya mengikuti data paket yang sudah tersimpan.
 const buildInitialItems = (): PackageItem[] =>
@@ -807,12 +803,11 @@ const onSubmit = () => {
                         <InputError :message="form.errors.items" class="mb-3" />
 
                         <div class="flex flex-col gap-3">
-                            <template v-for="slot in FORM_SLOTS" :key="slot.key">
+                            <template v-for="slot in SLOTS" :key="slot.key">
                                 <ComponentSlotPicker
                                     v-for="(row, i) in rowsForSlot(slot.key)"
                                     :key="row.index"
                                     :slot="slot"
-                                    show-qty
                                     :selected-sku="
                                         skuById(row.item.product_sku_id)
                                     "

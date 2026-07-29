@@ -31,9 +31,6 @@ class PcPackage extends Model
      */
     public const MULTI_SLOTS = ['ram', 'ssd'];
 
-    /** Slot yang wajib ada di sebuah build. GPU sengaja tidak wajib — banyak build pakai iGPU. */
-    public const REQUIRED_SLOTS = ['cpu', 'ram', 'ssd'];
-
     protected $fillable = [
         'user_id',
         'name',

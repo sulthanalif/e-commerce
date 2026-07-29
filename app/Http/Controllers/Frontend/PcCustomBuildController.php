@@ -28,13 +28,13 @@ class PcCustomBuildController extends Controller
     {
         $data = $request->validate([
             'name'                    => 'required|string|max:150',
-            'items'                   => 'array',
+            // Tidak ada slot wajib — build boleh berisi kombinasi apa pun,
+            // asal minimal satu komponen.
+            'items'                   => 'required|array|min:1',
             'items.*.component_slot' => 'required|string',
             'items.*.product_sku_id' => 'required|exists:product_skus,id',
             'items.*.quantity'       => 'nullable|integer|min:1|max:99',
         ]);
-
-        $this->service->validateRequiredSlots($data['items'] ?? []);
 
         $items = collect($data['items'] ?? []);
         $price = ProductSku::whereIn('id', $items->pluck('product_sku_id'))->pluck('price', 'id');

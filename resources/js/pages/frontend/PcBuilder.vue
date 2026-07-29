@@ -378,8 +378,9 @@ const customTotalPrice = computed(() =>
     ),
 );
 
-const customRequiredFilled = computed(() =>
-    SLOTS.filter((s) => s.required).every((s) => !!selectedCustomSku(s.key)),
+// Tidak ada slot wajib — build cuma perlu berisi minimal satu komponen.
+const customHasItems = computed(() =>
+    customItems.value.some((i) => !!i.product_sku_id),
 );
 
 const buildForm = useForm({ name: '', items: [] as CustomItem[] });
@@ -1549,7 +1550,7 @@ const toggleFaq = (idx: number) => {
                                         class="jp-btn jp-btn-primary"
                                         type="button"
                                         :disabled="
-                                            !customRequiredFilled ||
+                                            !customHasItems ||
                                             !buildName.trim() ||
                                             buildForm.processing
                                         "
@@ -1572,15 +1573,15 @@ const toggleFaq = (idx: number) => {
                                     </button>
                                 </div>
                                 <p
-                                    v-if="!customRequiredFilled"
+                                    v-if="!customHasItems"
                                     style="
                                         font-size: var(--jp-text-xs);
                                         color: var(--jp-gray-500);
                                         margin: 0;
                                     "
                                 >
-                                    Lengkapi komponen wajib (CPU, RAM, Storage,
-                                    GPU) untuk menyimpan build.
+                                    Pilih minimal satu komponen untuk menyimpan
+                                    build.
                                 </p>
                                 <p
                                     v-if="

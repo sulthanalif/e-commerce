@@ -6,7 +6,6 @@ use App\Helpers\ImageHandler;
 use App\Models\PcPackage;
 use App\Models\PcPackageItem;
 use App\Models\Product;
-use Illuminate\Validation\ValidationException;
 
 class PcPackageService
 {
@@ -214,20 +213,6 @@ class PcPackageService
             ->pluck(\Illuminate\Support\Facades\DB::raw('SUM(oi.quantity)'), 'p.budget_tier')
             ->map(fn ($n) => (int) $n)
             ->toArray();
-    }
-
-    public function validateRequiredSlots(array $items): void
-    {
-        $submitted = array_column($items, 'component_slot');
-        $missing   = array_diff(PcPackage::REQUIRED_SLOTS, $submitted);
-
-        if (!empty($missing)) {
-            $labels = ['cpu' => 'CPU', 'ram' => 'RAM', 'ssd' => 'Storage'];
-            $names  = implode(', ', array_map(fn ($s) => $labels[$s] ?? $s, $missing));
-            throw ValidationException::withMessages([
-                'items' => "Komponen wajib belum dipilih: {$names}.",
-            ]);
-        }
     }
 
     public function classifyBudget(float $total): string

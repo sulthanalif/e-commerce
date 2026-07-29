@@ -4,7 +4,6 @@ export interface PcSlotDef {
     /** Label ringkas untuk ruang sempit (kartu, tabel) — `label` memotong nama produk. */
     short: string;
     icon: string;
-    required: boolean;
     /** Boleh diisi beberapa komponen berbeda sekaligus (mis. SSD + HDD). */
     multi?: boolean;
 }
@@ -13,17 +12,18 @@ export interface PcSlotDef {
 // dan customer (PcBuilder.vue "Rakit Sendiri"). Kategori produk di SLOT_CATEGORIES
 // pernah salah (MOBO/PSU/COOLING vs nama kategori DB yang benar) dan ditemukan
 // dobel di dua file berbeda — satu sumber di sini mencegah itu terulang.
-// GPU tidak wajib: build office/server sering mengandalkan grafis onboard CPU.
+// Tidak ada slot wajib: paket upgrade boleh berisi GPU saja, dan pelanggan
+// boleh menyimpan build parsial. Syaratnya cuma minimal satu komponen.
 // RAM & Storage bertanda `multi` — boleh diisi beberapa komponen berbeda.
 export const SLOTS: PcSlotDef[] = [
-    { key: 'cpu', label: 'Processor (CPU)', short: 'CPU', icon: '🧠', required: true },
-    { key: 'mobo', label: 'Motherboard', short: 'Mobo', icon: '📋', required: false },
-    { key: 'ram', label: 'RAM', short: 'RAM', icon: '💾', required: true, multi: true },
-    { key: 'ssd', label: 'Storage (SSD/HDD)', short: 'Storage', icon: '💿', required: true, multi: true },
-    { key: 'gpu', label: 'Graphics Card (GPU)', short: 'GPU', icon: '🖥️', required: false },
-    { key: 'psu', label: 'Power Supply (PSU)', short: 'PSU', icon: '⚡', required: false },
-    { key: 'case', label: 'PC Case', short: 'Case', icon: '📦', required: false },
-    { key: 'cooling', label: 'CPU Cooler', short: 'Cooler', icon: '❄️', required: false },
+    { key: 'cpu', label: 'Processor (CPU)', short: 'CPU', icon: '🧠' },
+    { key: 'mobo', label: 'Motherboard', short: 'Mobo', icon: '📋' },
+    { key: 'ram', label: 'RAM', short: 'RAM', icon: '💾', multi: true },
+    { key: 'ssd', label: 'Storage (SSD/HDD)', short: 'Storage', icon: '💿', multi: true },
+    { key: 'gpu', label: 'Graphics Card (GPU)', short: 'GPU', icon: '🖥️' },
+    { key: 'psu', label: 'Power Supply (PSU)', short: 'PSU', icon: '⚡' },
+    { key: 'case', label: 'PC Case', short: 'Case', icon: '📦' },
+    { key: 'cooling', label: 'CPU Cooler', short: 'Cooler', icon: '❄️' },
 ];
 
 export const isMultiSlot = (key: string) =>

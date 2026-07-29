@@ -48,26 +48,30 @@ Satu slot boleh berisi **beberapa komponen berbeda**, masing-masing dengan
 | Konstanta | Isi | Arti |
 |-----------|-----|------|
 | `PcPackage::MULTI_SLOTS` | `ram`, `ssd` | Slot yang boleh punya lebih dari satu baris |
-| `PcPackage::REQUIRED_SLOTS` | `cpu`, `ram`, `ssd` | Slot wajib — **hanya untuk build pelanggan** (lihat di bawah) |
 
-Padanan frontend: flag `multi` dan `required` di `SLOTS` (`usePcSlots.ts`).
+Padanan frontend: flag `multi` di `SLOTS` (`usePcSlots.ts`).
 
 **Qty tersedia di semua slot, bukan cuma slot multi.** `multi` mengatur boleh-tidaknya
 satu slot punya beberapa *baris komponen berbeda*; stepper qty muncul untuk komponen
-apa pun begitu dipilih (mis. 1 CPU + 2 GPU). Di `ComponentSlotPicker.vue` ini
-prop `show-qty` — kalau tidak diisi, defaultnya ikut `slot.multi`. Form paket admin
-mengirim `show-qty`; builder pelanggan belum.
+apa pun begitu dipilih (mis. 1 CPU + 2 GPU).
 
-### Slot wajib: pelanggan ya, paket admin tidak
+### Tidak ada slot wajib
 
-`validateRequiredSlots()` hanya dipanggil dari `PcCustomBuildController` — build yang
-dirakit pelanggan tetap harus punya CPU, RAM, dan Storage supaya berfungsi.
+Dulu ada `PcPackage::REQUIRED_SLOTS` (`cpu`, `ram`, `ssd`) plus
+`PcPackageService::validateRequiredSlots()` — keduanya sudah dihapus, begitu juga flag
+`required` di `PcSlotDef`. Alasannya: paket upgrade yang isinya cuma GPU dan build
+parsial yang disimpan pelanggan sama-sama sah.
 
-Form paket admin (`master/pc-packages/Form.vue`) **tidak punya slot wajib** sama sekali:
-admin perlu bisa bikin paket upgrade yang isinya cuma GPU, atau bundel RAM saja. Form
-memakai `FORM_SLOTS` (salinan `SLOTS` dengan `required: false`) supaya tanda `*` tidak
-muncul, dan controller-nya cuma memvalidasi `items` `required|array|min:1` — paket harus
-berisi minimal satu komponen, bebas slot apa.
+Syaratnya sekarang tinggal **minimal satu komponen**, divalidasi `items` =>
+`required|array|min:1` di dua tempat:
+
+| Controller | Form |
+|-----------|------|
+| `Master\PcPackageController@store/@update` | Form paket admin |
+| `Frontend\PcCustomBuildController@store` | "Rakit Sendiri" (`/pc-builder`) |
+
+Frontend keduanya menonaktifkan tombol simpan selama belum ada komponen terpilih, jadi
+validasi server itu jaring pengaman, bukan jalur utama.
 
 Karena itu `PcPackageService::formatForBuilder()` mengembalikan
 `components` sebagai `Record<slot, Component[]>` (list, bukan satu komponen),

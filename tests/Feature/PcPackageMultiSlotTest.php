@@ -10,7 +10,6 @@ use App\Models\ProductSku;
 use App\Models\User;
 use App\Services\PcPackageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -84,23 +83,28 @@ class PcPackageMultiSlotTest extends TestCase
         $this->assertEquals(3_500_000, $formatted['total_price'], 'Total harus mengalikan harga dengan qty.');
     }
 
-    /** Slot wajib sekarang cuma berlaku di build pelanggan, bukan di paket admin. */
-    public function test_custom_build_still_requires_cpu_ram_storage(): void
+    /** Build pelanggan: tidak ada slot wajib juga, cuma minimal satu komponen. */
+    public function test_custom_build_accepts_partial_build_but_not_an_empty_one(): void
     {
-        $service = app(PcPackageService::class);
+        $gpu  = $this->sku('GPU', 4_000_000);
+        $user = User::factory()->create();
 
-        // Tanpa GPU — harus lolos.
-        $service->validateRequiredSlots([
-            ['component_slot' => 'cpu'],
-            ['component_slot' => 'ram'],
-            ['component_slot' => 'ssd'],
-        ]);
+        // Tanpa CPU/RAM/Storage — harus lolos.
+        $this->actingAs($user)
+            ->post(route('pc-builds.store'), [
+                'name'  => 'Rakitan Parsial',
+                'items' => [
+                    ['component_slot' => 'gpu', 'product_sku_id' => $gpu->id, 'quantity' => 2],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
 
-        $this->expectException(ValidationException::class);
-        $service->validateRequiredSlots([
-            ['component_slot' => 'cpu'],
-            ['component_slot' => 'gpu'],
-        ]);
+        $build = PcPackage::where('user_id', $user->id)->with('items')->firstOrFail();
+        $this->assertSame(2, (int) $build->items->first()->quantity);
+
+        $this->actingAs($user)
+            ->post(route('pc-builds.store'), ['name' => 'Rakitan Kosong', 'items' => []])
+            ->assertSessionHasErrors('items');
     }
 
     /** Paket admin: tidak ada slot wajib, dan slot non-multi pun boleh qty > 1. */

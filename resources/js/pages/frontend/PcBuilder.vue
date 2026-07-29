@@ -68,7 +68,7 @@ const props = defineProps<{
     products?: SkuOption[];
     /** budget_tier => unit komponen terjual, dari PcPackageService::soldByBudgetTier. */
     soldByTier?: Record<string, number>;
-    /** Urut sesuai dibuat — yang pertama (PC) jadi tab "Rakit Sendiri". */
+    /** Urut sesuai dibuat — satu tab "Rakit {name}" per kategori. */
     builderCategories?: { id: string; name: string }[];
     activeBuilderCategoryId?: string;
 }>();
@@ -149,7 +149,9 @@ const budgets = [
 // Ditandai dari penjualan yang benar-benar tercatat; selama belum ada order
 // masuk, tidak ada tier yang diberi badge dan urutannya tetap dari termurah.
 const popularTier = computed(() => {
-    const sold = Object.entries(props.soldByTier ?? {}).filter(([, n]) => n > 0);
+    const sold = Object.entries(props.soldByTier ?? {}).filter(
+        ([, n]) => n > 0,
+    );
     if (!sold.length) return null;
     return sold.sort((a, b) => b[1] - a[1])[0][0];
 });
@@ -292,15 +294,11 @@ const lookupCode = async () => {
 // ─── Rakit Sendiri — pilih bebas komponen per slot, simpan ke akun kalau login ───
 const builderMode = ref<'recommend' | 'custom'>('recommend');
 
-/**
- * Satu tab rakit per kategori builder. Tab pertama (PC) tetap dinamai
- * "Rakit Sendiri" seperti sebelumnya; sisanya memakai nama kategorinya.
- */
+/** Satu tab rakit per kategori builder — labelnya sama dengan judul panelnya. */
 const buildTabs = computed(() =>
-    (props.builderCategories ?? []).map((c, i) => ({
+    (props.builderCategories ?? []).map((c) => ({
         id: c.id,
-        label: i === 0 ? 'Rakit Sendiri' : c.name,
-        icon: i === 0 ? 'fa-screwdriver-wrench' : 'fa-desktop',
+        label: `Rakit ${c.name}`,
     })),
 );
 
@@ -625,8 +623,7 @@ const toggleFaq = (idx: number) => {
                             @click="openBuildTab(tab.id)"
                         >
                             <i
-                                class="fa-solid"
-                                :class="tab.icon"
+                                class="fa-solid fa-screwdriver-wrench"
                                 aria-hidden="true"
                             ></i>
                             {{ tab.label }}

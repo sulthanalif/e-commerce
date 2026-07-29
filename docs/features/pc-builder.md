@@ -58,10 +58,12 @@ pernah lebih ketat. Dipakai Portfolio, yang tidak meminta pengunjung memilih ben
 
 ### Tab kategori di halaman publik
 
-`/pc-builder` punya empat tab: **Rekomendasi Otomatis**, lalu satu tab rakit per kategori
-builder aktif. Tab kategori pertama (PC) tetap dinamai **"Rakit Sendiri"** seperti dulu;
-sisanya memakai nama kategorinya (PC Mini, PC AIO). Urutannya `orderBy('id')` — ULID urut
-waktu dibuat, jadi PC selalu pertama dan kategori baru dari admin menempel di belakang.
+`/pc-builder` punya satu tab **Rekomendasi Otomatis**, lalu satu tab rakit per kategori
+builder aktif. Label tab = `"Rakit {nama kategori}"` — jadi kategori PC, PC Mini, PC AIO
+tampil sebagai **Rakit PC**, **Rakit PC Mini**, **Rakit PC AIO**, sama dengan judul panel
+di dalamnya. Tidak ada label yang dihardcode: tambah kategori di admin langsung menambah
+tab. Urutannya `orderBy('id')` — ULID urut waktu dibuat, jadi PC selalu pertama dan
+kategori baru dari admin menempel di belakang.
 
 Pindah tab memicu `router.reload({ only: ['products'] })` dengan `builder_category_id` tab
 tersebut. **Rakitannya tidak direset** — komponen yang sudah dipilih tetap terbawa, yang

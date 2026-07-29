@@ -553,8 +553,13 @@ const PRODUCT_FIELDS = [
     { key: 'performance', label: 'Performa Game/App' },
 ];
 
-// Mode khusus: tidak bisa dikombinasikan dengan kolom lain (lihat watcher di bawah).
-const SET_CATEGORY = 'set_category';
+// Mode "samakan": boleh dikombinasikan sesama SET_FIELDS, tapi tidak dengan
+// kolom per-produk di atas (lihat toggleSetField + watcher di bawah).
+const SET_FIELDS = [
+    { key: 'set_category', label: 'Samakan Kategori' },
+    { key: 'set_brand', label: 'Samakan Brand' },
+];
+const SET_KEYS = SET_FIELDS.map((f) => f.key);
 
 const SKU_FIELDS = [
     { key: 'price', label: 'Harga (Rp)' },
@@ -695,12 +700,29 @@ const bulkProductSaving = ref(false);
 const bulkProductError = ref<string | null>(null);
 const bulkProductRows = ref<ProductRow[]>([]);
 
-// Centang kolom lain -> mode "samakan kategori" otomatis lepas.
+const toggleSetField = (key: string) => {
+    const cur = selectedProductFields.value;
+    // Datang dari mode kolom biasa -> buang semuanya, mulai mode "samakan".
+    if (!cur.every((k) => SET_KEYS.includes(k))) {
+        selectedProductFields.value = [key];
+        return;
+    }
+    selectedProductFields.value = cur.includes(key)
+        ? cur.filter((k) => k !== key)
+        : [...cur, key];
+};
+
+// Centang kolom per-produk -> mode "samakan" otomatis lepas.
 watch(
     selectedProductFields,
     (v) => {
-        if (v.length > 1 && v.includes(SET_CATEGORY)) {
-            selectedProductFields.value = v.filter((k) => k !== SET_CATEGORY);
+        if (
+            v.some((k) => SET_KEYS.includes(k)) &&
+            v.some((k) => !SET_KEYS.includes(k))
+        ) {
+            selectedProductFields.value = v.filter(
+                (k) => !SET_KEYS.includes(k),
+            );
         }
     },
     { deep: true },
@@ -2085,32 +2107,38 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                         </label>
                     </div>
 
-                    <label
-                        class="flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition-colors hover:bg-muted/40"
-                        :class="
-                            selectedProductFields.includes(SET_CATEGORY)
-                                ? 'border-primary bg-primary/5'
-                                : 'border-muted'
-                        "
-                    >
-                        <input
-                            type="checkbox"
-                            :checked="selectedProductFields.includes(SET_CATEGORY)"
-                            class="h-4 w-4 accent-primary"
-                            @change="
-                                selectedProductFields =
-                                    selectedProductFields.includes(SET_CATEGORY)
-                                        ? []
-                                        : [SET_CATEGORY]
-                            "
-                        />
-                        <span class="text-xs font-semibold text-foreground/80">
-                            Samakan Kategori
-                            <span class="ml-1 font-normal text-muted-foreground">
-                                — set satu kategori untuk semua produk terpilih (tidak bisa digabung kolom lain)
-                            </span>
-                        </span>
-                    </label>
+                    <div class="rounded-lg border border-dashed p-3">
+                        <p class="mb-2 text-xs text-muted-foreground">
+                            Atau set satu nilai untuk semua produk terpilih —
+                            boleh dipilih keduanya, tapi tidak bisa digabung
+                            dengan kolom di atas.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label
+                                v-for="f in SET_FIELDS"
+                                :key="f.key"
+                                class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/40"
+                                :class="
+                                    selectedProductFields.includes(f.key)
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-muted'
+                                "
+                            >
+                                <input
+                                    type="checkbox"
+                                    :checked="
+                                        selectedProductFields.includes(f.key)
+                                    "
+                                    class="h-4 w-4 accent-primary"
+                                    @change="toggleSetField(f.key)"
+                                />
+                                <span
+                                    class="truncate text-xs font-semibold text-foreground/80"
+                                    >{{ f.label }}</span
+                                >
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Step 2: tabel edit -->

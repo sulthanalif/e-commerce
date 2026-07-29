@@ -85,9 +85,28 @@ const props = defineProps<{
     fields?: string[];
 }>();
 
-// Mode "samakan kategori": satu dropdown untuk semua produk, bukan form per-produk.
-const isSetCategory = computed(() => props.fields?.[0] === 'set_category');
+// Mode "samakan": satu dropdown untuk semua produk, bukan form per-produk.
+const SET_KEYS = ['set_category', 'set_brand'];
+const isSetMode = computed(
+    () =>
+        !!props.fields?.length && props.fields.every((f) => SET_KEYS.includes(f)),
+);
+const setCategory = computed(() => !!props.fields?.includes('set_category'));
+const setBrand = computed(() => !!props.fields?.includes('set_brand'));
 const bulkCategoryId = ref('');
+const bulkBrandId = ref('');
+const setModeReady = computed(
+    () =>
+        (!setCategory.value || !!bulkCategoryId.value) &&
+        (!setBrand.value || !!bulkBrandId.value),
+);
+const setModeTitle = computed(() =>
+    setCategory.value && setBrand.value
+        ? 'Samakan Kategori & Brand'
+        : setCategory.value
+          ? 'Samakan Kategori Produk'
+          : 'Samakan Brand Produk',
+);
 
 const hasField = (fieldKey: string): boolean => {
     if (!props.fields || props.fields.length === 0) return true;
@@ -146,6 +165,8 @@ const brandOptions = computed(() =>
 );
 const categoryName = (id: string) =>
     props.categories.find((c) => c.id === id)?.name ?? '—';
+const brandName = (id: string | null) =>
+    props.brands.find((b) => b.id === id)?.name ?? '—';
 
 // ── Save all ──────────────────────────────────────────────
 const saving = ref(false);
@@ -155,10 +176,11 @@ const saveAll = async () => {
     saving.value = true;
     error.value = null;
     try {
-        if (isSetCategory.value) {
-            await axios.patch(route('master.products.bulk-set-category'), {
+        if (isSetMode.value) {
+            await axios.patch(route('master.products.bulk-set-category-brand'), {
                 ids: rows.value.map((p) => p.id),
-                category_id: bulkCategoryId.value,
+                category_id: setCategory.value ? bulkCategoryId.value : null,
+                brand_id: setBrand.value ? bulkBrandId.value : null,
             });
             router.visit(route('master.products.index'), { replace: true });
             return;
@@ -294,18 +316,14 @@ const breadcrumbs = [
             >
                 <div>
                     <h2 class="text-lg font-bold">
-                        {{
-                            isSetCategory
-                                ? 'Samakan Kategori Produk'
-                                : 'Edit Massal Produk'
-                        }}
+                        {{ isSetMode ? setModeTitle : 'Edit Massal Produk' }}
                     </h2>
                     <p class="text-xs text-muted-foreground">
                         {{ rows.length }} produk dipilih
                     </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <template v-if="!isSetCategory">
+                    <template v-if="!isSetMode">
                         <button
                             type="button"
                             class="text-xs text-muted-foreground underline"
@@ -331,7 +349,7 @@ const breadcrumbs = [
                     </Button>
                     <Button
                         size="sm"
-                        :disabled="saving || (isSetCategory && !bulkCategoryId)"
+                        :disabled="saving || (isSetMode && !setModeReady)"
                         @click="saveAll"
                         class="gap-1.5"
                     >
@@ -353,24 +371,43 @@ const breadcrumbs = [
                 {{ error }}
             </div>
 
-            <!-- Mode samakan kategori -->
-            <Card v-if="isSetCategory" class="border shadow-sm">
+            <!-- Mode samakan kategori / brand -->
+            <Card v-if="isSetMode" class="border shadow-sm">
                 <CardContent class="space-y-5 p-5">
-                    <div class="space-y-1.5">
-                        <Label class="text-xs font-semibold"
-                            >Kategori Baru
-                            <span class="text-red-500">*</span></Label
-                        >
-                        <ComboBox
-                            v-model="bulkCategoryId"
-                            :options="categoryOptions"
-                            placeholder="Pilih kategori..."
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            Semua produk di bawah akan dipindah ke kategori ini.
-                            Kode online & SKU ikut disesuaikan.
-                        </p>
+                    <div
+                        class="grid grid-cols-1 gap-4"
+                        :class="
+                            setCategory && setBrand ? 'md:grid-cols-2' : ''
+                        "
+                    >
+                        <div v-if="setCategory" class="space-y-1.5">
+                            <Label class="text-xs font-semibold"
+                                >Kategori Baru
+                                <span class="text-red-500">*</span></Label
+                            >
+                            <ComboBox
+                                v-model="bulkCategoryId"
+                                :options="categoryOptions"
+                                placeholder="Pilih kategori..."
+                            />
+                        </div>
+                        <div v-if="setBrand" class="space-y-1.5">
+                            <Label class="text-xs font-semibold"
+                                >Brand Baru
+                                <span class="text-red-500">*</span></Label
+                            >
+                            <ComboBox
+                                v-model="bulkBrandId"
+                                :options="brandOptions"
+                                placeholder="Pilih brand..."
+                            />
+                        </div>
                     </div>
+
+                    <p class="text-xs text-muted-foreground">
+                        Semua produk di bawah akan dipindah ke nilai tersebut.
+                        Kode online & SKU ikut disesuaikan.
+                    </p>
 
                     <div class="divide-y rounded-lg border">
                         <div
@@ -389,7 +426,15 @@ const breadcrumbs = [
                             <span
                                 class="shrink-0 text-xs text-muted-foreground"
                             >
-                                {{ categoryName(row.category_id) }}
+                                <template v-if="setCategory">{{
+                                    categoryName(row.category_id)
+                                }}</template>
+                                <template v-if="setCategory && setBrand">
+                                    ·
+                                </template>
+                                <template v-if="setBrand">{{
+                                    brandName(row.brand_id)
+                                }}</template>
                             </span>
                         </div>
                     </div>
@@ -398,7 +443,7 @@ const breadcrumbs = [
 
             <!-- Product cards -->
             <Card
-                v-for="row in isSetCategory ? [] : rows"
+                v-for="row in isSetMode ? [] : rows"
                 :key="row.id"
                 class="overflow-hidden border shadow-sm"
             >

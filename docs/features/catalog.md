@@ -125,14 +125,18 @@ Tersedia saat satu atau lebih produk dicentang di tabel:
 
 Toggle status satu produk juga tersedia langsung di kolom Status tabel (tanpa perlu bulk select).
 
-### Mode "Samakan Kategori"
+### Mode "Samakan" (Kategori / Brand)
 
-Di dialog pilih-kolom **Update Produk** ada satu opsi eksklusif: **Samakan Kategori**. Opsi ini tidak bisa
-dikombinasikan dengan kolom lain — mencentangnya melepas centang kolom lain, dan sebaliknya.
+Di dialog pilih-kolom **Update Produk** ada grup terpisah berisi **Samakan Kategori** dan **Samakan Brand**.
+Keduanya boleh dicentang bersamaan, tapi tidak bisa digabung dengan kolom per-produk di atasnya — mencentang
+salah satu grup otomatis melepas grup lainnya.
 
-Alurnya: pilih opsi ini → halaman `master/product/BulkEdit` tampil dalam mode khusus (satu dropdown kategori
-di atas + daftar produk terpilih beserta kategori lamanya) → Simpan memindahkan semua produk ke kategori itu
-lewat `PATCH master.products.bulk-set-category` → `ProductService::bulkSetCategory()`.
+Alurnya: pilih opsi → halaman `master/product/BulkEdit` tampil dalam mode khusus (dropdown kategori dan/atau
+brand di atas + daftar produk terpilih beserta nilai lamanya) → Simpan memindahkan semua produk sekaligus
+lewat `PATCH master.products.bulk-set-category-brand` → `ProductService::bulkSetCategoryBrand()`.
+
+Argumen `null` di service berarti field itu tidak diubah, jadi satu endpoint melayani ketiga kombinasi
+(kategori saja, brand saja, keduanya). Validasi pakai `required_without` supaya minimal satu terisi.
 
 Berbeda dengan bulk update biasa yang hanya menimpa `category_id`, mode ini memakai `applyCodeChange()` yang
 sama dengan edit produk satuan: `online_code` di-regenerate, `sku_code` turunan ikut dipindah ke kode baru,

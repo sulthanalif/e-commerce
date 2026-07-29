@@ -30,7 +30,7 @@ class ProductController extends Controller implements HasMiddleware
         return [
             new Middleware('can:product-page', only: ['index']),
             new Middleware('can:product-create', only: ['create', 'store']),
-            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkSetCategory', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
+            new Middleware('can:product-edit', only: ['edit', 'update', 'toggleStatus', 'bulkToggleStatus', 'bulkUpdateProducts', 'bulkSetCategoryBrand', 'bulkEditPage', 'deleteProductImage', 'addProductImage', 'previewCodeChange']),
             new Middleware('can:product-delete', only: ['destroy', 'bulkDestroy']),
         ];
     }
@@ -456,17 +456,23 @@ class ProductController extends Controller implements HasMiddleware
         return response()->json(['success' => true]);
     }
 
-    public function bulkSetCategory(Request $request)
+    public function bulkSetCategoryBrand(Request $request)
     {
         $data = $request->validate([
             'ids'         => ['required', 'array'],
             'ids.*'       => ['string', 'exists:products,id'],
-            'category_id' => ['required', 'string', 'exists:categories,id'],
+            'category_id' => ['nullable', 'required_without:brand_id', 'string', 'exists:categories,id'],
+            'brand_id'    => ['nullable', 'required_without:category_id', 'string', 'exists:brands,id'],
         ]);
 
-        $this->service->bulkSetCategory($data['ids'], $data['category_id']);
+        $this->service->bulkSetCategoryBrand($data['ids'], $data['category_id'] ?? null, $data['brand_id'] ?? null);
 
-        ActivityLog::record('product', 'bulk_update', 'Samakan kategori ' . count($data['ids']) . ' produk');
+        $what = implode(' & ', array_filter([
+            isset($data['category_id']) ? 'kategori' : null,
+            isset($data['brand_id']) ? 'brand' : null,
+        ]));
+        ActivityLog::record('product', 'bulk_update', "Samakan {$what} " . count($data['ids']) . ' produk');
+
         return response()->json(['success' => true]);
     }
 

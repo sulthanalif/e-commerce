@@ -384,14 +384,24 @@ class ProductService
     }
 
     /**
-     * Samakan kategori beberapa produk sekaligus. online_code & sku_code turunan
-     * ikut di-regenerate, sama seperti edit produk satuan.
+     * Samakan kategori dan/atau brand beberapa produk sekaligus. Argumen null =
+     * field itu tidak diubah. online_code & sku_code turunan ikut di-regenerate,
+     * sama seperti edit produk satuan.
      */
-    public function bulkSetCategory(array $ids, string $categoryId): void
+    public function bulkSetCategoryBrand(array $ids, ?string $categoryId, ?string $brandId): void
     {
         foreach (Product::with('skus')->whereIn('id', $ids)->get() as $product) {
-            $this->applyCodeChange($product, $product->brand_id, $categoryId, null);
-            $product->update(['category_id' => $categoryId]);
+            $this->applyCodeChange(
+                $product,
+                $brandId ?? $product->brand_id,
+                $categoryId ?? (string) $product->category_id,
+                null,
+            );
+
+            $product->update(array_filter([
+                'category_id' => $categoryId,
+                'brand_id'    => $brandId,
+            ]));
         }
     }
 

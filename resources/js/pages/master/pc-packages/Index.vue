@@ -47,7 +47,11 @@ const canCreate = computed(() => !!authPermissions['pc-package-create']);
 const canEdit = computed(() => !!authPermissions['pc-package-edit']);
 const canDelete = computed(() => !!authPermissions['pc-package-delete']);
 
-const props = defineProps<{ packages: PaginatedResponse<PcPackage> }>();
+const props = defineProps<{
+    packages: PaginatedResponse<PcPackage>;
+    budgetTiers: { key: string; title: string }[];
+    packageTypes: { key: string; title: string }[];
+}>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } =
     useDataTable({
@@ -78,14 +82,11 @@ const onDelete = () => {
     });
 };
 
-const typeLabel: Record<string, string> = {
-    gaming: 'Gaming',
-    kreator: 'Kreator',
-    office: 'Office',
-    workstation: 'Workstation',
-    bebas: 'Bebas',
-};
+const typeLabel = computed<Record<string, string>>(() =>
+    Object.fromEntries(props.packageTypes.map((t) => [t.key, t.title])),
+);
 
+// Ikon lucide tetap dipeta per kunci lama; tipe baru dari admin pakai Sparkles.
 const typeIconMap: Record<string, any> = {
     gaming: Gamepad2,
     kreator: Monitor,
@@ -94,13 +95,9 @@ const typeIconMap: Record<string, any> = {
     bebas: Sparkles,
 };
 
-const budgetLabel: Record<string, string> = {
-    '0-3jt': 'Rp 0–3 Juta',
-    '3-5jt': 'Rp 3–5 Juta',
-    '5-10jt': 'Rp 5–10 Juta',
-    '10-20jt': 'Rp 10–20 Juta',
-    '20jt+': 'Rp 20 Juta+',
-};
+const budgetLabel = computed<Record<string, string>>(() =>
+    Object.fromEntries(props.budgetTiers.map((t) => [t.key, t.title])),
+);
 
 const columns: ColumnDef<PcPackage>[] = [
     {
@@ -138,7 +135,7 @@ const columns: ColumnDef<PcPackage>[] = [
         header: 'Tipe',
         cell: ({ row }) => {
             const type = row.original.type;
-            const Icon = typeIconMap[type];
+            const Icon = typeIconMap[type] ?? Sparkles;
             return h(
                 'div',
                 {
@@ -146,7 +143,7 @@ const columns: ColumnDef<PcPackage>[] = [
                 },
                 [
                     Icon ? h(Icon, { class: 'h-3.5 w-3.5' }) : null,
-                    typeLabel[type] ?? type,
+                    typeLabel.value[type] ?? type,
                 ],
             );
         },
@@ -158,7 +155,7 @@ const columns: ColumnDef<PcPackage>[] = [
             h(
                 'span',
                 { class: 'text-sm text-muted-foreground' },
-                budgetLabel[row.original.budget_tier] ??
+                budgetLabel.value[row.original.budget_tier] ??
                     row.original.budget_tier,
             ),
     },

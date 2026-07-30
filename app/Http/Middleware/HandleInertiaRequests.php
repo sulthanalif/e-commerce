@@ -94,6 +94,7 @@ class HandleInertiaRequests extends Middleware
                         'product-page','product-create','product-edit','product-delete',
                         'brand-page','brand-create','brand-edit','brand-delete',
                         'pc-builder-category-page','pc-builder-category-create','pc-builder-category-edit','pc-builder-category-delete',
+                        'pc-option-page','pc-option-create','pc-option-edit','pc-option-delete',
                         'pc-package-page','pc-package-create','pc-package-edit','pc-package-delete',
                         'pc-compatibility-page','pc-compatibility-create','pc-compatibility-edit','pc-compatibility-delete',
                         'discount-page','discount-create','discount-edit','discount-delete',

@@ -19,6 +19,14 @@ class PcBuilderCategoryTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Budget tier & kebutuhan sekarang data, dan validasi paket memeriksanya —
+        // sama seperti aplikasi sebenarnya yang selalu menyeed master ini.
+        $this->seed(\Database\Seeders\PcOptionSeeder::class);
+    }
+
     private function admin(string ...$permissions): User
     {
         $user = User::factory()->create();
@@ -440,5 +448,31 @@ class PcBuilderCategoryTest extends TestCase
                     collect($props['slotProducts'])->pluck('category_name')->all(),
                 );
             });
+    }
+
+    /** Tab rekomendasi menyaring paket per bentuk rakitan, jadi kuncinya harus ikut terkirim. */
+    public function test_builder_payload_carries_the_builder_category_of_each_package(): void
+    {
+        $mini = PcBuilderCategory::where('name', 'PC Mini')->firstOrFail();
+        $cpu  = $this->sku('CPU');
+
+        $package = PcPackage::create([
+            'builder_category_id' => $mini->id,
+            'name'                => 'Mini Hemat',
+            'type'                => 'office',
+            'budget_tier'         => '3-5jt',
+            'is_active'           => true,
+        ]);
+        $package->items()->create([
+            'product_sku_id' => $cpu->id,
+            'component_slot' => 'cpu',
+            'quantity'       => 1,
+        ]);
+
+        $service = app(PcPackageService::class);
+        $payload = collect($service->formatForBuilder($service->getAllForBuilder()))
+            ->firstWhere('id', $package->id);
+
+        $this->assertSame($mini->id, $payload['builder_category_id']);
     }
 }

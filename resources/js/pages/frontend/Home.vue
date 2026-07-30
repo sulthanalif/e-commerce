@@ -162,9 +162,10 @@ const props = defineProps<{
         hero_title?: string | null;
         hero_description?: string | null;
         stats?: { label: string; value: string }[] | null;
-        budgets?: { id: string; label: string }[] | null;
-        usages?: { id: string; icon: string; label: string }[] | null;
     } | null;
+    /** Satu master dengan /pc-builder — Katalog → Budget & Kebutuhan. */
+    budgetTiers?: { key: string; title: string; icon: string | null }[];
+    packageTypes?: { key: string; title: string; icon: string | null }[];
 }>();
 
 const modalProduct = ref<ModalProduct | null>(null);
@@ -366,28 +367,14 @@ const heroStats = computed(() =>
 
 // ─── PC Configurator ─────────────────────────────────────────
 const budgets = computed(() =>
-    props.gamingPC?.budgets?.length
-        ? props.gamingPC.budgets
-        : [
-              { id: '3-5jt', label: 'Rp 3–5 Juta' },
-              { id: '5-10jt', label: 'Rp 5–10 Juta' },
-              { id: '10-20jt', label: 'Rp 10–20 Juta' },
-              { id: '20jt+', label: 'Rp 20 Juta+' },
-          ],
+    (props.budgetTiers ?? []).map((t) => ({ id: t.key, label: t.title })),
 );
 const kebutuhans = computed(() =>
-    props.gamingPC?.usages?.length
-        ? props.gamingPC.usages
-        : [
-              { id: 'gaming', icon: 'fa-solid fa-gamepad', label: 'Gaming' },
-              { id: 'kreator', icon: 'fa-solid fa-palette', label: 'Kreator' },
-              { id: 'office', icon: 'fa-solid fa-briefcase', label: 'Office' },
-              {
-                  id: 'workstation',
-                  icon: 'fa-solid fa-server',
-                  label: 'Workstation',
-              },
-          ],
+    (props.packageTypes ?? []).map((t) => ({
+        id: t.key,
+        icon: t.icon ?? 'fa-solid fa-shapes',
+        label: t.title,
+    })),
 );
 
 // ponytail: dibaca sekali saat mount — props landing page tidak berubah tanpa reload

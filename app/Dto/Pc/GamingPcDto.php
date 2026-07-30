@@ -10,8 +10,6 @@ readonly class GamingPcDto
     public string $hero_description;
     public string $configurator_title;
     public Collection $stats;
-    public Collection $budgets;
-    public Collection $usages;
 
     public function __construct(array $data)
     {
@@ -20,9 +18,7 @@ readonly class GamingPcDto
         $this->configurator_title = $data['configurator_title'];
 
         // Membungkus array ke dalam Collection
-        $this->stats   = collect($data['stats']);
-        $this->budgets = collect($data['budgets']);
-        $this->usages  = collect($data['usages']);
+        $this->stats = collect($data['stats']);
     }
 
     /**
@@ -35,8 +31,6 @@ readonly class GamingPcDto
             'hero_description'   => $this->hero_description,
             'configurator_title' => $this->configurator_title,
             'stats'              => $this->stats->toArray(),
-            'budgets'            => $this->budgets->toArray(),
-            'usages'             => $this->usages->toArray(),
         ];
     }
 }

@@ -318,6 +318,10 @@ class LandingPageController extends Controller
 
             // 4. Section Gaming PC (Configurator Teaser)
             'gamingPC'          => GamingPc::first(), // SANGAT PENTING: Jangan sampai terlewat!
+            // Tombol budget & kebutuhan widget itu satu master dengan /pc-builder,
+            // supaya ID-nya tidak bisa lagi berbeda dan tautannya diabaikan.
+            'budgetTiers'       => fn () => \App\Models\PcBudgetTier::active()->get(['key', 'title', 'icon']),
+            'packageTypes'      => fn () => \App\Models\PcPackageType::active()->get(['key', 'title', 'icon']),
 
             // 5. Section Kredibilitas
             'whyChoose'         => $this->whyChooseService->getLatest(),

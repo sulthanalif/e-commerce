@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
             CategorySeeder::class,
             BrandSeeder::class,
             ProductSeeder::class,
+            // Sebelum PcPackageSeeder: paket memvalidasi budget_tier & type ke master ini.
+            PcOptionSeeder::class,
             PcPackageSeeder::class,
             DiscountSeeder::class,
             LandingpageSeeder::class,

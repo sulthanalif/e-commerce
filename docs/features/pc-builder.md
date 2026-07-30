@@ -182,11 +182,52 @@ Berlaku di tiga tempat: form paket admin, "Rakit Sendiri" (`/pc-builder`),
 dan kustomisasi build Portfolio (`/portfolio/{package}` — pengunjung juga bisa
 menambah sendiri baris RAM/Storage di luar bawaan paket).
 
+### Master Budget Tier & Kebutuhan
+
+Pilihan budget dan kebutuhan **bukan lagi konstanta**. Diatur di
+**Katalog → Budget & Kebutuhan** (`master.pc-options.index`), satu halaman dua tab.
+
+| Komponen | Path |
+|----------|------|
+| Tabel | `pc_budget_tiers`, `pc_package_types` |
+| Model | `app/Models/PcBudgetTier.php`, `app/Models/PcPackageType.php` |
+| Controller | `app/Http/Controllers/Master/PcOptionController.php` |
+| Vue (admin) | `resources/js/pages/master/PcOption.vue` |
+| Seeder | `database/seeders/PcOptionSeeder.php` |
+| Permission | `pc-option-page/-create/-edit/-delete` (hanya superadmin) |
+
+`key` adalah nilai yang tersimpan di `pc_packages.budget_tier` dan `pc_packages.type`,
+karena itu **terkunci setelah dibuat** (`PcOptionController::updateTier()` membuang `key`
+dari payload update) dan **hapus ditolak kalau masih dipakai paket**.
+
+`min_price`/`max_price` bukan sekadar label: `PcBudgetTier::classify()` memakainya untuk
+menebak tier dari total harga komponen, dipakai `PcPackageService::classifyBudget()` (build
+pelanggan) dan mode "Otomatis" di form paket admin. `max_price` null = tanpa batas atas.
+Kalau tidak ada tier yang cocok, `classifyBudget()` jatuh ke tier tertinggi — kolomnya
+NOT NULL jadi tidak boleh null.
+
+Yang dulu hardcode dan sekarang membaca master:
+
+| Tempat | Dulu |
+|---|---|
+| `PcPackageController` validasi | `in:0-3jt,3-5jt,…` |
+| `PcPackageService::classifyBudget()` | ambang angka literal |
+| `PcBuilder.vue` | dua array kartu + `validBudgets`/`validTypes` |
+| `pc-packages/Form.vue` | `BUDGET_LABELS`, `BUDGET_RANGES`, `<SelectItem>` satu-satu |
+| `pc-packages/Index.vue` | peta label kolom |
+| `Home.vue` (widget) | `GamingPc.budgets`/`usages` — kolomnya sudah dilepas dari model |
+
+**`type` = `custom`** dipakai build pelanggan (`PcCustomBuildController`) dan sengaja tidak
+ada di master — ia bukan pilihan yang boleh dipilih admin di form paket.
+
+Ikon lucide di tabel admin (`pc-packages/Index.vue`) masih dipeta per kunci lama; tipe baru
+buatan admin memakai ikon `Sparkles`. Ikon FontAwesome untuk kartu publik diambil dari master.
+
 ### Tier "Paling Laku"
 
 `PcPackageService::soldByBudgetTier()` menghitung unit komponen terjual per
 `budget_tier` dari order berstatus paid/processing/shipping/completed. Tier
-dengan angka tertinggi diberi badge **Paling Laku** di Step 1 `/pc-builder` dan
+dengan angka tertinggi diberi badge **Paling Laku** di langkah Budget `/pc-builder` dan
 digeser ke urutan pertama.
 
 Ini heuristik: order tidak menyimpan referensi ke PC Package, jadi yang dihitung

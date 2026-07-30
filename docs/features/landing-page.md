@@ -12,6 +12,13 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 |---------|-----------|-------|----------|
 | Header/Hero | `Landingpage/HeaderController.php` | `Header.php` | `landingpage/Header.vue` |
 | Gaming PC | `Landingpage/GamingPcController.php` | `GamingPc.php` | `landingpage/GamingPc.vue` |
+
+> **Widget PC Configurator:** tombol budget & kebutuhannya **bukan** lagi dari
+> `GamingPc.budgets`/`usages` — kedua kolom itu sudah dilepas dari model, request, dan DTO.
+> Sekarang satu master dengan `/pc-builder`, diatur di **Katalog → Budget & Kebutuhan**
+> (lihat `docs/features/pc-builder.md`). Panel pengaturannya di halaman admin Gaming PC
+> diganti catatan penunjuk. Yang masih diatur di sana: `configurator_title`, `hero_title`,
+> `hero_description`, dan `stats` (stat bar bawah hero).
 | Searching Category | `Landingpage/SearchingCategoryController.php` | `SearchingCategory.php` | `landingpage/SearchingCategory.vue` |
 | Featured Section | `Landingpage/FeaturedSectionController.php` | `FeaturedSection.php` | `landingpage/FeaturedSection.vue` |
 | Why Choose Us | `Landingpage/WhyChooseUsController.php` | `WhyChooseUs.php` | `landingpage/WhyChooseUs.vue` |

@@ -17,6 +17,14 @@ class PcPackageMultiSlotTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Budget tier & kebutuhan sekarang data, dan validasi paket memeriksanya —
+        // sama seperti aplikasi sebenarnya yang selalu menyeed master ini.
+        $this->seed(\Database\Seeders\PcOptionSeeder::class);
+    }
+
     private function sku(string $categoryName, float $price): ProductSku
     {
         $category = Category::firstOrCreate(

@@ -111,6 +111,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'pc-builder-category-page',
             },
             {
+                title: 'Budget & Kebutuhan',
+                href: route('master.pc-options.index'),
+                isActive: route().current('master.pc-options.*'),
+                permission: 'pc-option-page',
+            },
+            {
                 title: 'Paket PC Builder',
                 href: route('master.pc-packages.index'),
                 isActive: route().current('master.pc-packages.*'),

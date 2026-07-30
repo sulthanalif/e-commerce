@@ -10,12 +10,10 @@ class GamingPc extends Model
     use HasUlids;
     protected $fillable = [
         'hero_title', 'hero_description', 'stats',
-        'configurator_title', 'budgets', 'usages',
+        'configurator_title',
     ];
 
     protected $casts = [
         'stats' => 'array',
-        'budgets' => 'array',
-        'usages' => 'array',
     ];
 }

@@ -24,16 +24,8 @@ class GamingPcRequest extends FormRequest
             'stats.*.label'      => 'required|string|max:50',
             'stats.*.value'      => 'required|string|max:20',
 
-            // Validasi Budget (Array)
-            'budgets'            => 'required|array|min:1',
-            'budgets.*.id'       => 'required|string|max:50',
-            'budgets.*.label'    => 'required|string|max:50',
-
-            // Validasi Usages/Kebutuhan (Array)
-            'usages'             => 'required|array|min:1',
-            'usages.*.id'        => 'required|string|max:50',
-            'usages.*.icon'      => 'required|string|max:50',
-            'usages.*.label'     => 'required|string|max:50',
+            // Budget & kebutuhan pindah ke master (Katalog → Budget & Kebutuhan),
+            // satu sumber dengan /pc-builder.
 
         ];
     }

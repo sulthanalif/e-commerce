@@ -12,15 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import {
-    BarChart3,
-    Layout,
-    Monitor,
-    Plus,
-    Save,
-    Trash,
-    Wallet,
-} from 'lucide-vue-next';
+import { BarChart3, Layout, Plus, Save, Trash } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -30,12 +22,12 @@ interface GamingPcData {
     hero_description: string;
     stats: Array<{ label: string; value: string }>;
     configurator_title: string;
-    budgets: Array<{ id: string; label: string }>;
-    usages: Array<{ id: string; icon: string; label: string }>;
 }
 
 const props = defineProps<{
     gamingPc: GamingPcData;
+    budgetTiers: { key: string; title: string; icon: string | null }[];
+    packageTypes: { key: string; title: string; icon: string | null }[];
 }>();
 
 const form = useForm({
@@ -44,18 +36,10 @@ const form = useForm({
     hero_description: props.gamingPc?.hero_description ?? '',
     configurator_title: props.gamingPc?.configurator_title ?? 'PC CONFIGURATOR',
     stats: props.gamingPc?.stats ?? [{ label: '', value: '' }],
-    budgets: props.gamingPc?.budgets ?? [{ id: '', label: '' }],
-    usages: props.gamingPc?.usages ?? [{ id: '', icon: '', label: '' }],
 });
 
 const addStat = () => form.stats.push({ label: '', value: '' });
 const removeStat = (index: number) => form.stats.splice(index, 1);
-
-const addBudget = () => form.budgets.push({ id: '', label: '' });
-const removeBudget = (index: number) => form.budgets.splice(index, 1);
-
-const addUsage = () => form.usages.push({ id: '', icon: '', label: '' });
-const removeUsage = (index: number) => form.usages.splice(index, 1);
 
 const submit = () => {
     form.put(route('landingpage.gaming-pc.update'), {
@@ -205,130 +189,17 @@ const previewTitle = computed(() => {
 
                 <div class="space-y-6 xl:col-span-2">
                     <div
-                        data-tour="lp-gaming-pc-items"
-                        class="grid grid-cols-1 gap-6 md:grid-cols-2"
+                        class="rounded-xl border border-dashed bg-muted/20 p-6 text-sm text-muted-foreground"
                     >
-                        <Card>
-                            <CardHeader
-                                class="mb-4 flex flex-row items-center justify-between border-b"
-                            >
-                                <div>
-                                    <CardTitle
-                                        class="flex items-center gap-2 text-lg"
-                                        ><Wallet class="h-4 w-4 text-primary" />
-                                        Pilihan Budget</CardTitle
-                                    >
-                                    <CardDescription class="text-[10px]"
-                                        >ID unik + Label tampil di
-                                        tombol.</CardDescription
-                                    >
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="addBudget"
-                                    ><Plus class="mr-1 h-4 w-4" />
-                                    Tambah</Button
-                                >
-                            </CardHeader>
-                            <CardContent class="space-y-3">
-                                <div
-                                    v-for="(b, index) in form.budgets"
-                                    :key="index"
-                                    class="flex items-center gap-2 rounded-md border bg-muted/10 p-2"
-                                >
-                                    <Input
-                                        v-model="b.id"
-                                        placeholder="5-10jt"
-                                        class="w-24 text-xs"
-                                        title="ID (dipakai di URL)"
-                                    />
-                                    <Input
-                                        v-model="b.label"
-                                        placeholder="Rp 5–10 Juta"
-                                        class="flex-1"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        @click="removeBudget(index)"
-                                        class="text-red-500"
-                                        ><Trash class="h-4 w-4"
-                                    /></Button>
-                                </div>
-                                <p class="text-[10px] text-muted-foreground">
-                                    ID digunakan di URL query string (contoh:
-                                    <code>?budget=5-10jt</code>)
-                                </p>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader
-                                class="mb-4 flex flex-row items-center justify-between border-b"
-                            >
-                                <div>
-                                    <CardTitle
-                                        class="flex items-center gap-2 text-lg"
-                                        ><Monitor
-                                            class="h-4 w-4 text-primary"
-                                        />
-                                        Kebutuhan</CardTitle
-                                    >
-                                    <CardDescription class="text-[10px]"
-                                        >ID + ikon FA + label.</CardDescription
-                                    >
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="addUsage"
-                                    ><Plus class="mr-1 h-4 w-4" />
-                                    Tambah</Button
-                                >
-                            </CardHeader>
-                            <CardContent class="space-y-3">
-                                <div
-                                    v-for="(u, index) in form.usages"
-                                    :key="index"
-                                    class="flex items-center gap-2 rounded-md border bg-muted/10 p-2"
-                                >
-                                    <Input
-                                        v-model="u.id"
-                                        placeholder="gaming"
-                                        class="w-20 text-xs"
-                                        title="ID"
-                                    />
-                                    <Input
-                                        v-model="u.icon"
-                                        placeholder="fa-solid fa-gamepad"
-                                        class="flex-1 text-xs"
-                                        title="FA Class"
-                                    />
-                                    <Input
-                                        v-model="u.label"
-                                        placeholder="Gaming"
-                                        class="w-24"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        @click="removeUsage(index)"
-                                        class="text-red-500"
-                                        ><Trash class="h-4 w-4"
-                                    /></Button>
-                                </div>
-                                <p class="text-[10px] text-muted-foreground">
-                                    Contoh ikon:
-                                    <code>fa-solid fa-gamepad</code>,
-                                    <code>fa-solid fa-palette</code>
-                                </p>
-                            </CardContent>
-                        </Card>
+                        <p class="font-semibold text-foreground">
+                            Pilihan Budget & Kebutuhan pindah
+                        </p>
+                        <p class="mt-1">
+                            Keduanya sekarang satu master dengan halaman Rakit
+                            PC, diatur di
+                            <strong>Katalog → Budget &amp; Kebutuhan</strong>.
+                            Widget di beranda otomatis mengikuti.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -447,11 +318,11 @@ const previewTitle = computed(() => {
                             "
                         >
                             <span
-                                v-for="(b, i) in form.budgets"
-                                :key="i"
+                                v-for="(b, i) in props.budgetTiers"
+                                :key="b.key"
                                 :style="`padding:.3rem .8rem;border-radius:.4rem;font-size:.65rem;font-weight:600;border:1.5px solid ${i === 1 ? '#1d4ed8' : '#e2e8f0'};background:${i === 1 ? '#1d4ed8' : '#f8fafc'};color:${i === 1 ? '#fff' : '#374151'};`"
                             >
-                                {{ b.label || `Budget ${i + 1}` }}
+                                {{ b.title }}
                             </span>
                         </div>
 
@@ -482,12 +353,12 @@ const previewTitle = computed(() => {
                             "
                         >
                             <span
-                                v-for="(u, i) in form.usages"
-                                :key="i"
+                                v-for="(u, i) in props.packageTypes"
+                                :key="u.key"
                                 :style="`padding:.3rem .8rem;border-radius:.4rem;font-size:.65rem;font-weight:600;border:1.5px solid ${i === 0 ? '#1d4ed8' : '#e2e8f0'};background:${i === 0 ? '#1d4ed8' : '#f8fafc'};color:${i === 0 ? '#fff' : '#374151'};display:inline-flex;align-items:center;gap:.35rem;`"
                             >
                                 <i :class="u.icon || 'fa-solid fa-check'"></i>
-                                {{ u.label || `Kebutuhan ${i + 1}` }}
+                                {{ u.title }}
                             </span>
                         </div>
 

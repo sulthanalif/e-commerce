@@ -179,6 +179,8 @@ class PcPackageService
                 'name'        => $pkg->name,
                 'code'        => $pkg->code,
                 'type'        => $pkg->type,
+                // Halaman publik menyaring rekomendasi per bentuk rakitan sebelum budget.
+                'builder_category_id' => $pkg->builder_category_id,
                 'budget_tier' => $pkg->budget_tier,
                 'badge'       => $pkg->badge,
                 'description' => $pkg->description,
@@ -219,13 +221,17 @@ class PcPackageService
             ->toArray();
     }
 
+    /**
+     * Ambangnya sekarang data (master Budget Tier), bukan angka hardcode.
+     *
+     * Kalau tidak ada tier yang cocok — mis. batasnya berlubang, atau totalnya di atas
+     * semua batas — jatuh ke tier tertinggi. Build pelanggan menyimpan hasilnya langsung
+     * ke kolom `budget_tier` yang NOT NULL, jadi fungsi ini tidak boleh mengembalikan null.
+     */
     public function classifyBudget(float $total): string
     {
-        if ($total < 3_000_000) return '0-3jt';
-        if ($total < 5_000_000) return '3-5jt';
-        if ($total < 10_000_000) return '5-10jt';
-        if ($total < 20_000_000) return '10-20jt';
-        return '20jt+';
+        return \App\Models\PcBudgetTier::classify($total)
+            ?? (string) \App\Models\PcBudgetTier::active()->get()->last()?->key;
     }
 
     /**

@@ -49,6 +49,8 @@ class PcPackageController extends Controller implements HasMiddleware
             'section'    => fn () => $this->sectionService->getOrCreate(),
             'products'   => fn () => $this->service->productOptions(null, $activeBuilderCategoryId ?: null),
             'slotDefs'   => fn () => $this->slotDefsFor($activeBuilderCategoryId ?: null),
+            'budgetTiers'  => fn () => \App\Models\PcBudgetTier::active()->get(),
+            'packageTypes' => fn () => \App\Models\PcPackageType::active()->get(),
             'soldByTier' => fn () => $this->service->soldByBudgetTier(),
 
             'builderCategories'       => $builderCategories,
@@ -62,7 +64,10 @@ class PcPackageController extends Controller implements HasMiddleware
         $perPage = (int) $request->query('per_page', 10);
 
         return Inertia::render('master/pc-packages/Index', [
-            'packages' => $this->service->getAll($search, $perPage),
+            'packages'     => $this->service->getAll($search, $perPage),
+            // Label kolom Tipe & Budget ikut master, bukan peta hardcode di Vue.
+            'budgetTiers'  => \App\Models\PcBudgetTier::orderBy('sort_order')->get(['key', 'title']),
+            'packageTypes' => \App\Models\PcPackageType::orderBy('sort_order')->get(['key', 'title']),
         ]);
     }
 
@@ -76,6 +81,8 @@ class PcPackageController extends Controller implements HasMiddleware
             'products'          => $this->service->productOptions(null, $builderCategoryId),
             'slotDefs'          => $this->slotDefsFor($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
+            'budgetTiers'       => \App\Models\PcBudgetTier::active()->get(),
+            'packageTypes'      => \App\Models\PcPackageType::active()->get(),
         ]);
     }
 
@@ -102,8 +109,8 @@ class PcPackageController extends Controller implements HasMiddleware
             'builder_category_id'           => ['required', 'string', 'exists:pc_builder_categories,id'],
             'name'                          => 'required|string|max:150',
             'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')],
-            'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',
-            'budget_tier'                   => 'required|in:0-3jt,3-5jt,5-10jt,10-20jt,20jt+',
+            'type'                          => ['required', \Illuminate\Validation\Rule::in(\App\Models\PcPackageType::active()->pluck('key'))],
+            'budget_tier'                   => ['required', \Illuminate\Validation\Rule::in(\App\Models\PcBudgetTier::active()->pluck('key'))],
             'badge'                         => 'nullable|string|max:50',
             'description'                   => 'nullable|string',
             'is_active'                     => 'required|boolean',
@@ -140,6 +147,8 @@ class PcPackageController extends Controller implements HasMiddleware
             'products'          => $this->service->productOptions(null, $builderCategoryId),
             'slotDefs'          => $this->slotDefsFor($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
+            'budgetTiers'       => \App\Models\PcBudgetTier::active()->get(),
+            'packageTypes'      => \App\Models\PcPackageType::active()->get(),
         ]);
     }
 
@@ -149,8 +158,8 @@ class PcPackageController extends Controller implements HasMiddleware
             'builder_category_id'           => ['required', 'string', 'exists:pc_builder_categories,id'],
             'name'                          => 'required|string|max:150',
             'code'                          => ['required', 'string', 'min:5', 'max:15', 'regex:/^[A-Z0-9]+$/', Rule::unique('pc_packages', 'code')->ignore($pcPackage->id)],
-            'type'                          => 'required|in:gaming,kreator,office,workstation,bebas',
-            'budget_tier'                   => 'required|in:0-3jt,3-5jt,5-10jt,10-20jt,20jt+',
+            'type'                          => ['required', \Illuminate\Validation\Rule::in(\App\Models\PcPackageType::active()->pluck('key'))],
+            'budget_tier'                   => ['required', \Illuminate\Validation\Rule::in(\App\Models\PcBudgetTier::active()->pluck('key'))],
             'badge'                         => 'nullable|string|max:50',
             'description'                   => 'nullable|string',
             'is_active'                     => 'required|boolean',

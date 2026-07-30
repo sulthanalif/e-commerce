@@ -214,6 +214,17 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::delete('reviews/{id}', [ReviewAdminController::class, 'destroy'])->name('reviews.destroy')->middleware('can:review-delete');
             Route::resource('pc-builder-categories', \App\Http\Controllers\Master\PcBuilderCategoryController::class)
                 ->only(['index', 'store', 'update', 'destroy']); // HasMiddleware handles per-action auth
+            // Satu halaman dua tab: budget tier & kebutuhan. HasMiddleware handles per-action auth.
+            Route::prefix('pc-options')->name('pc-options.')->group(function () {
+                $c = \App\Http\Controllers\Master\PcOptionController::class;
+                Route::get('/', [$c, 'index'])->name('index');
+                Route::post('tiers', [$c, 'storeTier'])->name('tiers.store');
+                Route::put('tiers/{tier}', [$c, 'updateTier'])->name('tiers.update');
+                Route::delete('tiers/{tier}', [$c, 'destroyTier'])->name('tiers.destroy');
+                Route::post('types', [$c, 'storeType'])->name('types.store');
+                Route::put('types/{type}', [$c, 'updateType'])->name('types.update');
+                Route::delete('types/{type}', [$c, 'destroyType'])->name('types.destroy');
+            });
             Route::get('pc-packages/check-code', [PcPackageController::class, 'checkCode'])->name('pc-packages.check-code');
             Route::resource('pc-packages', PcPackageController::class)->except(['show']); // PcPackageController HasMiddleware handles per-action auth
             Route::resource('pc-compatibility', PcCompatibilityController::class)

@@ -28,6 +28,7 @@ interface DbPackage {
     name: string;
     code: string | null;
     type: string;
+    builder_category_id: string | null;
     budget_tier: string;
     badge: string | null;
     description: string | null;
@@ -77,6 +78,23 @@ const props = defineProps<{
     activeBuilderCategoryId?: string;
     /** Slot komponen milik kategori builder aktif; kosong = delapan slot lama. */
     slotDefs?: ServerSlotDef[];
+    /** Master Budget Tier & Kebutuhan — diatur admin di Katalog → Budget & Kebutuhan. */
+    budgetTiers?: {
+        key: string;
+        title: string;
+        label: string | null;
+        description: string | null;
+        tag: string | null;
+        icon: string | null;
+    }[];
+    packageTypes?: {
+        key: string;
+        title: string;
+        label: string | null;
+        description: string | null;
+        chips: string[] | null;
+        icon: string | null;
+    }[];
 }>();
 
 // Tiap kategori builder punya kumpulan komponennya sendiri, jadi daftar slot ikut
@@ -90,71 +108,50 @@ const page = usePage();
 const isLoggedIn = computed(() => !!(page.props.auth as any)?.user);
 
 const currentStep = ref(1);
+const selectedBuilderCategory = ref<string | null>(null);
 const selectedBudget = ref<string | null>(null);
 const selectedKebutuhan = ref<string | null>(null);
 const openFaq = ref<number | null>(null);
 const addedToCart = ref(false);
 
-const validBudgets = ['0-3jt', '3-5jt', '5-10jt', '10-20jt', '20jt+'];
-const validTypes = ['gaming', 'kreator', 'office', 'workstation', 'bebas'];
+// Kunci yang sah ikut master, bukan daftar literal — dulu tautan dari beranda
+// dengan ID di luar daftar ini diabaikan diam-diam.
+const validBudgets = computed(() =>
+    (props.budgetTiers ?? []).map((t) => t.key),
+);
+const validTypes = computed(() => (props.packageTypes ?? []).map((t) => t.key));
 
 onMounted(() => {
     const params = new URLSearchParams(window.location.search);
     const budget = params.get('budget');
     const type = params.get('type');
-    if (budget && validBudgets.includes(budget)) {
+    if (budget && validBudgets.value.includes(budget)) {
+        // Link dari widget konfigurator beranda hanya membawa budget & kebutuhan.
+        // Bentuk rakitannya diisi kategori builder pertama supaya langkah 1
+        // tidak menghalangi tautan lama; pengunjung tetap bisa mundur & menggantinya.
+        selectedBuilderCategory.value =
+            props.builderCategories?.[0]?.id ?? null;
         selectedBudget.value = budget;
-        if (type && validTypes.includes(type)) {
+        if (type && validTypes.value.includes(type)) {
             selectedKebutuhan.value = type;
-            currentStep.value = 3;
+            currentStep.value = 4;
         } else {
-            currentStep.value = 2;
+            currentStep.value = 3;
         }
     }
 });
 
-const budgets = [
-    {
-        key: '0-3jt',
-        icon: 'fa-solid fa-piggy-bank',
-        title: 'Rp 0 – 3 Juta',
-        price: 'Starter',
-        desc: 'Cocok untuk kebutuhan office ringan, browsing, dan multimedia dasar.',
-        tag: 'Office Ringan · Browsing',
-    },
-    {
-        key: '3-5jt',
-        icon: 'fa-solid fa-wallet',
-        title: 'Rp 3 – 5 Juta',
-        price: 'Entry Level',
-        desc: 'Ideal untuk gaming 1080p medium, browsing, dan pekerjaan office ringan.',
-        tag: 'Gaming 1080p · Office',
-    },
-    {
-        key: '5-10jt',
-        icon: 'fa-solid fa-gamepad',
-        title: 'Rp 5 – 10 Juta',
-        price: 'Mid-Range',
-        desc: 'Gaming 1080p high settings hingga 1440p. Performa seimbang untuk semua kebutuhan.',
-        tag: 'Gaming 1080p-1440p',
-    },
-    {
-        key: '10-20jt',
-        icon: 'fa-solid fa-bolt',
-        title: 'Rp 10 – 20 Juta',
-        price: 'High-End',
-        desc: 'Gaming 1440p ultra hingga 4K. Cocok untuk kreator konten & workstation.',
-        tag: 'Gaming 1440p-4K · Creator',
-    },
-    {
-        key: '20jt+',
-        icon: 'fa-solid fa-crown',
-        title: 'Rp 20 Juta+',
-        price: 'Flagship / Extreme',
-        desc: 'PC gaming 4K ultra tanpa kompromi. AI workstation & rendering profesional.',
-        tag: 'Gaming 4K Ultra · AI',
-    },
-];
+// Dari master; fallback cuma dipakai kalau masternya kosong sama sekali.
+const budgets = computed(() =>
+    (props.budgetTiers ?? []).map((t) => ({
+        key: t.key,
+        icon: t.icon ?? 'fa-solid fa-wallet',
+        title: t.title,
+        price: t.label ?? '',
+        desc: t.description ?? '',
+        tag: t.tag ?? '',
+    })),
+);
 
 // ─── Tier "Paling Laku" ───────────────────────────────────────
 // Ditandai dari penjualan yang benar-benar tercatat; selama belum ada order
@@ -169,56 +166,24 @@ const popularTier = computed(() => {
 
 const orderedBudgets = computed(() =>
     popularTier.value
-        ? [...budgets].sort(
+        ? [...budgets.value].sort(
               (a, b) =>
                   Number(b.key === popularTier.value) -
                   Number(a.key === popularTier.value),
           )
-        : budgets,
+        : budgets.value,
 );
 
-const kebutuhanList = [
-    {
-        key: 'gaming',
-        icon: 'fa-solid fa-gamepad',
-        title: 'Gaming',
-        price: 'Prioritas: GPU & CPU',
-        desc: 'Dioptimalkan untuk frame rate tinggi. GPU dan CPU adalah komponen prioritas utama.',
-        chips: ['FPS Tinggi', 'Ray Tracing', 'DLSS'],
-    },
-    {
-        key: 'kreator',
-        icon: 'fa-solid fa-palette',
-        title: 'Kreator Konten',
-        price: 'Prioritas: CPU & RAM',
-        desc: 'Video editing, 3D rendering, streaming. Lebih banyak core CPU dan VRAM lebih besar.',
-        chips: ['Video Edit 4K', '3D Render', 'AI'],
-    },
-    {
-        key: 'office',
-        icon: 'fa-solid fa-briefcase',
-        title: 'Office & Kerja',
-        price: 'Prioritas: Efisiensi & Hemat',
-        desc: 'Produktivitas sehari-hari, multitasking, meeting online. Hemat listrik dan bertenaga.',
-        chips: ['Multitasking', 'Hemat Listrik', 'Handal'],
-    },
-    {
-        key: 'workstation',
-        icon: 'fa-solid fa-server',
-        title: 'Workstation',
-        price: 'Prioritas: Core & VRAM',
-        desc: 'CAD, simulasi, machine learning. Membutuhkan CPU core banyak dan RAM ECC.',
-        chips: ['CAD / BIM', 'ML / AI', 'Simulasi'],
-    },
-    {
-        key: 'bebas',
-        icon: 'fa-solid fa-shapes',
-        title: 'Bebas / Lainnya',
-        price: 'Prioritas: Fleksibel',
-        desc: 'Gak masuk kategori di atas? Ini rekomendasi umum yang bisa disesuaikan lagi lewat konsultasi.',
-        chips: ['Serbaguna', 'Custom'],
-    },
-];
+const kebutuhanList = computed(() =>
+    (props.packageTypes ?? []).map((t) => ({
+        key: t.key,
+        icon: t.icon ?? 'fa-solid fa-shapes',
+        title: t.title,
+        price: t.label ?? '',
+        desc: t.description ?? '',
+        chips: t.chips ?? [],
+    })),
+);
 
 const faqs = computed(() =>
     (props.section?.faq ?? []).map((f) => ({ q: f.question, a: f.answer })),
@@ -241,7 +206,11 @@ const candidatePackages = computed(() => {
     return props.packages.filter(
         (p) =>
             p.type === selectedKebutuhan.value &&
-            p.budget_tier === selectedBudget.value,
+            p.budget_tier === selectedBudget.value &&
+            // Paket lama bisa saja belum punya kategori builder — jangan disembunyikan.
+            (!p.builder_category_id ||
+                !selectedBuilderCategory.value ||
+                p.builder_category_id === selectedBuilderCategory.value),
     );
 });
 
@@ -292,6 +261,7 @@ const lookupCode = async () => {
     }
 
     codeError.value = '';
+    selectedBuilderCategory.value = pkg.builder_category_id;
     selectedBudget.value = pkg.budget_tier;
     selectedKebutuhan.value = pkg.type;
     // watch([selectedBudget, selectedKebutuhan]) di atas reset selectedAltIndex ke 0 — tunggu itu
@@ -299,7 +269,7 @@ const lookupCode = async () => {
     await nextTick();
     const idx = candidatePackages.value.findIndex((p) => p.id === pkg.id);
     selectedAltIndex.value = idx >= 0 ? idx : 0;
-    currentStep.value = 3;
+    currentStep.value = 4;
 };
 
 // ─── Rakit Sendiri — pilih bebas komponen per slot, simpan ke akun kalau login ───
@@ -519,21 +489,35 @@ const selectBudget = (key: string) => {
 const selectKebutuhan = (key: string) => {
     selectedKebutuhan.value = key;
 };
+const selectBuilderCategory = (id: string) => {
+    selectedBuilderCategory.value = id;
+};
 
-const goNext1 = () => {
-    if (selectedBudget.value) currentStep.value = 2;
+/** Angka kecil di kartu kategori — biar pengunjung tahu mana yang berisi. */
+const packageCountFor = (id: string) =>
+    (props.packages ?? []).filter((p) => p.builder_category_id === id).length;
+
+const goToBudget = () => {
+    if (selectedBuilderCategory.value) currentStep.value = 2;
 };
-const goNext2 = () => {
-    if (selectedKebutuhan.value) currentStep.value = 3;
+const goToKebutuhan = () => {
+    if (selectedBudget.value) currentStep.value = 3;
 };
-const goPrev2 = () => {
+const goToHasil = () => {
+    if (selectedKebutuhan.value) currentStep.value = 4;
+};
+const backToKategori = () => {
     currentStep.value = 1;
 };
-const goPrev3 = () => {
+const backToBudget = () => {
     currentStep.value = 2;
+};
+const backToKebutuhan = () => {
+    currentStep.value = 3;
 };
 
 const reset = () => {
+    selectedBuilderCategory.value = null;
     selectedBudget.value = null;
     selectedKebutuhan.value = null;
     currentStep.value = 1;
@@ -781,7 +765,7 @@ const toggleFaq = (idx: number) => {
                                 <span v-else>1</span>
                             </div>
                             <span class="jp-builder-progress-step-label"
-                                >Budget</span
+                                >Kategori</span
                             >
                         </div>
                         <div
@@ -805,7 +789,7 @@ const toggleFaq = (idx: number) => {
                                 <span v-else>2</span>
                             </div>
                             <span class="jp-builder-progress-step-label"
-                                >Kebutuhan</span
+                                >Budget</span
                             >
                         </div>
                         <div
@@ -820,7 +804,31 @@ const toggleFaq = (idx: number) => {
                                 currentStep === 3 ? 'step' : undefined
                             "
                         >
-                            <div class="jp-step-num">3</div>
+                            <div class="jp-step-num">
+                                <i
+                                    v-if="currentStep > 3"
+                                    class="fa-solid fa-check"
+                                    style="font-size: 10px"
+                                ></i>
+                                <span v-else>3</span>
+                            </div>
+                            <span class="jp-builder-progress-step-label"
+                                >Kebutuhan</span
+                            >
+                        </div>
+                        <div
+                            :class="[
+                                'jp-builder-progress-divider',
+                                { done: dividerDone(3) },
+                            ]"
+                        ></div>
+                        <div
+                            :class="['jp-builder-progress-step', stepClass(4)]"
+                            :aria-current="
+                                currentStep === 4 ? 'step' : undefined
+                            "
+                        >
+                            <div class="jp-step-num">4</div>
                             <span class="jp-builder-progress-step-label"
                                 >Rekomendasi</span
                             >
@@ -837,9 +845,91 @@ const toggleFaq = (idx: number) => {
             >
                 <div class="jp-container">
                     <div class="jp-builder-panels">
-                        <!-- Panel 1: Pilih Budget -->
+                        <!-- Panel 1: Pilih Kategori -->
                         <div
                             v-if="currentStep === 1"
+                            class="jp-builder-panel"
+                            role="region"
+                            aria-label="Pilih kategori PC"
+                        >
+                            <h2 class="jp-builder-panel-title">
+                                Pilih <span class="accent">Kategori</span>
+                            </h2>
+                            <p class="jp-builder-panel-desc">
+                                Mau PC desktop biasa, yang ringkas, atau
+                                all-in-one? Rekomendasi paketnya menyesuaikan
+                                kategori yang kamu pilih.
+                            </p>
+
+                            <div
+                                class="jp-option-grid"
+                                role="group"
+                                aria-label="Pilih kategori PC"
+                            >
+                                <div
+                                    v-for="c in builderCategories ?? []"
+                                    :key="c.id"
+                                    :class="[
+                                        'jp-option-card',
+                                        {
+                                            active:
+                                                selectedBuilderCategory ===
+                                                c.id,
+                                        },
+                                    ]"
+                                    role="radio"
+                                    :aria-checked="
+                                        selectedBuilderCategory === c.id
+                                    "
+                                    tabindex="0"
+                                    @click="selectBuilderCategory(c.id)"
+                                    @keydown.enter.prevent="
+                                        selectBuilderCategory(c.id)
+                                    "
+                                    @keydown.space.prevent="
+                                        selectBuilderCategory(c.id)
+                                    "
+                                >
+                                    <div class="jp-option-check">
+                                        <i class="fa-solid fa-check"></i>
+                                    </div>
+                                    <div class="jp-option-icon">
+                                        <i
+                                            class="fa-solid fa-desktop"
+                                            aria-hidden="true"
+                                        ></i>
+                                    </div>
+                                    <div class="jp-option-title">
+                                        {{ c.name }}
+                                    </div>
+                                    <div class="jp-option-desc">
+                                        {{ packageCountFor(c.id) }} paket
+                                        tersedia
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="jp-builder-nav">
+                                <div></div>
+                                <button
+                                    class="jp-btn jp-btn-primary jp-btn-lg"
+                                    type="button"
+                                    :disabled="!selectedBuilderCategory"
+                                    @click="goToBudget"
+                                    aria-label="Lanjut ke pilih budget"
+                                >
+                                    Lanjut — Pilih Budget
+                                    <i
+                                        class="fa-solid fa-arrow-right"
+                                        aria-hidden="true"
+                                    ></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Panel 2: Pilih Budget -->
+                        <div
+                            v-if="currentStep === 2"
                             class="jp-builder-panel"
                             role="region"
                             aria-label="Pilih budget"
@@ -905,12 +995,23 @@ const toggleFaq = (idx: number) => {
                             </div>
 
                             <div class="jp-builder-nav">
-                                <div></div>
+                                <button
+                                    class="jp-btn jp-btn-ghost"
+                                    type="button"
+                                    @click="backToKategori"
+                                    aria-label="Kembali ke pilih kategori"
+                                >
+                                    <i
+                                        class="fa-solid fa-arrow-left"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Kembali
+                                </button>
                                 <button
                                     class="jp-btn jp-btn-primary jp-btn-lg"
                                     type="button"
                                     :disabled="!selectedBudget"
-                                    @click="goNext1"
+                                    @click="goToKebutuhan"
                                     aria-label="Lanjut ke pilih kebutuhan"
                                 >
                                     Lanjut — Pilih Kebutuhan
@@ -922,9 +1023,9 @@ const toggleFaq = (idx: number) => {
                             </div>
                         </div>
 
-                        <!-- Panel 2: Pilih Kebutuhan -->
+                        <!-- Panel 3: Pilih Kebutuhan -->
                         <div
-                            v-if="currentStep === 2"
+                            v-if="currentStep === 3"
                             class="jp-builder-panel"
                             role="region"
                             aria-label="Pilih kebutuhan PC"
@@ -1001,7 +1102,7 @@ const toggleFaq = (idx: number) => {
                                 <button
                                     class="jp-btn jp-btn-ghost"
                                     type="button"
-                                    @click="goPrev2"
+                                    @click="backToBudget"
                                     aria-label="Kembali ke pilih budget"
                                 >
                                     <i
@@ -1014,7 +1115,7 @@ const toggleFaq = (idx: number) => {
                                     class="jp-btn jp-btn-primary jp-btn-lg"
                                     type="button"
                                     :disabled="!selectedKebutuhan"
-                                    @click="goNext2"
+                                    @click="goToHasil"
                                     aria-label="Lihat rekomendasi PC"
                                 >
                                     Lihat Rekomendasi
@@ -1026,9 +1127,9 @@ const toggleFaq = (idx: number) => {
                             </div>
                         </div>
 
-                        <!-- Panel 3: Rekomendasi -->
+                        <!-- Panel 4: Rekomendasi -->
                         <div
-                            v-if="currentStep === 3"
+                            v-if="currentStep === 4"
                             class="jp-builder-panel"
                             role="region"
                             aria-label="Rekomendasi komponen PC"
@@ -1328,7 +1429,7 @@ const toggleFaq = (idx: number) => {
                                 <button
                                     class="jp-btn jp-btn-ghost"
                                     type="button"
-                                    @click="goPrev3"
+                                    @click="backToKebutuhan"
                                     aria-label="Kembali ke pilih kebutuhan"
                                 >
                                     <i

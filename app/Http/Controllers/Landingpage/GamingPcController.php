@@ -29,6 +29,9 @@ class GamingPcController extends Controller implements HasMiddleware
     {
         return Inertia::render('landingpage/GamingPc', [
             'gamingPc' => $this->service->dataGamingPc(),
+            // Preview widget membaca master yang sama dengan halaman publik.
+            'budgetTiers'  => \App\Models\PcBudgetTier::active()->get(['key', 'title', 'icon']),
+            'packageTypes' => \App\Models\PcPackageType::active()->get(['key', 'title', 'icon']),
         ]);
     }
 

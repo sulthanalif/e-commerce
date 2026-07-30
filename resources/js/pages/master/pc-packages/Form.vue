@@ -79,6 +79,14 @@ const props = defineProps<{
     package?: ExistingPackage;
     /** Slot milik kategori builder yang dipilih; kosong = delapan slot lama. */
     slotDefs?: ServerSlotDef[];
+    /** Master Budget Tier & Kebutuhan; hanya yang aktif dikirim server. */
+    budgetTiers: {
+        key: string;
+        title: string;
+        min_price: number;
+        max_price: number | null;
+    }[];
+    packageTypes: { key: string; title: string }[];
 }>();
 
 // Slot mengikuti kategori builder paket — ikut berganti saat kategorinya diubah,
@@ -446,27 +454,23 @@ const totalPrice = computed(() =>
 );
 
 // --- Rentang Budget: "Otomatis" menyesuaikan total harga komponen, atau di-set manual ---
-const BUDGET_LABELS: Record<string, string> = {
-    '0-3jt': 'Rp 0–3 Juta',
-    '3-5jt': 'Rp 3–5 Juta',
-    '5-10jt': 'Rp 5–10 Juta',
-    '10-20jt': 'Rp 10–20 Juta',
-    '20jt+': 'Rp 20 Juta+',
-};
-const BUDGET_RANGES: Record<string, [number, number | null]> = {
-    '0-3jt': [0, 3_000_000],
-    '3-5jt': [3_000_000, 5_000_000],
-    '5-10jt': [5_000_000, 10_000_000],
-    '10-20jt': [10_000_000, 20_000_000],
-    '20jt+': [20_000_000, null],
-};
-const classifyBudget = (total: number): string => {
-    if (total < 3_000_000) return '0-3jt';
-    if (total < 5_000_000) return '3-5jt';
-    if (total < 10_000_000) return '5-10jt';
-    if (total < 20_000_000) return '10-20jt';
-    return '20jt+';
-};
+// Label dan ambangnya dari master (Katalog → Budget & Kebutuhan), dulu hardcode di sini.
+const BUDGET_LABELS = computed<Record<string, string>>(() =>
+    Object.fromEntries(props.budgetTiers.map((t) => [t.key, t.title])),
+);
+const BUDGET_RANGES = computed<Record<string, [number, number | null]>>(() =>
+    Object.fromEntries(
+        props.budgetTiers.map((t) => [t.key, [t.min_price, t.max_price]]),
+    ),
+);
+const classifyBudget = (total: number): string =>
+    props.budgetTiers.find(
+        (t) =>
+            total >= t.min_price &&
+            (t.max_price === null || total < t.max_price),
+    )?.key ??
+    props.budgetTiers[0]?.key ??
+    '';
 
 // Paket baru default Otomatis; paket lama default ke nilai tersimpan (manual) — bisa dipindah balik ke Otomatis.
 const budgetAutoMode = ref(!isEdit.value);
@@ -491,13 +495,13 @@ watch(totalPrice, (val) => {
 // Mode manual: cuma info/peringatan kalau total harga di luar rentang yang dipilih — gak ngebatasin pilihan produk.
 const budgetMismatch = computed(() => {
     if (budgetAutoMode.value || filledSlots.value === 0) return null;
-    const range = BUDGET_RANGES[form.budget_tier];
+    const range = BUDGET_RANGES.value[form.budget_tier];
     if (!range) return null;
     const [min, max] = range;
     if (totalPrice.value < min)
-        return `Total harga (${fmt(totalPrice.value)}) masih di bawah rentang ${BUDGET_LABELS[form.budget_tier]}.`;
+        return `Total harga (${fmt(totalPrice.value)}) masih di bawah rentang ${BUDGET_LABELS.value[form.budget_tier]}.`;
     if (max !== null && totalPrice.value > max)
-        return `Total harga (${fmt(totalPrice.value)}) melebihi rentang ${BUDGET_LABELS[form.budget_tier]}.`;
+        return `Total harga (${fmt(totalPrice.value)}) melebihi rentang ${BUDGET_LABELS.value[form.budget_tier]}.`;
     return null;
 });
 
@@ -691,20 +695,11 @@ const onSubmit = () => {
                                     <SelectValue placeholder="Pilih tipe..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="gaming"
-                                        >Gaming</SelectItem
-                                    >
-                                    <SelectItem value="kreator"
-                                        >Kreator Konten</SelectItem
-                                    >
-                                    <SelectItem value="office"
-                                        >Office & Kerja</SelectItem
-                                    >
-                                    <SelectItem value="workstation"
-                                        >Workstation</SelectItem
-                                    >
-                                    <SelectItem value="bebas"
-                                        >Bebas / Lainnya</SelectItem
+                                    <SelectItem
+                                        v-for="t in packageTypes"
+                                        :key="t.key"
+                                        :value="t.key"
+                                        >{{ t.title }}</SelectItem
                                     >
                                 </SelectContent>
                             </Select>
@@ -725,20 +720,11 @@ const onSubmit = () => {
                                     <SelectItem value="auto"
                                         >Otomatis</SelectItem
                                     >
-                                    <SelectItem value="0-3jt"
-                                        >Rp 0–3 Juta</SelectItem
-                                    >
-                                    <SelectItem value="3-5jt"
-                                        >Rp 3–5 Juta</SelectItem
-                                    >
-                                    <SelectItem value="5-10jt"
-                                        >Rp 5–10 Juta</SelectItem
-                                    >
-                                    <SelectItem value="10-20jt"
-                                        >Rp 10–20 Juta</SelectItem
-                                    >
-                                    <SelectItem value="20jt+"
-                                        >Rp 20 Juta+</SelectItem
+                                    <SelectItem
+                                        v-for="t in budgetTiers"
+                                        :key="t.key"
+                                        :value="t.key"
+                                        >{{ t.title }}</SelectItem
                                     >
                                 </SelectContent>
                             </Select>

@@ -15,6 +15,7 @@ import { usePanduan } from '@/composables/usePanduan';
 import { router, usePage } from '@inertiajs/vue3';
 import type { Driver } from 'driver.js';
 import {
+    AlarmClock,
     BarChart2,
     Bookmark,
     BookOpen,
@@ -37,6 +38,7 @@ import {
     Package,
     PackagePlus,
     PanelBottom,
+    PcCase,
     Play,
     Search,
     Settings,
@@ -46,6 +48,7 @@ import {
     Tag,
     ThumbsUp,
     Ticket,
+    Wallet,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
@@ -83,6 +86,9 @@ const iconMap: Record<string, any> = {
     ListChecks,
     Ticket,
     BookOpen,
+    PcCase,
+    Wallet,
+    AlarmClock,
 };
 
 const categoryDefs = [

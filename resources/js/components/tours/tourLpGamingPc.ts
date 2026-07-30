@@ -4,7 +4,7 @@ export const lpGamingPcTour: TourDefinition = {
     id: 'lpGamingPc',
     title: 'LP — Gaming PC Configurator',
     description:
-        'Mengatur konten section Gaming PC: teks hero, statistik angka, dan opsi budget & kebutuhan untuk configurator.',
+        'Mengatur konten section Gaming PC: teks hero dan statistik angka. Opsi budget & kebutuhan kini di master tersendiri.',
     icon: 'Gamepad2',
     routeName: 'landingpage.gaming-pc.index',
     category: 'landingpage',
@@ -24,16 +24,16 @@ export const lpGamingPcTour: TourDefinition = {
             popover: {
                 title: 'Statistik',
                 description:
-                    'Angka-angka pencapaian yang tampil di bawah teks hero, misal: <b>5K+ Pelanggan</b>, <b>10+ Tahun Pengalaman</b>. Tiap item memiliki <b>Nilai</b> (angka/teks singkat) dan <b>Label</b> (keterangan). Klik <b>+</b> untuk menambah, ikon tong sampah untuk menghapus.',
+                    'Angka-angka pencapaian yang tampil di <b>stat bar di bawah hero beranda</b> — bukan di dalam widget configurator. Tiap item punya <b>Nilai</b> (angka/teks singkat) dan <b>Label</b> (keterangan). Klik <b>+</b> untuk menambah, ikon tong sampah untuk menghapus.',
                 side: 'right',
             },
         },
         {
-            element: '[data-tour="lp-gaming-pc-items"]',
+            element: '[data-tour="lp-gaming-pc-moved"]',
             popover: {
-                title: 'Opsi Budget & Kebutuhan',
+                title: 'Opsi Budget & Kebutuhan Pindah',
                 description:
-                    'Dua panel ini mengisi tombol-tombol di PC Configurator. <b>Pilihan Budget</b>: tiap item punya <b>ID</b> (dipakai di URL query, misal: <code>5-10jt</code>) dan <b>Label tampil</b> (misal: Rp 5–10 Juta). <b>Kebutuhan</b>: tiap item punya <b>ID</b>, <b>ikon FontAwesome</b> (misal: <code>fa-solid fa-gamepad</code>), dan <b>Label</b> (misal: Gaming).',
+                    'Tombol budget dan kebutuhan di widget ini <b>tidak lagi diatur di sini</b>. Keduanya sekarang satu master dengan halaman Rakit PC, di <b>Katalog → Budget &amp; Kebutuhan</b>. Begitu diubah di sana, widget beranda dan halaman <code>/pc-builder</code> ikut berubah bersamaan — dulu keduanya bisa berbeda dan tautannya diabaikan diam-diam.',
                 side: 'left',
             },
         },

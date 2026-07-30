@@ -281,6 +281,7 @@ const breadcrumbs = [
 
             <!-- Step 0: kategori builder — aturan selalu milik satu kategori -->
             <div
+                data-tour="pc-compatibility-builder-category"
                 class="flex flex-col gap-2 rounded-xl border bg-white p-6 shadow-sm"
             >
                 <Label

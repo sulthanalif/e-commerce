@@ -189,6 +189,7 @@ const previewTitle = computed(() => {
 
                 <div class="space-y-6 xl:col-span-2">
                     <div
+                        data-tour="lp-gaming-pc-moved"
                         class="rounded-xl border border-dashed bg-muted/20 p-6 text-sm text-muted-foreground"
                     >
                         <p class="font-semibold text-foreground">

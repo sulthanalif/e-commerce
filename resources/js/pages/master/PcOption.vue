@@ -230,7 +230,7 @@ const breadcrumbs = [
             </div>
 
             <!-- Tab -->
-            <div class="flex gap-2 border-b">
+            <div data-tour="pc-option-tabs" class="flex gap-2 border-b">
                 <button
                     type="button"
                     :class="[
@@ -258,7 +258,11 @@ const breadcrumbs = [
             </div>
 
             <!-- Tab: Budget tier -->
-            <div v-if="tab === 'tier'" class="space-y-3">
+            <div
+                v-if="tab === 'tier'"
+                data-tour="pc-option-tier-list"
+                class="space-y-3"
+            >
                 <div class="flex justify-end">
                     <Button
                         v-if="canCreate"

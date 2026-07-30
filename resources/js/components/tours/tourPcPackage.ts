@@ -34,7 +34,7 @@ export const pcPackageTour: TourDefinition = {
             popover: {
                 title: 'Informasi Paket',
                 description:
-                    'Isi <b>nama paket</b>, pilih <b>kategori penggunaan</b> (Gaming, Office, Editing, Content Creator), tambahkan <b>deskripsi</b>, dan upload <b>gambar utama</b> paket untuk ditampilkan di halaman PC Builder.',
+                    'Isi <b>nama paket</b>, pilih <b>Kategori Builder</b> (PC, PC Mini, PC AIO), <b>Tipe Penggunaan</b>, dan <b>Rentang Budget</b>. Isi dua dropdown terakhir datang dari <b>Katalog → Budget &amp; Kebutuhan</b> — tambah pilihan di sana, langsung muncul di sini. Pilih <b>Otomatis</b> pada budget kalau ingin tiernya ditebak dari total harga komponen.',
                 side: 'right',
             },
         },
@@ -43,7 +43,7 @@ export const pcPackageTour: TourDefinition = {
             popover: {
                 title: 'Pilih Komponen Produk',
                 description:
-                    'Tambahkan produk yang menjadi komponen paket (misal: Prosesor, Motherboard, RAM, SSD, GPU, Casing, PSU). Cari produk menggunakan kolom pencarian, lalu klik untuk menambahkan. Total harga paket dihitung <b>otomatis</b> berdasarkan komponen yang dipilih.',
+                    'Slot yang tampil di sini <b>mengikuti Kategori Builder</b> yang dipilih di atas, bukan daftar tetap — mengganti kategorinya akan mengganti daftar slotnya juga. Cari produk lalu klik untuk menambahkan; slot bertanda boleh diisi <b>beberapa komponen berbeda</b> (mis. SSD + HDD), dan tiap komponen punya jumlahnya sendiri. Total harga dihitung <b>otomatis</b>.',
                 side: 'top',
             },
         },

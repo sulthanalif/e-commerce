@@ -4,46 +4,57 @@ export const pcCompatibilityTour: TourDefinition = {
     id: 'pcCompatibility',
     title: 'Kompatibilitas PC',
     description:
-        'Menandai produk mana saja yang cocok satu sama lain agar pelanggan mendapat peringatan saat memilih komponen yang tidak kompatibel.',
+        'Menandai produk mana saja yang cocok satu sama lain, per kategori builder, agar pelanggan tidak memilih komponen yang tidak kompatibel.',
     icon: 'Cpu',
     routeName: 'master.pc-compatibility.index',
     category: 'katalog',
-    permission: 'brand-page',
+    permission: 'pc-compatibility-page',
     steps: [
         {
-            element: '[data-tour="pc-compatibility-search"]',
-            popover: {
-                title: 'Cari Produk',
-                description:
-                    'Cari dan pilih produk yang ingin diatur kompatibilitasnya, misalnya sebuah Motherboard.',
-                side: 'bottom',
-            },
-        },
-        {
-            element: '[data-tour="pc-compatibility-configured"]',
+            element: '[data-tour="pc-compatibility-table"]',
             popover: {
                 title: 'Produk yang Sudah Diatur',
                 description:
-                    'Daftar produk yang sudah punya pasangan kompatibilitas. Klik salah satu untuk langsung membuka dan mengubah pengaturannya.',
+                    'Daftar produk yang sudah punya pasangan kompatibilitas. Satu produk bisa muncul <b>lebih dari sekali</b> — sekali untuk tiap kategori builder, karena pasangannya boleh berbeda. Klik salah satu untuk mengubahnya.',
                 side: 'bottom',
             },
         },
         {
-            element: '[data-tour="pc-compatibility-manage"]',
+            element: '[data-tour="pc-compatibility-add-btn"]',
             popover: {
-                title: 'Produk Terpilih',
+                title: 'Atur Kompatibilitas Baru',
                 description:
-                    'Setelah produk dipilih, semua produk yang sudah ditandai kompatibel dengannya akan tampil di sini.',
+                    'Klik untuk membuka form pengaturan pasangan komponen yang baru.',
+                side: 'bottom',
+            },
+            _clickBeforeNext: '[data-tour="pc-compatibility-add-btn"]',
+            _navigateTo: 'master.pc-compatibility.create',
+        },
+        {
+            element: '[data-tour="pc-compatibility-builder-category"]',
+            popover: {
+                title: 'Pilih Kategori Builder Dulu',
+                description:
+                    'Aturan kompatibilitas <b>selalu milik satu kategori builder</b> — motherboard yang sama bisa cocok dengan casing ATX di "PC" tapi casing SFF di "PC Mini". Karena itu ini wajib dipilih lebih dulu, dan mengubahnya akan <b>memuat ulang daftar komponen</b> mengikuti kategori tersebut.',
                 side: 'bottom',
             },
         },
         {
-            element: '[data-tour="pc-compatibility-add"]',
+            element: '[data-tour="pc-compatibility-anchor-picker"]',
             popover: {
-                title: 'Tambah Produk Kompatibel',
+                title: 'Produk Acuan',
                 description:
-                    'Pilih <b>kategori produk lain</b> (misal: CPU), lalu pilih satu atau beberapa produk dari kategori tersebut yang cocok dengan produk terpilih. Klik <b>Tambah</b> untuk menyimpan.',
-                side: 'right',
+                    'Pilih satu produk sebagai acuan, misalnya sebuah Motherboard. Semua pasangan yang kamu tandai berikutnya dihitung kompatibel dengan produk ini.',
+                side: 'bottom',
+            },
+        },
+        {
+            element: '[data-tour="pc-compatibility-slots"]',
+            popover: {
+                title: 'Tandai Komponen yang Cocok',
+                description:
+                    'Slot yang tampil di sini <b>mengikuti komponen kategori builder terpilih</b>, bukan daftar tetap — kalau di <b>Katalog → Kategori Builder</b> sebuah kategori tidak punya slot casing, slot itu tidak muncul di sini. Tandai produk yang cocok di tiap slot, lalu simpan.',
+                side: 'top',
             },
         },
     ],

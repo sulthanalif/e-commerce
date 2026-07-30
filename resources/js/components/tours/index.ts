@@ -38,6 +38,7 @@ import { karirTour } from './tourKarir';
 import { karirKategoriTour } from './tourKarirKategori';
 import { kategoriTour } from './tourKategori';
 import { laporanTour } from './tourLaporan';
+import { loginScheduleTour } from './tourLoginSchedule';
 import { lpEventsTour } from './tourLpEvents';
 import { lpFeaturedSectionTour } from './tourLpFeaturedSection';
 import { lpFooterTour } from './tourLpFooter';
@@ -48,7 +49,9 @@ import { lpPartnerBrandTour } from './tourLpPartnerBrand';
 import { lpSearchingCategoryTour } from './tourLpSearchingCategory';
 import { lpTestimonialTour } from './tourLpTestimonial';
 import { lpWhyChooseUsTour } from './tourLpWhyChooseUs';
+import { pcBuilderCategoryTour } from './tourPcBuilderCategory';
 import { pcCompatibilityTour } from './tourPcCompatibility';
+import { pcOptionTour } from './tourPcOption';
 import { pcPackageTour } from './tourPcPackage';
 import { permissionsTour } from './tourPermissions';
 import { pesananManualTour } from './tourPesananManual';
@@ -71,6 +74,8 @@ export const tours: Record<string, TourDefinition> = {
     produkIndex: produkIndexTour,
     produkForm: produkFormTour,
     brand: brandTour,
+    pcBuilderCategory: pcBuilderCategoryTour,
+    pcOption: pcOptionTour,
     pcPackage: pcPackageTour,
     pcCompatibility: pcCompatibilityTour,
     diskon: diskonTour,
@@ -98,6 +103,7 @@ export const tours: Record<string, TourDefinition> = {
     permissions: permissionsTour,
     activityLog: activityLogTour,
     ipBlacklist: ipBlacklistTour,
+    loginSchedule: loginScheduleTour,
     setelanProfil: setelanProfilTour,
     setelanPengiriman: setelanPengirimanTour,
     setelanPembayaran: setelanPembayaranTour,

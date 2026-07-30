@@ -270,7 +270,12 @@ const breadcrumbs = [
                         mengelompokkan paket PC Builder.
                     </p>
                 </div>
-                <Button v-if="canCreate" class="gap-2" @click="openCreate">
+                <Button
+                    v-if="canCreate"
+                    data-tour="pc-builder-category-add-btn"
+                    class="gap-2"
+                    @click="openCreate"
+                >
                     <Plus class="h-4 w-4" /> Tambah Kategori
                 </Button>
             </div>
@@ -353,7 +358,10 @@ const breadcrumbs = [
                     </div>
 
                     <!-- Komponen — kumpulan slot milik kategori builder ini -->
-                    <div class="space-y-3 border-t pt-4">
+                    <div
+                        data-tour="pc-builder-category-components"
+                        class="space-y-3 border-t pt-4"
+                    >
                         <div>
                             <Label class="text-sm font-semibold"
                                 >Komponen</Label

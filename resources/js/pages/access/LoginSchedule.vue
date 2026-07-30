@@ -115,7 +115,7 @@ const breadcrumbs = [
             </div>
 
             <!-- Status -->
-            <Card>
+            <Card data-tour="login-schedule-status">
                 <CardContent class="flex flex-wrap items-center gap-4 pt-6">
                     <div class="relative inline-flex h-5 w-9 items-center">
                         <input
@@ -147,7 +147,10 @@ const breadcrumbs = [
                 </CardContent>
             </Card>
 
-            <div class="grid gap-6 lg:grid-cols-2">
+            <div
+                data-tour="login-schedule-window"
+                class="grid gap-6 lg:grid-cols-2"
+            >
                 <!-- Jam -->
                 <Card>
                     <CardHeader>
@@ -229,7 +232,7 @@ const breadcrumbs = [
             </div>
 
             <!-- Role + pengecualian -->
-            <Card>
+            <Card data-tour="login-schedule-targets">
                 <CardHeader>
                     <CardTitle class="flex items-center gap-2 text-lg"
                         ><ShieldCheck class="h-4 w-4 text-primary" /> Role yang

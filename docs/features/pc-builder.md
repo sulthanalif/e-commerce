@@ -65,10 +65,13 @@ di dalamnya. Tidak ada label yang dihardcode: tambah kategori di admin langsung 
 tab. Urutannya `orderBy('id')` — ULID urut waktu dibuat, jadi PC selalu pertama dan
 kategori baru dari admin menempel di belakang.
 
-Pindah tab memicu `router.reload({ only: ['products'] })` dengan `builder_category_id` tab
-tersebut. **Rakitannya tidak direset** — komponen yang sudah dipilih tetap terbawa, yang
-berganti cuma daftar pilihan dan peringatan kompatibilitasnya. Build yang disimpan
-pelanggan ikut mencatat `builder_category_id` tab tempat ia dirakit.
+Pindah tab memicu `router.reload({ only: ['products', 'slotDefs'] })` dengan
+`builder_category_id` tab tersebut. **Rakitannya tidak direset** — pilihan di slot yang
+sama-sama dimiliki kedua kategori tetap terbawa. Yang berganti: daftar pilihan, peringatan
+kompatibilitas, dan sejak komponen bisa diatur per kategori, daftar slotnya sendiri. Baris
+milik slot yang tidak ada di kategori tujuan dibuang — kalau dibiarkan ia tak terlihat tapi
+ikut tersimpan. Build yang disimpan pelanggan mencatat `builder_category_id` tab tempat ia
+dirakit.
 
 ### Kenapa productOptions() di-cache
 
@@ -103,8 +106,35 @@ PcPackage
     └── quantity
 ```
 
-Slot komponen didefinisikan di dua tempat yang harus selaras:
-`PcPackage::SLOT_CATEGORIES` (PHP) dan `resources/js/composables/usePcSlots.ts` (frontend).
+### Komponen per kategori builder
+
+Slot komponen **bukan lagi konstanta** — tiap kategori builder punya kumpulannya sendiri,
+diatur di **Master → Kategori Builder** dan diambil dari kategori produk. Jadi PC AIO bisa
+punya MONITOR tanpa PC CASE, sementara PC tetap lengkap.
+
+| Komponen | Path |
+|----------|------|
+| Tabel | `pc_builder_category_components` |
+| Model | `app/Models/PcBuilderCategoryComponent.php` |
+| Resolusi slot | `PcBuilderCategory::slotDefs()` |
+| Jalur cadangan | `PcBuilderCategory::legacySlotDefs()` |
+
+**`slot_key` sengaja terpisah dari `category_id`.** Nilainya yang tersimpan di
+`pc_package_items.component_slot`, dipakai paket admin maupun build pelanggan. Delapan slot
+lama mempertahankan kuncinya (`cpu`, `ssd`, `case`, …) supaya data hidup tidak perlu
+dimigrasi; kategori baru dapat kunci dari slug namanya. `PcBuilderCategoryController::syncComponents()`
+tidak pernah mengganti kunci kategori yang sudah terdaftar.
+
+Kategori builder **tanpa komponen** jatuh ke 8 slot lama lewat `legacySlotDefs()` — satu-satunya
+tempat `PcPackage::SLOT_CATEGORIES` masih hidup di sisi server. Instalasi baru berada di
+kondisi ini, karena migration backfill hanya mengisi kategori produk yang sudah ada.
+
+Server mengirim `slotDefs` sebagai prop; frontend menggabungnya lewat `mergeSlotDefs()` di
+`usePcSlots.ts`. `SLOTS` di sana **berubah peran jadi kamus tampilan** (label pendek + ikon
+per `slot_key`), bukan lagi daftar slot. Label komponen baru memakai nama kategorinya.
+
+Melepas komponen dari sebuah kategori builder **tidak menghapus** item paket yang memakainya
+— datanya dibiarkan dan tetap terbaca.
 
 ### Slot multi & jumlah
 
@@ -113,9 +143,8 @@ Satu slot boleh berisi **beberapa komponen berbeda**, masing-masing dengan
 
 | Konstanta | Isi | Arti |
 |-----------|-----|------|
-| `PcPackage::MULTI_SLOTS` | `ram`, `ssd` | Slot yang boleh punya lebih dari satu baris |
-
-Padanan frontend: flag `multi` di `SLOTS` (`usePcSlots.ts`).
+| `pc_builder_category_components.is_multi` | per komponen | Diatur admin per kategori builder |
+| `PcPackage::MULTI_SLOTS` | `ram`, `ssd` | Hanya dipakai jalur cadangan & backfill migration |
 
 **Qty tersedia di semua slot, bukan cuma slot multi.** `multi` mengatur boleh-tidaknya
 satu slot punya beberapa *baris komponen berbeda*; stepper qty muncul untuk komponen

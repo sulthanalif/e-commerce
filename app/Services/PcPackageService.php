@@ -262,15 +262,24 @@ class PcPackageService
 
     private function buildProductOptions(?array $slots, ?string $builderCategoryId): array
     {
-        $map = $slots
-            ? array_intersect_key(PcPackage::SLOT_CATEGORIES, array_flip($slots))
-            : PcPackage::SLOT_CATEGORIES;
+        // Slot komponen ikut kategori builder yang diminta. Tanpa kategori builder
+        // (mis. halaman Portfolio) tetap pakai gabungan slot lama.
+        $defs = $builderCategoryId
+            ? (\App\Models\PcBuilderCategory::find($builderCategoryId)?->slotDefs()
+                ?? \App\Models\PcBuilderCategory::legacySlotDefs())
+            : \App\Models\PcBuilderCategory::legacySlotDefs();
+
+        $map = collect($defs)->pluck('categories', 'key')->all();
+
+        if ($slots) {
+            $map = array_intersect_key($map, array_flip($slots));
+        }
 
         if (empty($map)) {
             return [];
         }
 
-        $categories = array_merge(...array_values($map));
+        $categories = array_values(array_unique(array_merge(...array_values($map))));
 
         // Pre-fetch compatibilities to avoid N+1 and model instantiation overhead (47k+ rows).
         // $builderCategoryId null = gabungan semua kategori builder; dipakai halaman

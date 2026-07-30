@@ -13,7 +13,12 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots';
+import {
+    mergeSlotCategories,
+    mergeSlotDefs,
+    type PcSlotDef,
+    type ServerSlotDef,
+} from '@/composables/usePcSlots';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -72,14 +77,21 @@ const props = defineProps<{
     products: SkuOption[];
     builderCategories: { id: string; name: string }[];
     package?: ExistingPackage;
+    /** Slot milik kategori builder yang dipilih; kosong = delapan slot lama. */
+    slotDefs?: ServerSlotDef[];
 }>();
+
+// Slot mengikuti kategori builder paket — ikut berganti saat kategorinya diubah,
+// karena form melakukan partial reload untuk memuat ulang komponennya.
+const slots = computed(() => mergeSlotDefs(props.slotDefs));
+const slotCategories = computed(() => mergeSlotCategories(props.slotDefs));
 
 const isEdit = computed(() => !!props.package);
 
 // Satu baris per slot, kecuali slot multi (RAM/Storage) yang boleh punya
 // beberapa baris — jumlah barisnya mengikuti data paket yang sudah tersimpan.
 const buildInitialItems = (): PackageItem[] =>
-    SLOTS.flatMap((slot) => {
+    slots.value.flatMap((slot) => {
         const existing = (props.package?.items ?? []).filter(
             (i) => i.component_slot === slot.key,
         );
@@ -109,14 +121,39 @@ const form = useForm({
     items: buildInitialItems(),
 });
 
+/**
+ * Ganti kategori builder = ganti daftar slot. Isian di slot yang sama-sama ada tetap
+ * dipertahankan, slot baru dapat baris kosong, dan baris slot yang tidak dipakai
+ * kategori ini dibuang supaya tidak ikut tersimpan tanpa terlihat.
+ */
+watch(slots, (next) => {
+    const kept = form.items.filter((i) =>
+        next.some((s) => s.key === i.component_slot),
+    );
+
+    const missing = next
+        .filter((s) => !kept.some((i) => i.component_slot === s.key))
+        .map((s) => ({
+            component_slot: s.key,
+            product_sku_id: null,
+            quantity: 1,
+        }));
+
+    form.items = [...kept, ...missing].sort(
+        (a, b) =>
+            next.findIndex((s) => s.key === a.component_slot) -
+            next.findIndex((s) => s.key === b.component_slot),
+    );
+});
+
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
 const builderCategoryOptions = computed(() =>
     props.builderCategories.map((c) => ({ value: c.id, label: c.name })),
 );
 
-// Aturan kompatibilitas beda per kategori builder, jadi `products` harus
-// diambil ulang dari server. preserveState menjaga isian form yang sudah ada.
+// Aturan kompatibilitas dan daftar slot beda per kategori builder, jadi `products`
+// dan `slotDefs` harus diambil ulang. preserveState menjaga isian form yang sudah ada.
 const reloadingProducts = ref(false);
 watch(
     () => form.builder_category_id,
@@ -126,7 +163,7 @@ watch(
         // router.reload sudah preserveState & preserveScroll secara bawaan,
         // jadi isian form yang sedang dikerjakan tidak ikut hilang.
         router.reload({
-            only: ['products'],
+            only: ['products', 'slotDefs'],
             data: { builder_category_id: id },
             onFinish: () => (reloadingProducts.value = false),
         });
@@ -174,7 +211,7 @@ watch(
 
 // Base options: filtered by component category
 const baseOptionsForSlot = (slotKey: string): SkuOption[] => {
-    const cats = SLOT_CATEGORIES[slotKey] ?? [];
+    const cats = slotCategories.value[slotKey] ?? [];
     return cats.length
         ? props.products.filter((p) =>
               cats.some((c) => p.category.toUpperCase() === c.toUpperCase()),
@@ -210,7 +247,9 @@ const setQtyAt = (index: number, qty: number) => {
 
 const addRow = (slotKey: string) => {
     const rows = rowsForSlot(slotKey);
-    const after = rows.length ? rows[rows.length - 1].index : form.items.length - 1;
+    const after = rows.length
+        ? rows[rows.length - 1].index
+        : form.items.length - 1;
     form.items.splice(after + 1, 0, {
         component_slot: slotKey,
         product_sku_id: null,
@@ -230,12 +269,10 @@ const removeRow = (index: number) => {
 };
 
 const otherSelectedSkus = (slotKey: string) =>
-    SLOTS.filter((s) => s.key !== slotKey)
+    slots.value
+        .filter((s) => s.key !== slotKey)
         .map((s) => ({ slot: s, sku: selectedSku(s.key) }))
-        .filter(
-            (x): x is { slot: (typeof SLOTS)[number]; sku: SkuOption } =>
-                !!x.sku,
-        );
+        .filter((x): x is { slot: PcSlotDef; sku: SkuOption } => !!x.sku);
 
 // Smart options: strictly filtered by explicit compatible-product pairs of already-selected slots.
 // Only applies when form.enforce_compatibility is on — otherwise every product in the category shows up.
@@ -245,8 +282,11 @@ const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
 
     const baseProductIds = new Set(
         base
-            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
-            .map((sku) => sku.product_id.toLowerCase())
+            .filter(
+                (sku) =>
+                    sku && sku.product_id && typeof sku.product_id === 'string',
+            )
+            .map((sku) => sku.product_id.toLowerCase()),
     );
 
     // Find all other selected SKUs that restrict this slotKey's category
@@ -263,7 +303,8 @@ const skuOptionsForSlot = (slotKey: string): SkuOption[] => {
 
     // Filter base options: a candidate SKU must have its product_id compatible with ALL restricting SKUs
     const filtered = base.filter((sku) => {
-        if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+        if (!sku || !sku.product_id || typeof sku.product_id !== 'string')
+            return false;
         return restrictingSkus.every((o) => {
             const compatIds = (o.sku.compatible_product_ids || [])
                 .filter((id) => id && typeof id === 'string')
@@ -286,8 +327,11 @@ const slotFilterHint = (slotKey: string): string | null => {
     const base = baseOptionsForSlot(slotKey);
     const baseProductIds = new Set(
         base
-            .filter((sku) => sku && sku.product_id && typeof sku.product_id === 'string')
-            .map((sku) => sku.product_id.toLowerCase())
+            .filter(
+                (sku) =>
+                    sku && sku.product_id && typeof sku.product_id === 'string',
+            )
+            .map((sku) => sku.product_id.toLowerCase()),
     );
 
     const restricting = otherSelectedSkus(slotKey).filter((o) => {
@@ -302,7 +346,8 @@ const slotFilterHint = (slotKey: string): string | null => {
     if (restricting.length > 0) {
         // Evaluate if filtered count would be 0
         const filteredCount = base.filter((sku) => {
-            if (!sku || !sku.product_id || typeof sku.product_id !== 'string') return false;
+            if (!sku || !sku.product_id || typeof sku.product_id !== 'string')
+                return false;
             return restricting.every((o) => {
                 const compatIds = (o.sku.compatible_product_ids || [])
                     .filter((id) => id && typeof id === 'string')
@@ -332,12 +377,12 @@ interface CompatWarning {
 const compatibilityWarnings = computed((): CompatWarning[] => {
     if (!form.enforce_compatibility) return [];
 
-    const filled = SLOTS.map((s) => ({
-        slot: s,
-        sku: selectedSku(s.key),
-    })).filter(
-        (x): x is { slot: (typeof SLOTS)[number]; sku: SkuOption } => !!x.sku,
-    );
+    const filled = slots.value
+        .map((s) => ({
+            slot: s,
+            sku: selectedSku(s.key),
+        }))
+        .filter((x): x is { slot: PcSlotDef; sku: SkuOption } => !!x.sku);
 
     const warnings: CompatWarning[] = [];
     for (const { slot, sku } of filled) {
@@ -350,13 +395,20 @@ const compatibilityWarnings = computed((): CompatWarning[] => {
         if (!others.length) continue;
 
         const hasMatch = others.some((o) => {
-            if (!o.sku || !o.sku.product_id || typeof o.sku.product_id !== 'string') return false;
+            if (
+                !o.sku ||
+                !o.sku.product_id ||
+                typeof o.sku.product_id !== 'string'
+            )
+                return false;
             const otherCompatIds = (o.sku.compatible_product_ids || [])
                 .filter((id) => id && typeof id === 'string')
                 .map((id) => id.toLowerCase());
-            
-            return compatIds.includes(o.sku.product_id.toLowerCase()) ||
-                otherCompatIds.includes(sku.product_id.toLowerCase());
+
+            return (
+                compatIds.includes(o.sku.product_id.toLowerCase()) ||
+                otherCompatIds.includes(sku.product_id.toLowerCase())
+            );
         });
 
         if (!hasMatch) {
@@ -379,7 +431,7 @@ const slotsWithWarning = computed(
 const hasCompatibilityData = computed(
     () =>
         form.enforce_compatibility &&
-        SLOTS.some(
+        slots.value.some(
             (s) => (selectedSku(s.key)?.compatible_product_ids.length ?? 0) > 0,
         ),
 );
@@ -387,7 +439,8 @@ const hasCompatibilityData = computed(
 const totalPrice = computed(() =>
     form.items.reduce(
         (sum, item) =>
-            sum + (skuById(item.product_sku_id)?.price ?? 0) * (item.quantity || 1),
+            sum +
+            (skuById(item.product_sku_id)?.price ?? 0) * (item.quantity || 1),
         0,
     ),
 );
@@ -450,7 +503,7 @@ const budgetMismatch = computed(() => {
 
 /** Jumlah slot yang sudah terisi (bukan jumlah baris — satu slot bisa banyak baris). */
 const filledSlots = computed(
-    () => SLOTS.filter((s) => !!selectedSku(s.key)).length,
+    () => slots.value.filter((s) => !!selectedSku(s.key)).length,
 );
 
 const submitAttempted = ref(false);
@@ -543,7 +596,9 @@ const onSubmit = () => {
                                 :message="form.errors.builder_category_id"
                             />
                             <p
-                                v-if="submitAttempted && !form.builder_category_id"
+                                v-if="
+                                    submitAttempted && !form.builder_category_id
+                                "
                                 class="text-[11px] text-red-600"
                             >
                                 Kategori builder wajib dipilih.
@@ -813,7 +868,7 @@ const onSubmit = () => {
                         <div class="flex justify-between text-sm">
                             <span class="text-slate-600">Total komponen</span>
                             <span class="font-bold text-slate-800"
-                                >{{ filledSlots }} / {{ SLOTS.length }}</span
+                                >{{ filledSlots }} / {{ slots.length }}</span
                             >
                         </div>
                         <div class="flex justify-between text-sm">
@@ -860,7 +915,7 @@ const onSubmit = () => {
                         <InputError :message="form.errors.items" class="mb-3" />
 
                         <div class="flex flex-col gap-3">
-                            <template v-for="slot in SLOTS" :key="slot.key">
+                            <template v-for="slot in slots" :key="slot.key">
                                 <ComponentSlotPicker
                                     v-for="(row, i) in rowsForSlot(slot.key)"
                                     :key="row.index"
@@ -871,7 +926,8 @@ const onSubmit = () => {
                                     :options="skuOptionsForSlot(slot.key)"
                                     :has-error="false"
                                     :has-warning="
-                                        i === 0 && slotsWithWarning.has(slot.key)
+                                        i === 0 &&
+                                        slotsWithWarning.has(slot.key)
                                     "
                                     :filter-hint="
                                         i === 0

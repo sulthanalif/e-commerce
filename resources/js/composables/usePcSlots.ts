@@ -19,7 +19,13 @@ export const SLOTS: PcSlotDef[] = [
     { key: 'cpu', label: 'Processor (CPU)', short: 'CPU', icon: '🧠' },
     { key: 'mobo', label: 'Motherboard', short: 'Mobo', icon: '📋' },
     { key: 'ram', label: 'RAM', short: 'RAM', icon: '💾', multi: true },
-    { key: 'ssd', label: 'Storage (SSD/HDD)', short: 'Storage', icon: '💿', multi: true },
+    {
+        key: 'ssd',
+        label: 'Storage (SSD/HDD)',
+        short: 'Storage',
+        icon: '💿',
+        multi: true,
+    },
     { key: 'gpu', label: 'Graphics Card (GPU)', short: 'GPU', icon: '🖥️' },
     { key: 'psu', label: 'Power Supply (PSU)', short: 'PSU', icon: '⚡' },
     { key: 'case', label: 'PC Case', short: 'Case', icon: '📦' },
@@ -28,6 +34,42 @@ export const SLOTS: PcSlotDef[] = [
 
 export const isMultiSlot = (key: string) =>
     SLOTS.some((s) => s.key === key && s.multi);
+
+/** Bentuk slot yang dikirim server, dari komponen milik satu kategori builder. */
+export interface ServerSlotDef {
+    key: string;
+    categories: string[];
+    multi: boolean;
+    label: string;
+}
+
+/**
+ * Slot komponen sekarang datang dari server (per kategori builder). SLOTS di atas
+ * berubah peran jadi kamus tampilan: label pendek dan ikon untuk delapan slot lama
+ * tetap terpakai, komponen baru memakai nama kategorinya sendiri.
+ */
+export const mergeSlotDefs = (defs?: ServerSlotDef[] | null): PcSlotDef[] => {
+    if (!defs?.length) return SLOTS;
+
+    return defs.map((d) => {
+        const known = SLOTS.find((s) => s.key === d.key);
+        return {
+            key: d.key,
+            label: known?.label ?? d.label,
+            short: known?.short ?? d.label,
+            icon: known?.icon ?? '🧩',
+            multi: d.multi,
+        };
+    });
+};
+
+/** Kategori produk per slot, dari server kalau ada, kalau tidak dari peta lama. */
+export const mergeSlotCategories = (
+    defs?: ServerSlotDef[] | null,
+): Record<string, string[]> => {
+    if (!defs?.length) return SLOT_CATEGORIES;
+    return Object.fromEntries(defs.map((d) => [d.key, d.categories]));
+};
 
 export const SLOT_CATEGORIES: Record<string, string[]> = {
     cpu: ['CPU'],

@@ -48,6 +48,7 @@ class PcPackageController extends Controller implements HasMiddleware
             'packages'   => fn () => $this->service->formatForBuilder($this->service->getAllForBuilder()),
             'section'    => fn () => $this->sectionService->getOrCreate(),
             'products'   => fn () => $this->service->productOptions(null, $activeBuilderCategoryId ?: null),
+            'slotDefs'   => fn () => $this->slotDefsFor($activeBuilderCategoryId ?: null),
             'soldByTier' => fn () => $this->service->soldByBudgetTier(),
 
             'builderCategories'       => $builderCategories,
@@ -73,8 +74,18 @@ class PcPackageController extends Controller implements HasMiddleware
 
         return Inertia::render('master/pc-packages/Form', [
             'products'          => $this->service->productOptions(null, $builderCategoryId),
+            'slotDefs'          => $this->slotDefsFor($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
         ]);
+    }
+
+    /** Slot komponen yang berlaku untuk sebuah kategori builder (null = slot lama). */
+    private function slotDefsFor(?string $builderCategoryId): array
+    {
+        return $builderCategoryId
+            ? (\App\Models\PcBuilderCategory::find($builderCategoryId)?->slotDefs()
+                ?? \App\Models\PcBuilderCategory::legacySlotDefs())
+            : \App\Models\PcBuilderCategory::legacySlotDefs();
     }
 
     private function builderCategoryOptions(): array
@@ -127,6 +138,7 @@ class PcPackageController extends Controller implements HasMiddleware
         return Inertia::render('master/pc-packages/Form', [
             'package'           => array_merge($package->toArray(), ['items' => $items]),
             'products'          => $this->service->productOptions(null, $builderCategoryId),
+            'slotDefs'          => $this->slotDefsFor($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
         ]);
     }

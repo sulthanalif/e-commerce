@@ -277,4 +277,132 @@ class PcBuilderCategoryTest extends TestCase
         // null = gabungan semua kategori, dipakai halaman pelanggan.
         $this->assertCount(2, $idsFor(null));
     }
+
+    // ── Komponen per kategori builder ─────────────────────────────────────
+
+    /**
+     * Di database uji, tabel `categories` masih kosong saat migration jalan, jadi
+     * backfill tidak menemukan kategori produk apa pun dan tidak menulis baris.
+     * Perilaku itu disengaja — instalasi baru langsung jatuh ke 8 slot lama.
+     * (Backfill pada database berisi diverifikasi manual: 3 kategori x 8 slot.)
+     */
+    public function test_category_without_components_uses_legacy_slots(): void
+    {
+        $pc = PcBuilderCategory::where('name', 'PC')->firstOrFail();
+
+        $this->assertCount(0, $pc->components);
+        $this->assertSame(
+            array_keys(PcPackage::SLOT_CATEGORIES),
+            collect($pc->slotDefs())->pluck('key')->all(),
+        );
+    }
+
+    public function test_admin_can_replace_the_component_set_of_a_category(): void
+    {
+        $user = $this->admin('pc-builder-category-page', 'pc-builder-category-edit');
+        $aio  = PcBuilderCategory::where('name', 'PC AIO')->firstOrFail();
+
+        $cpu     = Category::firstOrCreate(['name' => 'CPU'], ['slug' => 'cpu', 'is_active' => true]);
+        $ram     = Category::firstOrCreate(['name' => 'RAM'], ['slug' => 'ram', 'is_active' => true]);
+        $monitor = Category::firstOrCreate(['name' => 'MONITOR'], ['slug' => 'monitor', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->put(route('master.pc-builder-categories.update', $aio->id), [
+                'name'       => 'PC AIO',
+                'is_active'  => true,
+                'components' => [
+                    ['category_id' => $monitor->id, 'is_multi' => false],
+                    ['category_id' => $cpu->id, 'is_multi' => false],
+                    ['category_id' => $ram->id, 'is_multi' => true],
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $components = $aio->fresh()->components;
+
+        // Urutan tersimpan persis seperti yang dikirim form.
+        $this->assertSame(['monitor', 'cpu', 'ram'], $components->pluck('slot_key')->all());
+        // Kategori baru dapat kunci dari slug namanya.
+        $this->assertSame('monitor', $components->firstWhere('category_id', $monitor->id)->slot_key);
+        $this->assertTrue($components->firstWhere('category_id', $ram->id)->is_multi);
+        // Yang tidak dikirim ikut terhapus.
+        $this->assertCount(3, $components);
+    }
+
+    public function test_slot_defs_fall_back_to_legacy_when_no_component_configured(): void
+    {
+        $fresh = PcBuilderCategory::create(['name' => 'PC Baru', 'is_active' => true]);
+
+        $this->assertSame(
+            array_keys(PcPackage::SLOT_CATEGORIES),
+            collect($fresh->slotDefs())->pluck('key')->all(),
+        );
+    }
+
+    /** Komponen yang dilepas tidak boleh lagi muncul sebagai pilihan di halaman rakit. */
+    public function test_product_options_follow_the_component_set(): void
+    {
+        $aio = PcBuilderCategory::where('name', 'PC AIO')->firstOrFail();
+
+        $this->sku('CPU');
+        $this->sku('PC CASE');
+
+        $service = app(PcPackageService::class);
+
+        $categoriesFor = fn () => collect($service->productOptions(null, $aio->id))
+            ->pluck('category')->unique()->values()->all();
+
+        // Tanpa komponen terdaftar, jalur cadangan memunculkan semua slot lama.
+        $this->assertContains('PC CASE', $categoriesFor());
+
+        // Dikonfigurasi tanpa casing — pilihan casing harus hilang.
+        $aio->components()->create([
+            'category_id' => Category::where('name', 'CPU')->firstOrFail()->id,
+            'slot_key'    => 'cpu',
+            'sort_order'  => 0,
+            'is_multi'    => false,
+        ]);
+        PcPackageService::flushProductOptionsCache();
+
+        $this->assertNotContains('PC CASE', $categoriesFor());
+        $this->assertContains('CPU', $categoriesFor());
+    }
+
+    /** Item paket yang slotnya sudah dilepas tetap terbaca, tidak bikin error. */
+    public function test_package_items_survive_a_removed_component(): void
+    {
+        $aio = PcBuilderCategory::where('name', 'PC AIO')->firstOrFail();
+        $case = $this->sku('PC CASE');
+
+        $package = PcPackage::create([
+            'builder_category_id' => $aio->id,
+            'name'                => 'AIO Lama',
+            'type'                => 'gaming',
+            'budget_tier'         => '5-10jt',
+            'is_active'           => true,
+        ]);
+        $package->items()->create([
+            'product_sku_id' => $case->id,
+            'component_slot' => 'case',
+            'quantity'       => 1,
+        ]);
+
+        // Kategori dikonfigurasi ulang tanpa slot casing.
+        $aio->components()->create([
+            'category_id' => Category::where('name', 'CPU')->firstOrCreate(
+                ['name' => 'CPU'],
+                ['slug' => 'cpu', 'is_active' => true],
+            )->id,
+            'slot_key'    => 'cpu',
+            'sort_order'  => 0,
+            'is_multi'    => false,
+        ]);
+
+        $this->assertSame('case', $package->fresh()->items->first()->component_slot);
+
+        $user = $this->admin('pc-builder-category-page', 'pc-package-page', 'pc-package-edit');
+        $this->actingAs($user)
+            ->get(route('master.pc-packages.edit', $package->id))
+            ->assertOk();
+    }
 }

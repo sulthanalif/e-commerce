@@ -2,7 +2,11 @@
 import ComponentSlotPicker from '@/components/pc-builder/ComponentSlotPicker.vue';
 import { useCart } from '@/composables/useCart';
 import { usePcCompat } from '@/composables/usePcCompat';
-import { SLOTS } from '@/composables/usePcSlots';
+import {
+    mergeSlotCategories,
+    mergeSlotDefs,
+    type ServerSlotDef,
+} from '@/composables/usePcSlots';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -71,7 +75,14 @@ const props = defineProps<{
     /** Urut sesuai dibuat — satu tab "Rakit {name}" per kategori. */
     builderCategories?: { id: string; name: string }[];
     activeBuilderCategoryId?: string;
+    /** Slot komponen milik kategori builder aktif; kosong = delapan slot lama. */
+    slotDefs?: ServerSlotDef[];
 }>();
+
+// Tiap kategori builder punya kumpulan komponennya sendiri, jadi daftar slot ikut
+// berganti saat pindah tab — bukan lagi konstanta yang sama untuk semua bentuk rakitan.
+const slots = computed(() => mergeSlotDefs(props.slotDefs));
+const slotCategories = computed(() => mergeSlotCategories(props.slotDefs));
 
 const { addItem } = useCart();
 
@@ -252,7 +263,7 @@ const currentPackageComponents = computed(
 // Slot bisa berisi beberapa komponen (Storage = SSD + HDD), jadi tabel rekomendasi
 // merender per komponen, urut sesuai urutan slot baku.
 const flatComponents = computed(() =>
-    SLOTS.flatMap((s) => currentPackageComponents.value[s.key] ?? []),
+    slots.value.flatMap((s) => currentPackageComponents.value[s.key] ?? []),
 );
 const currentPackageTotalPrice = computed(
     () => currentPackage.value?.total_price ?? 0,
@@ -320,7 +331,7 @@ const openBuildTab = (id: string) => {
     activeCategoryId.value = id;
     switchingCategory.value = true;
     router.reload({
-        only: ['products', 'activeBuilderCategoryId'],
+        only: ['products', 'slotDefs', 'activeBuilderCategoryId'],
         data: { builder_category_id: id },
         onFinish: () => (switchingCategory.value = false),
     });
@@ -333,7 +344,7 @@ interface CustomItem {
 }
 
 const emptyCustomItems = (): CustomItem[] =>
-    SLOTS.map((s) => ({
+    slots.value.map((s) => ({
         component_slot: s.key,
         product_sku_id: null,
         quantity: 1,
@@ -342,6 +353,30 @@ const emptyCustomItems = (): CustomItem[] =>
 const customItems = ref<CustomItem[]>(emptyCustomItems());
 const buildName = ref('');
 const buildSaved = ref(false);
+
+/**
+ * Pindah tab mengganti daftar slot. Pilihan di slot yang sama-sama ada tetap terbawa
+ * (perilaku lama), slot baru dapat baris kosong, dan baris milik slot yang tidak ada
+ * di kategori ini dibuang — kalau dibiarkan ia tak terlihat tapi ikut tersimpan.
+ */
+watch(slots, (next) => {
+    const keys = new Set(next.map((s) => s.key));
+
+    const kept = customItems.value.filter((i) => keys.has(i.component_slot));
+    const missing = next
+        .filter((s) => !kept.some((i) => i.component_slot === s.key))
+        .map((s) => ({
+            component_slot: s.key,
+            product_sku_id: null,
+            quantity: 1,
+        }));
+
+    customItems.value = [...kept, ...missing].sort(
+        (a, b) =>
+            next.findIndex((s) => s.key === a.component_slot) -
+            next.findIndex((s) => s.key === b.component_slot),
+    );
+});
 
 const customSkuById = (id: string | null): SkuOption | undefined =>
     id ? (props.products ?? []).find((p) => p.id === id) : undefined;
@@ -403,7 +438,12 @@ const {
     enforce: enforceCompat,
     optionsForSlot: customOptionsForSlot,
     filterHint: customSlotFilterHint,
-} = usePcCompat<SkuOption>(() => props.products ?? [], selectedCustomSku);
+} = usePcCompat<SkuOption>(
+    () => props.products ?? [],
+    selectedCustomSku,
+    () => slots.value,
+    () => slotCategories.value,
+);
 
 const customTotalPrice = computed(() =>
     customItems.value.reduce(
@@ -1462,7 +1502,7 @@ const toggleFaq = (idx: number) => {
                                     margin-bottom: var(--jp-space-5);
                                 "
                             >
-                                <template v-for="slot in SLOTS" :key="slot.key">
+                                <template v-for="slot in slots" :key="slot.key">
                                     <ComponentSlotPicker
                                         v-for="(row, i) in customRows(slot.key)"
                                         :key="row.index"

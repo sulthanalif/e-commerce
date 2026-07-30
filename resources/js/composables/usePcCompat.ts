@@ -1,4 +1,8 @@
-import { SLOTS, SLOT_CATEGORIES } from '@/composables/usePcSlots';
+import {
+    SLOTS,
+    SLOT_CATEGORIES,
+    type PcSlotDef,
+} from '@/composables/usePcSlots';
 import { ref } from 'vue';
 
 /** Bentuk minimum SKU yang dibutuhkan filter kompatibilitas. */
@@ -10,7 +14,9 @@ export interface CompatSku {
 }
 
 const lower = (ids: string[] | undefined) =>
-    (ids ?? []).filter((id) => typeof id === 'string').map((id) => id.toLowerCase());
+    (ids ?? [])
+        .filter((id) => typeof id === 'string')
+        .map((id) => id.toLowerCase());
 
 /**
  * Filter opsi komponen berdasarkan `product_compatibilities`.
@@ -21,15 +27,19 @@ const lower = (ids: string[] | undefined) =>
  *
  * @param allSkus   seluruh SKU kandidat (dari PcPackageService::productOptions)
  * @param selectedForSlot  SKU yang sedang terpilih di sebuah slot
+ * @param slots     slot yang berlaku; dihilangkan = pakai delapan slot lama
+ * @param slotCategories  kategori produk per slot; dihilangkan = peta lama
  */
 export function usePcCompat<T extends CompatSku>(
     allSkus: () => T[],
     selectedForSlot: (slotKey: string) => T | undefined,
+    slots: () => PcSlotDef[] = () => SLOTS,
+    slotCategories: () => Record<string, string[]> = () => SLOT_CATEGORIES,
 ) {
     const enforce = ref(true);
 
     const baseOptionsForSlot = (slotKey: string): T[] => {
-        const cats = SLOT_CATEGORIES[slotKey] ?? [];
+        const cats = slotCategories()[slotKey] ?? [];
         const all = allSkus();
         if (!cats.length) return all;
         return all.filter((s) =>
@@ -48,9 +58,10 @@ export function usePcCompat<T extends CompatSku>(
             base.map((s) => s.product_id?.toLowerCase()).filter(Boolean),
         );
 
-        return SLOTS.filter((s) => s.key !== slotKey)
+        return slots()
+            .filter((s) => s.key !== slotKey)
             .map((s) => ({ slot: s, sku: selectedForSlot(s.key) }))
-            .filter((x): x is { slot: (typeof SLOTS)[number]; sku: T } => !!x.sku)
+            .filter((x): x is { slot: PcSlotDef; sku: T } => !!x.sku)
             .filter((x) =>
                 lower(x.sku.compatible_product_ids).some((id) =>
                     baseProductIds.has(id),

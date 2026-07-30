@@ -11,8 +11,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    mergeSlotCategories,
+    mergeSlotDefs,
+    type ServerSlotDef,
+} from '@/composables/usePcSlots';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Loader2,
@@ -47,7 +52,8 @@ const onImgError = (e: Event) => {
 };
 
 const props = defineProps<{
-    slots: Slot[];
+    /** Slot milik kategori builder terpilih; kosong = delapan slot lama. */
+    slotDefs?: ServerSlotDef[];
     slotProducts: SlotProduct[];
     builderCategories: { id: string; name: string }[];
     anchor?: SlotProduct;
@@ -56,6 +62,18 @@ const props = defineProps<{
 }>();
 
 const isEdit = computed(() => !!props.anchor);
+
+// Slot ikut kategori builder. Label & ikon diambil dari kamus SLOTS di usePcSlots.ts,
+// `category` dipakai untuk menyaring produk per slot.
+const slotCategories = computed(() => mergeSlotCategories(props.slotDefs));
+const slots = computed<Slot[]>(() =>
+    mergeSlotDefs(props.slotDefs).map((s) => ({
+        key: s.key,
+        label: s.label,
+        icon: s.icon,
+        category: slotCategories.value[s.key]?.[0] ?? '',
+    })),
+);
 
 // Aturan kompatibilitas selalu milik satu kategori builder — harus dipilih
 // duluan sebelum anchor & komponen pasangannya bisa disentuh.
@@ -69,18 +87,20 @@ const builderCategoryName = computed(
             ?.name ?? '',
 );
 
+const reloadingSlots = ref(false);
+
 // --- Anchor product ---
 const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null);
 
 const anchorSlot = computed(
     () =>
-        props.slots.find(
+        slots.value.find(
             (s) => s.category === selectedAnchor.value?.category_name,
         ) ?? null,
 );
 
 const otherSlots = computed(() =>
-    props.slots.filter((s) => s.key !== anchorSlot.value?.key),
+    slots.value.filter((s) => s.key !== anchorSlot.value?.key),
 );
 
 // --- Anchor picker modal settings ---
@@ -90,7 +110,7 @@ const anchorSlotFilter = ref('all');
 const anchorModalOptions = computed(() => {
     return props.slotProducts.filter((p) => {
         if (anchorSlotFilter.value && anchorSlotFilter.value !== 'all') {
-            const slot = props.slots.find(
+            const slot = slots.value.find(
                 (s) => s.key === anchorSlotFilter.value,
             );
             if (slot && p.category_name !== slot.category) return false;
@@ -155,7 +175,7 @@ const getProductById = (id: string): SlotProduct | undefined => {
 };
 
 const slotIdSet = (slotKey: string) => {
-    const slot = props.slots.find((s) => s.key === slotKey);
+    const slot = slots.value.find((s) => s.key === slotKey);
     if (!slot) return new Set<string>();
     return new Set(
         props.slotProducts
@@ -194,6 +214,15 @@ watch(builderCategoryId, (id) => {
         selectedAnchor.value = null;
         selectedIds.value = [];
     }
+    if (!id) return;
+    // Tiap kategori builder punya kumpulan komponennya sendiri, jadi daftar slot
+    // dan produknya diambil ulang dari server — sama seperti form paket.
+    reloadingSlots.value = true;
+    router.reload({
+        only: ['slotDefs', 'slotProducts'],
+        data: { builder_category_id: id },
+        onFinish: () => (reloadingSlots.value = false),
+    });
 });
 watch(
     selectedIds,
@@ -251,8 +280,11 @@ const breadcrumbs = [
             </div>
 
             <!-- Step 0: kategori builder — aturan selalu milik satu kategori -->
-            <div class="flex flex-col gap-2 rounded-xl border bg-white p-6 shadow-sm">
-                <Label class="text-xs font-bold tracking-wider text-slate-400 uppercase"
+            <div
+                class="flex flex-col gap-2 rounded-xl border bg-white p-6 shadow-sm"
+            >
+                <Label
+                    class="text-xs font-bold tracking-wider text-slate-400 uppercase"
                     >Kategori Builder <span class="text-red-500">*</span></Label
                 >
                 <div class="max-w-md">

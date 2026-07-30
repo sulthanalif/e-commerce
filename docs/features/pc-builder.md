@@ -136,6 +136,12 @@ per `slot_key`), bukan lagi daftar slot. Label komponen baru memakai nama katego
 Melepas komponen dari sebuah kategori builder **tidak menghapus** item paket yang memakainya
 — datanya dibiarkan dan tetap terbaca.
 
+Slotnya dulu ada di **tiga** salinan hardcode. Yang ketiga, `PcCompatibilityController::SLOTS`,
+sudah dihapus juga — form Kompatibilitas PC kini memuat `slotDefs` + `slotProducts` per
+kategori builder dan mengambilnya ulang lewat `router.reload({ only: [...] })` tiap kategori
+diganti. Konsekuensinya ganti kategori di form itu sekarang butuh satu request ke server;
+sebelumnya semua produk slot dimuat sekaligus di awal.
+
 ### Slot multi & jumlah
 
 Satu slot boleh berisi **beberapa komponen berbeda**, masing-masing dengan

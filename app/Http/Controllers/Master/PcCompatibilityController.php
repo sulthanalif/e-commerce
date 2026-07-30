@@ -14,18 +14,6 @@ use Inertia\Inertia;
 
 class PcCompatibilityController extends Controller implements HasMiddleware
 {
-    // Same slots as the PC Package builder, so compatibility is set the same way a package is built.
-    private const SLOTS = [
-        'cpu'     => ['label' => 'Processor (CPU)',      'icon' => '🧠', 'category' => 'CPU'],
-        'mobo'    => ['label' => 'Motherboard',          'icon' => '📋', 'category' => 'MOTHERBOARD'],
-        'ram'     => ['label' => 'RAM',                  'icon' => '💾', 'category' => 'RAM'],
-        'ssd'     => ['label' => 'Storage (SSD/HDD)',    'icon' => '💿', 'category' => 'STORAGE'],
-        'gpu'     => ['label' => 'Graphics Card (GPU)',  'icon' => '🖥️', 'category' => 'GPU'],
-        'psu'     => ['label' => 'Power Supply (PSU)',   'icon' => '⚡', 'category' => 'PSU & UPS'],
-        'case'    => ['label' => 'PC Case',              'icon' => '📦', 'category' => 'PC CASE'],
-        'cooling' => ['label' => 'CPU Cooler',           'icon' => '❄️', 'category' => 'KIPAS & HEATSINK'],
-    ];
-
     public static function middleware(): array
     {
         return [
@@ -49,12 +37,17 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        // Slot ikut kategori builder yang dipilih di form; form memuat ulang
+        // keduanya lewat partial reload tiap kategorinya diganti.
+        $builderCategoryId = $request->string('builder_category_id')->toString() ?: null;
+
         return Inertia::render('master/pc-compatibility/Form', [
-            'slots'             => $this->slotsPayload(),
-            'slotProducts'      => $this->slotProductsPayload(),
+            'slotDefs'          => $this->slotDefsPayload($builderCategoryId),
+            'slotProducts'      => $this->slotProductsPayload($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
+            'builderCategoryId' => $builderCategoryId,
         ]);
     }
 
@@ -66,8 +59,8 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         $product->load(['category', 'brand', 'images' => fn ($q) => $q->orderBy('order')]);
 
         return Inertia::render('master/pc-compatibility/Form', [
-            'slots'             => $this->slotsPayload(),
-            'slotProducts'      => $this->slotProductsPayload(),
+            'slotDefs'          => $this->slotDefsPayload($builderCategoryId),
+            'slotProducts'      => $this->slotProductsPayload($builderCategoryId),
             'builderCategories' => $this->builderCategoryOptions(),
             'anchor'            => $this->productPayload($product),
             'builderCategoryId' => $builderCategoryId,
@@ -199,18 +192,28 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         });
     }
 
-    private function slotsPayload(): array
+    /**
+     * Slot komponen milik kategori builder. Label & ikon tampilannya diurus frontend
+     * lewat kamus `SLOTS` di usePcSlots.ts — sengaja tidak diduplikasi di sini,
+     * karena daftar slot yang dobel di banyak file sudah pernah bikin bug.
+     */
+    private function slotDefsPayload(?string $builderCategoryId): array
     {
-        return collect(self::SLOTS)
-            ->map(fn ($slot, $key) => ['key' => $key, ...$slot])
-            ->values()
-            ->toArray();
+        return $builderCategoryId
+            ? (PcBuilderCategory::find($builderCategoryId)?->slotDefs()
+                ?? PcBuilderCategory::legacySlotDefs())
+            : PcBuilderCategory::legacySlotDefs();
     }
 
-    // All products belonging to any of the PC-builder slot categories, loaded upfront (same as the package builder form).
-    private function slotProductsPayload(): array
+    // Semua produk di kategori slot milik kategori builder ini, dimuat sekaligus
+    // (sama seperti form paket).
+    private function slotProductsPayload(?string $builderCategoryId): array
     {
-        $categoryNames = collect(self::SLOTS)->pluck('category')->values()->toArray();
+        $categoryNames = collect($this->slotDefsPayload($builderCategoryId))
+            ->flatMap(fn (array $def) => $def['categories'])
+            ->unique()
+            ->values()
+            ->toArray();
 
         return Product::where('is_active', true)
             ->whereHas('category', fn ($q) => $q->whereIn('name', $categoryNames))

@@ -405,4 +405,40 @@ class PcBuilderCategoryTest extends TestCase
             ->get(route('master.pc-packages.edit', $package->id))
             ->assertOk();
     }
+
+    /** Halaman kompatibilitas dulu punya salinan slot hardcode-nya sendiri. */
+    public function test_compatibility_form_slots_follow_the_builder_category(): void
+    {
+        $aio = PcBuilderCategory::where('name', 'PC AIO')->firstOrFail();
+
+        $this->sku('CPU');
+        $this->sku('PC CASE');
+
+        $aio->components()->create([
+            'category_id' => Category::where('name', 'CPU')->firstOrFail()->id,
+            'slot_key'    => 'cpu',
+            'sort_order'  => 0,
+            'is_multi'    => false,
+        ]);
+
+        $user = $this->admin('pc-compatibility-page', 'pc-compatibility-create');
+
+        $this->actingAs($user)
+            ->get(route('master.pc-compatibility.create', ['builder_category_id' => $aio->id]))
+            ->assertOk()
+            ->assertInertia(function ($page) {
+                $props = $page->toArray()['props'];
+
+                $this->assertSame(
+                    ['cpu'],
+                    collect($props['slotDefs'])->pluck('key')->all(),
+                );
+
+                // Produk casing tidak boleh ikut terkirim untuk kategori tanpa slot casing.
+                $this->assertNotContains(
+                    'PC CASE',
+                    collect($props['slotProducts'])->pluck('category_name')->all(),
+                );
+            });
+    }
 }

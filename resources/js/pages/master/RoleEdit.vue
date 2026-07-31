@@ -10,6 +10,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import {
+    AlarmClock,
     ArrowLeft,
     Award,
     BarChart2,
@@ -37,6 +38,7 @@ import {
     Star,
     Tag,
     Users,
+    Wallet,
 } from 'lucide-vue-next';
 import { computed, reactive } from 'vue';
 import { toast } from 'vue-sonner';
@@ -93,6 +95,28 @@ const permissionSections = [
                     'brand-create',
                     'brand-edit',
                     'brand-delete',
+                ],
+            },
+            {
+                label: 'Kategori Builder',
+                icon: ListChecks,
+                description: 'Kategori komponen PC builder',
+                permissions: [
+                    'pc-builder-category-page',
+                    'pc-builder-category-create',
+                    'pc-builder-category-edit',
+                    'pc-builder-category-delete',
+                ],
+            },
+            {
+                label: 'Budget & Kebutuhan',
+                icon: Wallet,
+                description: 'Master budget tier & jenis kebutuhan PC',
+                permissions: [
+                    'pc-option-page',
+                    'pc-option-create',
+                    'pc-option-edit',
+                    'pc-option-delete',
                 ],
             },
             {
@@ -403,6 +427,15 @@ const permissionSections = [
                     'ip-blacklist-delete',
                 ],
             },
+            {
+                label: 'Jadwal Login',
+                icon: AlarmClock,
+                description: 'Batasi jam kerja login untuk akun staff',
+                permissions: [
+                    'login-schedule-page',
+                    'login-schedule-edit',
+                ],
+            },
         ],
     },
     {
@@ -451,6 +484,8 @@ const permissionLabels: Record<string, string> = {
     'ip-blacklist-edit': 'Edit',
     'ip-blacklist-toggle': 'Aktif/Non-aktif',
     'ip-blacklist-delete': 'Hapus',
+    'login-schedule-page': 'Lihat Jadwal',
+    'login-schedule-edit': 'Edit',
     // Setelan
     'setting-store': 'Profil Toko',
     'setting-shipping': 'Pengiriman',
@@ -470,6 +505,14 @@ const permissionLabels: Record<string, string> = {
     'brand-create': 'Tambah',
     'brand-edit': 'Edit',
     'brand-delete': 'Hapus',
+    'pc-builder-category-page': 'Lihat Kategori Builder',
+    'pc-builder-category-create': 'Tambah',
+    'pc-builder-category-edit': 'Edit',
+    'pc-builder-category-delete': 'Hapus',
+    'pc-option-page': 'Lihat Budget & Kebutuhan',
+    'pc-option-create': 'Tambah',
+    'pc-option-edit': 'Edit',
+    'pc-option-delete': 'Hapus',
     'pc-package-page': 'Lihat Paket',
     'pc-package-create': 'Tambah',
     'pc-package-edit': 'Edit',

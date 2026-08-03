@@ -167,6 +167,7 @@ class PcPackageService
                         'price'      => $finalPrice,
                         'orig_price' => $di ? $raw : null,
                         'qty'        => max(1, (int) $item->quantity),
+                        'stock'      => (int) $sku->stock,
                         'image'      => ($pci = ImageHandler::firstImagePath($p->images)) ? '/storage/' . $pci : '/images/default.jpg',
                     ];
                 })
@@ -309,6 +310,7 @@ class PcPackageService
                 'brand'      => $p->brand?->name ?? '',
                 'category'   => $p->category?->name ?? '',
                 'price'      => (float) $sku->price,
+                'stock'      => (int) $sku->stock,
                 'variant'    => $sku->attributeValues->map(fn ($av) => $av->value)->implode(', '),
                 'image_url'  => $sku->image
                     ? '/storage/' . $sku->image->image_path

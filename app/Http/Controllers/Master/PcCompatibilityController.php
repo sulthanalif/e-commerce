@@ -29,11 +29,16 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         $search             = $request->string('search')->toString();
         $perPage            = (int) $request->input('per_page', 10);
         $filterBuilderCatId = $request->string('builder_category_id')->toString() ?: null;
+        $filterCategoryId   = $request->string('category_id')->toString() ?: null;
 
         return Inertia::render('master/pc-compatibility/Index', [
-            'configuredProducts' => $this->configuredProductsPayload($search, $perPage, $filterBuilderCatId),
+            'configuredProducts' => $this->configuredProductsPayload($search, $perPage, $filterBuilderCatId, $filterCategoryId),
             'builderCategories'  => $this->builderCategoryOptions(),
-            'filters'            => ['builder_category_id' => $filterBuilderCatId],
+            'categories'         => \App\Models\Category::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'filters'            => [
+                'builder_category_id' => $filterBuilderCatId,
+                'category_id'         => $filterCategoryId,
+            ],
         ]);
     }
 
@@ -162,12 +167,13 @@ class PcCompatibilityController extends Controller implements HasMiddleware
      * yang memang di-set sebagai anchor (sisi primary) — bukan setiap produk yang
      * kebetulan ikut terseret sebagai pasangan orang lain.
      */
-    private function configuredProductsPayload(string $search, int $perPage, ?string $builderCategoryId)
+    private function configuredProductsPayload(string $search, int $perPage, ?string $builderCategoryId, ?string $categoryId = null)
     {
         $anchors = DB::table('product_compatibilities as pc')
             ->join('products as p', 'p.id', '=', 'pc.product_id')
             ->where('pc.is_primary', true)
             ->when($builderCategoryId, fn ($q) => $q->where('pc.builder_category_id', $builderCategoryId))
+            ->when($categoryId, fn ($q) => $q->where('p.category_id', $categoryId))
             ->when($search, fn ($q) => $q->where('p.name', 'like', "%{$search}%"))
             ->groupBy('pc.builder_category_id', 'pc.product_id', 'p.name')
             ->orderBy('p.name')

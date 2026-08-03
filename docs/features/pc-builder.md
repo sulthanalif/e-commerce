@@ -262,6 +262,47 @@ Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
 Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —
 dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
+### Filter halaman daftar
+
+`master.pc-compatibility.index` punya dua filter yang bisa dipakai bersamaan, keduanya
+lewat query string (`useDataTable::handleFilterChange`):
+
+| Query | Difilter ke |
+|---|---|
+| `builder_category_id` | `product_compatibilities.builder_category_id` |
+| `category_id` | `products.category_id` (kategori produk anchor) |
+
+Opsi kategori produk = seluruh `Category` aktif, bukan hanya yang sudah punya aturan.
+
+---
+
+## Stok komponen
+
+`stock` SKU ikut dikirim ke frontend di dua payload:
+
+| Sumber | Dipakai |
+|---|---|
+| `PcPackageService::buildProductOptions()` → `stock` per SKU | Modal pilih komponen |
+| `PcPackageService::formatForBuilder()` → `stock` per komponen paket | Kartu paket rekomendasi |
+
+**Modal pilih komponen** (`ComponentPickerModal.vue`) menandai SKU `stock <= 0` dengan badge
+merah "Stok Habis". Prop `allowOutOfStock` menentukan apakah masih bisa diklik:
+
+| Halaman | `allowOutOfStock` | Perilaku |
+|---|---|---|
+| `/pc-builder` (publik) | tidak diset | Kartu redup + `disabled` |
+| Form paket admin (`pc-packages/Form.vue`) | `true` | Tetap bisa dipilih, badge tetap tampil |
+
+Admin sengaja boleh memilih SKU kosong — paket sering disiapkan sebelum stok masuk.
+
+**Kartu paket rekomendasi** di `/pc-builder` memakai `stock < qty` sebagai batas habis (stok 1
+untuk slot yang butuh 2 unit tetap tidak bisa dipenuhi). Kalau ada yang habis: banner merah
+menyebut nama komponennya + minta ganti lewat Kustomisasi, badge "Stok habis" di barisnya, dan
+tombol "Tambah Semua ke Keranjang" jadi disabled berlabel "Ada Komponen Habis".
+
+> `stock` ikut masuk cache `productOptions()` (10 menit). Perubahan stok baru terlihat setelah
+> cache kedaluwarsa — belum ada flush khusus untuk itu.
+
 ---
 
 ## Route

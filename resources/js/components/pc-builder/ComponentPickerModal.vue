@@ -9,6 +9,7 @@ interface SkuOption {
     brand: string;
     category: string;
     price: number;
+    stock?: number;
     variant: string;
     image_url: string | null;
 }
@@ -19,6 +20,8 @@ const props = defineProps<{
     slotIcon: string;
     options: SkuOption[];
     filterHint?: string;
+    /** Admin tetap boleh memilih SKU kosong — keterangannya saja yang ditampilkan. */
+    allowOutOfStock?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -74,6 +77,9 @@ watch([query, selectedBrand, () => props.open], () => {
 });
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+// ponytail: stock undefined = payload lama tanpa kolom stok → anggap tersedia.
+const isOut = (sku: SkuOption) => sku.stock !== undefined && sku.stock <= 0;
 
 const select = (id: string) => {
     emit('select', id);
@@ -185,6 +191,9 @@ const close = () => {
                                 v-for="sku in visibleOptions"
                                 :key="sku.id"
                                 class="product-card"
+                                :class="{ 'is-out': isOut(sku) && !allowOutOfStock }"
+                                :disabled="isOut(sku) && !allowOutOfStock"
+                                :title="isOut(sku) ? 'Stok habis' : undefined"
                                 @click="select(sku.id)"
                             >
                                 <div class="card-image">
@@ -197,6 +206,9 @@ const close = () => {
                                     <div v-else class="card-img-placeholder">
                                         <Package class="placeholder-icon" />
                                     </div>
+                                    <span v-if="isOut(sku)" class="out-badge"
+                                        >Stok Habis</span
+                                    >
                                 </div>
                                 <div class="card-body">
                                     <p class="card-name">{{ sku.name }}</p>
@@ -501,12 +513,37 @@ const close = () => {
     box-shadow: 0 6px 20px rgba(59, 130, 246, 0.15);
 }
 
+.product-card.is-out {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.product-card.is-out:hover {
+    border-color: #e2e8f0;
+    transform: none;
+    box-shadow: none;
+}
+
 .card-image {
+    position: relative;
     width: 100%;
     aspect-ratio: 1 / 1;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
     overflow: hidden;
+}
+
+.out-badge {
+    position: absolute;
+    top: 0.375rem;
+    left: 0.375rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 20px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
 }
 
 .card-img {

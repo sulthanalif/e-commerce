@@ -34,7 +34,8 @@ interface ConfiguredProduct {
 const props = defineProps<{
     configuredProducts: PaginatedResponse<ConfiguredProduct>;
     builderCategories: { id: string; name: string }[];
-    filters: { builder_category_id: string | null };
+    categories: { id: string; name: string }[];
+    filters: { builder_category_id: string | null; category_id: string | null };
 }>();
 
 const page = usePage();
@@ -62,6 +63,14 @@ const builderCategoryOptions = computed(() => [
 watch(filterBuilderCategory, (v) =>
     handleFilterChange({ builder_category_id: v || null }),
 );
+
+const filterCategory = ref(props.filters.category_id ?? '');
+const categoryOptions = computed(() => [
+    { value: '', label: 'Semua Kategori Produk' },
+    ...props.categories.map((c) => ({ value: c.id, label: c.name })),
+]);
+
+watch(filterCategory, (v) => handleFilterChange({ category_id: v || null }));
 
 const breadcrumbs = [
     {
@@ -272,6 +281,14 @@ const actionList = computed<ActionItem<ConfiguredProduct>[]>(() => [
                                 :options="builderCategoryOptions"
                                 placeholder="Semua Kategori Builder"
                                 search-placeholder="Cari kategori..."
+                            />
+                        </div>
+                        <div class="w-56">
+                            <ComboBox
+                                v-model="filterCategory"
+                                :options="categoryOptions"
+                                placeholder="Semua Kategori Produk"
+                                search-placeholder="Cari kategori produk..."
                             />
                         </div>
                     </template>

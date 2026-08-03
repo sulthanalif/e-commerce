@@ -10,6 +10,7 @@ interface SkuOption {
     brand: string;
     category: string;
     price: number;
+    stock?: number;
     variant: string;
     image_url: string | null;
 }
@@ -35,6 +36,8 @@ const props = withDefaults(
         hideLabel?: boolean;
         /** Tombol X menghapus barisnya, bukan cuma mengosongkan pilihan. */
         removable?: boolean;
+        /** Admin tetap boleh memilih SKU yang stoknya kosong. */
+        allowOutOfStock?: boolean;
     }>(),
     { qty: 1 },
 );
@@ -187,6 +190,7 @@ const setQty = (n: number) => emit('update:qty', Math.min(99, Math.max(1, n)));
         :slot-icon="slot.icon"
         :options="options"
         :filter-hint="filterHint ?? undefined"
+        :allow-out-of-stock="allowOutOfStock"
         @select="onSelect"
         @close="modalOpen = false"
     />

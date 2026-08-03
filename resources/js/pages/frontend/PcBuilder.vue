@@ -20,6 +20,7 @@ interface DbComponent {
     price: number;
     orig_price: number | null;
     qty: number;
+    stock: number;
     image: string;
 }
 
@@ -62,6 +63,7 @@ interface SkuOption {
     brand: string;
     category: string;
     price: number;
+    stock: number;
     variant: string;
     image_url: string | null;
     compatible_product_ids: string[];
@@ -236,6 +238,12 @@ const flatComponents = computed(() =>
 );
 const currentPackageTotalPrice = computed(
     () => currentPackage.value?.total_price ?? 0,
+);
+
+// Stok kurang dari qty paket juga dihitung habis — pesanannya tetap tidak bisa dipenuhi utuh.
+const isCompOut = (c: DbComponent) => c.stock < c.qty;
+const outOfStockComponents = computed(() =>
+    flatComponents.value.filter(isCompOut),
 );
 const hasPackage = computed(() => !!currentPackage.value);
 const noPackageForSelection = computed(
@@ -525,7 +533,7 @@ const reset = () => {
 };
 
 const addAllToCart = () => {
-    if (!currentPackage.value) return;
+    if (!currentPackage.value || outOfStockComponents.value.length) return;
     Object.values(currentPackage.value.components)
         .flat()
         .forEach((c) => {
@@ -1244,6 +1252,30 @@ const toggleFaq = (idx: number) => {
                                     >
                                 </div>
                                 <div
+                                    v-if="outOfStockComponents.length"
+                                    role="alert"
+                                    style="
+                                        margin: 10px 0;
+                                        padding: 10px 12px;
+                                        border: 1px solid #fca5a5;
+                                        border-radius: 8px;
+                                        background: #fef2f2;
+                                        color: #b91c1c;
+                                        font-size: var(--jp-text-xs);
+                                        line-height: 1.5;
+                                    "
+                                >
+                                    ⚠ {{ outOfStockComponents.length }} komponen
+                                    stoknya habis:
+                                    <strong>{{
+                                        outOfStockComponents
+                                            .map((c) => c.name)
+                                            .join(', ')
+                                    }}</strong
+                                    >. Harap ganti dengan komponen lain lewat
+                                    Kustomisasi sebelum melanjutkan.
+                                </div>
+                                <div
                                     aria-live="polite"
                                     aria-label="Daftar komponen rekomendasi"
                                 >
@@ -1305,6 +1337,21 @@ const toggleFaq = (idx: number) => {
                                                         >× {{ comp.qty }}</span
                                                     >
                                                 </Link>
+                                                <div
+                                                    v-if="isCompOut(comp)"
+                                                    style="
+                                                        display: inline-block;
+                                                        margin-top: 3px;
+                                                        padding: 1px 7px;
+                                                        border-radius: 20px;
+                                                        background: #ef4444;
+                                                        color: #fff;
+                                                        font-size: 10px;
+                                                        font-weight: 700;
+                                                    "
+                                                >
+                                                    Stok habis
+                                                </div>
                                             </div>
                                         </div>
                                         <div
@@ -1358,7 +1405,10 @@ const toggleFaq = (idx: number) => {
                                 <button
                                     class="jp-btn jp-btn-accent jp-btn-lg jp-btn-block"
                                     type="button"
-                                    :disabled="addedToCart"
+                                    :disabled="
+                                        addedToCart ||
+                                        outOfStockComponents.length > 0
+                                    "
                                     @click="addAllToCart"
                                     aria-label="Tambah semua komponen ke keranjang"
                                 >
@@ -1371,9 +1421,11 @@ const toggleFaq = (idx: number) => {
                                         aria-hidden="true"
                                     ></i>
                                     {{
-                                        addedToCart
-                                            ? 'Ditambahkan!'
-                                            : 'Tambah Semua ke Keranjang'
+                                        outOfStockComponents.length
+                                            ? 'Ada Komponen Habis'
+                                            : addedToCart
+                                              ? 'Ditambahkan!'
+                                              : 'Tambah Semua ke Keranjang'
                                     }}
                                 </button>
                                 <a

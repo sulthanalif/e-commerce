@@ -46,6 +46,7 @@ interface SkuOption {
     brand: string;
     category: string;
     price: number;
+    stock: number;
     variant: string;
     image_url: string | null;
     specs: SpecRow[];
@@ -910,6 +911,7 @@ const onSubmit = () => {
                                         skuById(row.item.product_sku_id)
                                     "
                                     :options="skuOptionsForSlot(slot.key)"
+                                    allow-out-of-stock
                                     :has-error="false"
                                     :has-warning="
                                         i === 0 &&

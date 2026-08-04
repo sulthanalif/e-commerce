@@ -246,17 +246,25 @@ Konten hero, "Cara Kerja", dan FAQ di halaman ini dikelola terpisah lewat `PcBui
 
 ## Compatibility Rules
 
-Aturan kompatibilitas antar komponen:
+Aturan kompatibilitas antar komponen, disimpan sebagai pasangan produk:
 
 ```
-PcCompatibilityRule
-├── component_type_a
-├── product_sku_id_a → ProductSku
-├── component_type_b
-├── product_sku_id_b → ProductSku (nullable = semua SKU)
-└── is_compatible: bool
-└── notes
+product_compatibilities
+├── builder_category_id → PcBuilderCategory (nullable, data lama)
+├── product_id → Product
+├── compatible_product_id → Product
+└── is_primary: bool
+unique(builder_category_id, product_id, compatible_product_id)
 ```
+
+Tabel lama `pc_compatibility_rules` (`component_type_a`, `product_sku_id_a`, `is_compatible`,
+`notes`) sudah di-drop lewat migration `2026_07_03_224500`. Modelnya juga tidak ada lagi —
+controller memakai `DB::table('product_compatibilities')` langsung.
+
+**Tiap pasangan ditulis dua baris.** Baris milik anchor `is_primary = true`, baris cerminnya
+`false`, supaya pencarian bisa berangkat dari sisi mana pun sementara halaman daftar cukup
+membaca yang primary saja — kalau tidak, setiap produk yang kebetulan jadi pasangan orang lain
+ikut muncul sebagai entri tersendiri.
 
 Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
 Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —

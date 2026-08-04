@@ -188,7 +188,7 @@ const close = () => {
                         <div v-else class="product-grid">
                             <button
                                 type="button"
-                                v-for="sku in visibleOptions"
+                                v-for="(sku, i) in visibleOptions"
                                 :key="sku.id"
                                 class="product-card"
                                 :class="{ 'is-out': isOut(sku) && !allowOutOfStock }"
@@ -197,6 +197,7 @@ const close = () => {
                                 @click="select(sku.id)"
                             >
                                 <div class="card-image">
+                                    <span class="card-index">{{ i + 1 }}</span>
                                     <img
                                         v-if="sku.image_url"
                                         :src="sku.image_url"
@@ -533,10 +534,26 @@ const close = () => {
     overflow: hidden;
 }
 
+.card-index {
+    position: absolute;
+    top: 0.25rem;
+    left: 0.25rem;
+    z-index: 1;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 20px;
+    background: rgba(15, 23, 42, 0.6);
+    color: #fff;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
 .out-badge {
     position: absolute;
     top: 0.375rem;
-    left: 0.375rem;
+    right: 0.375rem;
     padding: 0.125rem 0.5rem;
     border-radius: 20px;
     background: #ef4444;

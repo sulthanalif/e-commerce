@@ -262,27 +262,20 @@ Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
 Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —
 dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
-### Auto-save di form
+### Pilihan modal tidak hilang saat modal tertutup
 
-Form Kompatibilitas menyimpan sendiri, tombol "Simpan Kompatibilitas" tinggal jadi jalan
-keluar ke halaman daftar. Dua lapis, sengaja dipisah:
+Modal multi-select (`CompatibilityProductPickerModal.vue`) meneruskan `emit('select', ids)`
+**tiap klik kartu**, bukan menahan di `localSelectedIds` sampai tombol simpan ditekan. Dulu
+modal yang tertutup tak sengaja — klik di luar backdrop — membuang semua pilihan dan admin
+harus mengisi ulang satu slot dari nol.
 
-| Lapis | Pemicu | Efek |
-|---|---|---|
-| Lokal | Tiap klik kartu di modal multi-select | `emit('select', ids)` langsung ke induk — tanpa request |
-| Server | Modal ditutup (cara apa pun) & hapus produk dari slot | `submit(true)` → POST/PUT dengan `silent` |
+Karena itu tombol footernya juga berubah: "Batal" → **Tutup**, "Simpan Pilihan" → **Selesai**.
+Keduanya sekarang cuma menutup modal; tidak ada lagi yang bisa dibatalkan.
 
-Lapis lokal ada karena modal sering tertutup tak sengaja (klik di luar). Dulu pilihannya
-tersimpan di `localSelectedIds` sampai tombol simpan ditekan, jadi close = hilang semua.
-Karena itu juga tombol footernya berubah: "Batal" → **Tutup**, "Simpan Pilihan" → **Selesai**.
-
-Lapis server ditunda sampai modal ditutup — kalau ikut tiap klik kartu, satu request per
-kartu. `store()`/`update()` membalas `back()` untuk request `silent` supaya tidak melompat ke
-halaman daftar; `syncPairs()` mengganti utuh per (kategori builder × anchor), jadi POST `store`
-berulang dari mode create tetap aman.
-
-> Tiap auto-save memanggil `flushProductOptionsCache()`. Cache PC Builder jadi lebih sering
-> di-bump daripada waktu simpannya manual — rebuild ~7 detik menyusul di kunjungan berikutnya.
+**Simpan ke server tetap manual** lewat tombol "Simpan Kompatibilitas". Auto-save ke server
+sempat dibuat lalu dilepas: kebutuhannya cuma mencegah kehilangan pilihan di modal, dan itu
+sudah selesai di sisi lokal. Auto-save juga membuat `flushProductOptionsCache()` terpanggil
+berkali-kali per sesi edit (rebuild cache ~7 detik tiap kali).
 
 ### Filter halaman daftar
 

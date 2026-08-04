@@ -20,7 +20,6 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
-    Check,
     Loader2,
     Package,
     Plus,
@@ -165,18 +164,10 @@ const onCompatibleSelect = (ids: string | string[]) => {
     setValuesForSlot(activeSlotForModal.value.key, selected);
 };
 
-// Modal mengirim tiap klik kartu, jadi simpan ke server ditunda sampai modal
-// ditutup — kalau tidak, satu request per kartu.
-const closeCompatibleModal = () => {
-    compatibleModalOpen.value = false;
-    autoSave();
-};
-
 const removeCompatibleProduct = (slotKey: string, productId: string) => {
     const current = valuesForSlot(slotKey);
     const updated = current.filter((id) => id !== productId);
     setValuesForSlot(slotKey, updated);
-    autoSave();
 };
 
 const getProductById = (id: string): SlotProduct | undefined => {
@@ -241,42 +232,19 @@ watch(
     { deep: true },
 );
 
-const submit = (silent: boolean) => {
+const onSubmit = () => {
     if (!form.builder_category_id) return;
-    if (silent && !form.anchor_id) return;
-
-    // watch(selectedIds) baru jalan di tick berikutnya — auto-save dipanggil
-    // tepat setelah pilihan berubah, jadi disalin manual biar tidak ketinggalan.
-    form.compatible_ids = [...selectedIds.value];
-    form.transform((d) => ({ ...d, silent }));
-    // Auto-save tidak boleh memicu redirect ke index — controller balas back()
-    // untuk request `silent`, jadi state form tetap utuh.
-    // ponytail: back() ikut mengirim ulang slotProducts. Kalau terasa lambat,
-    // pindah ke router.post dengan `only: []` supaya propsnya tidak diambil ulang.
-    const opts = silent
-        ? { preserveScroll: true, preserveState: true }
-        : { preserveScroll: true };
 
     if (isEdit.value) {
-        form.put(route('master.pc-compatibility.update', props.anchor!.id), opts);
+        form.put(route('master.pc-compatibility.update', props.anchor!.id), {
+            preserveScroll: true,
+        });
     } else {
-        // syncPairs mengganti utuh per (kategori × anchor), jadi store berulang aman.
-        form.post(route('master.pc-compatibility.store'), opts);
+        form.post(route('master.pc-compatibility.store'), {
+            preserveScroll: true,
+        });
     }
 };
-
-const onSubmit = () => submit(false);
-
-// Dipanggil tiap pilihan slot berubah — modal "Simpan Pilihan" & hapus produk.
-const autoSave = () => submit(true);
-
-const savedAt = ref('');
-watch(
-    () => form.recentlySuccessful,
-    (ok) => {
-        if (ok) savedAt.value = new Date().toLocaleTimeString('id-ID');
-    },
-);
 
 const breadcrumbs = [
     {
@@ -468,40 +436,17 @@ const breadcrumbs = [
                     data-tour="pc-compatibility-slots"
                     class="flex flex-col gap-6 rounded-xl border bg-white p-6 shadow-sm"
                 >
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h2
-                                class="mb-1 text-sm font-bold tracking-wider text-slate-400 uppercase"
-                            >
-                                Atur Kompatibilitas ({{ totalSelected }} produk
-                                dipilih)
-                            </h2>
-                            <p class="text-xs text-slate-500">
-                                Tentukan produk dari komponen lain yang
-                                kompatibel dengan produk utama di atas.
-                                Perubahan tersimpan otomatis.
-                            </p>
-                        </div>
-                        <span
-                            v-if="form.processing || savedAt"
-                            class="flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
-                            :class="
-                                form.processing
-                                    ? 'border-slate-200 bg-slate-50 text-slate-500'
-                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            "
+                    <div>
+                        <h2
+                            class="mb-1 text-sm font-bold tracking-wider text-slate-400 uppercase"
                         >
-                            <Loader2
-                                v-if="form.processing"
-                                class="h-3 w-3 animate-spin"
-                            />
-                            <Check v-else class="h-3 w-3" />
-                            {{
-                                form.processing
-                                    ? 'Menyimpan...'
-                                    : `Tersimpan ${savedAt}`
-                            }}
-                        </span>
+                            Atur Kompatibilitas ({{ totalSelected }} produk
+                            dipilih)
+                        </h2>
+                        <p class="text-xs text-slate-500">
+                            Tentukan produk dari komponen lain yang kompatibel
+                            dengan produk utama di atas.
+                        </p>
                     </div>
 
                     <div class="flex flex-col gap-4">
@@ -645,6 +590,6 @@ const breadcrumbs = [
         :multiple="true"
         :model-value="valuesForSlot(activeSlotForModal.key)"
         @select="onCompatibleSelect"
-        @close="closeCompatibleModal"
+        @close="compatibleModalOpen = false"
     />
 </template>

@@ -262,6 +262,28 @@ Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
 Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —
 dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
+### Auto-save di form
+
+Form Kompatibilitas menyimpan sendiri, tombol "Simpan Kompatibilitas" tinggal jadi jalan
+keluar ke halaman daftar. Dua lapis, sengaja dipisah:
+
+| Lapis | Pemicu | Efek |
+|---|---|---|
+| Lokal | Tiap klik kartu di modal multi-select | `emit('select', ids)` langsung ke induk — tanpa request |
+| Server | Modal ditutup (cara apa pun) & hapus produk dari slot | `submit(true)` → POST/PUT dengan `silent` |
+
+Lapis lokal ada karena modal sering tertutup tak sengaja (klik di luar). Dulu pilihannya
+tersimpan di `localSelectedIds` sampai tombol simpan ditekan, jadi close = hilang semua.
+Karena itu juga tombol footernya berubah: "Batal" → **Tutup**, "Simpan Pilihan" → **Selesai**.
+
+Lapis server ditunda sampai modal ditutup — kalau ikut tiap klik kartu, satu request per
+kartu. `store()`/`update()` membalas `back()` untuk request `silent` supaya tidak melompat ke
+halaman daftar; `syncPairs()` mengganti utuh per (kategori builder × anchor), jadi POST `store`
+berulang dari mode create tetap aman.
+
+> Tiap auto-save memanggil `flushProductOptionsCache()`. Cache PC Builder jadi lebih sering
+> di-bump daripada waktu simpannya manual — rebuild ~7 detik menyusul di kunjungan berikutnya.
+
 ### Filter halaman daftar
 
 `master.pc-compatibility.index` punya dua filter yang bisa dipakai bersamaan, keduanya

@@ -88,6 +88,11 @@ class PcCompatibilityController extends Controller implements HasMiddleware
 
         $this->syncPairs($data['builder_category_id'], $data['anchor_id'], $data['compatible_ids'] ?? []);
 
+        // Auto-save form: tetap di halaman, tanpa flash supaya tidak spam notifikasi.
+        if ($request->boolean('silent')) {
+            return back();
+        }
+
         return redirect()->route('master.pc-compatibility.index')
             ->with('success', 'Kompatibilitas produk berhasil disimpan.');
     }
@@ -101,6 +106,10 @@ class PcCompatibilityController extends Controller implements HasMiddleware
         ]);
 
         $this->syncPairs($data['builder_category_id'], $product->id, $data['compatible_ids'] ?? []);
+
+        if ($request->boolean('silent')) {
+            return back();
+        }
 
         return redirect()->route('master.pc-compatibility.index')
             ->with('success', 'Kompatibilitas produk berhasil diperbarui.');

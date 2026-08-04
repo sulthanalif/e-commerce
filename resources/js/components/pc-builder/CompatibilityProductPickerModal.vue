@@ -113,6 +113,9 @@ const handleProductClick = (product: SlotProduct) => {
         } else {
             localSelectedIds.value.push(product.id);
         }
+        // Tiap klik langsung diteruskan ke induk. Modal sering tertutup tak
+        // sengaja (klik di luar), dan sebelumnya pilihan ikut hilang.
+        emit('select', [...localSelectedIds.value]);
     } else {
         emit('select', product.id);
         emit('close');
@@ -130,11 +133,13 @@ const selectAllFiltered = () => {
     const currentSet = new Set(localSelectedIds.value);
     filtered.value.forEach((p) => currentSet.add(p.id));
     localSelectedIds.value = Array.from(currentSet);
+    emit('select', [...localSelectedIds.value]);
 };
 
 const deselectAllFiltered = () => {
     const currentFilteredIds = new Set(filtered.value.map((p) => p.id));
     localSelectedIds.value = localSelectedIds.value.filter((id) => !currentFilteredIds.has(id));
+    emit('select', [...localSelectedIds.value]);
 };
 
 const saveMultiple = () => {
@@ -326,14 +331,14 @@ const close = () => {
                                 class="btn-cancel"
                                 @click="close"
                             >
-                                Batal
+                                Tutup
                             </button>
                             <button
                                 type="button"
                                 class="btn-save"
                                 @click="saveMultiple"
                             >
-                                Simpan Pilihan
+                                Selesai
                             </button>
                         </div>
                     </div>

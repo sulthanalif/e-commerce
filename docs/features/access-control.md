@@ -16,8 +16,6 @@ Manajemen user, role, permission (via Spatie Laravel Permission), audit log akti
 | Controller | `app/Http/Controllers/ActivityLogController.php` |
 | Controller | `app/Http/Controllers/IpBlacklistController.php` |
 | Service | `app/Services/UserService.php` |
-| Service | `app/Services/PermissionService.php` |
-| Service | `app/Services/RoleService.php` |
 | Model | `app/Models/User.php` |
 | Model | `app/Models/ActivityLog.php` |
 | Model | `app/Models/IpBlacklist.php` |

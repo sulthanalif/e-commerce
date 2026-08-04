@@ -34,6 +34,7 @@
 | `permission-edit` | ✓ | — | — | — | — |
 | `permission-delete` | ✓ | — | — | — | — |
 | **Setelan** |
+| `appearance-edit` | ✓ | — | — | — | — |
 | `setting-store` | ✓ | — | — | — | — |
 | `setting-shipping` | ✓ | — | — | — | — |
 | `setting-payment` | ✓ | — | — | — | — |
@@ -88,6 +89,7 @@
 | `voucher-edit` | ✓ | — | — | — | — |
 | `voucher-delete` | ✓ | — | — | — | — |
 | **Laporan** |
+| `laporan-page` | ✓ | — | — | — | — |
 | `laporan-orders` | ✓ | ✓ | — | — | — |
 | `laporan-products` | ✓ | ✓ | — | — | — |
 | `laporan-vouchers` | ✓ | ✓ | — | — | — |
@@ -96,13 +98,22 @@
 | `laporan-stock` | ✓ | ✓ | — | — | — |
 | `laporan-applications` | ✓ | ✓ | — | — | — |
 | `laporan-reviews` | ✓ | ✓ | — | — | — |
-| **Landing Page** |
-| `landingpage-page` | ✓ | ✓ | — | — | — |
-| `landingpage-event-create` | ✓ | ✓ | — | — | — |
-| `landingpage-event-edit` | ✓ | ✓ | — | — | — |
-| `landingpage-event-delete` | ✓ | ✓ | — | — | — |
-| `landingpage-portfolio-page` | ✓ | ✓ | — | — | — |
-| `landingpage-portfolio-edit` | ✓ | ✓ | — | — | — |
+| **Landing Page** — satu pasang `-page`/`-edit` per seksi, tidak ada permission payung |
+| `landingpage-header-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-partner-brand-page` / `-create` / `-edit` / `-delete` | ✓ | ✓ | — | — | — |
+| `landingpage-gaming-pc-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-searching-category-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-featured-section-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-why-choose-us-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-testimonial-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-footer-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-help-support-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-pc-builder-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-event-page` / `-create` / `-edit` / `-delete` | ✓ | ✓ | — | — | — |
+| `landingpage-portfolio-page` / `-edit` | ✓ | ✓ | — | — | — |
+| **Clipper** |
+| `clipper-page` | ✓ | ✓ | — | — | — |
+| `clipper-approve` | ✓ | ✓ | — | — | — |
 | **Blog** |
 | `blog-page` | ✓ | ✓ | — | — | — |
 | `blog-post-create` | ✓ | ✓ | — | — | — |

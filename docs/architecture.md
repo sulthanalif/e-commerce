@@ -276,7 +276,7 @@ if (! $order->canTransitionTo($newStatus)) {
 ```
 
 ### Race Condition — Affiliate Commission
-Pembuatan komisi affiliate dibungkus `DB::transaction` + `Order::lockForUpdate()` untuk mencegah double-commission saat dua request concurrent menyelesaikan order yang sama. Logic ada di `OrderController::createAffiliateCommission()`.
+Pembuatan komisi affiliate dibungkus `DB::transaction` + `Order::lockForUpdate()` untuk mencegah double-commission saat dua request concurrent menyelesaikan order yang sama. Logic ada di `OrderService::createAffiliateCommissionIfEligible()`, dipanggil `OrderController` lewat `$this->service`.
 
 ### Race Condition — Affiliate Withdrawal
 Withdrawal di-serialize dengan `Affiliate::lockForUpdate()` di dalam transaksi, sehingga balance selalu dihitung ulang setelah lock — mencegah penarikan melebihi saldo.

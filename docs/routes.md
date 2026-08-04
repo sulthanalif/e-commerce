@@ -122,7 +122,9 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | PATCH | `/transactions/orders/{id}/shipping` | `transactions.orders.update-shipping` | `OrderController@updateShipping` |
 | POST | `/transactions/orders/{id}/create-shipper` | `transactions.orders.create-shipper` | `OrderController@createShipperOrder` |
 | POST | `/transactions/orders/{id}/sync-shipper` | `transactions.orders.sync-shipper` | `OrderController@syncShipper` |
-| GET/POST | `/transactions/orders/{id}/pickup-*` | `transactions.orders.pickup-*` | `OrderController@pickup*` |
+| GET | `/transactions/orders/{id}/pickup-timeslots` | `transactions.orders.pickup-timeslots` | `OrderController@pickupTimeslots` |
+| POST | `/transactions/orders/{id}/request-pickup` | `transactions.orders.request-pickup` | `OrderController@requestPickup` |
+| POST | `/transactions/orders/bulk-pickup` | `transactions.orders.bulk-pickup` | `OrderController@bulkPickup` |
 | GET | `/transactions/orders/{id}/invoice` | `transactions.orders.invoice` | `OrderController@invoice` |
 | GET | `/transactions/orders/{id}/receipt` | `transactions.orders.receipt` | `OrderController@receipt` |
 | GET/POST/PUT/DELETE | `/transactions/vouchers/*` | `transactions.vouchers.*` | `VoucherController` |

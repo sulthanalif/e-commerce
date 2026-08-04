@@ -149,7 +149,7 @@ Order → affiliate_id → Affiliate
 ## Keamanan Kritis
 
 ### Commission — Anti Double-Create
-`OrderController::createAffiliateCommission()` dijalankan di dalam `DB::transaction` dengan `Order::lockForUpdate()`. Jika dua request mencoba complete order yang sama bersamaan, hanya satu yang berhasil — yang lain mendapat existing commission check dan return tanpa create duplikat.
+`OrderService::createAffiliateCommissionIfEligible()` dijalankan di dalam `DB::transaction` dengan `Order::lockForUpdate()`. Jika dua request mencoba complete order yang sama bersamaan, hanya satu yang berhasil — yang lain mendapat existing commission check dan return tanpa create duplikat.
 
 ### Withdrawal — Anti Over-Balance
 `AffiliateWithdrawalController::store()` me-lock baris affiliate (`Affiliate::lockForUpdate()`) sebelum menghitung ulang balance. Semua di dalam satu transaksi — memastikan tidak ada dua withdrawal yang lolos validasi saldo secara bersamaan.

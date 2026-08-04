@@ -481,7 +481,7 @@ unique lama `(product_id, compatible_product_id)` dibuang.
 | help_supports | HelpSupport | Info bantuan + jam operasional |
 | events | Event | Event promo |
 | portfolios | Portfolio | Halaman Portfolio (`/portfolio`) — **satu baris saja / singleton**, diakses via `Portfolio::singleton()`; kolom JSON: config, feature_blocks, gallery, specs, pc_package_ids |
-| affiliate_sections | AffiliateSection | Konten landing affiliate |
+| affiliate_section | AffiliateSection | Konten landing affiliate (nama tabel tunggal) |
 | pc_builder_sections | PcBuilderSection | Hero, Cara Kerja, FAQ di halaman publik `/pc-builder` |
 | appearances | Appearance | Setting tampilan global |
 

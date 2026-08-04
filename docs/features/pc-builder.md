@@ -286,14 +286,19 @@ Opsi kategori produk = seluruh `Category` aktif, bukan hanya yang sudah punya at
 | `PcPackageService::formatForBuilder()` → `stock` per komponen paket | Kartu paket rekomendasi |
 
 **Modal pilih komponen** (`ComponentPickerModal.vue`) menandai SKU `stock <= 0` dengan badge
-merah "Stok Habis". Prop `allowOutOfStock` menentukan apakah masih bisa diklik:
+merah "Stok Habis" di pojok kanan gambar. Prop `admin` membedakan dua konteks:
 
-| Halaman | `allowOutOfStock` | Perilaku |
+| Halaman | `admin` | Perilaku |
 |---|---|---|
-| `/pc-builder` (publik) | tidak diset | Kartu redup + `disabled` |
-| Form paket admin (`pc-packages/Form.vue`) | `true` | Tetap bisa dipilih, badge tetap tampil |
+| `/pc-builder` (publik) | tidak diset | Kartu stok kosong redup + `disabled`; tanpa nomor urut |
+| Form paket admin (`pc-packages/Form.vue`) | `true` | Stok kosong tetap bisa dipilih (badge tetap tampil), plus nomor urut di pojok kiri |
 
-Admin sengaja boleh memilih SKU kosong — paket sering disiapkan sebelum stok masuk.
+Admin sengaja boleh memilih SKU kosong — paket sering disiapkan sebelum stok masuk. Satu prop
+dipakai untuk dua perilaku karena keduanya selalu aktif bersamaan.
+
+Modal produk di form Kompatibilitas (`CompatibilityProductPickerModal.vue`) memang hanya ada di
+admin, jadi nomor urutnya selalu tampil tanpa prop. Nomor mengikuti urutan hasil filter yang
+sedang tampil, bukan ID.
 
 **Kartu paket rekomendasi** di `/pc-builder` memakai `stock < qty` sebagai batas habis (stok 1
 untuk slot yang butuh 2 unit tetap tidak bisa dipenuhi). Kalau ada yang habis: banner merah

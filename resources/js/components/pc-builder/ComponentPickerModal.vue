@@ -20,8 +20,11 @@ const props = defineProps<{
     slotIcon: string;
     options: SkuOption[];
     filterHint?: string;
-    /** Admin tetap boleh memilih SKU kosong — keterangannya saja yang ditampilkan. */
-    allowOutOfStock?: boolean;
+    /**
+     * Konteks admin: nomor urut kartu ditampilkan, dan SKU stok kosong tetap
+     * boleh dipilih (paket sering disiapkan sebelum stok masuk).
+     */
+    admin?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -191,13 +194,15 @@ const close = () => {
                                 v-for="(sku, i) in visibleOptions"
                                 :key="sku.id"
                                 class="product-card"
-                                :class="{ 'is-out': isOut(sku) && !allowOutOfStock }"
-                                :disabled="isOut(sku) && !allowOutOfStock"
+                                :class="{ 'is-out': isOut(sku) && !admin }"
+                                :disabled="isOut(sku) && !admin"
                                 :title="isOut(sku) ? 'Stok habis' : undefined"
                                 @click="select(sku.id)"
                             >
                                 <div class="card-image">
-                                    <span class="card-index">{{ i + 1 }}</span>
+                                    <span v-if="admin" class="card-index">{{
+                                        i + 1
+                                    }}</span>
                                     <img
                                         v-if="sku.image_url"
                                         :src="sku.image_url"

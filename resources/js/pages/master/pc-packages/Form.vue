@@ -911,7 +911,7 @@ const onSubmit = () => {
                                         skuById(row.item.product_sku_id)
                                     "
                                     :options="skuOptionsForSlot(slot.key)"
-                                    allow-out-of-stock
+                                    admin
                                     :has-error="false"
                                     :has-warning="
                                         i === 0 &&

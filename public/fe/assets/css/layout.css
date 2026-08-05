@@ -124,7 +124,7 @@
 /* Satu slide hero */
 .jp-hero-slide {
   position        : relative;
-  aspect-ratio    : 920 / 425;
+  aspect-ratio    : 1200 / 600;
   width           : 100%;
   display         : flex;
   align-items     : center;

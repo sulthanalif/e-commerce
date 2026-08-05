@@ -792,8 +792,8 @@ onUnmounted(() => {
                         <img
                             :src="slide.image"
                             :alt="slide.alt"
-                            width="2560"
-                            height="1440"
+                            width="1200"
+                            height="600"
                             :loading="idx === 0 ? 'eager' : 'lazy'"
                         />
                     </div>

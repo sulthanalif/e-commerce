@@ -686,7 +686,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                     <div class="space-y-2">
                                         <Label>Gambar Banner</Label>
                                         <div
-                                            class="group relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-white"
+                                            class="group relative flex aspect-[2/1] items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-white"
                                         >
                                             <template v-if="jum.preview_url">
                                                 <img
@@ -755,7 +755,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                     >Rekomendasi:</span
                                                 >
                                                 <span class="font-semibold"
-                                                    >920×425px</span
+                                                    >1200×600px</span
                                                 >
                                                 — rasio optimal banner
                                             </p>
@@ -764,7 +764,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                     class="font-semibold text-foreground"
                                                     >Min. lebar:</span
                                                 >
-                                                920px &bull; Objek penting taruh
+                                                1200px &bull; Objek penting taruh
                                                 di tengah
                                             </p>
                                         </div>

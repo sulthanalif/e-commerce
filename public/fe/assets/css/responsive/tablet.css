@@ -78,10 +78,6 @@
    * 🖼️ HERO
    * ────────────────────────────────────────── */
 
-  .jp-hero-slide {
-    height : min(500px, 60vh);
-  }
-
   .jp-hero-title {
     font-size : var(--jp-text-4xl);
   }
@@ -349,10 +345,6 @@
   /* ──────────────────────────────────────────
    * 🖼️ HERO
    * ────────────────────────────────────────── */
-
-  .jp-hero-slide {
-    height : min(540px, 60vh);
-  }
 
   .jp-hero-title {
     font-size : var(--jp-text-4xl);

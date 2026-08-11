@@ -72,7 +72,7 @@ class ImageHandler
     {
         $path  = "{$directory}/" . Str::random(20) . '.webp';
         $image = Image::read($inputPath);
-        if ($width) $image->scale(width: $width);
+        if ($width) $image->scaleDown(width: $width);
         Storage::disk('public')->put($path, (string) $image->toWebp($quality));
 
         return $path;

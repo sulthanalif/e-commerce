@@ -26,8 +26,8 @@ class HeaderService
                     file: $item['image'],
                     directory: 'landing/jumbotron',
                     oldPath: $oldPath,
-                    width: 1200,
-                    quality: 85
+                    width: 2400,
+                    quality: 90
                 );
             }
 

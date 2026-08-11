@@ -755,17 +755,19 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                     >Rekomendasi:</span
                                                 >
                                                 <span class="font-semibold"
-                                                    >1200×600px</span
+                                                    >2400×1200px</span
                                                 >
-                                                — rasio optimal banner
+                                                — rasio 2:1, ukuran 2× biar tajam
+                                                di layar lebar &amp; Retina
                                             </p>
                                             <p>
                                                 <span
                                                     class="font-semibold text-foreground"
                                                     >Min. lebar:</span
                                                 >
-                                                1200px &bull; Objek penting taruh
-                                                di tengah
+                                                1920px &bull; banner tampil selebar
+                                                layar, jadi gambar di bawah ukuran
+                                                itu akan pecah
                                             </p>
                                         </div>
                                     </div>

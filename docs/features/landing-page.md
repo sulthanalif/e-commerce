@@ -64,6 +64,31 @@ GET /portfolio/{package}   → portfolio.build (kustomisasi komponen)       → 
 
 ---
 
+## Header/Hero — Banner Jumbotron
+
+Slider hero di `Welcome.vue`/`Home.vue` bersifat **full-bleed** (`.jp-hero-slide` = `width: 100%`
+selebar viewport, `aspect-ratio: 1200/600`, gambar `object-fit: contain`). Karena tidak dibatasi
+container, di monitor 1920px gambar direntangkan selebar 1920px — dan di layar Retina sampai 2×
+lagi dari itu.
+
+**Konsekuensinya: lebar sumber harus ≥ lebar tampil, kalau tidak banner pasti pecah.**
+
+| Aspek | Nilai |
+|-------|-------|
+| Rasio | 2:1 (`aspect-ratio: 1200/600` di `layout.css`) |
+| Rekomendasi upload | **2400×1200px** (2× dari layout, aman untuk layar lebar & Retina) |
+| Minimum lebar | 1920px |
+| Cap penyimpanan | 2400px, WebP q90 (`HeaderService::update()`) |
+
+`ImageHandler::convertToWebp()` memakai **`scaleDown()`**, bukan `scale()` — gambar yang lebih
+kecil dari cap dibiarkan apa adanya (tidak di-upscale palsu), yang lebih besar baru dikecilkan.
+Jangan diganti ke `scale()`: itu meng-upscale gambar kecil jadi file besar tanpa tambahan detail.
+
+> **Jangan turunkan cap `width` di `HeaderService` ke 1200 lagi.** Itu penyebab bug banner pecah:
+> upload 2400px yang bagus ikut dipotong jadi 1200px, lalu direntangkan balik oleh browser.
+
+---
+
 ## Event Promo
 
 - Punya `slug` unik untuk halaman event publik (`/event/{slug}`)

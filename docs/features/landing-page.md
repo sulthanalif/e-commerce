@@ -24,14 +24,15 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 | Why Choose Us | `Landingpage/WhyChooseUsController.php` | `WhyChooseUs.php` | `landingpage/WhyChooseUs.vue` |
 | Testimonial | `Landingpage/TestimonialController.php` | `Testimonial.php` | `landingpage/Testimonial.vue` |
 | Footer | `Landingpage/FooterController.php` | `Footer.php` | `landingpage/Footer.vue` |
-| Partner Brand | `Landingpage/PartnerBrandSectionController.php` | `PartnerBrandSection.php` | `landingpage/PartnerBrand.vue` |
+| Partner Brand | `Landingpage/PartnerBrandSectionController.php` | `PartnerBrandSection.php` | `landingpage/PartnerBrand/Index.vue` + `Form.vue` |
 | Help & Support | `Landingpage/HelpSupportController.php` | `HelpSupport.php` | `landingpage/HelpSupport.vue` |
 | PC Builder (hero/cara kerja/FAQ) | `Landingpage/PcBuilderSectionController.php` | `PcBuilderSection.php` | `landingpage/PcBuilderSection.vue` |
 | Event Promo | `Landingpage/EventController.php` | `Event.php` | `landingpage/Events.vue` |
 | Portfolio | `Landingpage/PortfolioController.php` (admin) + `PortfolioController.php` (publik) | `Portfolio.php` | `landingpage/Portfolio.vue` (admin) · `frontend/Portfolio.vue` + `frontend/PortfolioBuild.vue` (publik) |
 | Affiliate Section | `Landingpage/AffiliateLandingpageController.php` | `AffiliateSection.php` | `landingpage/Affiliate.vue` |
 
-**Frontend publik:** `LandingPageController.php` mengambil semua section dan render ke `Welcome.vue`.
+**Frontend publik:** `LandingPageController@index` mengambil semua section dan render ke
+`frontend/Home.vue`.
 
 ---
 
@@ -66,7 +67,7 @@ GET /portfolio/{package}   → portfolio.build (kustomisasi komponen)       → 
 
 ## Header/Hero — Banner Jumbotron
 
-Slider hero di `Welcome.vue`/`Home.vue` bersifat **full-bleed** (`.jp-hero-slide` = `width: 100%`
+Slider hero di `frontend/Home.vue` bersifat **full-bleed** (`.jp-hero-slide` = `width: 100%`
 selebar viewport, `aspect-ratio: 1200/600`, gambar `object-fit: contain`). Karena tidak dibatasi
 container, di monitor 1920px gambar direntangkan selebar 1920px — dan di layar Retina sampai 2×
 lagi dari itu.
@@ -86,6 +87,25 @@ Jangan diganti ke `scale()`: itu meng-upscale gambar kecil jadi file besar tanpa
 
 > **Jangan turunkan cap `width` di `HeaderService` ke 1200 lagi.** Itu penyebab bug banner pecah:
 > upload 2400px yang bagus ikut dipotong jadi 1200px, lalu direntangkan balik oleh browser.
+
+### Mekanisme slider
+
+Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `.jp-hero-track`
+(flex, tiap slide `flex: 0 0 100%`) dan track-nya digeser dengan `translate3d`.
+`.jp-hero-carousel` yang menahan `overflow: hidden`.
+
+| Perilaku | Cara kerja |
+|----------|-----------|
+| Autoplay | 5 detik. `startAutoplay()` memanggil `stopAutoplay()` dulu supaya interval tidak menumpuk saat kursor keluar-masuk berkali-kali. Mati kalau slide cuma satu |
+| Geser kursor/sentuh | Pointer events di `.jp-hero-carousel`. Track ikut kursor real-time saat `pointermove` (transisi dimatikan), lepas ≥50px pindah slide, di bawah itu balik ke posisi semula |
+| Perputaran | Slide terakhir dikloning di depan dan slide pertama di belakang. `trackSlides` = `[last, ...slides, first]`, jadi `pos` mulai dari **1**. Saat transisi mendarat di kloning, `snapTo()` memindahkan posisi ke slide asli **tanpa transisi** — tidak terlihat, dan tidak ada gerakan mundur melintasi semua slide |
+| Animasi konten | `.jp-hero-slide.active` (di `pages/home.css`) menaikkan judul/tombol. `activateSlide()` menunda 2 frame lewat `requestAnimationFrame` agar transisi terpicu ulang |
+
+> `requestAnimationFrame` tidak ada saat SSR (`resources/js/ssr.ts` aktif). Karena itu watcher
+> `activateSlide` **tidak** boleh `immediate: true` — state awalnya diisi di `onMounted`.
+
+`logicalIndex(idx)` memetakan indeks di `trackSlides` ke indeks slide asli; dipakai untuk kelas
+`active`, `loading="eager"` pada slide pertama, dan indikator dot.
 
 ---
 
@@ -136,7 +156,47 @@ Halaman showcase rakitan PC — **singleton**, satu halaman publik di `/portfoli
 
 ## Partner Brand Section
 
-Berbeda dari section lain — full CRUD karena bisa ada banyak partner brand.
+Berbeda dari section lain — full CRUD karena bisa ada banyak partner brand. Hanya **satu** yang
+tampil di halaman depan: baris `is_active` yang rentang `start_date`–`end_date`-nya mencakup hari
+ini (`LandingPageController::resolvePartnerBrands()`). `PartnerBrandSectionService::hasOverlap()`
+menolak simpan kalau jadwalnya bentrok dengan partner brand aktif lain.
+
+### Kolom penting
+
+| Kolom | Isi |
+|-------|-----|
+| `brand_id` | Brand yang dipamerkan |
+| `product_ids` (JSON) | Produk yang ditampilkan |
+| `pinned_product_ids` (JSON) | Sub-himpunan `product_ids` yang tampil paling depan |
+| `section_title` | Judul section. Kosong → fallback `"{Brand} Collection"` |
+| `banner_*` | Badge, judul, sub-judul, CTA, gambar, dan gradient banner di atas grid |
+
+### Form admin (`PartnerBrand/Form.vue`)
+
+- **Brand** pakai `ComboBox` ber-search (`components/ui/combo-box`), bukan `<select>` biasa —
+  daftar brand terlalu panjang untuk di-scroll.
+- **Produk** pakai `CompatibilityProductPickerModal` milik pc-builder dengan `multiple`, bukan
+  daftar checkbox. Modal itu berbagi bentuk `SlotProduct`, jadi payload produk dipetakan ke
+  `{id, name, product_code, category_name, brand_name, image}` di `pickerOptions`.
+  > `imgSrc()` di modal menerima URL absolut (diawali `/`) maupun path storage mentah —
+  > controller Partner Brand mengirim yang sudah ber-prefix `/storage/`.
+- Produk terpilih tampil sebagai daftar dengan tombol **pin** 📌 dan hapus. Pin hanya mengubah
+  urutan; tidak ada drag-and-drop, urutan pin mengikuti urutan klik.
+- Preview di form memakai aturan tampil yang sama dengan halaman depan (8 kolom, produk stok
+  habis disembunyikan) supaya admin tidak kaget hasilnya beda.
+
+### Aturan tampil di halaman depan
+
+- **Stok habis tidak ditampilkan.** Query-nya `whereHas('skus', stock > 0)` — produk yang semua
+  SKU-nya nol tidak dikirim ke frontend sama sekali. Kalau habis semua, `resolvePartnerBrands()`
+  mengembalikan `null` dan section-nya hilang.
+- **Produk yang di-pin naik ke depan** lewat `sortBy(in_array(id, pinnedIds) ? 0 : 1)`. Sort di
+  PHP 8 stabil, jadi urutan asli tetap terjaga di dalam masing-masing grup.
+- **Grid 8 kolom** pakai kelas `jp-product-grid-8` (`layout.css`), turun bertahap:
+  6 kolom di XL · 5 di LG · 3 di tablet 768–991px · 2 di bawah itu.
+  Kelasnya khusus Partner Brand — `jp-product-grid` biasa tetap 4 kolom untuk section lain.
+- `section_title` dirender dengan **kata terakhir diberi warna aksen**, meniru `Collection` pada
+  judul default. Logikanya `partnerBrandTitle` di `Home.vue` dan `sectionTitleParts` di form.
 
 ---
 

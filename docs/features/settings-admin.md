@@ -22,7 +22,20 @@ Semua konfigurasi runtime yang bisa diubah dari admin panel, tanpa perlu edit `.
 
 ## Profil Toko
 
-Settings: `store_name`, `store_phone`, `store_email`, `store_address`, `store_province`, `store_city`, `store_postal_code`
+Halaman `settings/StoreProfile.vue` menulis ke **dua tempat sekaligus**:
+
+- **`StoreSetting`** (key–value): `store_name`, `store_phone`, `store_email`, `store_address`,
+  `whatsapp_number`. Hanya `store_name` yang `required`.
+- **`Appearance`** (baris terbaru): `name_app`, `icon_app`, `logo_app`. Ini yang dipakai
+  `app.blade.php` untuk `<title>` dan **favicon** — `icon_app` kosong berarti favicon jatuh ke
+  `/favicon.ico` bawaan. Jadi ganti icon tab browser = upload di halaman ini, bukan ganti file.
+
+> **Form-nya `form.post()` + `_method: 'put'`, jangan diubah ke `form.put()`.**
+> Halaman ini mengunggah file (`app_icon`, `app_logo`) sehingga `forceFormData: true`, dan PHP
+> **tidak mem-parse body `multipart/form-data` pada request PUT** — request sampai ke Laravel
+> dalam keadaan kosong. Gejalanya menyesatkan: kolom sudah diisi tapi tetap muncul
+> *"The store name field is required"*, dan upload icon/logo diam-diam tidak pernah tersimpan.
+> Route tetap `Route::put`; Laravel membaca `_method` untuk mengarahkannya.
 
 ---
 

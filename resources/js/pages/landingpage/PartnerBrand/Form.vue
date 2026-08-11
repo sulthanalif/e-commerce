@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,14 +14,15 @@ import {
     ArrowLeft,
     Calendar,
     CheckSquare,
-    ChevronDown,
     Eye,
     EyeOff,
     Image,
     Megaphone,
+    Package,
+    Pin,
     Save,
-    Square,
     Store,
+    X,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -34,17 +37,22 @@ interface Product {
     name: string;
     brand_id: string;
     brand: string;
+    product_code: string | null;
+    category: string | null;
     image: string;
     min_price: number;
+    stock: number;
 }
 
 interface PartnerBrandData {
     id?: string;
     brand_id: string | null;
     product_ids: string[];
+    pinned_product_ids: string[];
     start_date: string | null;
     end_date: string | null;
     is_active: boolean;
+    section_title?: string | null;
     banner_badge?: string | null;
     banner_title?: string | null;
     banner_subtitle?: string | null;
@@ -67,9 +75,11 @@ const form = useForm({
     _method: props.item?.id ? 'PUT' : 'POST',
     brand_id: props.item?.brand_id ?? (null as string | null),
     product_ids: props.item?.product_ids ?? ([] as string[]),
+    pinned_product_ids: props.item?.pinned_product_ids ?? ([] as string[]),
     start_date: props.item?.start_date ?? '',
     end_date: props.item?.end_date ?? '',
     is_active: props.item?.is_active ?? true,
+    section_title: props.item?.section_title ?? '',
     banner_badge: props.item?.banner_badge ?? '',
     banner_title: props.item?.banner_title ?? '',
     banner_subtitle: props.item?.banner_subtitle ?? '',
@@ -118,22 +128,57 @@ watch(
     () => {
         const validIds = new Set(brandProducts.value.map((p) => p.id));
         form.product_ids = form.product_ids.filter((id) => validIds.has(id));
+        form.pinned_product_ids = form.pinned_product_ids.filter((id) =>
+            validIds.has(id),
+        );
     },
 );
 
-const isSelected = (id: string) => form.product_ids.includes(id);
-const toggleProduct = (id: string) => {
-    if (form.product_ids.includes(id))
-        form.product_ids = form.product_ids.filter((x) => x !== id);
-    else form.product_ids = [...form.product_ids, id];
+const pickerOpen = ref(false);
+
+// Modal picker pakai bentuk SlotProduct milik pc-builder.
+const pickerOptions = computed(() =>
+    brandProducts.value.map((p) => ({
+        id: p.id,
+        name: p.name,
+        product_code: p.product_code,
+        category_name: p.category ?? '-',
+        brand_name: p.brand,
+        image: p.image,
+    })),
+);
+
+const onPickerSelect = (value: string | string[]) => {
+    form.product_ids = Array.isArray(value) ? value : [value];
+    const selected = new Set(form.product_ids);
+    form.pinned_product_ids = form.pinned_product_ids.filter((id) =>
+        selected.has(id),
+    );
 };
-const selectAllProducts = () => {
-    form.product_ids = brandProducts.value.map((p) => p.id);
+
+const removeProduct = (id: string) => {
+    form.product_ids = form.product_ids.filter((x) => x !== id);
+    form.pinned_product_ids = form.pinned_product_ids.filter((x) => x !== id);
 };
+
+const isPinned = (id: string) => form.pinned_product_ids.includes(id);
+const togglePin = (id: string) => {
+    form.pinned_product_ids = isPinned(id)
+        ? form.pinned_product_ids.filter((x) => x !== id)
+        : [...form.pinned_product_ids, id];
+};
+
 const clearProducts = () => {
     form.product_ids = [];
+    form.pinned_product_ids = [];
 };
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+// Urutan tampil: yang di-pin naik ke atas, sisanya tetap urutan pilih.
+const orderedProductIds = computed(() => [
+    ...form.product_ids.filter(isPinned),
+    ...form.product_ids.filter((id) => !isPinned(id)),
+]);
 
 const bannerGradient = computed(
     () =>
@@ -144,6 +189,28 @@ const selectedBrandName = computed(() =>
     form.brand_id
         ? (props.brands.find((b) => b.id === form.brand_id)?.name ?? '')
         : '',
+);
+
+const brandOptions = computed(() =>
+    props.brands.map((b) => ({ value: b.id, label: b.name })),
+);
+
+// Sama seperti FE: kata terakhir dapat warna aksen.
+const sectionTitleParts = computed(() => {
+    const raw =
+        form.section_title.trim() || `${selectedBrandName.value} Collection`;
+    const i = raw.lastIndexOf(' ');
+    return i === -1
+        ? { head: '', accent: raw }
+        : { head: raw.slice(0, i), accent: raw.slice(i + 1) };
+});
+
+// FE menyembunyikan produk yang stoknya habis — preview harus ikut.
+const previewProductIds = computed(() =>
+    orderedProductIds.value.filter((id) => (getProduct(id)?.stock ?? 0) > 0),
+);
+const outOfStockCount = computed(
+    () => form.product_ids.length - previewProductIds.value.length,
 );
 
 const statusInfo = computed(() => {
@@ -165,6 +232,8 @@ const hiddenReason = computed(() => {
     if (!form.is_active) return 'status non-aktif';
     if (!form.brand_id) return 'belum ada brand dipilih';
     if (form.product_ids.length === 0) return 'belum ada produk dipilih';
+    if (previewProductIds.value.length === 0)
+        return 'semua produk terpilih stoknya habis';
     return null;
 });
 
@@ -246,37 +315,57 @@ const breadcrumbs = [
                             <CardTitle
                                 class="flex items-center gap-2 text-base"
                             >
-                                <Store class="h-4 w-4 text-primary" /> 1. Pilih
-                                Brand
+                                <Store class="h-4 w-4 text-primary" /> 1. Brand &
+                                Judul Section
                             </CardTitle>
                         </CardHeader>
-                        <CardContent>
-                            <div class="relative">
-                                <select
-                                    v-model="form.brand_id"
-                                    class="flex h-9 w-full appearance-none rounded-md border border-input bg-background px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                        <CardContent class="space-y-4">
+                            <div class="space-y-1.5">
+                                <Label class="text-xs text-muted-foreground"
+                                    >Brand</Label
                                 >
-                                    <option :value="null">
-                                        -- Pilih brand --
-                                    </option>
-                                    <option
-                                        v-for="b in brands"
-                                        :key="b.id"
-                                        :value="b.id"
-                                    >
-                                        {{ b.name }}
-                                    </option>
-                                </select>
-                                <ChevronDown
-                                    class="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                <ComboBox
+                                    v-model="form.brand_id"
+                                    :options="brandOptions"
+                                    placeholder="-- Pilih brand --"
+                                    search-placeholder="Cari brand..."
+                                    empty-text="Brand tidak ditemukan."
                                 />
+                                <p
+                                    v-if="form.errors.brand_id"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ form.errors.brand_id }}
+                                </p>
                             </div>
-                            <p
-                                v-if="form.errors.brand_id"
-                                class="mt-1 text-xs text-destructive"
-                            >
-                                {{ form.errors.brand_id }}
-                            </p>
+
+                            <div class="space-y-1.5">
+                                <Label class="text-xs text-muted-foreground"
+                                    >Judul Section</Label
+                                >
+                                <Input
+                                    v-model="form.section_title"
+                                    :placeholder="
+                                        selectedBrandName
+                                            ? `${selectedBrandName} Collection`
+                                            : 'mis. ASUS Collection'
+                                    "
+                                />
+                                <p class="text-[11px] text-muted-foreground">
+                                    Kosongkan untuk memakai default
+                                    <span class="font-medium"
+                                        >“{{ selectedBrandName || 'Brand' }}
+                                        Collection”</span
+                                    >. Kata terakhir otomatis diberi warna
+                                    aksen.
+                                </p>
+                                <p
+                                    v-if="form.errors.section_title"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ form.errors.section_title }}
+                                </p>
+                            </div>
                         </CardContent>
                     </Card>
 
@@ -296,18 +385,19 @@ const breadcrumbs = [
                                         dipilih</Badge
                                     >
                                 </CardTitle>
-                                <div
-                                    v-if="brandProducts.length > 0"
-                                    class="flex gap-2"
-                                >
+                                <div class="flex gap-2">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        @click="selectAllProducts"
-                                        >Pilih Semua</Button
+                                        :disabled="!form.brand_id"
+                                        @click="pickerOpen = true"
                                     >
+                                        <Package class="mr-1.5 h-3.5 w-3.5" />
+                                        Pilih Produk
+                                    </Button>
                                     <Button
+                                        v-if="form.product_ids.length > 0"
                                         type="button"
                                         variant="ghost"
                                         size="sm"
@@ -332,50 +422,95 @@ const breadcrumbs = [
                                 Tidak ada produk aktif dari brand ini.
                             </div>
                             <div
-                                v-else
-                                class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                                v-else-if="form.product_ids.length === 0"
+                                class="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground"
                             >
-                                <button
-                                    v-for="p in brandProducts"
-                                    :key="p.id"
-                                    type="button"
-                                    @click="toggleProduct(p.id)"
+                                Belum ada produk dipilih — klik
+                                <span class="font-medium">Pilih Produk</span>
+                                untuk membuka daftar.
+                            </div>
+                            <div v-else class="space-y-2">
+                                <div
+                                    v-for="id in orderedProductIds"
+                                    :key="id"
                                     :class="[
-                                        'flex items-center gap-3 rounded-lg border p-2.5 text-left transition-all',
-                                        isSelected(p.id)
-                                            ? 'border-primary bg-primary/5'
-                                            : 'border-border bg-background hover:bg-muted',
+                                        'flex items-center gap-3 rounded-lg border p-2.5',
+                                        isPinned(id)
+                                            ? 'border-amber-300 bg-amber-50/60'
+                                            : 'border-border bg-background',
                                     ]"
                                 >
                                     <img
-                                        :src="p.image"
-                                        :alt="p.name"
+                                        :src="getProduct(id)?.image"
+                                        :alt="getProduct(id)?.name"
                                         class="h-10 w-10 shrink-0 rounded-md border bg-muted object-cover"
                                     />
                                     <div class="min-w-0 flex-1">
                                         <p class="truncate text-sm font-medium">
-                                            {{ p.name }}
+                                            {{ getProduct(id)?.name }}
                                         </p>
                                         <p
-                                            class="text-xs text-muted-foreground"
+                                            class="flex items-center gap-1.5 text-xs text-muted-foreground"
                                         >
-                                            {{ fmt(p.min_price) }}
+                                            {{
+                                                fmt(
+                                                    getProduct(id)?.min_price ??
+                                                        0,
+                                                )
+                                            }}
+                                            <Badge
+                                                v-if="
+                                                    (getProduct(id)?.stock ??
+                                                        0) <= 0
+                                                "
+                                                variant="destructive"
+                                                class="px-1.5 py-0 text-[10px]"
+                                                >Stok habis — tidak
+                                                tampil</Badge
+                                            >
                                         </p>
                                     </div>
-                                    <component
-                                        :is="
-                                            isSelected(p.id)
-                                                ? CheckSquare
-                                                : Square
+                                    <button
+                                        type="button"
+                                        @click="togglePin(id)"
+                                        :title="
+                                            isPinned(id)
+                                                ? 'Batal pin'
+                                                : 'Pin produk ini di posisi paling atas'
                                         "
                                         :class="[
-                                            'h-4 w-4 shrink-0',
-                                            isSelected(p.id)
-                                                ? 'text-primary'
-                                                : 'text-muted-foreground',
+                                            'shrink-0 rounded-md p-1.5 transition-colors',
+                                            isPinned(id)
+                                                ? 'text-amber-500 hover:bg-amber-100'
+                                                : 'text-muted-foreground hover:bg-muted',
                                         ]"
-                                    />
-                                </button>
+                                    >
+                                        <Pin
+                                            class="h-4 w-4"
+                                            :fill="
+                                                isPinned(id)
+                                                    ? 'currentColor'
+                                                    : 'none'
+                                            "
+                                        />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="removeProduct(id)"
+                                        title="Hapus dari pilihan"
+                                        class="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                    >
+                                        <X class="h-4 w-4" />
+                                    </button>
+                                </div>
+                                <p
+                                    v-if="form.pinned_product_ids.length > 0"
+                                    class="text-xs text-amber-600"
+                                >
+                                    {{ form.pinned_product_ids.length }} produk
+                                    di-pin — tampil paling depan di halaman
+                                    utama.
+                                </p>
                             </div>
                             <p
                                 v-if="form.errors.product_ids"
@@ -385,6 +520,17 @@ const breadcrumbs = [
                             </p>
                         </CardContent>
                     </Card>
+
+                    <CompatibilityProductPickerModal
+                        :open="pickerOpen"
+                        :slot-label="selectedBrandName || 'Produk'"
+                        slot-icon="🏪"
+                        :options="pickerOptions"
+                        multiple
+                        :model-value="form.product_ids"
+                        @select="onPickerSelect"
+                        @close="pickerOpen = false"
+                    />
 
                     <!-- 3. Banner -->
                     <Card data-tour="lp-partner-brand-form-banner">
@@ -838,10 +984,10 @@ const breadcrumbs = [
                                         margin: 0 0 16px;
                                     "
                                 >
-                                    {{ selectedBrandName }}
-                                    <span style="color: #1e3a8a"
-                                        >Collection</span
-                                    >
+                                    {{ sectionTitleParts.head }}
+                                    <span style="color: #1e3a8a">{{
+                                        sectionTitleParts.accent
+                                    }}</span>
                                 </h2>
                                 <p
                                     v-if="form.banner_subtitle"
@@ -949,16 +1095,16 @@ const breadcrumbs = [
                             </div>
                         </div>
 
-                        <!-- Product grid -->
+                        <!-- Product grid — 8 kolom, sama seperti FE -->
                         <div
-                            v-if="form.product_ids.length > 0"
+                            v-if="previewProductIds.length > 0"
                             style="
                                 display: grid;
-                                grid-template-columns: repeat(4, 1fr);
-                                gap: 20px;
+                                grid-template-columns: repeat(8, 1fr);
+                                gap: 12px;
                             "
                         >
-                            <div v-for="id in form.product_ids" :key="id">
+                            <div v-for="id in previewProductIds" :key="id">
                                 <div
                                     style="
                                         background: #fff;
@@ -1029,9 +1175,23 @@ const breadcrumbs = [
                                 border-radius: 12px;
                             "
                         >
-                            Belum ada produk dipilih — grid produk akan tampil
-                            di sini
+                            {{
+                                form.product_ids.length > 0
+                                    ? 'Semua produk yang dipilih stoknya habis — section ini tidak akan tampil.'
+                                    : 'Belum ada produk dipilih — grid produk akan tampil di sini'
+                            }}
                         </div>
+                        <p
+                            v-if="previewProductIds.length > 0 && outOfStockCount > 0"
+                            style="
+                                margin: 12px 0 0;
+                                font-size: 12px;
+                                color: #b45309;
+                            "
+                        >
+                            {{ outOfStockCount }} produk disembunyikan karena
+                            stok habis.
+                        </p>
                     </template>
                 </div>
             </div>

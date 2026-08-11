@@ -36,6 +36,8 @@ const flash = computed(
 );
 
 const form = useForm({
+    // PHP tidak mem-parse body multipart di request PUT — harus POST + method spoofing.
+    _method: 'put',
     store_name: props.settings.store_name ?? '',
     store_address: props.settings.store_address ?? '',
     store_phone: props.settings.store_phone ?? '',
@@ -68,7 +70,7 @@ const handleLogoChange = (event: Event) => {
 };
 
 const submit = () => {
-    form.put(route('admin-settings.profile.update'), {
+    form.post(route('admin-settings.profile.update'), {
         forceFormData: true,
         onSuccess: () => {
             form.app_icon = null;

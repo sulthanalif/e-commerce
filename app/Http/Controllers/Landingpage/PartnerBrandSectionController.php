@@ -44,23 +44,32 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
         ]);
     }
 
+    /** Payload produk untuk picker admin (dipakai create & edit). */
+    private function productOptions()
+    {
+        return Product::where('is_active', true)
+            ->with(['images', 'skus', 'brand', 'category'])
+            ->get()
+            ->map(fn ($p) => [
+                'id'           => $p->id,
+                'name'         => $p->name,
+                'brand_id'     => $p->brand_id,
+                'brand'        => $p->brand?->name,
+                'product_code' => $p->product_code,
+                'category'     => $p->category?->name,
+                'image'        => ($pbi = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pbi : '/images/default.jpg',
+                'min_price'    => (float) $p->skus->min('price'),
+                'stock'        => (int) $p->skus->sum('stock'),
+            ]);
+    }
+
     public function create()
     {
         return Inertia::render('landingpage/PartnerBrand/Form', [
             'brands'    => Brand::where('is_active', true)
                             ->orderBy('order')
                             ->get(['id', 'name', 'slug']),
-            'products'  => Product::where('is_active', true)
-                            ->with(['images', 'skus', 'brand'])
-                            ->get()
-                            ->map(fn ($p) => [
-                                'id'        => $p->id,
-                                'name'      => $p->name,
-                                'brand_id'  => $p->brand_id,
-                                'brand'     => $p->brand?->name,
-                                'image'     => ($pbi = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pbi : '/images/default.jpg',
-                                'min_price' => (float) $p->skus->min('price'),
-                            ]),
+            'products'  => $this->productOptions(),
         ]);
     }
 
@@ -85,10 +94,12 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
             'item' => [
                 'id'              => $item->id,
                 'brand_id'        => $item->brand_id,
-                'product_ids'     => $item->product_ids ?? [],
+                'product_ids'        => $item->product_ids ?? [],
+                'pinned_product_ids' => $item->pinned_product_ids ?? [],
                 'start_date'      => $item->start_date?->toDateString(),
                 'end_date'        => $item->end_date?->toDateString(),
                 'is_active'       => $item->is_active,
+                'section_title'   => $item->section_title,
                 'banner_badge'    => $item->banner_badge,
                 'banner_title'    => $item->banner_title,
                 'banner_subtitle' => $item->banner_subtitle,
@@ -101,17 +112,7 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
             'brands'    => Brand::where('is_active', true)
                             ->orderBy('order')
                             ->get(['id', 'name', 'slug']),
-            'products'  => Product::where('is_active', true)
-                            ->with(['images', 'skus', 'brand'])
-                            ->get()
-                            ->map(fn ($p) => [
-                                'id'        => $p->id,
-                                'name'      => $p->name,
-                                'brand_id'  => $p->brand_id,
-                                'brand'     => $p->brand?->name,
-                                'image'     => ($pbi = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$pbi : '/images/default.jpg',
-                                'min_price' => (float) $p->skus->min('price'),
-                            ]),
+            'products'  => $this->productOptions(),
         ]);
     }
 

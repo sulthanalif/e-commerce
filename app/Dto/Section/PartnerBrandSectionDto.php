@@ -7,9 +7,11 @@ readonly class PartnerBrandSectionDto
     public function __construct(
         public ?string $brand_id,
         public array   $product_ids,
+        public array   $pinned_product_ids,
         public ?string $start_date,
         public ?string $end_date,
         public bool    $is_active,
+        public ?string $section_title,
         public ?string $banner_badge,
         public ?string $banner_title,
         public ?string $banner_subtitle,
@@ -25,9 +27,12 @@ readonly class PartnerBrandSectionDto
         return [
             'brand_id'        => $this->brand_id,
             'product_ids'     => $this->product_ids,
+            // Pin cuma boleh nempel di produk yang beneran dipilih.
+            'pinned_product_ids' => array_values(array_intersect($this->pinned_product_ids, $this->product_ids)),
             'start_date'      => $this->start_date ?: null,
             'end_date'        => $this->end_date   ?: null,
             'is_active'       => $this->is_active,
+            'section_title'   => $this->section_title,
             'banner_badge'    => $this->banner_badge,
             'banner_title'    => $this->banner_title,
             'banner_subtitle' => $this->banner_subtitle,

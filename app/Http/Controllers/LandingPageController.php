@@ -59,8 +59,12 @@ class LandingPageController extends Controller
 
         $eventLabels = $this->eventLabelMap();
 
+        $pinnedIds = $setting->pinned_product_ids ?? [];
+
         $products = Product::whereIn('id', $setting->product_ids)
             ->where('is_active', true)
+            // Produk yang semua SKU-nya habis tidak ditampilkan sama sekali.
+            ->whereHas('skus', fn ($q) => $q->where('stock', '>', 0))
             ->with([
                 'images',
                 'skus' => fn ($q) => $q->with([
@@ -75,7 +79,9 @@ class LandingPageController extends Controller
                 'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
             ], 'quantity')
             ->get()
-            ->map(function ($p) use ($eventLabels) {
+            // sortBy PHP 8 stabil, jadi urutan asli tetap terjaga di dalam grup.
+            ->sortBy(fn ($p) => in_array($p->id, $pinnedIds) ? 0 : 1)
+            ->map(function ($p) use ($eventLabels, $pinnedIds) {
                 $minPrice      = (float) $p->skus->min('price');
                 $discItem      = null;
                 $discounted    = null;
@@ -99,6 +105,7 @@ class LandingPageController extends Controller
                     'id'                  => $p->id,
                     'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
                     'name'                => $p->name,
+                    'is_pinned'           => in_array($p->id, $pinnedIds),
                     'image'               => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'           => $minPrice,
                     'best_original_price' => $bestOriginal,
@@ -138,6 +145,7 @@ class LandingPageController extends Controller
             'brand_name'      => $setting->brand?->name ?? '',
             'brand_slug'      => $setting->brand?->slug ?? '',
             'products'        => $products,
+            'section_title'   => $setting->section_title,
             'banner_badge'    => $setting->banner_badge,
             'banner_title'    => $setting->banner_title,
             'banner_subtitle' => $setting->banner_subtitle,

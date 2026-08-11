@@ -143,7 +143,8 @@
     gap                   : var(--jp-space-4);
   }
 
-  .jp-product-grid-3 {
+  .jp-product-grid-3,
+  .jp-product-grid-8 {
     grid-template-columns : repeat(2, 1fr);
   }
 
@@ -404,7 +405,8 @@
     grid-template-columns : repeat(3, 1fr);
   }
 
-  .jp-product-grid-3 {
+  .jp-product-grid-3,
+  .jp-product-grid-8 {
     grid-template-columns : repeat(3, 1fr);
   }
 

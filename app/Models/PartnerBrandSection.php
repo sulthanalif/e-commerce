@@ -11,14 +11,16 @@ class PartnerBrandSection extends Model
     use HasUlids;
 
     protected $fillable = [
-        'brand_id', 'product_ids', 'start_date', 'end_date', 'is_active',
+        'brand_id', 'product_ids', 'pinned_product_ids', 'start_date', 'end_date', 'is_active',
+        'section_title',
         'banner_badge', 'banner_title', 'banner_subtitle',
         'banner_cta_text', 'banner_cta_link', 'banner_image',
         'banner_bg_from', 'banner_bg_to',
     ];
 
     protected $casts = [
-        'product_ids' => 'array',
+        'product_ids'        => 'array',
+        'pinned_product_ids' => 'array',
         'start_date'  => 'date',
         'end_date'    => 'date',
         'is_active'   => 'boolean',

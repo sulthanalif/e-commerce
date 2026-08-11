@@ -118,13 +118,40 @@
 
 /* Carousel wrapper */
 .jp-hero-carousel {
-  position : relative;
+  position     : relative;
+  overflow     : hidden;
+  cursor       : grab;
+  /* Geser horizontal milik carousel, scroll vertikal tetap milik halaman. */
+  touch-action : pan-y;
 }
 
-/* Satu slide hero */
+/* Track yang digeser — transform-nya diatur dari Home.vue */
+.jp-hero-track {
+  display     : flex;
+  will-change : transform;
+}
+
+.jp-hero-carousel:active {
+  cursor : grabbing;
+}
+
+/* Tombol & link di dalam slide tetap pakai kursor normal. */
+.jp-hero-carousel a,
+.jp-hero-carousel button {
+  cursor : pointer;
+}
+
+/* Gambar slide jangan ikut ter-drag sebagai ghost image. */
+.jp-hero-slide-bg img {
+  user-select         : none;
+  -webkit-user-drag   : none;
+}
+
+/* Satu slide hero — selalu selebar carousel, tidak boleh menyusut di flex track */
 .jp-hero-slide {
   position        : relative;
   aspect-ratio    : 1200 / 600;
+  flex            : 0 0 100%;
   width           : 100%;
   display         : flex;
   align-items     : center;
@@ -360,6 +387,13 @@
   display               : grid;
   grid-template-columns : repeat(5, 1fr);
   gap                   : var(--jp-space-4);
+}
+
+/* Grid produk — 8 kolom (Partner Brand) */
+.jp-product-grid-8 {
+  display               : grid;
+  grid-template-columns : repeat(8, 1fr);
+  gap                   : var(--jp-space-3);
 }
 
 /* Grid kategori — 8 kolom */

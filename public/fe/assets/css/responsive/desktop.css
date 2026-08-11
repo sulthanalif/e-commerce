@@ -101,6 +101,11 @@
     grid-template-columns : repeat(4, 1fr);
   }
 
+  /* 8 kolom → 5 kolom di LG */
+  .jp-product-grid-8 {
+    grid-template-columns : repeat(5, 1fr);
+  }
+
 
   /* ──────────────────────────────────────────
    * 💪 WHY US
@@ -188,6 +193,11 @@
   /* 5 kolom tetap di XL */
   .jp-product-grid-5 {
     grid-template-columns : repeat(5, 1fr);
+  }
+
+  /* 8 kolom → 6 kolom di XL */
+  .jp-product-grid-8 {
+    grid-template-columns : repeat(6, 1fr);
   }
 
 

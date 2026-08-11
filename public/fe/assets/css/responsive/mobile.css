@@ -335,7 +335,8 @@ body {
 
   .jp-product-grid,
   .jp-product-grid-3,
-  .jp-product-grid-5 {
+  .jp-product-grid-5,
+  .jp-product-grid-8 {
     grid-template-columns : repeat(2, 1fr);
     gap                   : var(--jp-space-2);
   }

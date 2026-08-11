@@ -105,6 +105,7 @@ const props = defineProps<{
             id: string;
             sku_id?: string;
             name: string;
+            is_pinned?: boolean;
             image: string;
             min_price: number;
             best_original_price?: number | null;
@@ -117,6 +118,7 @@ const props = defineProps<{
             sold: number;
             skus?: import('@/composables/useCart').ProductSkuData[];
         }[];
+        section_title?: string | null;
         banner_badge?: string | null;
         banner_title?: string | null;
         banner_subtitle?: string | null;
@@ -257,35 +259,116 @@ const slides = computed(() => {
     return defaultSlides;
 });
 
-const currentSlide = ref(0);
-const activeSlide = ref(0);
+// ─── Hero carousel ────────────────────────────────────────────
+// Track flex yang digeser dengan translateX. Supaya perputarannya mulus, slide
+// terakhir dikloning di depan dan slide pertama di belakang; begitu transisi
+// mendarat di kloning, posisi di-snap ke aslinya tanpa transisi — tak terlihat.
+const hasClones = computed(() => slides.value.length > 1);
+const trackSlides = computed(() =>
+    hasClones.value
+        ? [slides.value[slides.value.length - 1], ...slides.value, slides.value[0]]
+        : slides.value,
+);
+
+// Posisi di dalam trackSlides. Slide asli pertama ada di indeks 1 saat ada kloning.
+const pos = ref(hasClones.value ? 1 : 0);
+const dragDx = ref(0);
+const dragging = ref(false);
+const noTransition = ref(false);
 let autoplayTimer: ReturnType<typeof setInterval> | null = null;
 
-const activateSlide = (idx: number) => {
+/** Indeks slide asli dari sebuah indeks di trackSlides. */
+const logicalIndex = (idx: number) =>
+    hasClones.value
+        ? (idx - 1 + slides.value.length) % slides.value.length
+        : idx;
+
+const currentSlide = computed(() => logicalIndex(pos.value));
+const activeSlide = ref(-1);
+
+const trackStyle = computed(() => ({
+    transform: `translate3d(calc(${-pos.value * 100}% + ${dragDx.value}px), 0, 0)`,
+    transition:
+        dragging.value || noTransition.value
+            ? 'none'
+            : 'transform 500ms cubic-bezier(0.4, 0, 0.2, 1)',
+}));
+
+/** Pindah posisi tanpa animasi — dipakai saat menukar kloning dengan slide asli. */
+const snapTo = (p: number) => {
+    noTransition.value = true;
+    pos.value = p;
     requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-            activeSlide.value = idx;
+            noTransition.value = false;
         }),
     );
 };
+
+const onTrackTransitionEnd = () => {
+    if (!hasClones.value) return;
+    const n = slides.value.length;
+    if (pos.value === 0) snapTo(n);
+    else if (pos.value === n + 1) snapTo(1);
+};
+
 const goToSlide = (i: number) => {
-    currentSlide.value = i;
-    activateSlide(i);
+    pos.value = hasClones.value ? i + 1 : i;
 };
 const prevSlide = () => {
-    currentSlide.value =
-        (currentSlide.value - 1 + slides.value.length) % slides.value.length;
-    activateSlide(currentSlide.value);
+    if (hasClones.value) pos.value -= 1;
 };
 const nextSlide = () => {
-    currentSlide.value = (currentSlide.value + 1) % slides.value.length;
-    activateSlide(currentSlide.value);
+    if (hasClones.value) pos.value += 1;
 };
-const startAutoplay = () => {
-    autoplayTimer = setInterval(nextSlide, 5000);
-};
+
 const stopAutoplay = () => {
     if (autoplayTimer) clearInterval(autoplayTimer);
+    autoplayTimer = null;
+};
+const startAutoplay = () => {
+    stopAutoplay(); // hindari timer numpuk kalau mouseleave terpanggil berkali-kali
+    if (hasClones.value) autoplayTimer = setInterval(nextSlide, 5000);
+};
+
+// Konten hero animasi masuk tiap slide berganti — jeda 2 frame supaya
+// transisi opacity/translate benar-benar terpicu ulang.
+// Tidak immediate: rAF tidak ada saat SSR, jadi state awal diisi di onMounted.
+const activateSlide = (i: number) => {
+    activeSlide.value = -1;
+    requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+            activeSlide.value = i;
+        }),
+    );
+};
+watch(currentSlide, activateSlide);
+
+// ─── Geser dengan kursor / sentuh ─────────────────────────────
+const SWIPE_MIN_PX = 50;
+let dragStartX = 0;
+let carouselWidth = 0;
+
+const onDragStart = (e: PointerEvent) => {
+    if (e.button !== 0 || !hasClones.value) return;
+    dragStartX = e.clientX;
+    carouselWidth = (e.currentTarget as HTMLElement).offsetWidth;
+    dragging.value = true;
+    stopAutoplay();
+};
+const onDragMove = (e: PointerEvent) => {
+    if (!dragging.value) return;
+    // Dibatasi satu lebar slide supaya tidak bisa melompati beberapa slide sekaligus.
+    const dx = e.clientX - dragStartX;
+    dragDx.value = Math.max(-carouselWidth, Math.min(carouselWidth, dx));
+};
+const onDragEnd = () => {
+    if (!dragging.value) return;
+    const dx = dragDx.value;
+    dragging.value = false;
+    dragDx.value = 0;
+    if (Math.abs(dx) >= SWIPE_MIN_PX) (dx < 0 ? nextSlide : prevSlide)();
+    startAutoplay();
 };
 
 // ─── Featured Products Tabs ───────────────────────────────────
@@ -755,8 +838,19 @@ const fmtSold = (n: number) =>
 const isOutOfStock = (p: { skus?: { stock: number }[] }) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);
 
+// Judul section partner brand: kata terakhir diberi warna aksen, seperti default "{Brand} Collection".
+const partnerBrandTitle = computed(() => {
+    const raw =
+        props.partnerBrand?.section_title?.trim() ||
+        `${props.partnerBrand?.brand_name ?? ''} Collection`;
+    const i = raw.lastIndexOf(' ');
+    return i === -1
+        ? { head: '', accent: raw }
+        : { head: raw.slice(0, i), accent: raw.slice(i + 1) };
+});
+
 onMounted(() => {
-    activateSlide(0);
+    activateSlide(currentSlide.value);
     startAutoplay();
     if (props.activeEvent?.end_date) {
         updateEventCountdown();
@@ -781,12 +875,26 @@ onUnmounted(() => {
                 class="jp-hero-carousel"
                 @mouseenter="stopAutoplay"
                 @mouseleave="startAutoplay"
+                @pointerdown="onDragStart"
+                @pointermove="onDragMove"
+                @pointerup="onDragEnd"
+                @pointercancel="onDragEnd"
+                @pointerleave="onDragEnd"
+                @dragstart.prevent
             >
                 <div
-                    v-for="(slide, idx) in slides"
+                    class="jp-hero-track"
+                    :style="trackStyle"
+                    @transitionend.self="onTrackTransitionEnd"
+                >
+                <div
+                    v-for="(slide, idx) in trackSlides"
                     :key="idx"
-                    :class="['jp-hero-slide', { active: activeSlide === idx }]"
-                    :style="{ display: currentSlide === idx ? 'flex' : 'none' }"
+                    :class="[
+                        'jp-hero-slide',
+                        { active: activeSlide === logicalIndex(idx) },
+                    ]"
+                    :aria-hidden="pos !== idx"
                 >
                     <div class="jp-hero-slide-bg">
                         <img
@@ -794,7 +902,7 @@ onUnmounted(() => {
                             :alt="slide.alt"
                             width="1200"
                             height="600"
-                            :loading="idx === 0 ? 'eager' : 'lazy'"
+                            :loading="logicalIndex(idx) === 0 ? 'eager' : 'lazy'"
                         />
                     </div>
                     <div class="jp-hero-slide-overlay" aria-hidden="true"></div>
@@ -879,6 +987,7 @@ onUnmounted(() => {
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
 
                 <button
@@ -1061,8 +1170,10 @@ onUnmounted(() => {
                             <i class="fa-solid fa-star"></i> Partner Brand
                         </div>
                         <h2 class="jp-section-title" id="jpBrandTitle">
-                            {{ partnerBrand.brand_name }}
-                            <span class="accent">Collection</span>
+                            {{ partnerBrandTitle.head }}
+                            <span class="accent">{{
+                                partnerBrandTitle.accent
+                            }}</span>
                         </h2>
                         <p
                             v-if="partnerBrand.banner_subtitle"
@@ -1155,7 +1266,7 @@ onUnmounted(() => {
                 </div>
 
                 <!-- Product cards -->
-                <div class="jp-product-grid" role="list">
+                <div class="jp-product-grid-8" role="list">
                     <div
                         v-for="p in partnerBrand.products"
                         :key="p.id"

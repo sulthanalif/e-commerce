@@ -98,8 +98,13 @@ watch([query, selectedBrand], () => {
 });
 
 const fmtCode = (code: string | null) => (code ? `${code}` : '-');
+// Sebagian pemanggil sudah mengirim URL siap pakai (diawali "/"), sisanya path storage mentah.
 const imgSrc = (image: string | null) =>
-    image ? `/storage/${image}` : '/images/default.jpg';
+    !image
+        ? '/images/default.jpg'
+        : image.startsWith('/')
+          ? image
+          : `/storage/${image}`;
 const onImgError = (e: Event) => {
     (e.target as HTMLImageElement).src = '/images/default.jpg';
 };

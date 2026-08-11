@@ -396,6 +396,23 @@
   gap                   : var(--jp-space-3);
 }
 
+/* Grid blowout: item grid punya min-width auto = min-content, jadi satu kata
+ * panjang tanpa spasi (mis. "TUF-RTX4090-O24G-GAMING") bisa melebarkan kolom
+ * dan mendorong grid keluar container. Makin sempit kolomnya makin gampang
+ * kejadian, jadi wajib untuk grid 8 kolom. */
+.jp-product-grid > *,
+.jp-product-grid-3 > *,
+.jp-product-grid-5 > *,
+.jp-product-grid-8 > * {
+  min-width : 0;
+}
+
+/* `anywhere` (bukan `break-word`) supaya ikut mengecilkan min-content, bukan
+ * cuma memotong saat render. */
+.jp-product-card-name {
+  overflow-wrap : anywhere;
+}
+
 /* Grid kategori — 8 kolom */
 .jp-category-grid {
   display               : grid;

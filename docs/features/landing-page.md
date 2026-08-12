@@ -129,25 +129,30 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 > `display: flex` track juga ditulis inline di `trackStyle` sebagai pengaman, karena display
 > dan transform saling bergantung — salah satu ketinggalan, hero kosong.
 
-### Navbar: satu baris di bawah 992px, dua baris di atasnya
+### Search: tombol pemicu + overlay
 
-| Lebar | Bentuk | Search |
-|-------|--------|--------|
-| < 992px | Satu baris. Menu inline disembunyikan, hamburger tampil | 105–350px |
-| ≥ 992px | **Dua baris** — baris 1 logo + search + aksi, baris 2 menu kategori | 514–839px |
+Kolom search **tidak menetap di navbar**. Yang ada di navbar hanya tombol ikon
+`.jp-search-trigger` (di dalam kelompok `.jp-navbar-actions`); kolomnya muncul sebagai overlay
+`.jp-search-overlay` yang di-`Teleport` ke `body`.
 
-Dua baris itu ditata **hanya lewat `order` + `flex-basis` di `responsive/desktop.css`**; urutan DOM
-di `LandingLayout.vue` (brand → menu → search → aksi) tidak diubah.
+Alasannya: sebagai kolom menetap, search cuma kebagian **111–187px bahkan di layar 1920px**,
+karena menu (419–644px) dan blok aksi (301–342px) tidak mau menyusut. Versi dua baris sempat
+dicoba (search jadi 514–839px) tapi ditolak karena tampilannya jadi berat.
 
-> **Tinggi navbar dinaikkan lewat `--jp-navbar-height`, bukan `height` di `.jp-navbar`.**
-> Variabel itu dipakai `--jp-navbar-total` (scroll-padding-top) dan sticky offset di
-> `cart.css`, `blog.css`, serta `pc-builder.css`. Mengubah tingginya langsung akan membuat
-> sidebar sticky menempel di posisi yang salah.
+Cara membukanya: klik tombol, tekan `/`, atau `Ctrl/Cmd+K`. Menutup: `Esc`, tombol ×, atau klik
+latar. Input di-`focus()` lewat `nextTick` supaya keyboard mobile langsung terbuka.
 
-Sebelumnya semuanya satu baris dan search cuma kebagian **111–187px bahkan di layar 1920px**,
-karena menu (419–644px) dan blok aksi (301–342px) tidak mau menyusut. Untuk katalog 3000+ produk
-yang dicari lewat nomor model, search adalah jalur beli utama — jangan dikecilkan lagi demi
-memberi ruang elemen lain, dan jangan disembunyikan di balik ikon.
+> **Form-nya wajib punya `<button type="submit">`.** Tombol kaca pembesar di dalam overlay itu
+> submit sungguhan, bukan ikon hiasan — form tanpa tombol submit **tidak memicu event `submit`
+> sama sekali** saat pengguna menekan Enter. Input juga memasang `@keydown.enter.prevent`
+> sebagai jalur kedua.
+
+> Pintasan `/` dan `Ctrl+K` diabaikan kalau fokus sedang di `input`, `textarea`, atau elemen
+> `contenteditable` — kalau tidak, mengetik garis miring di kolom lain akan membuka overlay.
+
+Karena elemen `.jp-navbar-search` sudah tidak ada, aturan CSS-nya dihapus dari `components.css`,
+`responsive/mobile.css`, dan `responsive/tablet.css`. Kelas `.jp-navbar-search-icon` **tetap
+dipakai** oleh kolom search di dalam drawer mobile — jangan ikut dihapus.
 
 ### Urutan muat CSS frontend
 

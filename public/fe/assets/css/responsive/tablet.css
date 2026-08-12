@@ -68,11 +68,6 @@
     display : none;
   }
 
-  .jp-navbar-search {
-    display   : flex;
-    max-width : 220px;
-  }
-
 
   /* ──────────────────────────────────────────
    * 🖼️ HERO
@@ -321,11 +316,6 @@
    * meluber sampai ~360px dan tombol keranjang/Rakit PC terdorong keluar layar. */
   .jp-nav-menu {
     display : none;
-  }
-
-  .jp-navbar-search {
-    display   : flex;
-    max-width : 200px;
   }
 
   /* Mega dropdown — lebih kecil */

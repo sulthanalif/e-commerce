@@ -392,32 +392,9 @@
   transform        : translateY(-1px);
 }
 
-.jp-navbar-search {
-  flex      : 1;
-  max-width : 320px;
-  position  : relative;
-}
-
-.jp-navbar-search input {
-  width        : 100%;
-  height       : 38px;
-  padding      : 0 var(--jp-space-4) 0 calc(var(--jp-space-4) + 20px);
-  border       : var(--jp-border-width) solid var(--jp-border-color);
-  border-radius: var(--jp-radius-full);
-  font-size    : var(--jp-text-sm);
-  color        : var(--jp-gray-900);
-  background   : var(--jp-bg-surface);
-  transition   : border-color var(--jp-transition-fast),
-                 box-shadow var(--jp-transition-fast);
-}
-
-.jp-navbar-search input:focus {
-  border-color : var(--jp-primary);
-  box-shadow   : 0 0 0 3px rgba(30, 58, 138, 0.10);
-  background   : var(--jp-white);
-}
-
-.jp-navbar-search input::placeholder { color: var(--jp-gray-400); }
+/* Kolom search tidak lagi menetap di navbar — diganti tombol .jp-search-trigger
+ * yang membuka overlay (lihat bagian OVERLAY PENCARIAN di bawah). Kelas
+ * .jp-navbar-search-icon masih dipakai kolom search di dalam drawer mobile. */
 
 .jp-navbar-search-icon {
   position       : absolute;
@@ -1246,4 +1223,152 @@ textarea.jp-form-control {
   color           : var(--jp-white);
   transform       : translateY(-2px) scale(1.05);
   box-shadow      : 0 8px 24px rgba(37, 211, 102, 0.40);
+}
+
+
+/* ══════════════════════════════════════════
+ * OVERLAY PENCARIAN
+ * Kolom search tidak lagi menetap di navbar; dipicu tombol ikon lalu muncul
+ * sebagai overlay supaya kolomnya bisa lebar tanpa berebut ruang dengan menu.
+ * ══════════════════════════════════════════ */
+
+.jp-search-overlay {
+  position        : fixed;
+  inset           : 0;
+  z-index         : var(--jp-z-modal, 1050);
+  display         : flex;
+  justify-content : center;
+  align-items     : flex-start;
+  padding         : clamp(1rem, 12vh, 8rem) var(--jp-space-4) var(--jp-space-4);
+  background      : rgba(8, 12, 22, 0.55);
+  backdrop-filter : blur(4px);
+}
+
+.jp-search-panel {
+  width      : 100%;
+  max-width  : 640px;
+  display    : flex;
+  flex-direction : column;
+  gap        : var(--jp-space-3);
+}
+
+.jp-search-panel-form {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  background    : var(--jp-white);
+  border-radius : var(--jp-radius-xl);
+  box-shadow    : 0 18px 50px rgba(8, 12, 22, 0.28);
+  overflow      : hidden;
+}
+
+/* Tombol submit sungguhan, bukan ikon hiasan — Enter di dalam form tanpa
+ * tombol submit tidak memicu event submit sama sekali, dan pengguna sentuh
+ * butuh sesuatu yang bisa diketuk. */
+.jp-search-panel-icon {
+  position    : absolute;
+  left        : var(--jp-space-3);
+  width       : 40px;
+  height      : 40px;
+  display     : flex;
+  align-items : center;
+  justify-content : center;
+  border      : none;
+  background  : transparent;
+  color       : var(--jp-gray-400);
+  font-size   : var(--jp-text-base);
+  cursor      : pointer;
+  border-radius : var(--jp-radius-md);
+  transition  : color var(--jp-transition-fast);
+}
+
+.jp-search-panel-icon:hover {
+  color : var(--jp-primary);
+}
+
+.jp-search-panel-input {
+  flex        : 1;
+  height      : 60px;
+  /* 16px minimal supaya iOS tidak auto-zoom saat kolomnya difokus. */
+  font-size   : 16px;
+  color       : var(--jp-gray-900);
+  border      : none;
+  outline     : none;
+  background  : transparent;
+  padding     : 0 var(--jp-space-4) 0 calc(var(--jp-space-5) + 28px);
+}
+
+.jp-search-panel-input::placeholder {
+  color : var(--jp-gray-400);
+}
+
+.jp-search-panel-close {
+  width       : 44px;
+  height      : 44px;
+  margin-right: var(--jp-space-2);
+  flex-shrink : 0;
+  display     : flex;
+  align-items : center;
+  justify-content : center;
+  border      : none;
+  background  : transparent;
+  color       : var(--jp-gray-500);
+  border-radius : var(--jp-radius-md);
+  cursor      : pointer;
+  transition  : background-color var(--jp-transition-fast);
+}
+
+.jp-search-panel-close:hover {
+  background-color : var(--jp-gray-100);
+  color            : var(--jp-gray-800);
+}
+
+.jp-search-panel-hint {
+  margin     : 0;
+  text-align : center;
+  font-size  : var(--jp-text-xs);
+  color      : rgba(255, 255, 255, 0.75);
+}
+
+.jp-search-panel-hint kbd {
+  background    : rgba(255, 255, 255, 0.16);
+  border        : 1px solid rgba(255, 255, 255, 0.24);
+  border-radius : 4px;
+  padding       : 1px 5px;
+  font-family   : inherit;
+  font-size     : 11px;
+}
+
+/* Petunjuk pintasan tidak relevan di layar sentuh. */
+@media (hover: none) {
+  .jp-search-panel-hint { display: none; }
+}
+
+.jp-search-fade-enter-active,
+.jp-search-fade-leave-active {
+  transition : opacity 160ms ease;
+}
+
+.jp-search-fade-enter-active .jp-search-panel,
+.jp-search-fade-leave-active .jp-search-panel {
+  transition : transform 160ms ease;
+}
+
+.jp-search-fade-enter-from,
+.jp-search-fade-leave-to {
+  opacity : 0;
+}
+
+.jp-search-fade-enter-from .jp-search-panel,
+.jp-search-fade-leave-to .jp-search-panel {
+  transform : translateY(-12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-search-fade-enter-active,
+  .jp-search-fade-leave-active,
+  .jp-search-fade-enter-active .jp-search-panel,
+  .jp-search-fade-leave-active .jp-search-panel {
+    transition : none;
+  }
 }

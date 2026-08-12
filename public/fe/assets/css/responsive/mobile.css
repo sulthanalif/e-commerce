@@ -181,16 +181,6 @@ body {
     display : none;
   }
 
-  /* Search adalah jalur utama menemukan produk (katalog >3000 item). Sebelumnya
-   * disembunyikan dan hanya ada di dalam drawer — tiga ketukan untuk aksi paling
-   * sering. Sekarang selalu tampil dan mengisi sisa ruang baris navbar. */
-  .jp-navbar-search {
-    display   : flex;
-    flex      : 1 1 auto;
-    max-width : none;
-    min-width : 0;
-  }
-
   /* Logo dikecilkan supaya jatah lebar search lebih besar. */
   .jp-navbar-brand img {
     height : 30px;

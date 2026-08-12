@@ -3,7 +3,7 @@ import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 const { totalItems: cartCount, syncFromStorage: syncCart } = useCart();
 const { totalItems: wishlistCount, syncFromStorage: syncWishlist } =
@@ -94,6 +94,43 @@ const submitSearch = (query: string) => {
 
 const onNavSearchKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') submitSearch(navSearchQuery.value);
+};
+
+// ─── Overlay pencarian ────────────────────────────────────────
+const searchOpen = ref(false);
+const searchInput = ref<HTMLInputElement | null>(null);
+
+const openSearch = () => {
+    searchOpen.value = true;
+    // Fokus setelah elemennya benar-benar ada di DOM, supaya keyboard mobile
+    // langsung terbuka dan pengguna bisa mengetik tanpa ketukan tambahan.
+    nextTick(() => searchInput.value?.focus());
+};
+
+const closeSearch = () => {
+    searchOpen.value = false;
+    navSearchQuery.value = '';
+};
+
+const onSearchOverlayKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') closeSearch();
+};
+
+// Pintasan keyboard: "/" atau Ctrl/Cmd+K, kebiasaan umum di situs katalog.
+// Diabaikan saat pengguna sedang mengetik di input lain.
+const onGlobalSearchShortcut = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement | null;
+    const sedangMengetik =
+        !!el &&
+        (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.isContentEditable);
+    if (sedangMengetik) return;
+
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        openSearch();
+    }
 };
 
 const onMobileSearchKeydown = (e: KeyboardEvent) => {
@@ -385,6 +422,7 @@ onMounted(async () => {
     window.addEventListener('scroll', handleScroll);
     window.addEventListener('jp-cart-updated', onStorageUpdate);
     window.addEventListener('jp-wishlist-updated', onStorageUpdate);
+    window.addEventListener('keydown', onGlobalSearchShortcut);
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore
     await import('bootstrap');
@@ -395,6 +433,7 @@ onUnmounted(() => {
     window.removeEventListener('scroll', handleScroll);
     window.removeEventListener('jp-cart-updated', onStorageUpdate);
     window.removeEventListener('jp-wishlist-updated', onStorageUpdate);
+    window.removeEventListener('keydown', onGlobalSearchShortcut);
     offUnsubscribe?.();
 });
 </script>
@@ -788,31 +827,24 @@ onUnmounted(() => {
                     </template>
                 </ul>
 
-                <!-- Search -->
-                <div
-                    class="jp-navbar-search"
-                    role="search"
-                    aria-label="Cari produk"
-                >
-                    <i
-                        class="fa-solid fa-magnifying-glass jp-navbar-search-icon"
-                        aria-hidden="true"
-                        style="cursor: pointer"
-                        @click="submitSearch(navSearchQuery)"
-                    ></i>
-                    <input
-                        type="search"
-                        placeholder="Cari GPU, CPU, RAM..."
-                        aria-label="Cari produk"
-                        autocomplete="off"
-                        id="jpNavSearch"
-                        v-model="navSearchQuery"
-                        @keydown="onNavSearchKeydown"
-                    />
-                </div>
-
                 <!-- Actions -->
                 <div class="jp-navbar-actions" aria-label="Aksi pengguna">
+                    <!-- Search: tombol pemicu, kolomnya muncul sebagai overlay.
+                         Ditaruh di dalam kelompok aksi supaya tidak menggantung
+                         sendirian di antara menu dan ikon lain. -->
+                    <button
+                        type="button"
+                        class="jp-nav-icon-btn jp-search-trigger"
+                        aria-label="Cari produk"
+                        :aria-expanded="searchOpen"
+                        aria-haspopup="dialog"
+                        @click="openSearch"
+                    >
+                        <i
+                            class="fa-solid fa-magnifying-glass"
+                            aria-hidden="true"
+                        ></i>
+                    </button>
                     <Link
                         href="/track-order"
                         class="jp-nav-icon-btn"
@@ -3215,6 +3247,62 @@ onUnmounted(() => {
             </div>
         </div>
     </footer>
+
+    <!-- Overlay pencarian -->
+    <Teleport to="body">
+        <Transition name="jp-search-fade">
+            <div
+                v-if="searchOpen"
+                class="jp-search-overlay"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Cari produk"
+                @click.self="closeSearch"
+                @keydown="onSearchOverlayKeydown"
+            >
+                <div class="jp-search-panel">
+                    <form
+                        class="jp-search-panel-form"
+                        role="search"
+                        @submit.prevent="submitSearch(navSearchQuery)"
+                    >
+                        <button
+                            type="submit"
+                            class="jp-search-panel-icon"
+                            aria-label="Cari"
+                        >
+                            <i
+                                class="fa-solid fa-magnifying-glass"
+                                aria-hidden="true"
+                            ></i>
+                        </button>
+                        <input
+                            ref="searchInput"
+                            v-model="navSearchQuery"
+                            type="search"
+                            class="jp-search-panel-input"
+                            placeholder="Cari GPU, CPU, RAM, motherboard…"
+                            aria-label="Kata kunci pencarian"
+                            autocomplete="off"
+                            @keydown.enter.prevent="submitSearch(navSearchQuery)"
+                        />
+                        <button
+                            type="button"
+                            class="jp-search-panel-close"
+                            aria-label="Tutup pencarian"
+                            @click="closeSearch"
+                        >
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <p class="jp-search-panel-hint">
+                        Tekan <kbd>Enter</kbd> untuk mencari ·
+                        <kbd>Esc</kbd> untuk menutup
+                    </p>
+                </div>
+            </div>
+        </Transition>
+    </Teleport>
 
     <!-- WhatsApp Float -->
     <a

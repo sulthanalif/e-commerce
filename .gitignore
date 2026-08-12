@@ -29,3 +29,7 @@ yarn-error.log
 /.zed
 /.playwright-mcp
 .DS_Store
+
+# Tangkapan layar QA responsive mobile — bisa di-generate ulang lewat Playwright,
+# sengaja lokal saja biar repo tidak kebagian 3+ MB gambar.
+/docs/image/mobile-qa/

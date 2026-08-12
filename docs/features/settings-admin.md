@@ -25,7 +25,8 @@ Semua konfigurasi runtime yang bisa diubah dari admin panel, tanpa perlu edit `.
 Halaman `settings/StoreProfile.vue` menulis ke **dua tempat sekaligus**:
 
 - **`StoreSetting`** (key–value): `store_name`, `store_phone`, `store_email`, `store_address`,
-  `whatsapp_number`. Hanya `store_name` yang `required`.
+  `whatsapp_number`, dan semua template pesan WhatsApp (lihat bagian di bawah). Hanya
+  `store_name` yang `required`.
 - **`Appearance`** (baris terbaru): `name_app`, `icon_app`, `logo_app`. Ini yang dipakai
   `app.blade.php` untuk `<title>` dan **favicon** — `icon_app` kosong berarti favicon jatuh ke
   `/favicon.ico` bawaan. Jadi ganti icon tab browser = upload di halaman ini, bukan ganti file.
@@ -36,6 +37,80 @@ Halaman `settings/StoreProfile.vue` menulis ke **dua tempat sekaligus**:
 > dalam keadaan kosong. Gejalanya menyesatkan: kolom sudah diisi tapi tetap muncul
 > *"The store name field is required"*, dan upload icon/logo diam-diam tidak pernah tersimpan.
 > Route tetap `Route::put`; Laravel membaca `_method` untuk mengarahkannya.
+
+---
+
+## WhatsApp
+
+Semua tombol WhatsApp di frontend — tombol melayang, keranjang, detail produk, PC Builder,
+Portfolio, Lacak Pesanan — memakai **satu nomor** dan template pesan yang diatur di
+**Setelan → Profil Toko**.
+
+### Alur datanya
+
+```
+config/whatsapp.php                daftar kolom + nilai default
+        ↓
+StoreSetting (key–value)           nilai yang diisi admin
+        ↓
+HandleInertiaRequests::whatsapp()  digabung, nomor dinormalkan
+        ↓
+prop `whatsapp` (semua halaman)
+        ↓
+useWhatsapp()                      composable perakit tautan
+```
+
+### `config/whatsapp.php` adalah sumber tunggalnya
+
+Satu entri di `fields` mendefinisikan sekaligus: label di form admin, keterangannya, tinggi
+textarea, variabel yang boleh dipakai, dan kalimat default. **Menambah konteks WhatsApp baru
+cukup menambah satu entri di sana** — kolom di form admin, aturan validasi, dan prop yang
+dikirim ke frontend ikut menyesuaikan sendiri. Tidak ada daftar kolom yang perlu diperbarui
+di dua tempat.
+
+| Key | Dipakai di | Variabel |
+|-----|-----------|----------|
+| `wa_msg_default` | Tombol melayang, menu mobile, Kontak, Beranda, Checkout | — |
+| `wa_msg_product` | Detail produk | `{produk}` `{harga}` `{link}` |
+| `wa_msg_cart_intro` | Kalimat sebelum daftar belanja | — |
+| `wa_msg_cart_outro` | Kalimat setelah rincian total | — |
+| `wa_msg_pcbuilder` | PC Builder | — |
+| `wa_msg_package` | Portfolio / paket rakitan | `{paket}` |
+| `wa_msg_track` | Lacak Pesanan | — |
+
+### Aturan yang gampang dilanggar
+
+> **Jangan tulis `https://wa.me/...` langsung di komponen.** Pakai `useWhatsapp()`. Nomor yang
+> di-hardcode tidak bisa diubah admin, dan itulah asal masalah sebelumnya: nomornya sempat
+> bercabang jadi **tiga** yang berbeda-beda antar halaman.
+
+> **Kolom kosong berarti pakai default, bukan pesan kosong.** Nilainya tersimpan sebagai string
+> `''`, bukan `null`, jadi `??` tidak menangkapnya — harus `trim(...) !== ''`. Kalau keliru,
+> admin yang mengosongkan satu kolom akan menghilangkan pesannya sama sekali dari tautan WA.
+> Aturan ini dipakai di **dua** tempat dan harus tetap sama: `HandleInertiaRequests::whatsapp()`
+> (untuk frontend) dan `StoreProfileController::index()` (supaya form menampilkan kalimat yang
+> benar-benar dipakai).
+
+Nomor boleh ditulis `08…` maupun `628…`; `whatsapp()` merapikannya ke format `wa.me`.
+
+**Rincian belanja di pesan keranjang dirakit di `Cart.vue`, bukan oleh admin.** Admin hanya
+mengatur kalimat pembuka dan penutup — daftar item, varian, jumlah, harga, voucher, dan total
+tetap dibentuk kode supaya formatnya tidak bisa rusak dari panel.
+
+### Yang belum ikut terpusat
+
+Dua tautan WhatsApp ini kolom URL bebas dan diatur di tempat lain:
+
+- **Ikon WhatsApp di footer** — Landingpage → Footer, sebaris dengan Instagram/TikTok/Facebook.
+- **Tombol "Chat Sekarang" di Beranda** — Landingpage → Why Choose Us, field
+  `consultation_button_link`.
+
+Keduanya tetap bisa diubah admin, tapi terpisah — dan inilah yang dulu bikin nomornya
+bercabang. Kalau ada laporan "nomor WA-nya beda", cek dua tempat itu dulu.
+
+`HelpSupport` **tidak lagi** menyimpan nomornya sendiri. Kolom `whatsapp_number` dan
+`whatsapp_message` masih ada di tabel supaya data lama tidak hilang, tapi sudah tidak dikirim
+form dan tidak dibaca frontend.
 
 ---
 

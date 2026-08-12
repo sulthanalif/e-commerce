@@ -26,6 +26,10 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 | Footer | `Landingpage/FooterController.php` | `Footer.php` | `landingpage/Footer.vue` |
 | Partner Brand | `Landingpage/PartnerBrandSectionController.php` | `PartnerBrandSection.php` | `landingpage/PartnerBrand/Index.vue` + `Form.vue` |
 | Help & Support | `Landingpage/HelpSupportController.php` | `HelpSupport.php` | `landingpage/HelpSupport.vue` |
+
+> **Help & Support tidak lagi mengatur nomor WhatsApp.** Nomor dan kalimat pesannya terpusat di
+> Setelan → Profil Toko (lihat [settings-admin.md](settings-admin.md#whatsapp)). Halaman ini
+> sekarang hanya mengatur tampilan tombolnya — label, deskripsi, dan jam operasional.
 | PC Builder (hero/cara kerja/FAQ) | `Landingpage/PcBuilderSectionController.php` | `PcBuilderSection.php` | `landingpage/PcBuilderSection.vue` |
 | Event Promo | `Landingpage/EventController.php` | `Event.php` | `landingpage/Events.vue` |
 | Portfolio | `Landingpage/PortfolioController.php` (admin) + `PortfolioController.php` (publik) | `Portfolio.php` | `landingpage/Portfolio.vue` (admin) · `frontend/Portfolio.vue` + `frontend/PortfolioBuild.vue` (publik) |

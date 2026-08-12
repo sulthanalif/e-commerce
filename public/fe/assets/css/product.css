@@ -290,9 +290,12 @@
   flex-wrap  : wrap;
 }
 
+/* min-width menentukan kapan kedua tombol pindah baris. Di 140px keduanya
+ * masih dipaksa sebaris walau kolomnya sempit (tablet ~370px), padahal label
+ * "Tambah ke Keranjang" butuh ~200px — teksnya jadi terpotong. */
 .jp-product-action-row .jp-btn {
   flex : 1;
-  min-width: 140px;
+  min-width: 240px;
 }
 
 /* Garansi & pengiriman info */

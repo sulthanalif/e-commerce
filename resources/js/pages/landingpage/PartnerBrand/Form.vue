@@ -205,12 +205,23 @@ const sectionTitleParts = computed(() => {
         : { head: raw.slice(0, i), accent: raw.slice(i + 1) };
 });
 
-// FE menyembunyikan produk yang stoknya habis — preview harus ikut.
-const previewProductIds = computed(() =>
+// Halaman depan tampil 4 kolom × 2 baris = maks. 8 produk, dan menyembunyikan
+// produk yang stoknya habis. Preview mengikuti aturan yang sama.
+const PARTNER_BRAND_LIMIT = 8;
+
+const inStockIds = computed(() =>
     orderedProductIds.value.filter((id) => (getProduct(id)?.stock ?? 0) > 0),
 );
+const previewProductIds = computed(() =>
+    inStockIds.value.slice(0, PARTNER_BRAND_LIMIT),
+);
 const outOfStockCount = computed(
-    () => form.product_ids.length - previewProductIds.value.length,
+    () => form.product_ids.length - inStockIds.value.length,
+);
+// Yang tidak kebagian slot: di FE diacak tiap halaman dimuat, jadi preview ini
+// cuma salah satu kemungkinan tampilan.
+const rotatingCount = computed(() =>
+    Math.max(0, inStockIds.value.length - PARTNER_BRAND_LIMIT),
 );
 
 const statusInfo = computed(() => {
@@ -1095,13 +1106,13 @@ const breadcrumbs = [
                             </div>
                         </div>
 
-                        <!-- Product grid — 8 kolom, sama seperti FE -->
+                        <!-- Product grid — 4 kolom × 2 baris, sama seperti FE -->
                         <div
                             v-if="previewProductIds.length > 0"
                             style="
                                 display: grid;
-                                grid-template-columns: repeat(8, 1fr);
-                                gap: 12px;
+                                grid-template-columns: repeat(4, 1fr);
+                                gap: 20px;
                             "
                         >
                             <div v-for="id in previewProductIds" :key="id">
@@ -1181,17 +1192,24 @@ const breadcrumbs = [
                                     : 'Belum ada produk dipilih — grid produk akan tampil di sini'
                             }}
                         </div>
-                        <p
-                            v-if="previewProductIds.length > 0 && outOfStockCount > 0"
-                            style="
-                                margin: 12px 0 0;
-                                font-size: 12px;
-                                color: #b45309;
-                            "
+                        <div
+                            v-if="previewProductIds.length > 0"
+                            style="margin: 12px 0 0; font-size: 12px"
                         >
-                            {{ outOfStockCount }} produk disembunyikan karena
-                            stok habis.
-                        </p>
+                            <p v-if="outOfStockCount > 0" style="color: #b45309; margin: 0">
+                                {{ outOfStockCount }} produk disembunyikan
+                                karena stok habis.
+                            </p>
+                            <p
+                                v-if="rotatingCount > 0"
+                                style="color: #64748b; margin: 4px 0 0"
+                            >
+                                Halaman depan hanya memuat 8 produk.
+                                {{ rotatingCount }} produk sisanya bergantian
+                                tampil secara acak setiap halaman dimuat —
+                                produk yang di-pin selalu dapat tempat.
+                            </p>
+                        </div>
                     </template>
                 </div>
             </div>

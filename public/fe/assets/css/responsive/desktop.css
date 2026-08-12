@@ -39,13 +39,29 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
+  /* Di lebar ini hamburger sudah hilang, jadi menu inline harus muat bareng
+   * search + 5 ikon aksi + tombol Rakit PC. Dipadatkan supaya barisnya tidak
+   * meluber ke luar viewport. */
   .jp-nav-link {
-    padding   : var(--jp-space-2) var(--jp-space-2);
-    font-size : var(--jp-text-sm);
+    padding   : var(--jp-space-2) var(--jp-space-1);
+    font-size : var(--jp-text-xs);
+  }
+
+  .jp-navbar-inner {
+    gap : var(--jp-space-2);
   }
 
   .jp-navbar-search {
-    max-width : 220px;
+    max-width : 150px;
+  }
+
+  .jp-navbar-actions {
+    gap : var(--jp-space-1);
+  }
+
+  .jp-btn-rakit {
+    padding   : var(--jp-space-2) var(--jp-space-3);
+    font-size : var(--jp-text-xs);
   }
 
   /* Mega dropdown sedikit lebih kecil */
@@ -101,10 +117,6 @@
     grid-template-columns : repeat(4, 1fr);
   }
 
-  /* 8 kolom → 5 kolom di LG */
-  .jp-product-grid-8 {
-    grid-template-columns : repeat(5, 1fr);
-  }
 
 
   /* ──────────────────────────────────────────
@@ -176,8 +188,18 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
+  /* Menu inline sudah lebar penuh di sini tapi viewport belum selega XXL,
+   * jadi link dan search tetap perlu dipadatkan sedikit. */
+  .jp-nav-link {
+    padding : var(--jp-space-2) var(--jp-space-2);
+  }
+
+  .jp-navbar-inner {
+    gap : var(--jp-space-4);
+  }
+
   .jp-navbar-search {
-    max-width : 280px;
+    max-width : 200px;
   }
 
 
@@ -195,10 +217,6 @@
     grid-template-columns : repeat(5, 1fr);
   }
 
-  /* 8 kolom → 6 kolom di XL */
-  .jp-product-grid-8 {
-    grid-template-columns : repeat(6, 1fr);
-  }
 
 
   /* ──────────────────────────────────────────

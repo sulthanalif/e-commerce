@@ -180,23 +180,28 @@ menolak simpan kalau jadwalnya bentrok dengan partner brand aktif lain.
   `{id, name, product_code, category_name, brand_name, image}` di `pickerOptions`.
   > `imgSrc()` di modal menerima URL absolut (diawali `/`) maupun path storage mentah —
   > controller Partner Brand mengirim yang sudah ber-prefix `/storage/`.
-- Produk terpilih tampil sebagai daftar dengan tombol **pin** 📌 dan hapus. Pin hanya mengubah
-  urutan; tidak ada drag-and-drop, urutan pin mengikuti urutan klik.
-- Preview di form memakai aturan tampil yang sama dengan halaman depan (8 kolom, produk stok
-  habis disembunyikan) supaya admin tidak kaget hasilnya beda.
+- Produk terpilih tampil sebagai daftar dengan tombol **pin** 📌 dan hapus. Pin menentukan siapa
+  yang pasti tampil di halaman depan sekaligus urutannya; tidak ada drag-and-drop, urutan pin
+  mengikuti urutan klik.
+- Boleh memilih lebih dari 8 produk — sisanya masuk rotasi acak (lihat bagian berikutnya).
 
 ### Aturan tampil di halaman depan
 
+- **Maksimal 8 produk** — 4 kolom × 2 baris (`LandingPageController::PARTNER_BRAND_LIMIT`).
+  Pakai `jp-product-grid` biasa, jadi ikut breakpoint yang sama dengan section produk lain.
+- **Produk yang di-pin selalu dapat slot dan urut paling depan.** Sisa slotnya diisi dari produk
+  lain secara **acak setiap halaman dimuat** (`partition` → `shuffle` → `take`), supaya produk
+  yang tidak di-pin tetap kebagian tampil. Tidak ada cache di `index()`, jadi acaknya memang
+  berubah tiap request — kalau nanti halaman depan di-cache, rotasi ini ikut beku.
 - **Stok habis tidak ditampilkan.** Query-nya `whereHas('skus', stock > 0)` — produk yang semua
   SKU-nya nol tidak dikirim ke frontend sama sekali. Kalau habis semua, `resolvePartnerBrands()`
   mengembalikan `null` dan section-nya hilang.
-- **Produk yang di-pin naik ke depan** lewat `sortBy(in_array(id, pinnedIds) ? 0 : 1)`. Sort di
-  PHP 8 stabil, jadi urutan asli tetap terjaga di dalam masing-masing grup.
-- **Grid 8 kolom** pakai kelas `jp-product-grid-8` (`layout.css`), turun bertahap:
-  6 kolom di XL · 5 di LG · 3 di tablet 768–991px · 2 di bawah itu.
-  Kelasnya khusus Partner Brand — `jp-product-grid` biasa tetap 4 kolom untuk section lain.
 - `section_title` dirender dengan **kata terakhir diberi warna aksen**, meniru `Collection` pada
   judul default. Logikanya `partnerBrandTitle` di `Home.vue` dan `sectionTitleParts` di form.
+
+Preview di form admin memakai batas yang sama (8, pinned dulu, stok habis disembunyikan) dan
+memberi tahu berapa produk yang masuk rotasi acak — tapi preview-nya sendiri tidak diacak, jadi
+yang ditampilkan cuma salah satu kemungkinan.
 
 ---
 

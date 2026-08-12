@@ -828,6 +828,9 @@
   color      : var(--jp-gray-800);
   line-height: var(--jp-lh-tight);
   margin     : 0;
+  /* Nama satu kata panjang (MOTHERBOARD, THERMALPASTE) lebih lebar dari kartu
+   * dan hurufnya terpotong. Biarkan pecah baris daripada terpangkas. */
+  overflow-wrap : anywhere;
 }
 
 .jp-category-card-count {

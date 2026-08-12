@@ -22,6 +22,9 @@ use Inertia\Inertia;
 
 class LandingPageController extends Controller
 {
+    /** Partner Brand tampil 4 kolom × 2 baris. */
+    private const PARTNER_BRAND_LIMIT = 8;
+
     public function __construct(
         protected HeaderService $headerService,
         protected FeaturedSectionService $featuredService,
@@ -79,8 +82,16 @@ class LandingPageController extends Controller
                 'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
             ], 'quantity')
             ->get()
-            // sortBy PHP 8 stabil, jadi urutan asli tetap terjaga di dalam grup.
-            ->sortBy(fn ($p) => in_array($p->id, $pinnedIds) ? 0 : 1)
+            // Section ini tampil 4 kolom × 2 baris. Yang di-pin selalu dapat slot
+            // dan urut paling depan; sisa slotnya diisi acak tiap kali halaman
+            // dimuat, biar produk lain kebagian tampil juga.
+            ->pipe(function ($all) use ($pinnedIds) {
+                [$pinned, $rest] = $all->partition(fn ($p) => in_array($p->id, $pinnedIds));
+
+                return $pinned->values()
+                    ->concat($rest->shuffle())
+                    ->take(self::PARTNER_BRAND_LIMIT);
+            })
             ->map(function ($p) use ($eventLabels, $pinnedIds) {
                 $minPrice      = (float) $p->skus->min('price');
                 $discItem      = null;

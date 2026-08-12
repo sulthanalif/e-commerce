@@ -374,6 +374,23 @@
   line-height: var(--jp-lh-loose);
 }
 
+/* Isi blok ini HTML bebas dari editor admin (dipakai artikel blog & deskripsi
+ * produk), jadi lebarnya tidak bisa dipercaya: sering ada tabel, gambar, atau
+ * elemen ber-inline-width dari paste Word yang mendorong halaman melewati
+ * viewport. max-width mengalahkan width inline, jadi cukup ini. */
+.jp-article-body :is(img, table, iframe, video, pre, figure, embed, object) {
+  max-width : 100%;
+}
+
+.jp-article-body table {
+  display    : block;
+  overflow-x : auto;
+}
+
+.jp-article-body {
+  overflow-wrap : anywhere;
+}
+
 .jp-article-body h2 {
   font-size    : var(--jp-text-2xl);
   font-weight  : var(--jp-fw-bold);

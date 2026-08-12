@@ -143,8 +143,7 @@
     gap                   : var(--jp-space-4);
   }
 
-  .jp-product-grid-3,
-  .jp-product-grid-8 {
+  .jp-product-grid-3 {
     grid-template-columns : repeat(2, 1fr);
   }
 
@@ -317,15 +316,11 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
-  /* Tampilkan nav tapi tanpa mega dropdown teks panjang */
+  /* Menu inline disembunyikan — hamburger (.d-lg-none) sudah tampil di lebar
+   * ini, jadi menampilkan keduanya bukan cuma mubazir tapi bikin baris navbar
+   * meluber sampai ~360px dan tombol keranjang/Rakit PC terdorong keluar layar. */
   .jp-nav-menu {
-    display : flex;
-    gap     : 0;
-  }
-
-  .jp-nav-link {
-    padding   : var(--jp-space-2) var(--jp-space-2);
-    font-size : var(--jp-text-xs);
+    display : none;
   }
 
   .jp-navbar-search {
@@ -405,8 +400,7 @@
     grid-template-columns : repeat(3, 1fr);
   }
 
-  .jp-product-grid-3,
-  .jp-product-grid-8 {
+  .jp-product-grid-3 {
     grid-template-columns : repeat(3, 1fr);
   }
 

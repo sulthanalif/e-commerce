@@ -1265,8 +1265,8 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <!-- Product cards -->
-                <div class="jp-product-grid-8" role="list">
+                <!-- Product cards — maks. 8 (4 kolom × 2 baris), dibatasi di controller -->
+                <div class="jp-product-grid" role="list">
                     <div
                         v-for="p in partnerBrand.products"
                         :key="p.id"
@@ -2413,8 +2413,11 @@ onUnmounted(() => {
         width: 32px !important;
         height: 32px !important;
     }
+    /* 9px terlalu kecil untuk dibaca sambil jalan, dan label ini juga target
+       sentuh. Aturan ini menang atas mobile.css karena spesifisitasnya lebih
+       tinggi (dua kelas), jadi angkanya harus diubah di sini. */
     .jp-category-slider .jp-category-card-name {
-        font-size: 9px;
+        font-size: 12px;
         min-height: auto;
         line-height: 1.2;
         margin-top: 2px;

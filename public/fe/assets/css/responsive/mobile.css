@@ -75,6 +75,42 @@ body {
 }
 
 
+/* Di bawah 768px baris navbar tidak muat memuat 5 ikon + Rakit PC + hamburger.
+ * Lacak Pesanan & Bantuan dilepas dari navbar karena keduanya sudah ada di
+ * dalam drawer hamburger, yang selalu tampil di lebar ini. */
+@media (max-width: 767px) {
+
+  .jp-nav-icon-btn:has(.fa-truck-fast),
+  .jp-nav-icon-btn:has(.fa-circle-question) {
+    display : none;
+  }
+
+  /* Dua tombol melayang bertumpuk di pojok kanan bawah dan menutupi tombol BELI
+   * kartu produk kolom kanan. Di layar sentuh scroll ke atas sudah gampang
+   * (swipe / ketuk status bar), jadi yang dilepas back-to-top — WhatsApp tetap
+   * karena itu jalur konsultasi. */
+  .jp-back-to-top {
+    display : none !important;
+  }
+
+  /* Chip filter kategori — tinggi 28px terlalu kecil untuk jempol. */
+  .jp-shop-cat-chip {
+    min-height  : 40px;
+    display     : inline-flex;
+    align-items : center;
+  }
+
+  /* Titik indikator hero tetap kecil secara visual, tapi area sentuhnya
+   * dilebarkan lewat padding + background-clip. */
+  .jp-hero-dot {
+    width          : 24px;
+    height         : 24px;
+    border         : 8px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+
 @media (max-width: 575px) {
 
   /* ──────────────────────────────────────────
@@ -145,22 +181,54 @@ body {
     display : none;
   }
 
+  /* Search adalah jalur utama menemukan produk (katalog >3000 item). Sebelumnya
+   * disembunyikan dan hanya ada di dalam drawer — tiga ketukan untuk aksi paling
+   * sering. Sekarang selalu tampil dan mengisi sisa ruang baris navbar. */
   .jp-navbar-search {
-    display : none;
+    display   : flex;
+    flex      : 1 1 auto;
+    max-width : none;
+    min-width : 0;
   }
 
+  /* Logo dikecilkan supaya jatah lebar search lebih besar. */
+  .jp-navbar-brand img {
+    height : 30px;
+  }
+
+  /* Ikon saja — labelnya makan 92px. font-size:0 menyembunyikan teks tapi
+   * tetap terbaca screen reader; ikonnya dikembalikan ukurannya. */
   .jp-btn-rakit {
-    padding   : var(--jp-space-2) var(--jp-space-3);
-    font-size : var(--jp-text-xs);
+    padding     : 0;
+    width       : 44px;
+    height      : 44px;
+    font-size   : 0;
+    display     : flex;
+    align-items : center;
+    justify-content : center;
+  }
+
+  .jp-btn-rakit i {
+    font-size   : var(--jp-text-base);
+    margin      : 0;
   }
 
   .jp-navbar-actions {
     gap : var(--jp-space-1);
   }
 
+  /* 44×44 — anjuran minimum Apple HIG untuk target sentuh. */
   .jp-nav-icon-btn {
-    width  : 38px;
-    height : 38px;
+    width  : 44px;
+    height : 44px;
+  }
+
+  /* Wishlist & Akun pindah ke drawer (sudah ada di sana) supaya search dapat
+   * ruang. Keranjang tetap di navbar — itu satu-satunya yang TIDAK ada di drawer
+   * dan merupakan jalur checkout. */
+  .jp-nav-icon-btn:has(.fa-heart),
+  .jp-nav-icon-btn:has(.fa-user) {
+    display : none;
   }
 
 
@@ -168,8 +236,10 @@ body {
    * 🖼️ HERO
    * ────────────────────────────────────────── */
 
+  /* 58vh berarti hampir seluruh layar pertama habis untuk banner — produk
+   * baru terlihat setelah scroll. 46vh menyisakan ruang untuk konten. */
   .jp-hero-slide {
-    height     : min(420px, 58vh);
+    height     : min(380px, 46vh);
     align-items: flex-end;
   }
 
@@ -177,8 +247,10 @@ body {
     background : linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.08) 100%);
   }
 
+  /* Padding bawah lebih besar supaya tombol CTA tidak tertimpa titik indikator
+   * yang diposisikan absolut di dasar slide. */
   .jp-hero-content {
-    padding     : var(--jp-space-6) 0;
+    padding     : var(--jp-space-6) 0 var(--jp-space-10);
     max-width   : 100%;
     margin-left : 0;
     text-align  : center;
@@ -189,11 +261,12 @@ body {
     line-height : 1.2;
   }
 
+  /* 2 baris, bukan 3 — hero sudah dipendekkan jadi ruangnya lebih ketat. */
   .jp-hero-desc {
     font-size : var(--jp-text-sm);
     max-width : 100%;
     display   : -webkit-box;
-    -webkit-line-clamp : 3;
+    -webkit-line-clamp : 2;
     -webkit-box-orient : vertical;
     overflow  : hidden;
   }
@@ -237,7 +310,7 @@ body {
   }
 
   .jp-hero-stat-label {
-    font-size : 10px;
+    font-size : 11px;
   }
 
   .jp-hero-prev,
@@ -312,7 +385,7 @@ body {
   }
 
   .jp-category-card-name {
-    font-size  : 10px;
+    font-size  : 12px;
     text-align : center;
   }
 
@@ -335,8 +408,7 @@ body {
 
   .jp-product-grid,
   .jp-product-grid-3,
-  .jp-product-grid-5,
-  .jp-product-grid-8 {
+  .jp-product-grid-5 {
     grid-template-columns : repeat(2, 1fr);
     gap                   : var(--jp-space-2);
   }
@@ -1044,9 +1116,12 @@ body {
 
   .jp-hero-title  { font-size: var(--jp-text-xl); }
 
+  /* Logo 36px masih menyisakan baris navbar ~26px terlalu lebar di 320px. */
+  .jp-navbar-brand img { height: 28px; }
+
   .jp-product-card-name { font-size: 11px; }
 
-  .jp-category-card-name { font-size: 9px; }
+  .jp-category-card-name { font-size: 11px; }
 
   .jp-cart-item {
     grid-template-columns : 56px 1fr auto;

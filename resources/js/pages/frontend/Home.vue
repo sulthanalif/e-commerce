@@ -305,22 +305,39 @@ const snapTo = (p: number) => {
     );
 };
 
-const onTrackTransitionEnd = () => {
+/**
+ * Tukar kloning dengan slide asli begitu transisi mendarat di ujung track.
+ * Tidak boleh hanya bergantung pada `transitionend`: transisi yang diinterupsi
+ * (klik next berkali-kali dengan cepat) tidak pernah memicu event itu, sehingga
+ * snap tidak jalan dan track meluncur melewati ujung — layar jadi kosong.
+ */
+const SLIDE_MS = 500;
+let snapTimer: ReturnType<typeof setTimeout> | null = null;
+
+const normalizePos = () => {
     if (!hasClones.value) return;
     const n = slides.value.length;
     if (pos.value === 0) snapTo(n);
     else if (pos.value === n + 1) snapTo(1);
 };
 
-const goToSlide = (i: number) => {
-    pos.value = hasClones.value ? i + 1 : i;
+const onTrackTransitionEnd = () => normalizePos();
+
+/** Satu-satunya jalan mengubah posisi — selalu dijaga tetap di dalam track. */
+const movePos = (next: number) => {
+    if (!hasClones.value) return;
+    const n = slides.value.length;
+    // Dijepit ke 0..n+1. Kalaupun snap telat, yang tampil paling jauh cuma
+    // kloning yang rupanya identik dengan slide asli — tidak pernah kosong.
+    pos.value = Math.min(n + 1, Math.max(0, next));
+
+    if (snapTimer) clearTimeout(snapTimer);
+    snapTimer = setTimeout(normalizePos, SLIDE_MS + 60);
 };
-const prevSlide = () => {
-    if (hasClones.value) pos.value -= 1;
-};
-const nextSlide = () => {
-    if (hasClones.value) pos.value += 1;
-};
+
+const goToSlide = (i: number) => movePos(hasClones.value ? i + 1 : i);
+const prevSlide = () => movePos(pos.value - 1);
+const nextSlide = () => movePos(pos.value + 1);
 
 const stopAutoplay = () => {
     if (autoplayTimer) clearInterval(autoplayTimer);
@@ -859,6 +876,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
     stopAutoplay();
+    if (snapTimer) clearTimeout(snapTimer);
     if (eventCountdownTimer) clearInterval(eventCountdownTimer);
 });
 </script>

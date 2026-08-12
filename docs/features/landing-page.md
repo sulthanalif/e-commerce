@@ -99,6 +99,16 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 | Autoplay | 5 detik. `startAutoplay()` memanggil `stopAutoplay()` dulu supaya interval tidak menumpuk saat kursor keluar-masuk berkali-kali. Mati kalau slide cuma satu |
 | Geser kursor/sentuh | Pointer events di `.jp-hero-carousel`. Track ikut kursor real-time saat `pointermove` (transisi dimatikan), lepas ≥50px pindah slide, di bawah itu balik ke posisi semula |
 | Perputaran | Slide terakhir dikloning di depan dan slide pertama di belakang. `trackSlides` = `[last, ...slides, first]`, jadi `pos` mulai dari **1**. Saat transisi mendarat di kloning, `snapTo()` memindahkan posisi ke slide asli **tanpa transisi** — tidak terlihat, dan tidak ada gerakan mundur melintasi semua slide |
+
+> **Jangan pernah ubah `pos` langsung — pakai `movePos()`.** Fungsi itu menjepit nilainya ke
+> `0..n+1` dan memasang timer snap. Dua-duanya wajib:
+>
+> - **Penjepitan.** Tanpa itu klik next berkali-kali dengan cepat menaikkan `pos` melewati ujung
+>   track, dan hero berubah jadi **kotak hitam kosong**. Pernah terjadi, bisa direproduksi dengan
+>   10 klik beruntun berjarak ~60ms.
+> - **Timer, bukan cuma `transitionend`.** Transisi CSS yang diinterupsi perubahan nilai baru
+>   **tidak** memicu `transitionend` sama sekali — persis yang terjadi saat klik cepat. Kalau snap
+>   hanya bergantung pada event itu, penukaran kloning tidak pernah jalan.
 | Animasi konten | `.jp-hero-slide.active` (di `pages/home.css`) menaikkan judul/tombol. `activateSlide()` menunda 2 frame lewat `requestAnimationFrame` agar transisi terpicu ulang |
 
 > `requestAnimationFrame` tidak ada saat SSR (`resources/js/ssr.ts` aktif). Karena itu watcher

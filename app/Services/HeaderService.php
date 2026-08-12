@@ -11,7 +11,18 @@ class HeaderService
 {
     public function dataHeader()
     {
-        return Header::firstOrCreate([]);
+        $header = Header::firstOrCreate([]);
+
+        // Jaring pengaman untuk baris yang terlanjur tersimpan dengan kunci
+        // tidak berurut sebelum perbaikan di update(). Tanpa ini, frontend
+        // menerima object dan slider jatuh ke slide bawaan.
+        foreach (['navbar', 'jumbotron', 'footer'] as $key) {
+            if (is_array($header->{$key})) {
+                $header->{$key} = array_values($header->{$key});
+            }
+        }
+
+        return $header;
     }
 
     public function update(Header $header, HeaderDto $dto): bool
@@ -40,9 +51,15 @@ class HeaderService
             'email'     => $dto->email,
             'day_open'  => $dto->day_open,
             'hot_sale'  => $dto->hot_sale,
-            'navbar'    => $dto->navbar->toArray(),
-            'jumbotron' => $processedJumbotron->toArray(),
-            'footer'    => $dto->footer->toArray(),
+            // values() wajib: toArray() pada Collection mempertahankan kuncinya.
+            // Begitu admin menghapus atau menggeser urutan slide, kuncinya jadi
+            // tidak berurut (mis. 1,0,2) dan PHP menyerialkannya sebagai OBJECT
+            // JSON, bukan array. Di frontend `.length` jadi undefined dan slider
+            // diam-diam jatuh ke slide bawaan — banner yang sudah di-upload
+            // tidak muncul sama sekali.
+            'navbar'    => $dto->navbar->values()->toArray(),
+            'jumbotron' => $processedJumbotron->values()->toArray(),
+            'footer'    => $dto->footer->values()->toArray(),
         ]);
     }
 }

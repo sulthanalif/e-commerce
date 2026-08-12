@@ -236,54 +236,95 @@ body {
    * 🖼️ HERO
    * ────────────────────────────────────────── */
 
-  /* 58vh berarti hampir seluruh layar pertama habis untuk banner — produk
-   * baru terlihat setelah scroll. 46vh menyisakan ruang untuk konten. */
+  /* Tinggi tetap membuat banner 2:1 mengambang di tengah kotak yang lebih
+   * tinggi — muncul pita hitam kosong ~93px di atas dan bawah. Sekarang
+   * tingginya mengikuti rasio banner (50vw = 2:1), dan boleh tumbuh sendiri
+   * kalau slide-nya punya judul/tombol. */
   .jp-hero-slide {
-    height     : min(380px, 46vh);
-    align-items: flex-end;
+    height       : auto;
+    aspect-ratio : auto;
+    min-height   : 50vw;
+    align-items  : flex-end;
+  }
+
+  /* Banner Jaya PC adalah desain utuh dengan teks sampai ke tepi gambar, jadi
+   * terpotong sedikit pun merusak (pernah kejadian: "ADVANCING" terbaca
+   * "VANCING"). Overlay teks dikeluarkan dari alur supaya TIDAK ikut menentukan
+   * tinggi slide — tingginya murni 50vw = rasio 2:1 gambar, sehingga cover
+   * menampilkan gambar utuh tanpa potongan maupun pita kosong. */
+  .jp-hero-slide-bg img {
+    object-fit : cover;
+  }
+
+  .jp-hero-slide .jp-overlay-content {
+    position : absolute;
+    left     : 0;
+    right    : 0;
+    bottom   : 0;
   }
 
   .jp-hero-slide-overlay {
     background : linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.08) 100%);
   }
 
-  /* Padding bawah lebih besar supaya tombol CTA tidak tertimpa titik indikator
-   * yang diposisikan absolut di dasar slide. */
+  /* Slide adalah flex item, jadi semuanya ikut setinggi slide TERPANJANG.
+   * Kalau satu slide punya judul + deskripsi + 2 tombol, slide yang isinya
+   * gambar saja ikut jadi tinggi dan gambarnya terpotong separuh. Maka konten
+   * di mobile dipadatkan supaya muat dalam tinggi rasio banner (50vw). */
+  /* Padding bawah menyisakan ruang untuk titik indikator (absolut di dasar
+   * slide) supaya tombol CTA tidak menimpanya. */
   .jp-hero-content {
-    padding     : var(--jp-space-6) 0 var(--jp-space-10);
+    padding     : var(--jp-space-3) 0 var(--jp-space-10);
     max-width   : 100%;
     margin-left : 0;
     text-align  : center;
   }
 
-  .jp-hero-title {
-    font-size   : var(--jp-text-2xl);
-    line-height : 1.2;
+  /* Badge dilepas & judul dikecilkan supaya isi slide muat dalam tinggi banner
+   * (195px). Kalau melebihi, bagian atasnya terpotong oleh overflow slide —
+   * badge sempat terpangkas separuh. */
+  .jp-hero-label {
+    display : none;
   }
 
-  /* 2 baris, bukan 3 — hero sudah dipendekkan jadi ruangnya lebih ketat. */
+  .jp-hero-title {
+    font-size   : var(--jp-text-xl);
+    line-height : 1.15;
+  }
+
+  /* Deskripsi dilepas di mobile: judul + tombol sudah cukup untuk banner, dan
+   * ini yang membuat slide muat dalam tinggi rasio gambar tanpa memotongnya. */
   .jp-hero-desc {
-    font-size : var(--jp-text-sm);
-    max-width : 100%;
-    display   : -webkit-box;
-    -webkit-line-clamp : 2;
-    -webkit-box-orient : vertical;
-    overflow  : hidden;
+    display : none;
   }
 
   .jp-hero-badge {
     font-size : var(--jp-text-xs);
   }
 
+  /* Satu CTA saja di mobile. Dua tombol tidak muat sebaris di 390px sehingga
+   * membungkus jadi dua baris (104px) dan memaksa seluruh slide ikut tinggi —
+   * banner gambar-saja jadi terpotong. Tombol kedua umumnya "Rakit PC", yang
+   * pintu masuknya sudah ada di navbar dan drawer. */
   .jp-hero-actions {
-    flex-direction  : column;
-    align-items     : stretch;
+    flex-direction  : row;
+    justify-content : center;
+    flex-wrap       : nowrap;
     gap             : var(--jp-space-2);
   }
 
+  .jp-hero-actions .jp-btn:nth-child(n + 2) {
+    display : none;
+  }
+
+  /* Selebar isinya saja, jangan melebar penuh — tombol full-width menutupi
+   * seperempat banner dan menghalangi desain gambarnya. */
   .jp-hero-actions .jp-btn {
-    width           : 100%;
+    flex            : 0 0 auto;
+    min-width       : 0;
     justify-content : center;
+    padding         : var(--jp-space-2) var(--jp-space-5);
+    font-size       : var(--jp-text-xs);
   }
 
   /* Stat bar — 2 kolom */
@@ -985,10 +1026,13 @@ body {
     font-size  : var(--jp-text-sm);
   }
 
-  /* Semua tombol dalam .jp-error-actions — stack vertical */
+  /* Semua tombol dalam .jp-error-actions — stack vertical.
+   * .jp-hero-actions sengaja TIDAK ikut di sini: hero punya aturannya sendiri
+   * di blok HERO di atas (sebaris & selebar isinya). Aturan ini letaknya lebih
+   * bawah, jadi kalau diikutkan dia menang dan tombolnya melebar penuh
+   * menutupi banner. */
   .jp-error-actions,
-  .jp-error-actions-500,
-  .jp-hero-actions {
+  .jp-error-actions-500 {
     flex-direction : column;
     align-items    : stretch;
   }

@@ -118,6 +118,17 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 > `requestAnimationFrame` tidak ada saat SSR (`resources/js/ssr.ts` aktif). Karena itu watcher
 > `activateSlide` **tidak** boleh `immediate: true` — state awalnya diisi di `onMounted`.
 
+> **CSS frontend di `public/fe/` di-cache browser — versinya harus ikut berubah.**
+> File-file itu bukan aset Vite, jadi namanya tidak ber-hash. `app.blade.php` menambahkan
+> `?v=` dari `filemtime()` file-nya; **jangan** kembali ke angka manual. Dulu angkanya ditulis
+> tangan (`?v=10`) dan lupa dinaikkan, sehingga di server browser tetap memakai `layout.css`
+> lama yang belum punya `.jp-hero-track { display: flex }` — sementara JS-nya sudah menggeser
+> track sejauh `-100%`. Akibatnya **banner hilang total**, dan hanya muncul kalau CSS dimuat
+> paksa. Gejala khasnya: normal, hilang lagi setiap reload halaman biasa.
+>
+> `display: flex` track juga ditulis inline di `trackStyle` sebagai pengaman, karena display
+> dan transform saling bergantung — salah satu ketinggalan, hero kosong.
+
 `logicalIndex(idx)` memetakan indeks di `trackSlides` ke indeks slide asli; dipakai untuk kelas
 `active`, `loading="eager"` pada slide pertama, dan indikator dot.
 

@@ -69,23 +69,37 @@
             {{-- Bootstrap & Font Awesome --}}
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+            @php
+                /**
+                 * Versi cache diambil dari waktu ubah file, JANGAN diketik manual.
+                 * Sebelumnya angkanya ditulis tangan (?v=10) dan lupa dinaikkan saat
+                 * CSS berubah, sehingga browser tetap memakai salinan lama. Akibatnya
+                 * pernah fatal: layout.css lama belum punya aturan .jp-hero-track,
+                 * sementara JS-nya sudah menggeser track sejauh -100% — banner header
+                 * hilang total dan baru muncul kalau CSS dimuat paksa.
+                 */
+                $feCss = function (string $file) {
+                    $abs = public_path("fe/assets/css/{$file}");
+                    return "/fe/assets/css/{$file}?v=" . (@filemtime($abs) ?: '0');
+                };
+            @endphp
             {{-- Frontend base CSS --}}
-            <link rel="stylesheet" href="/fe/assets/css/variables.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/base.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/components.css?v=11">
-            <link rel="stylesheet" href="/fe/assets/css/layout.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/desktop.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/tablet.css?v=10">
-            <link rel="stylesheet" href="/fe/assets/css/responsive/mobile.css?v=10">
+            <link rel="stylesheet" href="{{ $feCss('variables.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('base.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('components.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('layout.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('responsive/desktop.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('responsive/tablet.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('responsive/mobile.css') }}">
             {{-- Frontend page CSS --}}
-            <link rel="stylesheet" href="/fe/assets/css/pages/home.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/shop.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/blog.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/cart.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/about.css">
-            <link rel="stylesheet" href="/fe/assets/css/pages/pc-builder.css?v=2">
-            <link rel="stylesheet" href="/fe/assets/css/pages/portfolio.css?v=3">
-            <link rel="stylesheet" href="/fe/assets/css/product.css">
+            <link rel="stylesheet" href="{{ $feCss('pages/home.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/shop.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/blog.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/cart.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/about.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/pc-builder.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('pages/portfolio.css') }}">
+            <link rel="stylesheet" href="{{ $feCss('product.css') }}">
         @endif
 
         @routes

@@ -290,6 +290,11 @@ const currentSlide = computed(() => logicalIndex(pos.value));
 const activeSlide = ref(-1);
 
 const trackStyle = computed(() => ({
+    // display & transform disatukan inline: keduanya saling bergantung. Kalau
+    // display:flex hanya ada di layout.css dan browser masih memakai salinan
+    // lama, track jadi blok biasa lalu tergeser -100% keluar layar — hero
+    // hilang total. Inline membuat slider tidak bisa dijatuhkan CSS basi.
+    display: 'flex',
     transform: `translate3d(calc(${-pos.value * 100}% + ${dragDx.value}px), 0, 0)`,
     transition:
         dragging.value || noTransition.value

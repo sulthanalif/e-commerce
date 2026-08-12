@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCart } from '@/composables/useCart';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -9,6 +10,7 @@ const { totalItems: wishlistCount, syncFromStorage: syncWishlist } =
     useWishlist();
 
 const page = usePage();
+const { waLink } = useWhatsapp();
 
 const siteHeader = computed(
     () =>
@@ -193,14 +195,8 @@ const hardNavigateFromDrawer = (url: string, drawerId: string) => {
     window.location.href = url;
 };
 
-const helpWaLink = computed(() => {
-    const num = helpSupport.value?.whatsapp_number ?? '6281288977479';
-    const msg = encodeURIComponent(
-        helpSupport.value?.whatsapp_message ??
-            'Halo Jaya PC, saya ingin bertanya.',
-    );
-    return `https://wa.me/${num}?text=${msg}`;
-});
+// Nomor & pesan diatur admin di Settings -> Profil Toko (lihat useWhatsapp).
+const helpWaLink = computed(() => waLink());
 
 const authUser = computed(
     () =>
@@ -337,12 +333,6 @@ const doLogout = () => {
         },
     );
 };
-
-const waLink = computed(() => {
-    const num = siteHeader.value?.number?.replace(/\D/g, '') ?? '6281280097479';
-    const normalized = num.startsWith('0') ? '62' + num.slice(1) : num;
-    return `https://wa.me/${normalized}`;
-});
 
 const socialIconClass = (icon: string): string => {
     if (icon.startsWith('fa-')) return icon;
@@ -1098,7 +1088,7 @@ onUnmounted(() => {
                     Sekarang
                 </Link>
                 <a
-                    :href="`${waLink}?text=Halo%20Jaya%20PC`"
+                    :href="waLink()"
                     class="jp-btn jp-btn-wa jp-btn-block"
                     target="_blank"
                     rel="noopener"
@@ -2843,7 +2833,7 @@ onUnmounted(() => {
                             </template>
                             <template v-else>
                                 <a
-                                    :href="waLink"
+                                    :href="waLink()"
                                     class="jp-footer-social-link"
                                     target="_blank"
                                     rel="noopener"
@@ -3067,7 +3057,7 @@ onUnmounted(() => {
                             </li>
                             <li>
                                 <a
-                                    :href="waLink"
+                                    :href="waLink()"
                                     target="_blank"
                                     rel="noopener"
                                 >
@@ -3228,7 +3218,7 @@ onUnmounted(() => {
 
     <!-- WhatsApp Float -->
     <a
-        :href="`${waLink}?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20bertanya`"
+        :href="waLink()"
         class="jp-wa-float"
         target="_blank"
         rel="noopener"

@@ -3,6 +3,7 @@ import AddToCartModal, {
     type ModalProduct,
 } from '@/Components/frontend/AddToCartModal.vue';
 import { useWishlist } from '@/composables/useWishlist';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import 'swiper/css';
@@ -10,6 +11,8 @@ import 'swiper/css/navigation';
 import { Navigation } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+
+const { waLink } = useWhatsapp();
 
 const categorySliderBreakpoints = {
     0: { slidesPerView: 4, spaceBetween: 8 },
@@ -204,7 +207,7 @@ const defaultSlides = [
             text: 'Mulai Konfigurasi',
         },
         cta2: {
-            href: 'https://wa.me/6281280097479',
+            href: waLink(),
             icon: 'fa-brands fa-whatsapp',
             text: 'Tanya via WA',
             wa: true,
@@ -1977,7 +1980,7 @@ onUnmounted(() => {
                         </Link>
                         <div class="mt-3 text-center">
                             <a
-                                href="https://wa.me/6281280097479"
+                                :href="waLink()"
                                 class="jp-btn jp-btn-wa jp-btn-sm"
                                 target="_blank"
                                 rel="noopener"
@@ -1998,7 +2001,7 @@ onUnmounted(() => {
                         Rakit PC</Link
                     >
                     <a
-                        href="https://wa.me/6281280097479"
+                        :href="waLink()"
                         class="jp-btn jp-btn-outline-primary jp-btn-lg"
                         target="_blank"
                         rel="noopener"

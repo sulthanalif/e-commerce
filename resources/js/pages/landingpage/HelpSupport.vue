@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     HelpCircle,
     Mail,
@@ -76,9 +76,6 @@ const form = useForm({
     open_time: props.data?.open_time ?? '09:00',
     close_time: props.data?.close_time ?? '18:00',
     online_label: props.data?.online_label ?? 'Tim online sekarang',
-    whatsapp_number: props.data?.whatsapp_number ?? '6281288977479',
-    whatsapp_message:
-        props.data?.whatsapp_message ?? 'Halo Jaya PC, saya ingin bertanya.',
     whatsapp_cta_label: props.data?.whatsapp_cta_label ?? 'Chat via WhatsApp',
     whatsapp_cta_desc:
         props.data?.whatsapp_cta_desc ?? 'Respon cepat dalam hitungan menit',
@@ -227,31 +224,23 @@ const breadcrumbs = [
                             </CardTitle>
                         </CardHeader>
                         <CardContent class="space-y-4">
-                            <div class="space-y-2">
-                                <Label
-                                    >Nomor WhatsApp
-                                    <span class="text-xs text-muted-foreground"
-                                        >(format internasional tanpa +, contoh:
-                                        6281288977479)</span
-                                    ></Label
-                                >
-                                <Input
-                                    v-model="form.whatsapp_number"
-                                    placeholder="6281288977479"
+                            <div
+                                class="flex items-start gap-2.5 rounded-lg border border-dashed bg-muted/30 p-3"
+                            >
+                                <MessageCircle
+                                    class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
                                 />
-                                <p
-                                    v-if="form.errors.whatsapp_number"
-                                    class="text-xs text-destructive"
-                                >
-                                    {{ form.errors.whatsapp_number }}
+                                <p class="text-xs text-muted-foreground">
+                                    Nomor tujuan dan kalimat pesannya kini
+                                    diatur terpusat di
+                                    <Link
+                                        :href="route('admin-settings.profile.index')"
+                                        class="font-medium text-primary underline underline-offset-2"
+                                        >Setelan → Profil Toko</Link
+                                    >, supaya seragam dengan tombol WhatsApp
+                                    lain di seluruh website. Yang di bawah ini
+                                    hanya mengatur tampilan tombolnya.
                                 </p>
-                            </div>
-                            <div class="space-y-2">
-                                <Label>Pesan Default WA</Label>
-                                <Input
-                                    v-model="form.whatsapp_message"
-                                    placeholder="Halo Jaya PC, saya ingin bertanya."
-                                />
                             </div>
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="space-y-2">

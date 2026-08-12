@@ -2,6 +2,7 @@
 import VoucherModal from '@/components/frontend/VoucherModal.vue';
 import { useCart, type CartItem } from '@/composables/useCart';
 import { useVoucher } from '@/composables/useVoucher';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
@@ -208,6 +209,7 @@ watch([totalPrice, () => items.value.length], async () => {
 
 // ─── Tax ─────────────────────────────────────────────────────
 const page = usePage();
+const { message: waMessage, waLinkRaw } = useWhatsapp();
 const storeTax = computed(
     () =>
         (page.props as any).storeTax as {
@@ -247,7 +249,9 @@ const stars = (rating: number) => {
 const whatsappUrl = computed(() => {
     if (items.value.length === 0) return '#';
 
-    let message = 'Halo Jaya PC Jakarta,\n\nSaya ingin memesan produk berikut dari keranjang belanja saya:\n\n';
+    // Pembuka & penutup diatur admin; rincian belanjanya tetap dirakit di sini
+    // supaya formatnya tidak bisa rusak dari panel.
+    let message = waMessage('wa_msg_cart_intro') + '\n\n';
 
     items.value.forEach((item, index) => {
         const variant = item.sku_id ? skuLabel(item.id, item.sku_id) : '';
@@ -269,13 +273,9 @@ const whatsappUrl = computed(() => {
         message += `*Voucher ${productVoucher.value.code}:* -${fmt(productDiscount.value)}\n`;
     }
     message += `*Total Pembayaran:* ${fmt(grandTotal.value)}\n\n`;
-    message += `Mohon diinformasikan ketersediaan stok dan kelanjutan proses pemesanannya. Terima kasih!`;
+    message += waMessage('wa_msg_cart_outro');
 
-    const rawPhone = page.props.helpSupport?.whatsapp_number || (page.props as any).siteHeader?.number || '6281280097479';
-    const cleanPhone = String(rawPhone).replace(/\D/g, '');
-    const finalPhone = cleanPhone.startsWith('0') ? '62' + cleanPhone.slice(1) : cleanPhone;
-
-    return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
+    return waLinkRaw(message);
 });
 </script>
 

@@ -26,19 +26,36 @@ class StoreProfileController extends Controller implements HasMiddleware
         $raw = StoreSetting::allAsArray();
         $appearance = Appearance::latest()->first();
 
+        $waFields = config('whatsapp.fields');
+
         $settings = [
             'store_name'      => $raw['store_name'] ?? '',
             'store_address'   => $raw['store_address'] ?? '',
             'store_phone'     => $raw['store_phone'] ?? '',
             'store_email'     => $raw['store_email'] ?? '',
-            'whatsapp_number' => $raw['whatsapp_number'] ?? '',
+            'whatsapp_number' => $raw['whatsapp_number'] ?: config('whatsapp.number'),
             'app_name'        => $appearance?->name_app ?? config('app.name'),
             'app_icon'        => $appearance?->icon_app ? \Illuminate\Support\Facades\Storage::url($appearance->icon_app) : null,
             'app_logo'        => $appearance?->logo_app ? \Illuminate\Support\Facades\Storage::url($appearance->logo_app) : null,
         ];
 
+        foreach ($waFields as $key => $field) {
+            // Sama seperti di HandleInertiaRequests: kosong berarti pakai default,
+            // jadi form menampilkan kalimat yang benar-benar dipakai frontend.
+            $settings[$key] = trim((string) ($raw[$key] ?? '')) ?: $field['default'];
+        }
+
         return Inertia::render('settings/StoreProfile', [
             'settings'   => $settings,
+            // Form WhatsApp dirender dari daftar ini, jadi menambah konteks baru
+            // cukup di config/whatsapp.php.
+            'waFields'   => collect($waFields)->map(fn ($f, $k) => [
+                'key'   => $k,
+                'label' => $f['label'],
+                'hint'  => $f['hint'],
+                'rows'  => $f['rows'],
+                'vars'  => $f['vars'],
+            ])->values(),
             'updated_at' => $appearance?->updated_at?->translatedFormat('d F Y, H:i'),
             'edited_by'  => $appearance?->user?->name,
         ]);
@@ -46,6 +63,8 @@ class StoreProfileController extends Controller implements HasMiddleware
 
     public function update(Request $request): RedirectResponse
     {
+        $waKeys = array_keys(config('whatsapp.fields'));
+
         $request->validate([
             'store_name'      => ['required', 'string', 'max:100'],
             'store_phone'     => ['nullable', 'string', 'max:20'],
@@ -55,10 +74,16 @@ class StoreProfileController extends Controller implements HasMiddleware
             'app_name'        => ['nullable', 'string', 'max:255'],
             'app_icon'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,ico', 'max:2048'],
             'app_logo'        => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
-        ]);
+        ] + array_fill_keys(
+            array_map(fn ($k) => $k, $waKeys),
+            ['nullable', 'string', 'max:1000'],
+        ));
 
         // 1. Save Store Settings
-        $storeKeys = ['store_name', 'store_phone', 'store_email', 'store_address', 'whatsapp_number'];
+        $storeKeys = array_merge(
+            ['store_name', 'store_phone', 'store_email', 'store_address', 'whatsapp_number'],
+            $waKeys,
+        );
         foreach ($storeKeys as $key) {
             StoreSetting::set($key, $request->input($key) ?? '');
         }

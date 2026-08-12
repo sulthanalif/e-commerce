@@ -8,6 +8,7 @@ import { Head, useForm, usePage } from '@inertiajs/vue3';
 import {
     CheckCircle,
     Image as ImageIcon,
+    MessageCircle,
     Monitor,
     Store,
 } from 'lucide-vue-next';
@@ -22,10 +23,20 @@ interface Settings {
     app_name: string;
     app_icon: string | null;
     app_logo: string | null;
+    [key: string]: unknown;
+}
+
+interface WaField {
+    key: string;
+    label: string;
+    hint: string;
+    rows: number;
+    vars: Record<string, string>;
 }
 
 const props = defineProps<{
     settings: Settings;
+    waFields: WaField[];
     updated_at?: string;
     edited_by?: string;
 }>();
@@ -46,7 +57,34 @@ const form = useForm({
     app_name: props.settings.app_name ?? '',
     app_icon: null as File | null,
     app_logo: null as File | null,
+    // Template pesan WhatsApp — kuncinya mengikuti config/whatsapp.php
+    ...Object.fromEntries(
+        props.waFields.map((f) => [f.key, (props.settings[f.key] as string) ?? '']),
+    ),
 });
+
+/** Sisipkan {variabel} di posisi kursor kolom yang sedang diedit. */
+const insertVar = (fieldKey: string, varName: string) => {
+    const el = document.getElementById(
+        `wa-${fieldKey}`,
+    ) as HTMLTextAreaElement | null;
+    const token = `{${varName}}`;
+    const current = String((form as any)[fieldKey] ?? '');
+
+    if (!el) {
+        (form as any)[fieldKey] = current + token;
+        return;
+    }
+    const start = el.selectionStart ?? current.length;
+    const end = el.selectionEnd ?? start;
+    (form as any)[fieldKey] =
+        current.slice(0, start) + token + current.slice(end);
+
+    requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start + token.length, start + token.length);
+    });
+};
 
 const iconPreview = ref<string | null>(props.settings.app_icon);
 const logoPreview = ref<string | null>(props.settings.app_logo);
@@ -169,15 +207,82 @@ const submit = () => {
                         </div>
                     </div>
 
+                </div>
+
+                <!-- WhatsApp: nomor tujuan + template pesan tiap tombol -->
+                <div
+                    class="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                    data-tour="setelan-whatsapp"
+                >
+                    <div>
+                        <h2
+                            class="mb-1 flex items-center gap-2 font-bold text-gray-800"
+                        >
+                            <MessageCircle class="h-4 w-4" /> WhatsApp
+                        </h2>
+                        <p class="text-xs text-gray-500">
+                            Semua tombol WhatsApp di website mengarah ke nomor
+                            ini, dan kalimat pesannya diambil dari kolom di
+                            bawah.
+                        </p>
+                    </div>
+
                     <div class="space-y-1.5">
-                        <Label for="whatsapp_number">Nomor WhatsApp CS</Label>
+                        <Label for="whatsapp_number">Nomor tujuan</Label>
                         <Input
                             id="whatsapp_number"
                             v-model="form.whatsapp_number"
                             placeholder="628xxxxxxxxxx"
                         />
                         <p class="text-xs text-gray-400">
-                            Digunakan pada tombol melayang WhatsApp di website.
+                            Boleh ditulis <code>08…</code> atau
+                            <code>628…</code>, keduanya otomatis dirapikan.
+                        </p>
+                        <p
+                            v-if="form.errors.whatsapp_number"
+                            class="text-xs text-red-500"
+                        >
+                            {{ form.errors.whatsapp_number }}
+                        </p>
+                    </div>
+
+                    <div
+                        v-for="field in waFields"
+                        :key="field.key"
+                        class="space-y-1.5 border-t border-gray-100 pt-5"
+                    >
+                        <Label :for="`wa-${field.key}`">{{ field.label }}</Label>
+                        <p class="text-xs text-gray-500">{{ field.hint }}</p>
+
+                        <Textarea
+                            :id="`wa-${field.key}`"
+                            v-model="(form as any)[field.key]"
+                            :rows="field.rows"
+                            class="font-mono text-xs"
+                        />
+
+                        <div
+                            v-if="Object.keys(field.vars).length"
+                            class="flex flex-wrap items-center gap-1.5 pt-0.5"
+                        >
+                            <span class="text-xs text-gray-400">Sisipkan:</span>
+                            <button
+                                v-for="(desc, name) in field.vars"
+                                :key="name"
+                                type="button"
+                                :title="desc"
+                                class="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[11px] text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-100"
+                                @click="insertVar(field.key, String(name))"
+                            >
+                                {{ '{' + name + '}' }}
+                            </button>
+                        </div>
+
+                        <p
+                            v-if="(form.errors as any)[field.key]"
+                            class="text-xs text-red-500"
+                        >
+                            {{ (form.errors as any)[field.key] }}
                         </p>
                     </div>
                 </div>

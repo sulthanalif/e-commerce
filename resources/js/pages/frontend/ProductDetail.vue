@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCart, type ProductSkuData } from '@/composables/useCart';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
@@ -527,6 +528,16 @@ const badgeClass = (type?: string | null) => {
 
 // ─── Helpers ──────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID');
+
+// Pesan tanya produk — template & nomornya dari Settings -> Profil Toko.
+const { waLink } = useWhatsapp();
+const productWaLink = computed(() =>
+    waLink('wa_msg_product', {
+        produk: product.name,
+        harga: fmt(displayPrice.value),
+        link: typeof window !== 'undefined' ? window.location.href : '',
+    }),
+);
 
 const stars = (rating: number) => {
     const full = Math.floor(rating);
@@ -1269,7 +1280,7 @@ onUnmounted(() => {
                                 </div>
 
                                 <a
-                                    href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20tanya%20tentang%20RTX%204090%2024GB"
+                                    :href="productWaLink"
                                     class="jp-btn jp-btn-wa jp-btn-block"
                                     target="_blank"
                                     rel="noopener"

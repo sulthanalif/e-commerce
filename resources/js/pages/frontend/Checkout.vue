@@ -3,6 +3,7 @@ import WilayahSelector, {
     type WilayahSelection,
 } from '@/components/forms/WilayahSelector.vue';
 import VoucherModal from '@/components/frontend/VoucherModal.vue';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useCart } from '@/composables/useCart';
 import { usePhoneInput } from '@/composables/usePhoneInput';
 import { useVoucher } from '@/composables/useVoucher';
@@ -10,6 +11,8 @@ import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+
+const { waLink } = useWhatsapp();
 
 interface Address {
     id: string;
@@ -3410,7 +3413,7 @@ const submitOrder = async () => {
                                         "
                                     >
                                         <a
-                                            href="https://wa.me/6281280097479"
+                                            :href="waLink()"
                                             class="jp-btn jp-btn-wa jp-btn-sm jp-btn-block"
                                             target="_blank"
                                             rel="noopener"

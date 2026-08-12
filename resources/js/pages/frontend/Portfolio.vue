@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SLOTS } from '@/composables/usePcSlots';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -43,6 +44,7 @@ interface PortfolioData {
 const props = defineProps<{ portfolio: PortfolioData; builds: Build[] }>();
 
 const page = usePage();
+const { waLink } = useWhatsapp();
 
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
@@ -66,19 +68,10 @@ const ctaText = computed(
     () => props.portfolio.config?.cta_text || 'Order via WhatsApp',
 );
 
-const whatsappUrl = computed(() => {
-    const message =
-        `Halo Jaya PC Jakarta,\n\nSaya tertarik dengan build di halaman Portfolio.\n` +
-        `Mohon info ketersediaan dan detail pemesanannya. Terima kasih.`;
-
-    const rawPhone =
-        (page.props as any).helpSupport?.whatsapp_number ||
-        (page.props as any).siteHeader?.number ||
-        '6281280097479';
-    const clean = String(rawPhone).replace(/\D/g, '');
-    const finalPhone = clean.startsWith('0') ? '62' + clean.slice(1) : clean;
-    return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
-});
+// Nomor & template dari Settings -> Profil Toko.
+const whatsappUrl = computed(() =>
+    waLink('wa_msg_package', { paket: props.portfolio.name }),
+);
 </script>
 
 <template>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
+
+const { waLink } = useWhatsapp();
 
 const activeTopic = ref('konsultasi-produk');
 const topics = [
@@ -64,7 +67,7 @@ const submitForm = (e: Event) => {
 
 const socialLinks = [
     {
-        href: 'https://wa.me/6281280097479',
+        href: waLink(),
         icon: 'fa-brands fa-whatsapp',
         label: 'WhatsApp',
     },
@@ -175,7 +178,7 @@ const socialLinks = [
                                         </div>
                                         <div class="jp-contact-info-value">
                                             <a
-                                                href="https://wa.me/6281280097479"
+                                                :href="waLink()"
                                                 target="_blank"
                                                 rel="noopener"
                                                 >0812-8009-7479</a
@@ -411,7 +414,7 @@ const socialLinks = [
                                 Pesan berhasil dikirim! Tim kami akan
                                 menghubungi kamu segera. Atau chat langsung via
                                 <a
-                                    href="https://wa.me/6281280097479"
+                                    :href="waLink()"
                                     target="_blank"
                                     rel="noopener"
                                     style="
@@ -608,7 +611,7 @@ const socialLinks = [
                                         }}
                                     </button>
                                     <a
-                                        href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20konsultasi"
+                                        :href="waLink()"
                                         class="jp-btn jp-btn-wa jp-btn-lg"
                                         target="_blank"
                                         rel="noopener"

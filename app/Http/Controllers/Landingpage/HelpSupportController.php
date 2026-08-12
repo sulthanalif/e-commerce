@@ -38,8 +38,10 @@ class HelpSupportController extends Controller implements HasMiddleware
             'open_time'         => 'nullable|string|max:5',
             'close_time'        => 'nullable|string|max:5',
             'online_label'      => 'required|string|max:100',
-            'whatsapp_number'   => 'required|string|max:20',
-            'whatsapp_message'  => 'required|string|max:500',
+            // Diatur terpusat di Settings -> Profil Toko; kolomnya dibiarkan
+            // ada supaya data lama tidak hilang, tapi tidak lagi dikirim form.
+            'whatsapp_number'   => 'nullable|string|max:20',
+            'whatsapp_message'  => 'nullable|string|max:500',
             'whatsapp_cta_label'=> 'required|string|max:100',
             'whatsapp_cta_desc' => 'required|string|max:150',
             'phone_number'      => 'required|string|max:30',

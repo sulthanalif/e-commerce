@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
+
+const { waLink } = useWhatsapp();
 
 interface OrderItemData {
     id: string;
@@ -816,7 +819,7 @@ const fmtDate = (d: string) =>
                                     Ada pertanyaan tentang pesananmu?
                                 </p>
                                 <a
-                                    href="https://wa.me/6281280097479?text=Halo%20Jaya%20PC%2C%20saya%20ingin%20tanya%20tentang%20pesanan"
+                                    :href="waLink('wa_msg_track')"
                                     class="jp-btn jp-btn-wa"
                                     target="_blank"
                                     rel="noopener"

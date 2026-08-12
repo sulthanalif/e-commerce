@@ -40,6 +40,32 @@ class HandleInertiaRequests extends Middleware
         return static::$cachedSettings ??= \App\Models\StoreSetting::allAsArray();
     }
 
+    /**
+     * Nomor + template pesan WhatsApp untuk seluruh frontend.
+     * Satu-satunya sumber; jangan hardcode nomor atau kalimat di komponen.
+     */
+    private function whatsapp(): array
+    {
+        $saved = $this->settings();
+
+        $messages = [];
+        foreach (config('whatsapp.fields') as $key => $field) {
+            // Kolom yang dikosongkan admin harus balik ke default, bukan bikin
+            // pesannya hilang. `??` tidak cukup — nilainya tersimpan '' bukan null.
+            $value = trim((string) ($saved[$key] ?? ''));
+            $messages[$key] = $value !== '' ? $value : $field['default'];
+        }
+
+        $raw = trim((string) ($saved['whatsapp_number'] ?? '')) ?: config('whatsapp.number');
+        $digits = preg_replace('/\D/', '', $raw);
+
+        return [
+            // 08xx → 628xx, format yang diterima wa.me
+            'number'   => str_starts_with($digits, '0') ? '62' . substr($digits, 1) : $digits,
+            'messages' => $messages,
+        ];
+    }
+
     public function share(Request $request): array
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
@@ -47,6 +73,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'siteHeader'    => fn () => \App\Models\Header::first(),
+            'whatsapp'      => fn () => $this->whatsapp(),
             'helpSupport'   => function () {
                 $data = \App\Models\HelpSupport::first();
                 if (! $data) return null;

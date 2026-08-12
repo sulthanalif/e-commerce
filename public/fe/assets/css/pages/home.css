@@ -67,10 +67,41 @@
  * 3. BRAND SECTION — ASUS ROG
  * ══════════════════════════════════════════ */
 
-/* Banner brand hover effect */
+/* Banner brand. Tata letaknya sengaja di CSS, bukan inline di Home.vue —
+ * gaya inline mengalahkan stylesheet sehingga tidak bisa disesuaikan per
+ * breakpoint. Yang tetap inline hanya background-nya, karena itu memang
+ * dinamis (gambar atau gradient pilihan admin). */
 .jp-brand-banner {
-  min-height  : 360px;
-  transition  : box-shadow var(--jp-transition-base);
+  position            : relative;
+  display             : flex;
+  align-items         : center;
+  overflow            : hidden;
+  min-height          : 360px;
+  padding             : var(--jp-space-8) var(--jp-space-10);
+  margin-bottom       : var(--jp-space-8);
+  border-radius       : var(--jp-radius-2xl);
+  background-size     : cover;
+  background-position : center;
+  transition          : box-shadow var(--jp-transition-base);
+}
+
+.jp-brand-banner-body {
+  position : relative;
+  z-index  : 2;
+}
+
+.jp-brand-banner-badge {
+  margin-bottom : var(--jp-space-3);
+}
+
+.jp-brand-banner-title {
+  font-size      : var(--jp-text-3xl);
+  font-weight    : var(--jp-fw-extrabold);
+  color          : #fff;
+  text-transform : uppercase;
+  line-height    : 1.2;
+  margin-bottom  : var(--jp-space-5);
+  white-space    : pre-line;
 }
 
 .jp-brand-banner:hover {
@@ -607,4 +638,65 @@
     }
     .jp-event-banner-right { align-items: flex-start; }
     .jp-event-banner-title { font-size: var(--jp-text-xl); }
+}
+
+
+/* ══════════════════════════════════════════
+ * BANNER PARTNER BRAND — MOBILE
+ * Harus di file ini, bukan responsive/mobile.css: app.blade.php memuat
+ * pages/*.css SETELAH responsive/*.css, jadi aturan di sini yang menang.
+ * ══════════════════════════════════════════ */
+
+/* min-height disetel per breakpoint supaya kotaknya mendekati rasio gambar
+ * (3:1). Kalau terlalu tinggi untuk lebarnya, background-size: cover memotong
+ * sisi kiri-kanan — di 390px dengan 360px pernah hilang 60% lebar banner. */
+
+@media (max-width: 767px) {
+
+  .jp-brand-banner {
+    min-height    : 190px;
+    padding       : var(--jp-space-5);
+    margin-bottom : var(--jp-space-5);
+    border-radius : var(--jp-radius-xl);
+    align-items   : flex-end;
+  }
+
+  .jp-brand-banner-title {
+    font-size     : var(--jp-text-lg);
+    margin-bottom : var(--jp-space-3);
+  }
+
+  .jp-brand-banner-badge {
+    margin-bottom : var(--jp-space-2);
+    font-size     : 10px;
+  }
+
+  /* Dekorasi lingkaran cahaya diposisikan untuk kanvas desktop (right: 200px,
+   * left: 100px) — di layar sempit malah menumpuk di tengah. */
+  .jp-brand-banner::before,
+  .jp-brand-banner::after {
+    display : none;
+  }
+}
+
+
+@media (min-width: 768px) and (max-width: 991px) {
+
+  /* 720px lebar / 240px = tepat 3:1, tidak ada yang terpotong. */
+  .jp-brand-banner {
+    min-height : 240px;
+    padding    : var(--jp-space-7) var(--jp-space-8);
+  }
+
+  .jp-brand-banner-title {
+    font-size : var(--jp-text-2xl);
+  }
+}
+
+
+@media (min-width: 992px) and (max-width: 1199px) {
+
+  .jp-brand-banner {
+    min-height : 300px;
+  }
 }

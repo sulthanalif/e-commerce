@@ -364,6 +364,10 @@ body {
   }
 
 
+  /* Aturan mobile banner Partner Brand ada di pages/home.css — file itu
+   * dimuat SETELAH mobile.css, jadi override-nya harus di sana. */
+
+
   /* ──────────────────────────────────────────
    * ✅ TRUST BAR
    * ────────────────────────────────────────── */

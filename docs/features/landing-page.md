@@ -129,6 +129,33 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 > `display: flex` track juga ditulis inline di `trackStyle` sebagai pengaman, karena display
 > dan transform saling bergantung — salah satu ketinggalan, hero kosong.
 
+### Urutan muat CSS frontend
+
+`app.blade.php` memuatnya dengan urutan ini:
+
+```
+variables → base → components → layout → responsive/{desktop,tablet,mobile} → pages/*.css → product.css
+```
+
+**`pages/*.css` dimuat SETELAH `responsive/*.css`.** Jadi untuk elemen yang aturan dasarnya ada
+di `pages/home.css` (mis. `.jp-brand-banner`), override mobile-nya **harus ditulis di file itu
+juga** — menaruhnya di `responsive/mobile.css` tidak berpengaruh sama sekali karena kalah urutan
+meski media query-nya cocok. Elemen yang dasarnya di `layout.css`/`components.css` tidak kena
+masalah ini.
+
+### Gaya inline mengunci responsivitas
+
+Banner Partner Brand dulu seluruh tata letaknya ditulis `:style` di `Home.vue`. Gaya inline
+mengalahkan stylesheet, sehingga **tidak ada breakpoint yang bisa menyesuaikannya** — di 390px
+kotaknya jadi nyaris bujur sangkar dan `background-size: cover` memotong 60% lebar gambar.
+Sekarang hanya `background-image` yang inline (memang dinamis dari admin); sisanya kelas
+`.jp-brand-banner*`. Pola yang sama berlaku untuk elemen lain: kalau nilainya tidak dinamis,
+jangan ditulis inline.
+
+`min-height` banner disetel per breakpoint agar kotaknya mendekati rasio gambar 3:1 —
+190px (≤767) · 240px (768–991) · 300px (992–1199) · 360px (≥1200). Di 768px ke atas potongannya
+nol; di HP kecil masih terpotong karena tinggi minimum tetap dibutuhkan agar teksnya terbaca.
+
 `logicalIndex(idx)` memetakan indeks di `trackSlides` ke indeks slide asli; dipakai untuk kelas
 `active`, `loading="eager"` pada slide pertama, dan indikator dot.
 

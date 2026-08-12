@@ -1227,53 +1227,22 @@ onUnmounted(() => {
                         partnerBrand.banner_image
                     "
                     class="jp-brand-banner"
-                    :style="
-                        partnerBrand.banner_image
-                            ? {
-                                  backgroundImage: `url('${partnerBrand.banner_image}')`,
-                                  backgroundSize: 'cover',
-                                  backgroundPosition: 'center',
-                                  borderRadius: 'var(--jp-radius-2xl)',
-                                  padding:
-                                      'var(--jp-space-8) var(--jp-space-10)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  overflow: 'hidden',
-                                  position: 'relative',
-                                  marginBottom: 'var(--jp-space-8)',
-                              }
-                            : {
-                                  background: `linear-gradient(135deg, ${partnerBrand.banner_bg_from ?? '#0a0a14'} 0%, ${partnerBrand.banner_bg_to ?? '#0d1b3e'} 100%)`,
-                                  borderRadius: 'var(--jp-radius-2xl)',
-                                  padding:
-                                      'var(--jp-space-8) var(--jp-space-10)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  overflow: 'hidden',
-                                  position: 'relative',
-                                  marginBottom: 'var(--jp-space-8)',
-                              }
-                    "
+                    :style="{
+                        backgroundImage: partnerBrand.banner_image
+                            ? `url('${partnerBrand.banner_image}')`
+                            : `linear-gradient(135deg, ${partnerBrand.banner_bg_from ?? '#0a0a14'} 0%, ${partnerBrand.banner_bg_to ?? '#0d1b3e'} 100%)`,
+                    }"
                 >
-                    <div style="position: relative; z-index: 2">
+                    <div class="jp-brand-banner-body">
                         <div
                             v-if="partnerBrand.banner_badge"
-                            class="jp-badge jp-badge-new"
-                            style="margin-bottom: var(--jp-space-3)"
+                            class="jp-badge jp-badge-new jp-brand-banner-badge"
                         >
                             {{ partnerBrand.banner_badge }}
                         </div>
                         <h3
                             v-if="partnerBrand.banner_title"
-                            style="
-                                font-size: var(--jp-text-3xl);
-                                font-weight: var(--jp-fw-extrabold);
-                                color: #fff;
-                                text-transform: uppercase;
-                                line-height: 1.2;
-                                margin-bottom: var(--jp-space-5);
-                                white-space: pre-line;
-                            "
+                            class="jp-brand-banner-title"
                         >
                             {{ partnerBrand.banner_title }}
                         </h3>

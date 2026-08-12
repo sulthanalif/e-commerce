@@ -129,6 +129,26 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 > `display: flex` track juga ditulis inline di `trackStyle` sebagai pengaman, karena display
 > dan transform saling bergantung — salah satu ketinggalan, hero kosong.
 
+### Navbar: satu baris di bawah 992px, dua baris di atasnya
+
+| Lebar | Bentuk | Search |
+|-------|--------|--------|
+| < 992px | Satu baris. Menu inline disembunyikan, hamburger tampil | 105–350px |
+| ≥ 992px | **Dua baris** — baris 1 logo + search + aksi, baris 2 menu kategori | 514–839px |
+
+Dua baris itu ditata **hanya lewat `order` + `flex-basis` di `responsive/desktop.css`**; urutan DOM
+di `LandingLayout.vue` (brand → menu → search → aksi) tidak diubah.
+
+> **Tinggi navbar dinaikkan lewat `--jp-navbar-height`, bukan `height` di `.jp-navbar`.**
+> Variabel itu dipakai `--jp-navbar-total` (scroll-padding-top) dan sticky offset di
+> `cart.css`, `blog.css`, serta `pc-builder.css`. Mengubah tingginya langsung akan membuat
+> sidebar sticky menempel di posisi yang salah.
+
+Sebelumnya semuanya satu baris dan search cuma kebagian **111–187px bahkan di layar 1920px**,
+karena menu (419–644px) dan blok aksi (301–342px) tidak mau menyusut. Untuk katalog 3000+ produk
+yang dicari lewat nomor model, search adalah jalur beli utama — jangan dikecilkan lagi demi
+memberi ruang elemen lain, dan jangan disembunyikan di balik ikon.
+
 ### Urutan muat CSS frontend
 
 `app.blade.php` memuatnya dengan urutan ini:

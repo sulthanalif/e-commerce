@@ -22,6 +22,54 @@
  * Laptop standar
  * ══════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════
+ * NAVBAR DUA BARIS — 992px ke atas
+ * ══════════════════════════════════════════ */
+
+@media (min-width: 992px) {
+
+  /* Baris 1: logo + search + aksi. Baris 2: menu kategori.
+   *
+   * Sebelumnya semuanya satu baris dan search cuma kebagian 111-187px bahkan
+   * di layar 1920px, karena menu (419-644px) dan blok aksi (301-342px) tidak
+   * mau menyusut. Untuk katalog 3000+ produk yang dicari lewat nomor model,
+   * search adalah jalur beli utama dan tidak layak sesempit itu.
+   *
+   * Ditata lewat `order`, jadi urutan DOM di LandingLayout tidak perlu diubah. */
+  :root {
+    /* Dinaikkan lewat variabel, bukan height .jp-navbar langsung, supaya
+     * scroll-padding-top dan sticky offset yang memakainya (cart.css,
+     * blog.css, pc-builder.css) ikut menyesuaikan sendiri. */
+    --jp-navbar-height : 108px;
+  }
+
+  .jp-navbar-inner {
+    flex-wrap     : wrap;
+    align-items   : center;
+    align-content : center;
+    gap           : var(--jp-space-4);
+    row-gap       : 0;
+  }
+
+  .jp-navbar-brand   { order : 1; }
+  .jp-navbar-actions { order : 3; }
+
+  .jp-navbar-search {
+    order     : 2;
+    flex      : 1 1 auto;
+    max-width : none;
+  }
+
+  .jp-nav-menu {
+    order       : 4;
+    flex-basis  : 100%;
+    height      : 44px;
+    align-items : center;
+    border-top  : var(--jp-border-width) solid var(--jp-border-color);
+  }
+}
+
+
 @media (min-width: 992px) and (max-width: 1199px) {
 
   /* ──────────────────────────────────────────
@@ -39,29 +87,15 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
-  /* Di lebar ini hamburger sudah hilang, jadi menu inline harus muat bareng
-   * search + 5 ikon aksi + tombol Rakit PC. Dipadatkan supaya barisnya tidak
-   * meluber ke luar viewport. */
+  /* Menu punya barisnya sendiri sekarang (lihat blok NAVBAR DUA BARIS di atas),
+   * jadi tidak perlu lagi dipadatkan mati-matian demi memberi ruang search. */
   .jp-nav-link {
-    padding   : var(--jp-space-2) var(--jp-space-1);
+    padding   : var(--jp-space-2) var(--jp-space-2);
     font-size : var(--jp-text-xs);
-  }
-
-  .jp-navbar-inner {
-    gap : var(--jp-space-2);
-  }
-
-  .jp-navbar-search {
-    max-width : 150px;
   }
 
   .jp-navbar-actions {
     gap : var(--jp-space-1);
-  }
-
-  .jp-btn-rakit {
-    padding   : var(--jp-space-2) var(--jp-space-3);
-    font-size : var(--jp-text-xs);
   }
 
   /* Mega dropdown sedikit lebih kecil */
@@ -188,19 +222,6 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
-  /* Menu inline sudah lebar penuh di sini tapi viewport belum selega XXL,
-   * jadi link dan search tetap perlu dipadatkan sedikit. */
-  .jp-nav-link {
-    padding : var(--jp-space-2) var(--jp-space-2);
-  }
-
-  .jp-navbar-inner {
-    gap : var(--jp-space-4);
-  }
-
-  .jp-navbar-search {
-    max-width : 200px;
-  }
 
 
   /* ──────────────────────────────────────────
@@ -258,9 +279,6 @@
     font-size : var(--jp-text-sm);
   }
 
-  .jp-navbar-search {
-    max-width : 360px;
-  }
 
 
   /* ──────────────────────────────────────────

@@ -1048,7 +1048,14 @@ onUnmounted(() => {
             <!-- Stat Bar -->
             <div class="jp-hero-stats">
                 <div class="jp-container">
-                    <div class="jp-hero-stats-inner">
+                    <!-- Jumlah kolom mengikuti jumlah stat yang diisi admin.
+                         Dikirim sebagai custom property, bukan grid-template-columns
+                         langsung, supaya CSS tetap bisa menimpanya per breakpoint —
+                         gaya inline mengalahkan stylesheet. -->
+                    <div
+                        class="jp-hero-stats-inner"
+                        :style="{ '--jp-stat-count': heroStats.length }"
+                    >
                         <div
                             v-for="(s, i) in heroStats"
                             :key="i"
@@ -1227,6 +1234,7 @@ onUnmounted(() => {
                         partnerBrand.banner_image
                     "
                     class="jp-brand-banner"
+                    :class="{ 'jp-brand-banner-photo': partnerBrand.banner_image }"
                     :style="{
                         backgroundImage: partnerBrand.banner_image
                             ? `url('${partnerBrand.banner_image}')`

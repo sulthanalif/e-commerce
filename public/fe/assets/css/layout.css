@@ -249,9 +249,12 @@
   border-top      : 1px solid rgba(255,255,255,0.08);
 }
 
+/* Kolom mengikuti jumlah stat yang diisi admin (--jp-stat-count dikirim dari
+ * Home.vue). Dulu dipatok repeat(4, 1fr), jadi kalau admin cuma mengisi 3 stat
+ * ada satu sel kosong menganga di kanan. */
 .jp-hero-stats-inner {
   display               : grid;
-  grid-template-columns : repeat(4, 1fr);
+  grid-template-columns : repeat(var(--jp-stat-count, 4), 1fr);
 }
 
 .jp-hero-stat-item {
@@ -264,8 +267,10 @@
   border-right : none;
 }
 
+/* Makin sedikit stat, makin lebar selnya — angkanya ikut membesar. clamp()
+ * menjaga tetap terbaca di layar sempit dan tidak berlebihan di layar lebar. */
 .jp-hero-stat-number {
-  font-size     : var(--jp-text-2xl);
+  font-size     : clamp(1.25rem, 1.6vw + 0.6rem, 2rem);
   font-weight   : var(--jp-fw-extrabold);
   color         : var(--jp-white);
   line-height   : 1;

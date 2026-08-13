@@ -178,8 +178,34 @@ Sekarang hanya `background-image` yang inline (memang dinamis dari admin); sisan
 jangan ditulis inline.
 
 `min-height` banner disetel per breakpoint agar kotaknya mendekati rasio gambar 3:1 —
-190px (≤767) · 240px (768–991) · 300px (992–1199) · 360px (≥1200). Di 768px ke atas potongannya
-nol; di HP kecil masih terpotong karena tinggi minimum tetap dibutuhkan agar teksnya terbaca.
+240px (768–991) · 300px (992–1199) · 360px (≥1200); di 768px ke atas potongannya nol.
+
+**Di bawah 768px banner bergambar tidak lagi menimpakan teks di atas gambar.** Menimpakan teks
+memaksa kotaknya lebih tinggi dari rasio 3:1, dan `cover` menutup selisihnya dengan memotong sisi
+kiri-kanan — sempat hilang 60%, dan masih 18% setelah sekadar dipendekkan. Sekarang kelas
+`.jp-brand-banner-photo` (dipasang Vue hanya kalau ada `banner_image`) memakai
+`background-size: 100% auto` + `padding-top: 33.333%`. Persentase padding dihitung dari **lebar**,
+jadi angka itu persis tinggi gambar 3:1: gambar tampil utuh di atas, teks turun ke bawahnya.
+Banner tanpa gambar (gradient) tidak ikut didorong.
+
+### Stat bar hero mengikuti jumlah data
+
+`.jp-hero-stats-inner` memakai `repeat(var(--jp-stat-count, 4), 1fr)`; nilainya dikirim `Home.vue`
+dari `heroStats.length`. Dulu dipatok `repeat(4, 1fr)`, jadi admin yang mengisi 3 stat menyisakan
+satu sel kosong. Dikirim sebagai custom property, **bukan** `grid-template-columns` inline, supaya
+CSS tetap bisa menimpanya per breakpoint.
+
+Di mobile tetap 2 kolom, dan item terakhir dilebarkan penuh kalau jumlahnya ganjil
+(`:last-child:nth-child(odd)`). Garis pemisahnya dihitung dari belakang
+(`:nth-last-child(2):nth-child(odd)`) supaya tidak lagi mengasumsikan tepat 4 item seperti dulu.
+
+### Nomor langkah PC Configurator
+
+`responsive/mobile.css` mengecilkan kotak `.jp-config-step-number` jadi 36px, tapi
+`pages/home.css` — yang dimuat **setelahnya** — menetapkan `font-size: 2xl` (30px), sehingga
+angkanya tumpah keluar kotak dan baris langkahnya berantakan di mobile. Override mobile-nya
+karena itu ada di `pages/home.css`, sekalian menggeser garis konektor `::before` dari `left: 23px`
+(tengah lingkaran 48px) ke `16px` (tengah lingkaran 34px).
 
 `logicalIndex(idx)` memetakan indeks di `trackSlides` ke indeks slide asli; dipakai untuk kelas
 `active`, `loading="eager"` pada slide pertama, dan indikator dot.

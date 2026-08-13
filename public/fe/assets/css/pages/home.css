@@ -661,6 +661,27 @@
     align-items   : flex-end;
   }
 
+  /* Banner bergambar: teks TURUN ke bawah gambar, tidak lagi menimpanya.
+   *
+   * Menimpakan teks memaksa kotaknya lebih tinggi dari rasio gambar (3:1), dan
+   * `cover` menutup selisihnya dengan memotong sisi kiri-kanan — di 390px
+   * sempat hilang 60%, dan masih 18% setelah sekadar dipendekkan. Sekarang
+   * gambar dipasang selebar penuh di atas (`background-size: 100% auto`) dan
+   * konten didorong ke bawahnya lewat padding-top 33,333% — persentase padding
+   * dihitung dari lebar, jadi itu persis tinggi gambar 3:1. Gambar tampil utuh,
+   * nol potongan.
+   *
+   * Hanya untuk banner bergambar; yang memakai gradient tidak perlu didorong. */
+  .jp-brand-banner-photo {
+    background-size     : 100% auto;
+    background-position : top center;
+    background-repeat   : no-repeat;
+    background-color    : #0d1b3e;
+    padding-top         : calc(33.333% + var(--jp-space-4));
+    align-items         : flex-start;
+    min-height          : 0;
+  }
+
   .jp-brand-banner-title {
     font-size     : var(--jp-text-lg);
     margin-bottom : var(--jp-space-3);
@@ -698,5 +719,51 @@
 
   .jp-brand-banner {
     min-height : 300px;
+  }
+}
+
+
+/* ══════════════════════════════════════════
+ * RAKIT PC IMPIANMU — MOBILE
+ * Harus di file ini: app.blade.php memuat pages/*.css SETELAH responsive/*.css,
+ * jadi aturan di responsive/mobile.css kalah urutan dan tidak berpengaruh.
+ * ══════════════════════════════════════════ */
+
+@media (max-width: 575px) {
+
+  /* mobile.css sudah mengecilkan kotaknya jadi 36px, tapi font-size 2xl (30px)
+   * dari aturan desktop di file ini tetap menang — angkanya tumpah keluar
+   * kotak dan bikin baris langkah berantakan. */
+  .jp-config-step-number {
+    width       : 34px;
+    height      : 34px;
+    font-size   : var(--jp-text-sm);
+    line-height : 1;
+  }
+
+  /* Garis konektor diposisikan untuk lingkaran 48px (tengahnya di 23px).
+   * Dengan lingkaran 34px, tengahnya di 16px. */
+  .jp-configurator-steps::before {
+    left   : 16px;
+    top    : 34px;
+    bottom : 34px;
+  }
+
+  .jp-config-step {
+    gap : var(--jp-space-3);
+  }
+
+  .jp-config-step-content {
+    padding-top : 0;
+  }
+
+  .jp-config-step-title {
+    font-size     : var(--jp-text-sm);
+    margin-bottom : var(--jp-space-1);
+  }
+
+  .jp-config-step-desc {
+    font-size   : var(--jp-text-xs);
+    line-height : var(--jp-lh-normal);
   }
 }

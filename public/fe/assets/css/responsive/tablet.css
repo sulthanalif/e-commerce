@@ -77,10 +77,6 @@
     font-size : var(--jp-text-4xl);
   }
 
-  .jp-hero-stats-inner {
-    grid-template-columns : repeat(4, 1fr);
-  }
-
   .jp-hero-stat-number {
     font-size : var(--jp-text-xl);
   }

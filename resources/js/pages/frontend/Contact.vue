@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { useWhatsapp } from '@/composables/useWhatsapp';
+import { socialIconClass } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -18,6 +19,7 @@ interface ContactData {
     email?: string;
     address?: string;
     maps_link?: string | null;
+    social_links?: { icon: string; link: string }[];
     hours?: { day: string; time: string }[];
     form_title?: string;
     form_desc?: string;
@@ -93,28 +95,19 @@ const submitForm = (e: Event) => {
     }, 1000);
 };
 
-const socialLinks = [
-    {
-        href: waLink(),
-        icon: 'fa-brands fa-whatsapp',
-        label: 'WhatsApp',
-    },
-    {
-        href: 'https://instagram.com/jayapc',
-        icon: 'fa-brands fa-instagram',
-        label: 'Instagram',
-    },
-    {
-        href: 'https://youtube.com/@jayapc',
-        icon: 'fa-brands fa-youtube',
-        label: 'YouTube',
-    },
-    {
-        href: 'https://tiktok.com/@jayapc',
-        icon: 'fa-brands fa-tiktok',
-        label: 'TikTok',
-    },
-];
+// Diatur di Halaman Depan → Kontak. Fallback ke WhatsApp supaya bagian
+// "Ikuti Kami" tidak pernah tampil kosong.
+const socialLinks = computed(() => {
+    const dari = c.value.social_links;
+    if (dari?.length) {
+        return dari.map((s) => ({
+            href: s.link,
+            icon: socialIconClass(s.icon),
+            label: s.icon,
+        }));
+    }
+    return [{ href: waLink(), icon: 'fa-brands fa-whatsapp', label: 'WhatsApp' }];
+});
 </script>
 
 <template>

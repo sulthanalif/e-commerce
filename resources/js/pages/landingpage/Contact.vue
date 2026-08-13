@@ -19,12 +19,17 @@ import {
     MessageSquare,
     Plus,
     Save,
+    Share2,
     Trash2,
 } from 'lucide-vue-next';
 
 interface Baris {
     day: string;
     time: string;
+}
+interface Sosmed {
+    icon: string;
+    link: string;
 }
 interface Topik {
     icon: string;
@@ -41,6 +46,7 @@ interface ContactData {
     email: string;
     address: string;
     maps_link: string | null;
+    social_links: Sosmed[];
     hours: Baris[];
     form_title: string;
     form_desc: string;
@@ -60,6 +66,9 @@ const form = useForm({
     email: props.data?.email ?? '',
     address: props.data?.address ?? '',
     maps_link: props.data?.maps_link ?? '',
+    social_links: props.data?.social_links?.length
+        ? props.data.social_links.map((s) => ({ ...s }))
+        : [],
     hours: props.data?.hours?.length
         ? props.data.hours.map((h) => ({ ...h }))
         : [{ day: '', time: '' }],
@@ -69,6 +78,9 @@ const form = useForm({
         ? props.data.topics.map((t) => ({ ...t }))
         : [{ icon: '', label: '' }],
 });
+
+const addSocial = () => form.social_links.push({ icon: '', link: '' });
+const removeSocial = (i: number) => form.social_links.splice(i, 1);
 
 const addHour = () => form.hours.push({ day: '', time: '' });
 const removeHour = (i: number) => form.hours.splice(i, 1);
@@ -219,6 +231,78 @@ const breadcrumbs = [
                                     diklik.
                                 </p>
                             </div>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Ikuti Kami -->
+                    <Card>
+                        <CardHeader
+                            class="flex flex-row items-center justify-between"
+                        >
+                            <div>
+                                <CardTitle
+                                    class="flex items-center gap-2 text-base"
+                                >
+                                    <Share2 class="h-4 w-4 text-primary" />
+                                    Ikuti Kami
+                                </CardTitle>
+                                <CardDescription class="mt-1">
+                                    Ikon di bagian bawah kartu Hubungi Kami.
+                                    Kosongkan semua kalau tidak mau ditampilkan.
+                                </CardDescription>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="addSocial"
+                            >
+                                <Plus class="h-4 w-4" />
+                            </Button>
+                        </CardHeader>
+                        <CardContent class="space-y-3">
+                            <div
+                                v-for="(sos, i) in form.social_links"
+                                :key="i"
+                                class="flex items-end gap-2 rounded-lg border bg-muted/20 p-3"
+                            >
+                                <div class="grid flex-1 grid-cols-3 gap-2">
+                                    <div class="space-y-1">
+                                        <Label
+                                            class="text-[10px] font-bold uppercase"
+                                            >Ikon</Label
+                                        >
+                                        <Input
+                                            v-model="sos.icon"
+                                            placeholder="instagram"
+                                            class="font-mono text-xs"
+                                        />
+                                    </div>
+                                    <div class="col-span-2 space-y-1">
+                                        <Label
+                                            class="text-[10px] font-bold uppercase"
+                                            >Tautan</Label
+                                        >
+                                        <Input
+                                            v-model="sos.link"
+                                            placeholder="https://instagram.com/jaya_pc"
+                                        />
+                                    </div>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    class="h-9 w-9 text-destructive"
+                                    @click="removeSocial(i)"
+                                >
+                                    <Trash2 class="h-4 w-4" />
+                                </Button>
+                            </div>
+                            <p class="text-xs text-muted-foreground">
+                                Ikon: instagram, facebook, youtube, tiktok, x,
+                                whatsapp — atau kelas Font Awesome utuh.
+                            </p>
                         </CardContent>
                     </Card>
                 </div>

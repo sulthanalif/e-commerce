@@ -83,3 +83,21 @@ export function formatDateTime(
         return dateStr;
     }
 }
+
+/**
+ * Ikon sosmed disimpan admin sebagai nama pendek ("instagram"), tapi boleh juga
+ * kelas Font Awesome utuh. Dipakai footer dan halaman kontak.
+ */
+export function socialIconClass(icon: string): string {
+    if (icon.startsWith('fa-')) return icon;
+    const map: Record<string, string> = {
+        instagram: 'fa-brands fa-instagram',
+        facebook: 'fa-brands fa-facebook-f',
+        youtube: 'fa-brands fa-youtube',
+        twitter: 'fa-brands fa-twitter',
+        tiktok: 'fa-brands fa-tiktok',
+        whatsapp: 'fa-brands fa-whatsapp',
+        x: 'fa-brands fa-x-twitter',
+    };
+    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`;
+}

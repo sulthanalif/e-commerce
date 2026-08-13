@@ -2,6 +2,7 @@
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
+import { socialIconClass } from '@/lib/utils';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -417,20 +418,6 @@ const doLogout = () => {
             },
         },
     );
-};
-
-const socialIconClass = (icon: string): string => {
-    if (icon.startsWith('fa-')) return icon;
-    const map: Record<string, string> = {
-        instagram: 'fa-brands fa-instagram',
-        facebook: 'fa-brands fa-facebook-f',
-        youtube: 'fa-brands fa-youtube',
-        twitter: 'fa-brands fa-twitter',
-        tiktok: 'fa-brands fa-tiktok',
-        whatsapp: 'fa-brands fa-whatsapp',
-        x: 'fa-brands fa-x-twitter',
-    };
-    return map[icon.toLowerCase()] ?? `fa-brands fa-${icon.toLowerCase()}`;
 };
 
 const TOPBAR_H = 36; // matches --jp-topbar-height: 36px

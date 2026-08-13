@@ -29,19 +29,19 @@ class ProductService
     public function getProducts(?string $search, int $perPage, ?string $categoryId = null, ?string $brandId = null, ?string $status = null)
     {
         return Product::query()
+            // select eksplisit wajib: scopeSearchTerms menambahkan kolom
+            // search_score lewat selectRaw, dan tanpa select dasar kolom itu
+            // akan jadi satu-satunya yang diambil.
+            ->select('products.*')
             ->with(['category', 'skus', 'brand', 'images' => fn ($q) => $q->orderBy('order')])
-            ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('product_code', 'like', "%{$search}%")
-                      ->orWhere('online_code', 'like', "%{$search}%")
-                      ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', "%{$search}%"))
-                      ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$search}%"));
-                });
-            })
+            // Logika pencarian sama persis dengan katalog publik — lihat
+            // Product::scopeSearchTerms(). online_code khusus admin.
+            ->searchTerms($search, ['online_code'])
             ->when($categoryId, fn ($query, $categoryId) => $query->where('category_id', $categoryId))
             ->when($brandId, fn ($query, $brandId) => $query->where('brand_id', $brandId))
             ->when($status, fn ($query, $status) => $query->where('is_active', $status === 'active'))
+            // Relevansi mendahului urutan terbaru saat ada kata pencarian.
+            ->when($search, fn ($query) => $query->orderByDesc('search_score'))
             ->latest()
             ->paginate($perPage)
             ->through(fn ($product) => [

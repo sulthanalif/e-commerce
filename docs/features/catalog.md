@@ -51,9 +51,14 @@ Product (parent)
 
 ---
 
-## Pencarian Produk (halaman /shop)
+## Pencarian Produk
 
-`ShopController::applySearch()`. Input **dipecah jadi kata**, bukan dicocokkan sebagai frasa:
+Logikanya **satu tempat**: `Product::scopeSearchTerms()`, dipakai bersama oleh katalog publik
+(`ShopController`) dan katalog admin (`ProductService::getProducts()`) supaya perilakunya tidak
+pernah melenceng satu sama lain. Bedanya cuma satu: admin ikut mencari `online_code`, lewat
+parameter `$extraColumns`.
+
+Input **dipecah jadi kata**, bukan dicocokkan sebagai frasa:
 setiap kata wajib cocok (AND) tapi boleh di kolom mana pun (OR).
 
 Dulu memakai `LIKE %{seluruh input}%`, yang menuntut kata-katanya berdampingan persis — cari
@@ -80,9 +85,17 @@ Bobot awalan itu penting karena nama produk di katalog ini diawali jenis barangn
 di atas monitor sungguhan. Skor diterapkan **sebelum** `sort` pilihan pengguna.
 
 Dua pengaman: `%` dan `_` di-escape (`addcslashes`) supaya mengetik `50%` tidak jadi pola
-tangkap-semua, dan jumlah kata dibatasi `MAX_SEARCH_TERMS` (6) karena tiap kata menambah satu
-grup `WHERE` berisi subquery `EXISTS`. Terukur ~0,8 detik untuk 1 maupun 6 kata di 3.033 produk —
-sama dengan tanpa pencarian.
+tangkap-semua, dan jumlah kata dibatasi `Product::MAX_SEARCH_TERMS` (6) karena tiap kata menambah
+satu grup `WHERE` berisi subquery `EXISTS`. Terukur ~0,8 detik untuk 1 maupun 6 kata di 3.033
+produk — sama dengan tanpa pencarian.
+
+> **Pemanggil wajib punya `select` dasar.** Scope menambahkan `search_score` lewat `selectRaw`;
+> kalau query-nya belum menyebut kolom apa pun (mis. `Product::query()` polos), kolom skor itu
+> akan jadi **satu-satunya** yang diambil. `ProductService` karena itu memakai
+> `->select('products.*')` secara eksplisit.
+
+Pencarian produk di **Ulasan admin** (`ReviewAdminController`) dan **Order Manual**
+(`ManualOrderController`) masih memakai `LIKE %frasa%` lama — belum ikut disamakan.
 
 ---
 

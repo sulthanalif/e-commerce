@@ -13,9 +13,6 @@ use Inertia\Inertia;
 
 class ShopController extends Controller
 {
-    /** Kata pencarian yang diproses; sisanya diabaikan agar query tetap murah. */
-    private const MAX_SEARCH_TERMS = 6;
-
     /** discount_id → event name, loaded once per request */
     private array $eventNameByDiscountId = [];
 
@@ -77,67 +74,6 @@ class ShopController extends Controller
      * else the lowest raw SKU price. Mirrors bestProductDiscount()/
      * skuFinalPrice() so backend filter/sort matches what's displayed.
      */
-    /**
-     * Pencarian per kata, bukan per frasa.
-     *
-     * Sebelumnya `LIKE %{seluruh input}%` menuntut kata-katanya berdampingan
-     * persis, sehingga "monitor 27" tidak menemukan
-     * "Monitor MSI LED IPS MAG 272QPF E20 - WQHD 27\" Inch" — padahal jelas
-     * relevan. Sekarang input dipecah jadi kata: **setiap** kata wajib cocok
-     * (AND), tapi boleh cocok di kolom mana pun (OR), jadi urutan dan jarak
-     * antar kata tidak lagi jadi masalah.
-     */
-    private function applySearch($query, string $search): void
-    {
-        // Batasi jumlah kata: tiap kata menambah satu grup WHERE berisi
-        // beberapa subquery EXISTS, jadi input panjang bisa jadi mahal.
-        $terms = array_slice(
-            array_filter(preg_split('/\s+/', $search) ?: []),
-            0,
-            self::MAX_SEARCH_TERMS
-        );
-
-        $scoreSql      = [];
-        $scoreBindings = [];
-
-        foreach ($terms as $term) {
-            // % dan _ adalah wildcard LIKE. Tanpa di-escape, mengetik "50%"
-            // berubah jadi pola tangkap-semua.
-            $like = '%' . addcslashes($term, '%_\\') . '%';
-
-            // Nama yang DIAWALI kata kunci dapat bobot lebih besar. Nama produk di
-            // katalog ini diawali jenis barangnya ("Monitor ...", "Memory ..."),
-            // jadi cari "monitor" seharusnya menaruh monitor di atas barang lain
-            // yang kebetulan menyebut monitor ("Packing Kayu 32 Inch Monitor").
-            $scoreSql[]      = '(CASE WHEN products.name LIKE ? THEN 3 ELSE 0 END)';
-            $scoreBindings[] = addcslashes($term, '%_\\') . '%';
-
-            $scoreSql[]      = '(CASE WHEN products.name LIKE ? THEN 1 ELSE 0 END)';
-            $scoreBindings[] = $like;
-
-            $query->where(function ($q) use ($like) {
-                // sku_code sengaja TIDAK dicari. Kode SKU itu identifier internal
-                // berbentuk gabungan, dan substring di dalamnya bikin hasil ngawur:
-                // "PRD-MSI-MINIPC-0002-NONMONITOR-BAREBONETANPASSDRAM" ikut cocok
-                // untuk kata "monitor" maupun "ram".
-                $q->where('products.name', 'like', $like)
-                    ->orWhere('products.product_code', 'like', $like)
-                    ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', $like))
-                    ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', $like));
-            });
-        }
-
-        // Yang namanya memuat lebih banyak kata pencarian naik ke atas. Tanpa ini
-        // urutan default "terbaru" menaruh produk yang cuma cocok lewat kategori
-        // atau brand di atas produk yang namanya persis dicari.
-        if ($scoreSql) {
-            $query->selectRaw(
-                '(' . implode(' + ', $scoreSql) . ') as search_score',
-                $scoreBindings
-            );
-        }
-    }
-
     private function effectivePriceSql(): string
     {
         return "
@@ -216,9 +152,9 @@ class ShopController extends Controller
             $query->whereHas('brand', fn ($q) => $q->whereIn('slug', $brands));
         }
 
-        if ($search !== '') {
-            $this->applySearch($query, $search);
-        }
+        // Logika pencarian dipegang scope di model Product supaya katalog publik
+        // dan katalog admin tidak pernah berbeda perilaku.
+        $query->searchTerms($search);
 
         if ($priceMin !== null) {
             $query->havingRaw('effective_price >= ?', [$priceMin]);

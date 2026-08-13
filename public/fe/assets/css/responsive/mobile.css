@@ -186,21 +186,30 @@ body {
     height : 30px;
   }
 
-  /* Ikon saja — labelnya makan 92px. font-size:0 menyembunyikan teks tapi
-   * tetap terbaca screen reader; ikonnya dikembalikan ukurannya. */
+  /* Pil berlabel, bukan kotak oranye buta.
+   *
+   * Versi ikon-saja dulu dipasang waktu navbar masih memuat kolom search dan 5
+   * ikon sehingga ruangnya mepet. Setelah search jadi tombol, navbar menyisakan
+   * 65-125px kosong — labelnya muat lagi. Kotak 44x44 pekat berisi ikon 16px
+   * juga tampak seperti blok oranye kosong di antara ikon garis tipis, dan
+   * tanpa tulisan orang tidak tahu itu tombol apa. */
   .jp-btn-rakit {
-    padding     : 0;
-    width       : 44px;
-    height      : 44px;
-    font-size   : 0;
-    display     : flex;
-    align-items : center;
+    display         : inline-flex;
+    align-items     : center;
     justify-content : center;
+    gap             : var(--jp-space-1);
+    width           : auto;
+    height          : 40px;
+    padding         : 0 var(--jp-space-3);
+    font-size       : var(--jp-text-xs);
+    font-weight     : var(--jp-fw-semibold);
+    border-radius   : var(--jp-radius-full);
+    white-space     : nowrap;
   }
 
   .jp-btn-rakit i {
-    font-size   : var(--jp-text-base);
-    margin      : 0;
+    font-size : var(--jp-text-sm);
+    margin    : 0;
   }
 
   .jp-navbar-actions {

@@ -270,6 +270,22 @@ Dipakai builder frontend untuk cek apakah kombinasi komponen compatible.
 Logic filternya ada di composable `resources/js/composables/usePcCompat.ts` —
 dipakai bersama oleh `/pc-builder` dan halaman kustomisasi Portfolio.
 
+### Produk utama boleh lebih dari satu (mode tambah)
+
+Form kirim `anchor_ids[]`, bukan `anchor_id`. Daftar pasangan yang disusun admin dipasang ke
+**semua** produk utama yang dipilih — untuk komponen yang kompatibilitasnya identik, admin tidak
+perlu mengulang form yang sama berkali-kali. Mode **edit** tetap satu produk, karena yang sedang
+diubah memang aturan milik satu produk.
+
+> **Hapus dulu untuk semua anchor, baru insert.** `syncPairs()` menerima array dan menjalankan
+> keduanya dalam satu transaksi. Kalau dikerjakan per anchor secara berurutan, anchor berikutnya
+> akan menghapus pasangan yang baru saja dibuat anchor sebelumnya — kejadian ketika satu anchor
+> ikut dicantumkan di daftar pasangan anchor yang lain (A dan B sama-sama anchor, dan B ada di
+> daftar pasangan). Sudah diuji: relasi A↔B bertahan.
+
+Baris kembar disaring sebelum insert, karena dua anchor yang saling mencantumkan bisa
+menghasilkan pasangan yang sama dua kali dan menabrak unique index.
+
 ### Pilihan modal tidak hilang saat modal tertutup
 
 Modal multi-select (`CompatibilityProductPickerModal.vue`) meneruskan `emit('select', ids)`

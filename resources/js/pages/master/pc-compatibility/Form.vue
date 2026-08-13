@@ -90,7 +90,10 @@ const builderCategoryName = computed(
 const reloadingSlots = ref(false);
 
 // --- Anchor product ---
-const selectedAnchor = ref<SlotProduct | null>(props.anchor ?? null);
+// Mode tambah boleh memilih lebih dari satu produk utama: daftar pasangan yang
+// sama dipasang ke semuanya. Mode edit tetap satu — yang diedit satu produk.
+const selectedAnchors = ref<SlotProduct[]>(props.anchor ? [props.anchor] : []);
+const selectedAnchor = computed(() => selectedAnchors.value[0] ?? null);
 
 const anchorSlot = computed(
     () =>
@@ -124,20 +127,18 @@ const openAnchorModal = () => {
 };
 
 const onAnchorSelect = (id: string | string[]) => {
-    const selectedId = Array.isArray(id) ? id[0] : id;
-    const found = props.slotProducts.find((p) => p.id === selectedId);
-    if (found) {
-        pickAnchor(found);
-    }
+    const ids = Array.isArray(id) ? id : [id];
+    selectedAnchors.value = ids
+        .map((x) => props.slotProducts.find((p) => p.id === x))
+        .filter((p): p is SlotProduct => !!p);
 };
 
-const pickAnchor = (p: SlotProduct) => {
-    selectedAnchor.value = p;
-    selectedIds.value = [];
+const removeAnchor = (id: string) => {
+    selectedAnchors.value = selectedAnchors.value.filter((p) => p.id !== id);
 };
 
 const changeAnchor = () => {
-    selectedAnchor.value = null;
+    selectedAnchors.value = [];
     selectedIds.value = [];
 };
 
@@ -200,18 +201,22 @@ const totalSelected = computed(() => selectedIds.value.length);
 // --- Form submission ---
 const form = useForm({
     builder_category_id: props.builderCategoryId ?? '',
-    anchor_id: props.anchor?.id ?? '',
+    anchor_ids: props.anchor ? [props.anchor.id] : ([] as string[]),
     compatible_ids: props.compatibleIds ?? ([] as string[]),
 });
 
-watch(selectedAnchor, (a) => {
-    form.anchor_id = a?.id ?? '';
-});
+watch(
+    selectedAnchors,
+    (list) => {
+        form.anchor_ids = list.map((p) => p.id);
+    },
+    { deep: true },
+);
 // Ganti kategori = set aturan yang lain sama sekali, jadi pilihan direset.
 watch(builderCategoryId, (id) => {
     form.builder_category_id = id;
     if (!isEdit.value) {
-        selectedAnchor.value = null;
+        selectedAnchors.value = [];
         selectedIds.value = [];
     }
     if (!id) return;
@@ -341,9 +346,9 @@ const breadcrumbs = [
                             Pilih Produk Utama (Anchor)
                         </h3>
                         <p class="mt-1 text-xs text-slate-500">
-                            Pilih produk utama terlebih dahulu untuk mulai
-                            mengatur daftar produk lain yang kompatibel
-                            dengannya.
+                            Boleh pilih <strong>lebih dari satu</strong> kalau
+                            daftar kompatibilitasnya sama — aturan yang kamu
+                            susun akan dipasang ke semua produk yang dipilih.
                         </p>
                     </div>
 
@@ -382,54 +387,67 @@ const breadcrumbs = [
 
             <!-- Step 2: atur kompatibilitas per komponen lain -->
             <form v-else @submit.prevent="onSubmit" class="flex flex-col gap-6">
-                <!-- Selected Anchor Info -->
-                <div
-                    class="flex items-center justify-between gap-3 rounded-xl border bg-white p-5 shadow-sm"
-                >
-                    <div class="flex min-w-0 items-center gap-3">
-                        <div class="relative h-11 w-11 shrink-0">
-                            <div
-                                class="absolute inset-0 flex items-center justify-center rounded-md border border-dashed bg-muted/50"
-                            >
-                                <Package
-                                    class="h-4 w-4 text-muted-foreground opacity-30"
-                                />
-                            </div>
-                            <img
-                                :src="imgSrc(selectedAnchor.image)"
-                                @error="onImgError"
-                                class="absolute inset-0 h-11 w-11 rounded-md border bg-white object-cover"
-                            />
-                        </div>
-                        <div class="min-w-0">
+                <!-- Produk utama terpilih (boleh lebih dari satu) -->
+                <div class="rounded-xl border bg-white p-5 shadow-sm">
+                    <div class="mb-3 flex items-center justify-between gap-3">
+                        <div>
                             <p
                                 class="text-xs font-bold tracking-wider text-slate-400 uppercase"
                             >
                                 Produk Utama
                             </p>
-                            <p
-                                class="flex items-center gap-1.5 truncate font-semibold"
-                            >
-                                {{ anchorSlot?.icon }} {{ selectedAnchor.name }}
-                            </p>
                             <p class="text-xs text-muted-foreground">
-                                {{ selectedAnchor.product_code || '-' }} &bull;
-                                {{ selectedAnchor.category_name }}
+                                {{ selectedAnchors.length }} produk — daftar
+                                pasangan di bawah berlaku untuk semuanya.
                             </p>
                         </div>
+                        <Button
+                            v-if="!isEdit"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="shrink-0 gap-1.5"
+                            @click="changeAnchor"
+                        >
+                            <RefreshCw class="h-3.5 w-3.5" /> Ganti Produk
+                        </Button>
                     </div>
-                    <Button
-                        v-if="!isEdit"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        class="shrink-0 gap-1.5"
-                        @click="changeAnchor"
-                    >
-                        <RefreshCw class="h-3.5 w-3.5" /> Ganti Produk
-                    </Button>
+
+                    <div class="flex flex-col gap-2">
+                        <div
+                            v-for="a in selectedAnchors"
+                            :key="a.id"
+                            class="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/20 p-2.5"
+                        >
+                            <img
+                                :src="imgSrc(a.image)"
+                                @error="onImgError"
+                                class="h-10 w-10 shrink-0 rounded-md border bg-white object-cover"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-semibold">
+                                    {{ a.name }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ a.product_code || '-' }} &bull;
+                                    {{ a.category_name }}
+                                </p>
+                            </div>
+                            <Button
+                                v-if="!isEdit && selectedAnchors.length > 1"
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                class="h-8 w-8 shrink-0 text-destructive"
+                                title="Keluarkan dari daftar produk utama"
+                                @click="removeAnchor(a.id)"
+                            >
+                                <X class="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
                 </div>
-                <InputError :message="form.errors.anchor_id" />
+                <InputError :message="form.errors.anchor_ids" />
 
                 <!-- Compatible Slots list -->
                 <div
@@ -575,7 +593,8 @@ const breadcrumbs = [
         slot-label="Produk Utama"
         slot-icon="🎯"
         :options="anchorModalOptions"
-        :multiple="false"
+        :multiple="!isEdit"
+        :model-value="form.anchor_ids"
         @select="onAnchorSelect"
         @close="anchorModalOpen = false"
     />

@@ -81,15 +81,27 @@ class PcCompatibilityController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'builder_category_id' => ['required', 'string', 'exists:pc_builder_categories,id'],
-            'anchor_id'           => ['required', 'string', 'exists:products,id'],
+            // Boleh lebih dari satu produk utama: daftar pasangan yang sama
+            // dipasang ke semuanya sekaligus, jadi admin tidak perlu mengulang
+            // form yang identik untuk tiap produk.
+            'anchor_ids'          => ['required', 'array', 'min:1'],
+            'anchor_ids.*'        => ['string', 'exists:products,id'],
             'compatible_ids'      => ['array'],
             'compatible_ids.*'    => ['string', 'exists:products,id'],
         ]);
 
-        $this->syncPairs($data['builder_category_id'], $data['anchor_id'], $data['compatible_ids'] ?? []);
+        $this->syncPairs(
+            $data['builder_category_id'],
+            $data['anchor_ids'],
+            $data['compatible_ids'] ?? []
+        );
+
+        $jumlah = count($data['anchor_ids']);
 
         return redirect()->route('master.pc-compatibility.index')
-            ->with('success', 'Kompatibilitas produk berhasil disimpan.');
+            ->with('success', $jumlah > 1
+                ? "Kompatibilitas untuk {$jumlah} produk utama berhasil disimpan."
+                : 'Kompatibilitas produk berhasil disimpan.');
     }
 
     public function update(Request $request, Product $product)
@@ -100,7 +112,7 @@ class PcCompatibilityController extends Controller implements HasMiddleware
             'compatible_ids.*'    => ['string', 'exists:products,id'],
         ]);
 
-        $this->syncPairs($data['builder_category_id'], $product->id, $data['compatible_ids'] ?? []);
+        $this->syncPairs($data['builder_category_id'], [$product->id], $data['compatible_ids'] ?? []);
 
         return redirect()->route('master.pc-compatibility.index')
             ->with('success', 'Kompatibilitas produk berhasil diperbarui.');
@@ -126,30 +138,58 @@ class PcCompatibilityController extends Controller implements HasMiddleware
     }
 
     /**
-     * Aturan selalu diganti utuh untuk satu (kategori builder × anchor).
+     * Aturan selalu diganti utuh untuk tiap (kategori builder × anchor).
      * Kategori builder lain tidak ikut tersentuh.
+     *
+     * Menerima banyak anchor sekaligus, dan penghapusannya dilakukan untuk
+     * SEMUA anchor dulu baru insert. Kalau dikerjakan satu per satu, anchor
+     * berikutnya akan menghapus pasangan yang baru saja dibuat anchor
+     * sebelumnya — kejadian ketika satu anchor ikut terdaftar di daftar
+     * pasangan anchor yang lain.
+     *
+     * @param string[] $anchorIds
      */
-    private function syncPairs(string $builderCategoryId, string $anchorId, array $ids): void
+    private function syncPairs(string $builderCategoryId, array $anchorIds, array $ids): void
     {
-        $ids = array_values(array_unique(array_diff($ids, [$anchorId])));
-
-        DB::table('product_compatibilities')
-            ->where('builder_category_id', $builderCategoryId)
-            ->where(fn ($q) => $q
-                ->where('product_id', $anchorId)
-                ->orWhere('compatible_product_id', $anchorId))
-            ->delete();
-
-        $now  = now();
-        $rows = [];
-        foreach ($ids as $id) {
-            // Only the anchor's own row is "primary" — the mirror row exists purely so lookups work from either side.
-            $rows[] = ['builder_category_id' => $builderCategoryId, 'product_id' => $anchorId, 'compatible_product_id' => $id, 'is_primary' => true, 'created_at' => $now, 'updated_at' => $now];
-            $rows[] = ['builder_category_id' => $builderCategoryId, 'product_id' => $id, 'compatible_product_id' => $anchorId, 'is_primary' => false, 'created_at' => $now, 'updated_at' => $now];
+        $anchorIds = array_values(array_unique(array_filter($anchorIds)));
+        if (! $anchorIds) {
+            return;
         }
-        if (! empty($rows)) {
-            DB::table('product_compatibilities')->insert($rows);
-        }
+
+        DB::transaction(function () use ($builderCategoryId, $anchorIds, $ids) {
+            DB::table('product_compatibilities')
+                ->where('builder_category_id', $builderCategoryId)
+                ->where(fn ($q) => $q
+                    ->whereIn('product_id', $anchorIds)
+                    ->orWhereIn('compatible_product_id', $anchorIds))
+                ->delete();
+
+            $now  = now();
+            $rows = [];
+
+            foreach ($anchorIds as $anchorId) {
+                // Produk tidak dipasangkan dengan dirinya sendiri.
+                $pasangan = array_values(array_unique(array_diff($ids, [$anchorId])));
+
+                foreach ($pasangan as $id) {
+                    // Hanya baris milik anchor yang primary — baris cerminnya ada
+                    // supaya pencarian tetap jalan dari sisi mana pun.
+                    $rows[] = ['builder_category_id' => $builderCategoryId, 'product_id' => $anchorId, 'compatible_product_id' => $id, 'is_primary' => true, 'created_at' => $now, 'updated_at' => $now];
+                    $rows[] = ['builder_category_id' => $builderCategoryId, 'product_id' => $id, 'compatible_product_id' => $anchorId, 'is_primary' => false, 'created_at' => $now, 'updated_at' => $now];
+                }
+            }
+
+            // Dua anchor yang saling mencantumkan bisa menghasilkan baris kembar;
+            // disaring supaya tidak menabrak unique index.
+            $unik = [];
+            foreach ($rows as $r) {
+                $unik[$r['product_id'] . '|' . $r['compatible_product_id']] ??= $r;
+            }
+
+            if ($unik) {
+                DB::table('product_compatibilities')->insert(array_values($unik));
+            }
+        });
 
         \App\Services\PcPackageService::flushProductOptionsCache();
     }

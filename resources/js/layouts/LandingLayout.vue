@@ -205,6 +205,11 @@ const removeBootstrapArtifacts = () => {
     document
         .querySelectorAll('.offcanvas-backdrop')
         .forEach((el) => el.remove());
+    // Drawer-nya sendiri juga ditutup. Kalau hanya backdrop yang dibuang,
+    // panelnya bisa tertinggal dalam keadaan terbuka di halaman berikutnya.
+    document
+        .querySelectorAll('.offcanvas.show')
+        .forEach((el) => el.classList.remove('show'));
     document.body.classList.remove('overflow-hidden', 'modal-open');
     document.body.style.removeProperty('overflow');
     document.body.style.removeProperty('padding-right');
@@ -318,11 +323,54 @@ const closeDrawerInstantly = (drawerId: string) => {
     removeBootstrapArtifacts();
 };
 
+/**
+ * Pindah dari satu drawer ke drawer lain.
+ *
+ * Jangan pasang `data-bs-toggle` dan `data-bs-dismiss` sekaligus di satu tombol:
+ * Bootstrap menjalankan keduanya berbarengan, dan proses menutup drawer pertama
+ * ikut membereskan backdrop milik drawer kedua yang baru saja dibuka — hasilnya
+ * drawer tujuan tidak pernah benar-benar muncul. Jadi tutup dulu sampai
+ * `hidden.bs.offcanvas`, baru buka yang berikutnya.
+ */
+/** Diisi saat Bootstrap selesai di-import (lihat onMounted). */
+let bsOffcanvas: any = null;
+const getOffcanvas = () => bsOffcanvas ?? (window as any).bootstrap?.Offcanvas;
+
+const switchDrawer = (fromId: string, toId: string) => {
+    const Offcanvas = getOffcanvas();
+    const dari = document.getElementById(fromId);
+    const tujuan = document.getElementById(toId);
+    if (!Offcanvas || !tujuan) return;
+
+    const buka = () => Offcanvas.getOrCreateInstance(tujuan).show();
+
+    const instance = dari ? Offcanvas.getInstance(dari) : null;
+    if (!instance || !dari?.classList.contains('show')) {
+        buka();
+        return;
+    }
+
+    let selesai = false;
+    dari.addEventListener(
+        'hidden.bs.offcanvas',
+        () => {
+            selesai = true;
+            buka();
+        },
+        { once: true },
+    );
+    instance.hide();
+    // Jaring pengaman kalau transitionend tidak pernah datang.
+    setTimeout(() => {
+        if (!selesai) buka();
+    }, 400);
+};
+
 const closeDrawerSmooth = (drawerId: string) => {
     const el = document.getElementById(drawerId);
     if (!el) return;
 
-    const Offcanvas = (window as any).bootstrap?.Offcanvas;
+    const Offcanvas = getOffcanvas();
     const instance = Offcanvas ? Offcanvas.getInstance(el) : null;
 
     if (instance) {
@@ -423,10 +471,25 @@ onMounted(async () => {
     window.addEventListener('jp-cart-updated', onStorageUpdate);
     window.addEventListener('jp-wishlist-updated', onStorageUpdate);
     window.addEventListener('keydown', onGlobalSearchShortcut);
+
+    // Didaftarkan SEBELUM `await` di bawah. Link menu di dalam drawer memakai
+    // <Link> Inertia biasa tanpa penutup drawer, jadi backdrop-nya hanya
+    // dibersihkan lewat event ini — kalau pendaftarannya menunggu import
+    // selesai, navigasi yang terjadi lebih dulu tidak tersapu dan layar
+    // tertinggal tertutup lapisan hitam yang tidak bisa diklik.
+    offUnsubscribe = router.on('navigate', removeBootstrapArtifacts);
+
+    // Sapu sisa milik halaman sebelumnya: backdrop menempel di <body>, di luar
+    // root Vue, jadi ia selamat saat Inertia menukar halaman.
+    removeBootstrapArtifacts();
+
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore
-    await import('bootstrap');
-    offUnsubscribe = router.on('navigate', removeBootstrapArtifacts);
+    const bs = await import('bootstrap');
+    // Bootstrap di-import sebagai modul ES, jadi TIDAK menempel ke
+    // `window.bootstrap`. Kelasnya harus disimpan dari hasil import; kalau
+    // tidak, semua kode yang mencari window.bootstrap diam-diam gagal.
+    bsOffcanvas = (bs as any).Offcanvas ?? null;
 });
 
 onUnmounted(() => {
@@ -1067,9 +1130,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="jp-btn jp-btn-outline-primary jp-btn-block"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#jpLoginDrawer"
-                    data-bs-dismiss="offcanvas"
+                    @click="switchDrawer('jpMobileMenu', 'jpLoginDrawer')"
                 >
                     <i class="fa-solid fa-user"></i>
                     {{
@@ -1081,9 +1142,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="jp-btn jp-btn-outline-primary jp-btn-block"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#jpHelpDrawer"
-                    data-bs-dismiss="offcanvas"
+                    @click="switchDrawer('jpMobileMenu', 'jpHelpDrawer')"
                 >
                     <i class="fa-regular fa-circle-question"></i> Pusat Bantuan
                 </button>

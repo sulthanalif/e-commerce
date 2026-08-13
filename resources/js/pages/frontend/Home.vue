@@ -45,6 +45,7 @@ interface FeaturedProduct {
 // ─── Props from LandingPageController ────────────────────────
 const props = defineProps<{
     header?: {
+        stats?: { label: string; value: string }[];
         jumbotron?: {
             title: string;
             title_accent?: string;
@@ -166,7 +167,6 @@ const props = defineProps<{
         configurator_title?: string | null;
         hero_title?: string | null;
         hero_description?: string | null;
-        stats?: { label: string; value: string }[] | null;
     } | null;
     /** Satu master dengan /pc-builder — Katalog → Budget & Kebutuhan. */
     budgetTiers?: { key: string; title: string; icon: string | null }[];
@@ -461,10 +461,12 @@ watch(
     },
 );
 
-// ─── Stat bar hero (dari GamingPc.stats) ─────────────────────
+// ─── Stat bar hero ───────────────────────────────────────────
+// Sumbernya Header.stats, bukan GamingPc lagi: elemennya tampil di dalam hero
+// jadi pengaturannya dipindah ke Halaman Depan → Header & Navigasi.
 const heroStats = computed(() =>
-    props.gamingPC?.stats?.length
-        ? props.gamingPC.stats
+    props.header?.stats?.length
+        ? props.header.stats
         : [
               { value: '5.000+', label: 'Pelanggan Puas' },
               { value: '500+', label: 'Produk Tersedia' },

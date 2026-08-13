@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
+    BarChart3,
     ChevronRight,
     Flame,
     Globe,
@@ -73,6 +74,7 @@ interface HeaderData {
     hot_sale: HotSaleItem[];
     navbar: NavItem[];
     jumbotron: JumbotronItem[];
+    stats: Array<{ label: string; value: string }>;
     footer: Array<{ icon: string; title: string; sub_title: string }>;
 }
 
@@ -82,6 +84,10 @@ const props = defineProps<{
 
 const form = useForm({
     _method: 'PUT',
+    // Stat bar hero — dipindah dari halaman Gaming PC karena tampilnya di sini.
+    stats: props.header?.stats?.length
+        ? props.header.stats.map((s) => ({ label: s.label, value: s.value }))
+        : [{ label: '', value: '' }],
     number: props.header?.number ?? '',
     email: props.header?.email ?? '',
     day_open: props.header?.day_open ?? '',
@@ -190,6 +196,9 @@ const addJumbotron = () =>
         button2: { text: '', link: '', icon: '', is_wa: false },
     });
 const removeJumbotron = (index: number) => form.jumbotron.splice(index, 1);
+
+const addStat = () => form.stats.push({ label: '', value: '' });
+const removeStat = (index: number) => form.stats.splice(index, 1);
 
 const handleImageUpload = (event: Event, index: number) => {
     const file = (event.target as HTMLInputElement).files?.[0];
@@ -960,6 +969,78 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                     </div>
                                 </div>
                             </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card data-tour="lp-header-stats">
+                        <CardHeader
+                            class="mb-4 flex flex-row items-center justify-between border-b"
+                        >
+                            <div>
+                                <CardTitle class="flex items-center gap-2 text-lg">
+                                    <BarChart3 class="h-4 w-4 text-primary" />
+                                    Statistik
+                                </CardTitle>
+                                <CardDescription class="mt-1">
+                                    Bar angka di bawah banner hero. Jumlah
+                                    kolomnya otomatis mengikuti berapa yang kamu
+                                    isi.
+                                </CardDescription>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="addStat"
+                            >
+                                <Plus class="h-4 w-4" />
+                            </Button>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <div
+                                v-for="(stat, index) in form.stats"
+                                :key="index"
+                                class="group relative flex items-end gap-2 rounded-lg border bg-muted/20 p-3"
+                            >
+                                <div class="grid flex-1 grid-cols-2 gap-2">
+                                    <div class="space-y-1">
+                                        <Label
+                                            class="text-[10px] font-bold uppercase"
+                                            >Nilai</Label
+                                        >
+                                        <Input
+                                            v-model="stat.value"
+                                            placeholder="5.000+"
+                                        />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <Label
+                                            class="text-[10px] font-bold uppercase"
+                                            >Label</Label
+                                        >
+                                        <Input
+                                            v-model="stat.label"
+                                            placeholder="Pelanggan Puas"
+                                        />
+                                    </div>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    class="h-9 w-9 text-red-500"
+                                    @click="removeStat(index)"
+                                >
+                                    <Trash class="h-4 w-4" />
+                                </Button>
+                            </div>
+                            <p
+                                v-if="!form.stats.length"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Belum ada statistik — bar ini tidak akan tampil
+                                di halaman depan.
+                            </p>
                         </CardContent>
                     </Card>
 

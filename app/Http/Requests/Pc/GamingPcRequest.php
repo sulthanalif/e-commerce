@@ -19,10 +19,8 @@ class GamingPcRequest extends FormRequest
             'hero_description'   => 'required|string',
             'configurator_title' => 'required|string|max:255',
 
-            // Validasi Statistik (Array)
-            'stats'              => 'required|array|min:1',
-            'stats.*.label'      => 'required|string|max:50',
-            'stats.*.value'      => 'required|string|max:20',
+            // Stat bar pindah ke Header & Navigasi — tampilnya memang di dalam
+            // hero, jadi pengaturannya disatukan di sana.
 
             // Budget & kebutuhan pindah ke master (Katalog → Budget & Kebutuhan),
             // satu sumber dengan /pc-builder.

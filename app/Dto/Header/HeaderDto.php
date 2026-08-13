@@ -12,6 +12,7 @@ readonly class HeaderDto
     public array $hot_sale;
     public Collection $navbar;
     public Collection $jumbotron;
+    public Collection $stats;
     public Collection $footer;
 
     public function __construct(array $data)
@@ -26,6 +27,7 @@ readonly class HeaderDto
             'is_sale' => (bool) ($nav['is_sale'] ?? false),
         ]));
         $this->jumbotron = collect($data['jumbotron']);
+        $this->stats = collect($data['stats'] ?? []);
         $this->footer = collect($data['footer']);
     }
 }

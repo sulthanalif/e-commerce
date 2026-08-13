@@ -38,6 +38,12 @@ class HeaderRequest extends FormRequest
             'navbar.*.sections.*.items.*.link'    => 'nullable|string',
 
             // Validasi Jumbotron (Array of Objects dengan File/String)
+            // Stat bar: dipindah ke sini dari halaman Gaming PC karena tampilnya
+            // memang di dalam hero. Boleh kosong — frontend punya nilai bawaan.
+            'stats'                       => 'nullable|array',
+            'stats.*.label'               => 'required|string|max:50',
+            'stats.*.value'               => 'required|string|max:20',
+
             'jumbotron'                   => 'required|array',
             'jumbotron.*.title'           => 'nullable|string',
             'jumbotron.*.title_accent'    => 'nullable|string',

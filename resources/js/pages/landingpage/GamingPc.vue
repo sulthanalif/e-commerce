@@ -11,8 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
-import { BarChart3, Layout, Plus, Save, Trash } from 'lucide-vue-next';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Layout, Save } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -20,7 +20,6 @@ interface GamingPcData {
     id: string;
     hero_title: string;
     hero_description: string;
-    stats: Array<{ label: string; value: string }>;
     configurator_title: string;
 }
 
@@ -35,11 +34,8 @@ const form = useForm({
     hero_title: props.gamingPc?.hero_title ?? '',
     hero_description: props.gamingPc?.hero_description ?? '',
     configurator_title: props.gamingPc?.configurator_title ?? 'PC CONFIGURATOR',
-    stats: props.gamingPc?.stats ?? [{ label: '', value: '' }],
 });
 
-const addStat = () => form.stats.push({ label: '', value: '' });
-const removeStat = (index: number) => form.stats.splice(index, 1);
 
 const submit = () => {
     form.put(route('landingpage.gaming-pc.update'), {
@@ -122,69 +118,23 @@ const previewTitle = computed(() => {
                         </CardContent>
                     </Card>
 
-                    <Card data-tour="lp-gaming-pc-stats">
-                        <CardHeader
-                            class="flex flex-row items-center justify-between"
-                        >
-                            <div>
-                                <CardTitle
-                                    class="flex items-center gap-2 text-lg"
-                                    ><BarChart3 class="h-4 w-4 text-primary" />
-                                    Statistik</CardTitle
-                                >
-                                <CardDescription class="mt-1"
-                                    >Tampil di stat bar bawah hero, bukan di
-                                    widget configurator.</CardDescription
-                                >
-                            </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                @click="addStat"
-                                ><Plus class="h-4 w-4"
-                            /></Button>
-                        </CardHeader>
-                        <CardContent class="space-y-4">
-                            <div
-                                v-for="(stat, index) in form.stats"
-                                :key="index"
-                                class="group relative flex items-end gap-2 rounded-lg border bg-muted/20 p-3"
-                            >
-                                <div class="grid flex-1 grid-cols-2 gap-2">
-                                    <div class="space-y-1">
-                                        <Label
-                                            class="text-[10px] font-bold uppercase"
-                                            >Nilai</Label
-                                        >
-                                        <Input
-                                            v-model="stat.value"
-                                            placeholder="5K+"
-                                        />
-                                    </div>
-                                    <div class="space-y-1">
-                                        <Label
-                                            class="text-[10px] font-bold uppercase"
-                                            >Label</Label
-                                        >
-                                        <Input
-                                            v-model="stat.label"
-                                            placeholder="Pelanggan"
-                                        />
-                                    </div>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="h-9 w-9 text-red-500"
-                                    @click="removeStat(index)"
-                                >
-                                    <Trash class="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
+                    <div
+                        data-tour="lp-gaming-pc-stats"
+                        class="rounded-xl border border-dashed bg-muted/20 p-6 text-sm text-muted-foreground"
+                    >
+                        <p class="font-semibold text-foreground">
+                            Statistik pindah
+                        </p>
+                        <p class="mt-1">
+                            Stat bar tampil di dalam hero, jadi pengaturannya
+                            disatukan di
+                            <Link
+                                :href="route('landingpage.header.index')"
+                                class="font-medium text-primary underline underline-offset-2"
+                                >Halaman Depan → Header &amp; Navigasi</Link
+                            >.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="space-y-6 xl:col-span-2">
@@ -401,50 +351,6 @@ const previewTitle = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Stats bar -->
-                    <div
-                        style="
-                            background: #fff;
-                            border-top: 1px solid #e2e8f0;
-                            padding: 0.75rem 1.5rem;
-                        "
-                    >
-                        <div
-                            style="
-                                display: flex;
-                                gap: 2rem;
-                                justify-content: center;
-                                flex-wrap: wrap;
-                            "
-                        >
-                            <div
-                                v-for="(s, i) in form.stats"
-                                :key="i"
-                                style="text-align: center"
-                            >
-                                <div
-                                    style="
-                                        font-size: 1.1rem;
-                                        font-weight: 900;
-                                        color: #111827;
-                                    "
-                                >
-                                    {{ s.value || '—' }}
-                                </div>
-                                <div
-                                    style="
-                                        font-size: 0.6rem;
-                                        color: #6b7280;
-                                        font-weight: 600;
-                                        text-transform: uppercase;
-                                        letter-spacing: 0.05em;
-                                    "
-                                >
-                                    {{ s.label || 'Label' }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </form>

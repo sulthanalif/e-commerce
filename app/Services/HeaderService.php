@@ -16,7 +16,7 @@ class HeaderService
         // Jaring pengaman untuk baris yang terlanjur tersimpan dengan kunci
         // tidak berurut sebelum perbaikan di update(). Tanpa ini, frontend
         // menerima object dan slider jatuh ke slide bawaan.
-        foreach (['navbar', 'jumbotron', 'footer'] as $key) {
+        foreach (['navbar', 'jumbotron', 'stats', 'footer'] as $key) {
             if (is_array($header->{$key})) {
                 $header->{$key} = array_values($header->{$key});
             }
@@ -59,6 +59,7 @@ class HeaderService
             // tidak muncul sama sekali.
             'navbar'    => $dto->navbar->values()->toArray(),
             'jumbotron' => $processedJumbotron->values()->toArray(),
+            'stats'     => $dto->stats->values()->toArray(),
             'footer'    => $dto->footer->values()->toArray(),
         ]);
     }

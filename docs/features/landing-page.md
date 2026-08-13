@@ -18,7 +18,11 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 > Sekarang satu master dengan `/pc-builder`, diatur di **Katalog → Budget & Kebutuhan**
 > (lihat `docs/features/pc-builder.md`). Panel pengaturannya di halaman admin Gaming PC
 > diganti catatan penunjuk. Yang masih diatur di sana: `configurator_title`, `hero_title`,
-> `hero_description`, dan `stats` (stat bar bawah hero).
+> dan `hero_description`.
+>
+> **Stat bar juga sudah pindah.** Kolomnya kini `Header.stats`, bukan `GamingPc.stats` —
+> elemennya tampil di dalam hero, jadi tidak masuk akal kalau formnya ada di menu berbeda.
+> Migrasi `move_stats_from_gaming_pcs_to_headers` ikut memindahkan isi lamanya.
 | Searching Category | `Landingpage/SearchingCategoryController.php` | `SearchingCategory.php` | `landingpage/SearchingCategory.vue` |
 | Featured Section | `Landingpage/FeaturedSectionController.php` | `FeaturedSection.php` | `landingpage/FeaturedSection.vue` |
 | Why Choose Us | `Landingpage/WhyChooseUsController.php` | `WhyChooseUs.php` | `landingpage/WhyChooseUs.vue` |
@@ -188,7 +192,10 @@ kiri-kanan — sempat hilang 60%, dan masih 18% setelah sekadar dipendekkan. Sek
 jadi angka itu persis tinggi gambar 3:1: gambar tampil utuh di atas, teks turun ke bawahnya.
 Banner tanpa gambar (gradient) tidak ikut didorong.
 
-### Stat bar hero mengikuti jumlah data
+### Stat bar hero
+
+Diatur di **Halaman Depan → Header & Navigasi**, kolom `Header.stats`. Boleh dikosongkan —
+frontend memakai empat nilai bawaan di `Home.vue` kalau kosong.
 
 `.jp-hero-stats-inner` memakai `repeat(var(--jp-stat-count, 4), 1fr)`; nilainya dikirim `Home.vue`
 dari `heroStats.length`. Dulu dipatok `repeat(4, 1fr)`, jadi admin yang mengisi 3 stat menyisakan

@@ -19,6 +19,7 @@ class Header extends Model
         'hot_sale',
         'navbar',
         'jumbotron',
+        'stats',
         'footer'
     ];
 
@@ -26,6 +27,7 @@ class Header extends Model
         'hot_sale' => 'array',
         'navbar' => 'array',
         'jumbotron' => 'array',
+        'stats' => 'array',
         'footer' => 'array',
     ];
 

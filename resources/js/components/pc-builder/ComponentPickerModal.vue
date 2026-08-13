@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Filter, Package, Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import {
+    Filter,
+    Package,
+    Search,
+    SlidersHorizontal,
+    Wallet,
+    X,
+} from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 interface SkuOption {
@@ -34,6 +41,53 @@ const emit = defineEmits<{
 
 const query = ref('');
 const selectedBrand = ref('');
+const selectedPrice = ref<number | null>(null);
+
+/** Ringkas untuk label chip: 850rb, 1,2 jt, 12 jt. */
+const ringkasHarga = (n: number) => {
+    if (n >= 1_000_000) {
+        const jt = n / 1_000_000;
+        return `Rp ${(jt >= 10 ? Math.round(jt) : Math.round(jt * 10) / 10)
+            .toString()
+            .replace('.', ',')} jt`;
+    }
+    return `Rp ${Math.round(n / 1000)}rb`;
+};
+
+/**
+ * Rentang harga dihitung dari sebaran harga slot ini sendiri, bukan angka tetap.
+ * Rentang tetap tidak berguna di sini: slot GPU isinya belasan juta sementara
+ * slot kipas ratusan ribu — satu set angka yang sama akan bikin sebagian besar
+ * tombol kosong. Batasnya diambil dari kuartil supaya tiap rentang dijamin ada
+ * isinya.
+ */
+const priceRanges = computed(() => {
+    const harga = props.options
+        .map((o) => Number(o.price) || 0)
+        .filter((n) => n > 0)
+        .sort((a, b) => a - b);
+
+    // Terlalu sedikit pilihan, atau harganya seragam — filternya tidak berguna.
+    if (harga.length < 8 || harga[0] === harga[harga.length - 1]) return [];
+
+    const q = (bagian: number) => harga[Math.floor(harga.length * bagian)];
+    const batas = [...new Set([q(0.33), q(0.66)])];
+    if (!batas.length) return [];
+
+    const hasil: { label: string; min: number; max: number | null }[] = [];
+    let bawah = 0;
+    batas.forEach((b) => {
+        hasil.push({
+            label: bawah === 0 ? `≤ ${ringkasHarga(b)}` : `${ringkasHarga(bawah)} – ${ringkasHarga(b)}`,
+            min: bawah,
+            max: b,
+        });
+        bawah = b;
+    });
+    hasil.push({ label: `≥ ${ringkasHarga(bawah)}`, min: bawah, max: null });
+
+    return hasil;
+});
 
 const brands = computed(() => {
     const all = props.options.map((o) => o.brand).filter(Boolean);
@@ -54,7 +108,17 @@ const filtered = computed(() => {
             variantLower.includes(q);
         const matchBrand =
             !selectedBrand.value || p.brand === selectedBrand.value;
-        return matchSearch && matchBrand;
+
+        let matchPrice = true;
+        if (selectedPrice.value !== null) {
+            const r = priceRanges.value[selectedPrice.value];
+            if (r) {
+                const h = Number(p.price) || 0;
+                matchPrice = h >= r.min && (r.max === null || h < r.max);
+            }
+        }
+
+        return matchSearch && matchBrand && matchPrice;
     });
 });
 
@@ -75,7 +139,7 @@ const onScroll = (e: Event) => {
     }
 };
 
-watch([query, selectedBrand, () => props.open], () => {
+watch([query, selectedBrand, selectedPrice, () => props.open], () => {
     visibleCount.value = PAGE_SIZE;
 });
 
@@ -89,12 +153,14 @@ const select = (id: string) => {
     emit('close');
     query.value = '';
     selectedBrand.value = '';
+    selectedPrice.value = null;
 };
 
 const close = () => {
     emit('close');
     query.value = '';
     selectedBrand.value = '';
+    selectedPrice.value = null;
 };
 </script>
 
@@ -173,6 +239,40 @@ const close = () => {
                                     @click="selectedBrand = brand"
                                 >
                                     {{ brand }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Rentang harga — batasnya mengikuti sebaran harga
+                             slot ini, jadi tiap tombol dijamin ada isinya. -->
+                        <div
+                            v-if="priceRanges.length > 0"
+                            class="brand-filter price-filter"
+                        >
+                            <Wallet
+                                class="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            />
+                            <div class="brand-chips">
+                                <button
+                                    type="button"
+                                    class="brand-chip"
+                                    :class="{ active: selectedPrice === null }"
+                                    @click="selectedPrice = null"
+                                >
+                                    Semua Harga
+                                </button>
+                                <button
+                                    type="button"
+                                    v-for="(r, i) in priceRanges"
+                                    :key="r.label"
+                                    class="brand-chip"
+                                    :class="{ active: selectedPrice === i }"
+                                    @click="
+                                        selectedPrice =
+                                            selectedPrice === i ? null : i
+                                    "
+                                >
+                                    {{ r.label }}
                                 </button>
                             </div>
                         </div>
@@ -419,6 +519,11 @@ const close = () => {
 }
 
 /* Brand chips */
+/* Baris kedua (harga) diberi jarak dari baris brand di atasnya. */
+.price-filter {
+    margin-top: 0.5rem;
+}
+
 .brand-filter {
     display: flex;
     align-items: center;

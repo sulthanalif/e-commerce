@@ -591,6 +591,7 @@ const breadcrumbs = [
     <CompatibilityProductPickerModal
         :open="anchorModalOpen"
         slot-label="Produk Utama"
+        title-label="Pilih Produk Utama"
         slot-icon="🎯"
         :options="anchorModalOptions"
         :multiple="!isEdit"

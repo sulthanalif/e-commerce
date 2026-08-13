@@ -18,6 +18,12 @@ const props = withDefaults(
         slotIcon: string;
         options: SlotProduct[];
         multiple?: boolean;
+        /**
+         * Judul kecil di atas nama slot. Default-nya menebak dari `multiple`,
+         * tapi sejak pemilih Produk Utama juga multi-select tebakan itu keliru —
+         * pemanggil sebaiknya menyebutkan sendiri.
+         */
+        titleLabel?: string;
         modelValue?: string | string[]; // string for single, string[] for multiple
     }>(),
     {
@@ -169,9 +175,10 @@ const close = () => {
                             <div>
                                 <p class="modal-title-label">
                                     {{
-                                        multiple
+                                        titleLabel ??
+                                        (multiple
                                             ? 'Pilih Kompatibilitas'
-                                            : 'Pilih Produk Utama'
+                                            : 'Pilih Produk Utama')
                                     }}
                                 </p>
                                 <p class="modal-slot-name">{{ slotLabel }}</p>

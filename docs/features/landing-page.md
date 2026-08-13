@@ -29,6 +29,7 @@ Halaman utama dikelola via CMS admin. Setiap section punya controller, model, da
 | Testimonial | `Landingpage/TestimonialController.php` | `Testimonial.php` | `landingpage/Testimonial.vue` |
 | Footer | `Landingpage/FooterController.php` | `Footer.php` | `landingpage/Footer.vue` |
 | Partner Brand | `Landingpage/PartnerBrandSectionController.php` | `PartnerBrandSection.php` | `landingpage/PartnerBrand/Index.vue` + `Form.vue` |
+| Kontak | `Landingpage/ContactSectionController.php` | `ContactSection.php` | `landingpage/Contact.vue` |
 | Help & Support | `Landingpage/HelpSupportController.php` | `HelpSupport.php` | `landingpage/HelpSupport.vue` |
 
 > **Help & Support tidak lagi mengatur nomor WhatsApp.** Nomor dan kalimat pesannya terpusat di
@@ -57,6 +58,7 @@ GET/PUT /landingpage/why-choose-us          → landingpage.why-choose-us.*
 GET/PUT /landingpage/testimonial            → landingpage.testimonial.*
 GET/PUT /landingpage/footer                 → landingpage.footer.*
 CRUD    /landingpage/partner-brand          → landingpage.partner-brand.*
+GET/PUT /landingpage/contact                → landingpage.contact.*
 GET/PUT /landingpage/help-support           → landingpage.help-support.*
 GET/PUT /landingpage/pc-builder-section     → landingpage.pc-builder-section.*
 CRUD    /landingpage/events                 → landingpage.events.*
@@ -216,6 +218,38 @@ karena itu ada di `pages/home.css`, sekalian menggeser garis konektor `::before`
 
 `logicalIndex(idx)` memetakan indeks di `trackSlides` ke indeks slide asli; dipakai untuk kelas
 `active`, `loading="eager"` pada slide pertama, dan indikator dot.
+
+---
+
+## Kontak
+
+Isi halaman publik `/contact`. Singleton seperti Footer & Help Support
+(`ContactSectionService::getOrCreate()`).
+
+Sebelumnya **seluruh isinya ditulis mati** di `frontend/Contact.vue` — nomor telepon, email,
+alamat, dan jam operasional tidak bisa diubah admin sama sekali. Route-nya pun cuma
+`Inertia::render('frontend/Contact')` tanpa props. Nilainya juga berbeda dari yang tersimpan di
+`Header` maupun `HelpSupport`, jadi ada tiga versi nomor telepon yang beredar.
+
+Kolom: `hero_title`, `hero_subtitle`, `info_title`, `info_desc`, `whatsapp_label`, `phone`,
+`email`, `address`, `maps_link`, `hours` (JSON `[{day, time}]`), `form_title`, `form_desc`,
+`topics` (JSON `[{icon, label}]`).
+
+> **Nomor WhatsApp-nya bukan dari sini.** Baris WhatsApp memakai nomor terpusat dari
+> Setelan → Profil Toko (lihat [settings-admin.md](settings-admin.md#whatsapp)), ditampilkan
+> dalam format lokal `08xx` sementara tautannya tetap `628xx` milik wa.me. Kolom `phone` di
+> section ini khusus nomor telepon biasa. Yang diatur di sini hanya `whatsapp_label`,
+> keterangan kecil di bawah nomornya.
+
+Baris jam bertuliskan "Tutup" otomatis diredupkan di frontend — pencocokannya `/tutup/i`, jadi
+admin tidak perlu menandai apa pun.
+
+Migrasi pembuatnya sekalian mengisi baris pertama dengan nilai yang selama ini tampil, supaya
+halaman tidak berubah tampilannya begitu migrasi jalan.
+
+Permission: `landingpage-contact-page` dan `landingpage-contact-edit`, mengikuti pola per-section
+seperti Footer dan Help Support — **bukan** `landingpage-page` yang generik, karena role
+superadmin pun tidak memilikinya.
 
 ---
 

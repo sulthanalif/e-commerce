@@ -14,6 +14,7 @@ use App\Http\Controllers\Landingpage\PortfolioController as PortfolioSectionCont
 use App\Http\Controllers\Landingpage\HelpSupportController;
 use App\Http\Controllers\Landingpage\PcBuilderSectionController;
 use App\Http\Controllers\Landingpage\FooterController;
+use App\Http\Controllers\Landingpage\ContactSectionController;
 use App\Http\Controllers\Landingpage\PartnerBrandSectionController;
 use App\Http\Controllers\Landingpage\GamingPcController;
 use App\Http\Controllers\Landingpage\HeaderController;
@@ -113,7 +114,9 @@ Route::prefix('api/region')->name('region.')->group(function () {
 });
 Route::get('/blog', [BlogController::class, 'index'])->name('blog');
 Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail');
-Route::get('/contact', fn() => Inertia::render('frontend/Contact'))->name('contact');
+Route::get('/contact', fn (\App\Services\ContactSectionService $s) => Inertia::render('frontend/Contact', [
+    'contact' => $s->getOrCreate(),
+]))->name('contact');
 Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::post('/products/stock-status', [ShopController::class, 'stockStatus'])->name('products.stock-status');
@@ -410,6 +413,9 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::get('footer', [FooterController::class, 'index'])->name('footer.index');
             Route::put('footer', [FooterController::class, 'update'])->name('footer.update');
             Route::resource('partner-brand', PartnerBrandSectionController::class);
+            Route::get('contact', [ContactSectionController::class, 'index'])->name('contact.index');
+            Route::put('contact', [ContactSectionController::class, 'update'])->name('contact.update');
+
             Route::get('help-support', [HelpSupportController::class, 'index'])->name('help-support.index');
             Route::put('help-support', [HelpSupportController::class, 'update'])->name('help-support.update');
             Route::get('pc-builder-section', [PcBuilderSectionController::class, 'index'])->name('pc-builder-section.index');

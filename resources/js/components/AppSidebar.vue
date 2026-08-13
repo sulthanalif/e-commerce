@@ -156,6 +156,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'landingpage-why-choose-us-page',
             'landingpage-testimonial-page',
             'landingpage-footer-page',
+            'landingpage-contact-page',
             'landingpage-help-support-page',
             'landingpage-pc-builder-page',
             'landingpage-event-page',
@@ -212,6 +213,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.footer.index'),
                 isActive: route().current('landingpage.footer.index'),
                 permission: 'landingpage-footer-page',
+            },
+            {
+                title: 'Kontak',
+                href: route('landingpage.contact.index'),
+                isActive: route().current('landingpage.contact.*'),
+                permission: 'landingpage-contact-page',
             },
             {
                 title: 'Help & Support',

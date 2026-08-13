@@ -2,30 +2,58 @@
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const { waLink } = useWhatsapp();
 
-const activeTopic = ref('konsultasi-produk');
-const topics = [
-    {
-        key: 'konsultasi-produk',
-        icon: 'fa-solid fa-microchip',
-        label: 'Konsultasi Produk',
-    },
-    {
-        key: 'rakit-pc',
-        icon: 'fa-solid fa-screwdriver-wrench',
-        label: 'Rakit PC',
-    },
-    {
-        key: 'garansi',
-        icon: 'fa-solid fa-shield-halved',
-        label: 'Garansi & Retur',
-    },
-    { key: 'pesanan', icon: 'fa-solid fa-truck', label: 'Lacak Pesanan' },
-    { key: 'lainnya', icon: 'fa-solid fa-ellipsis', label: 'Lainnya' },
-];
+// Semua isi halaman ini diatur admin di Halaman Depan → Kontak. Nilai bawaan
+// di bawah hanya jaring pengaman kalau baris CMS-nya belum ada.
+interface ContactData {
+    hero_title?: string;
+    hero_subtitle?: string;
+    info_title?: string;
+    info_desc?: string;
+    whatsapp_label?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    maps_link?: string | null;
+    hours?: { day: string; time: string }[];
+    form_title?: string;
+    form_desc?: string;
+    topics?: { icon: string; label: string }[];
+}
+
+const props = defineProps<{ contact?: ContactData }>();
+
+const c = computed(() => props.contact ?? {});
+const heroTitle = computed(() => c.value.hero_title || 'Kontak & Help Support');
+const infoTitle = computed(() => c.value.info_title || 'Hubungi Kami');
+const phone = computed(() => c.value.phone || '');
+const email = computed(() => c.value.email || '');
+const address = computed(() => c.value.address || '');
+const hours = computed(() => c.value.hours ?? []);
+
+// Nomor telepon untuk atribut tel: — spasi dan tanda hubung dibuang.
+const phoneHref = computed(() => 'tel:' + phone.value.replace(/[^0-9+]/g, ''));
+
+// Nomor WhatsApp diambil dari pengaturan terpusat (Setelan → Profil Toko),
+// bukan dari kolom telepon. Ditampilkan dalam format lokal 08xx supaya enak
+// dibaca, walau tautannya tetap memakai format 628xx milik wa.me.
+const { number: waNumber } = useWhatsapp();
+const waDisplay = computed(() =>
+    waNumber.value.startsWith('62') ? '0' + waNumber.value.slice(2) : waNumber.value,
+);
+
+const topics = computed(() =>
+    (c.value.topics?.length ? c.value.topics : []).map((t, i) => ({
+        key: `topik-${i}`,
+        icon: t.icon || 'fa-solid fa-circle-dot',
+        label: t.label,
+    })),
+);
+
+const activeTopic = ref('topik-0');
 
 const form = ref({
     name: '',
@@ -92,9 +120,7 @@ const socialLinks = [
 <template>
     <LandingLayout>
         <Head>
-            <title>
-                Kontak & Help Support — Jaya PC Jakarta | 0812-8009-7479
-            </title>
+            <title>{{ heroTitle }} — Jaya PC Jakarta</title>
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">
@@ -148,11 +174,9 @@ const socialLinks = [
                             class="jp-contact-info-card"
                             aria-label="Informasi kontak Jaya PC"
                         >
-                            <h2 class="jp-contact-info-title">Hubungi Kami</h2>
+                            <h2 class="jp-contact-info-title">{{ infoTitle }}</h2>
                             <p class="jp-contact-info-desc">
-                                Pilih cara yang paling nyaman buatmu. Tim kami
-                                siap membalas dalam waktu kurang dari 1 jam pada
-                                jam kerja.
+                                {{ c.info_desc }}
                             </p>
 
                             <div class="jp-contact-info-list">
@@ -181,7 +205,7 @@ const socialLinks = [
                                                 :href="waLink()"
                                                 target="_blank"
                                                 rel="noopener"
-                                                >0812-8009-7479</a
+                                                >{{ waDisplay }}</a
                                             ><br />
                                             <small
                                                 style="
@@ -213,8 +237,8 @@ const socialLinks = [
                                             Telepon
                                         </div>
                                         <div class="jp-contact-info-value">
-                                            <a href="tel:+6281280097479"
-                                                >0812-8009-7479</a
+                                            <a :href="phoneHref"
+                                                >{{ phone }}</a
                                             >
                                         </div>
                                     </div>
@@ -231,8 +255,8 @@ const socialLinks = [
                                             Email
                                         </div>
                                         <div class="jp-contact-info-value">
-                                            <a href="mailto:info@jayapc.com"
-                                                >info@jayapc.com</a
+                                            <a :href="`mailto:${email}`"
+                                                >{{ email }}</a
                                             ><br />
                                             <small
                                                 style="
@@ -264,7 +288,7 @@ const socialLinks = [
                                             Lokasi Toko
                                         </div>
                                         <div class="jp-contact-info-value">
-                                            Jakarta, Indonesia<br />
+                                            {{ address }}<br />
                                             <small
                                                 style="
                                                     color: rgba(
@@ -293,26 +317,20 @@ const socialLinks = [
                                 <div class="jp-contact-hours-title">
                                     Jam Operasional
                                 </div>
-                                <div class="jp-contact-hours-row">
-                                    <span>Senin – Jumat</span>
-                                    <span class="jp-contact-hours-status"
-                                        >09.00 – 18.00 WIB</span
-                                    >
-                                </div>
-                                <div class="jp-contact-hours-row">
-                                    <span>Sabtu</span>
-                                    <span class="jp-contact-hours-status"
-                                        >09.00 – 16.00 WIB</span
-                                    >
-                                </div>
-                                <div class="jp-contact-hours-row">
-                                    <span>Minggu &amp; Hari Libur</span>
+                                <div
+                                    v-for="(row, i) in hours"
+                                    :key="i"
+                                    class="jp-contact-hours-row"
+                                >
+                                    <span>{{ row.day }}</span>
                                     <span
-                                        style="
-                                            color: rgba(255, 255, 255, 0.4);
-                                            font-size: var(--jp-text-xs);
+                                        class="jp-contact-hours-status"
+                                        :style="
+                                            /tutup/i.test(row.time)
+                                                ? 'color: rgba(255,255,255,0.4); font-size: var(--jp-text-xs);'
+                                                : ''
                                         "
-                                        >Tutup</span
+                                        >{{ row.time }}</span
                                     >
                                 </div>
                             </div>

@@ -133,6 +133,7 @@ class HandleInertiaRequests extends Middleware
                         'landingpage-why-choose-us-page','landingpage-why-choose-us-edit',
                         'landingpage-testimonial-page','landingpage-testimonial-edit',
                         'landingpage-footer-page','landingpage-footer-edit',
+                        'landingpage-contact-page','landingpage-contact-edit',
                         'landingpage-help-support-page','landingpage-help-support-edit',
                         'landingpage-pc-builder-page','landingpage-pc-builder-edit',
                         'landingpage-event-page','landingpage-event-create','landingpage-event-edit','landingpage-event-delete',

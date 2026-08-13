@@ -51,6 +51,33 @@ Product (parent)
 
 ---
 
+## Filter di halaman /shop
+
+Sidebar filter (`.jp-shop-sidebar`) **desktop-only** — di bawah 768px disembunyikan dan diganti
+offcanvas `#jpFilterOffcanvas` yang dipicu tombol **Filter** di toolbar.
+
+> **Markup filter ada dua salinan di `Shop.vue`, dan pernah melenceng.** Versi mobile dulu cuma
+> menyalin sebagian: kategori dipotong `slice(0, 5)`, brand `slice(0, 4)`, dan bagian **harga**
+> serta **rating tidak ikut disalin sama sekali**. Terukur 9 checkbox / 0 input harga / 0 rating
+> di mobile versus 20 / 2 / 3 di desktop — pengunjung ponsel tidak bisa memfilter harga maupun
+> rating. Sekarang keduanya sama persis; kalau menambah grup filter baru, **tambahkan di dua
+> tempat** atau ekstrak jadi komponen bersama.
+
+Kedua panel memakai `visibleCategories`/`visibleBrands` yang dibatasi `SIDEBAR_LIST_LIMIT` (10)
+dengan tombol "Lainnya", jadi daftar brand yang panjang tidak jadi gulungan 5.000px.
+
+### Chip kategori di bawah judul
+
+Di **mobile** dibatasi `CHIP_LIMIT_MOBILE` (10) plus tombol **Lainnya (n)**; di desktop tampil
+semua. Tanpa batas itu barisnya setinggi 568px di layar 390px — hampir satu layar penuh sebelum
+produk pertama terlihat. Sekarang 232px.
+
+Deteksi lebarnya memakai `matchMedia('(max-width: 767px)')` dengan listener `change`, bukan
+sekadar membaca `innerWidth` sekali, supaya ikut menyesuaikan saat layar diputar. Saat kembali
+ke desktop, state `chipsExpanded` direset agar tidak menyisakan tombol "Lebih sedikit".
+
+---
+
 ## Pencarian Produk
 
 Pemecahan katanya **satu tempat**: `App\Support\SearchTerms::split()` — memecah input jadi

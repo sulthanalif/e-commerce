@@ -7,7 +7,7 @@ import LandingLayout from '@/layouts/LandingLayout.vue';
 import type { PaginatedResponse } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { debounce } from 'lodash';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
 
@@ -192,6 +192,13 @@ const categoryIconMap: Record<string, string> = {
     aksesoris: 'fa-solid fa-keyboard',
 };
 
+// Chip kategori di bawah judul. Di mobile daftarnya panjang sekali dan
+// memakan hampir satu layar penuh sebelum produk terlihat, jadi dipangkas
+// dengan tombol "Lainnya". Di desktop tetap tampil semua.
+const CHIP_LIMIT_MOBILE = 10;
+const chipsExpanded = ref(false);
+const isMobileViewport = ref(false);
+
 const catChips = computed(() => {
     const base = [{ key: 'all', icon: 'fa-solid fa-th-large', label: 'Semua' }];
     if (props.categories && props.categories.length > 0) {
@@ -273,6 +280,40 @@ const orderedCategories = computed(() =>
 const orderedBrands = computed(() =>
     pinSelectedFirst(sidebarBrands.value, selectedBrands.value),
 );
+
+const visibleChips = computed(() =>
+    !isMobileViewport.value || chipsExpanded.value
+        ? catChips.value
+        : catChips.value.slice(0, CHIP_LIMIT_MOBILE),
+);
+// Dipakai panel filter mobile; desktop punya markup presetnya sendiri.
+const pricePresets = [
+    { label: 's/d Rp 1 jt', min: 0, max: 1000000 },
+    { label: 'Rp 1 – 5 jt', min: 1000000, max: 5000000 },
+    { label: 'Rp 5 – 15 jt', min: 5000000, max: 15000000 },
+    { label: 'Rp 15 jt+', min: 15000000, max: null as number | null },
+];
+
+const hiddenChipCount = computed(() =>
+    Math.max(0, catChips.value.length - CHIP_LIMIT_MOBILE),
+);
+
+// matchMedia, bukan sekadar innerWidth sekali baca: ikut menyesuaikan saat
+// layar diputar atau jendela diubah ukurannya. Batasnya 767px, sama dengan
+// breakpoint tempat sidebar filter disembunyikan.
+let mqChips: MediaQueryList | null = null;
+const onChipViewportChange = (e: MediaQueryListEvent | MediaQueryList) => {
+    isMobileViewport.value = e.matches;
+    if (!e.matches) chipsExpanded.value = false;
+};
+
+onMounted(() => {
+    mqChips = window.matchMedia('(max-width: 767px)');
+    onChipViewportChange(mqChips);
+    mqChips.addEventListener('change', onChipViewportChange);
+});
+
+onUnmounted(() => mqChips?.removeEventListener('change', onChipViewportChange));
 
 const visibleCategories = computed(() =>
     categoriesExpanded.value
@@ -423,7 +464,7 @@ const badgeClass = (type?: string) => {
                             <!-- Category chips -->
                             <div class="jp-shop-cat-chips">
                                 <button
-                                    v-for="chip in catChips"
+                                    v-for="chip in visibleChips"
                                     :key="chip.key"
                                     type="button"
                                     :class="[
@@ -437,6 +478,26 @@ const badgeClass = (type?: string) => {
                                         aria-hidden="true"
                                     ></i>
                                     {{ chip.label }}
+                                </button>
+                                <button
+                                    v-if="isMobileViewport && hiddenChipCount > 0"
+                                    type="button"
+                                    class="jp-shop-cat-chip"
+                                    @click="chipsExpanded = !chipsExpanded"
+                                >
+                                    <i
+                                        :class="
+                                            chipsExpanded
+                                                ? 'fa-solid fa-chevron-up'
+                                                : 'fa-solid fa-ellipsis'
+                                        "
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        chipsExpanded
+                                            ? 'Lebih sedikit'
+                                            : `Lainnya (${hiddenChipCount})`
+                                    }}
                                 </button>
                                 <button
                                     type="button"
@@ -1288,18 +1349,14 @@ const badgeClass = (type?: string) => {
                     </button>
                 </div>
 
-                <!-- Kategori mobile -->
+                <!-- Kategori (semua, panel ini bisa digulir) -->
                 <div class="jp-filter-card">
                     <div class="jp-filter-header">
                         <span class="jp-filter-title">Kategori</span>
-                        <i
-                            class="fa-solid fa-chevron-down jp-filter-toggle-icon"
-                            style="transform: rotate(180deg)"
-                        ></i>
                     </div>
                     <div class="jp-filter-body">
                         <label
-                            v-for="cat in sidebarCategories.slice(0, 5)"
+                            v-for="cat in visibleCategories"
                             :key="cat.value"
                             class="jp-filter-checkbox-wrap"
                         >
@@ -1312,21 +1369,29 @@ const badgeClass = (type?: string) => {
                             />
                             <label>{{ cat.label }}</label>
                         </label>
+                        <button
+                            v-if="orderedCategories.length > SIDEBAR_LIST_LIMIT"
+                            type="button"
+                            class="jp-sidebar-reset"
+                            @click="categoriesExpanded = !categoriesExpanded"
+                        >
+                            {{
+                                categoriesExpanded
+                                    ? 'Tampilkan lebih sedikit'
+                                    : `Lainnya (${orderedCategories.length - SIDEBAR_LIST_LIMIT})`
+                            }}
+                        </button>
                     </div>
                 </div>
 
-                <!-- Brand mobile -->
+                <!-- Brand -->
                 <div class="jp-filter-card">
                     <div class="jp-filter-header">
                         <span class="jp-filter-title">Brand</span>
-                        <i
-                            class="fa-solid fa-chevron-down jp-filter-toggle-icon"
-                            style="transform: rotate(180deg)"
-                        ></i>
                     </div>
                     <div class="jp-filter-body">
                         <label
-                            v-for="brand in sidebarBrands.slice(0, 4)"
+                            v-for="brand in visibleBrands"
                             :key="brand.value"
                             class="jp-filter-checkbox-wrap"
                         >
@@ -1338,6 +1403,113 @@ const badgeClass = (type?: string) => {
                                 @change="applyFilterChange"
                             />
                             <label>{{ brand.label }}</label>
+                        </label>
+                        <button
+                            v-if="orderedBrands.length > SIDEBAR_LIST_LIMIT"
+                            type="button"
+                            class="jp-sidebar-reset"
+                            @click="brandsExpanded = !brandsExpanded"
+                        >
+                            {{
+                                brandsExpanded
+                                    ? 'Tampilkan lebih sedikit'
+                                    : `Lainnya (${orderedBrands.length - SIDEBAR_LIST_LIMIT})`
+                            }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Rentang harga -->
+                <div class="jp-filter-card">
+                    <div class="jp-filter-header">
+                        <span class="jp-filter-title">Rentang Harga</span>
+                    </div>
+                    <div class="jp-filter-body">
+                        <div class="jp-price-range">
+                            <input
+                                type="number"
+                                class="jp-price-range-input"
+                                placeholder="Min"
+                                min="0"
+                                :value="priceMin ?? ''"
+                                aria-label="Harga minimum"
+                                @input="
+                                    priceMin = (
+                                        $event.target as HTMLInputElement
+                                    ).value
+                                        ? Number(
+                                              ($event.target as HTMLInputElement)
+                                                  .value,
+                                          )
+                                        : null;
+                                    applyFilterChangeDebounced();
+                                "
+                            />
+                            <span class="jp-price-range-sep">—</span>
+                            <input
+                                type="number"
+                                class="jp-price-range-input"
+                                placeholder="Max"
+                                min="0"
+                                :value="priceMax ?? ''"
+                                aria-label="Harga maksimum"
+                                @input="
+                                    priceMax = (
+                                        $event.target as HTMLInputElement
+                                    ).value
+                                        ? Number(
+                                              ($event.target as HTMLInputElement)
+                                                  .value,
+                                          )
+                                        : null;
+                                    applyFilterChangeDebounced();
+                                "
+                            />
+                        </div>
+
+                        <!-- Preset: mengetuk jauh lebih enak daripada mengetik
+                             angka di keyboard ponsel. -->
+                        <div
+                            style="
+                                display: flex;
+                                flex-wrap: wrap;
+                                gap: var(--jp-space-2);
+                                margin-top: var(--jp-space-3);
+                            "
+                        >
+                            <button
+                                v-for="preset in pricePresets"
+                                :key="preset.label"
+                                class="jp-shop-cat-chip"
+                                type="button"
+                                @click="setPriceRange(preset.min, preset.max)"
+                            >
+                                {{ preset.label }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rating -->
+                <div class="jp-filter-card">
+                    <div class="jp-filter-header">
+                        <span class="jp-filter-title">Rating</span>
+                    </div>
+                    <div class="jp-filter-body">
+                        <label
+                            v-for="r in [4, 3, 2]"
+                            :key="r"
+                            class="jp-filter-checkbox-wrap"
+                        >
+                            <input
+                                type="radio"
+                                name="rating-mobile"
+                                class="jp-filter-checkbox"
+                                :value="r"
+                                v-model="selectedRating"
+                                @change="applyFilterChange"
+                            />
+                            <label>{{ r }} bintang ke atas</label>
                         </label>
                     </div>
                 </div>

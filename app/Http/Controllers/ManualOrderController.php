@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SearchTerms;
 use App\Http\Requests\StoreManualOrderRequest;
 use App\Mail\OrderPlacedMail;
 use App\Models\ActivityLog;
@@ -204,9 +205,19 @@ class ManualOrderController extends Controller
                 ->where('start_date', '<=', now())
                 ->where('end_date', '>=', now())
             )])
-            ->when($q, fn ($query) => $query->where('sku_code', 'like', "%{$q}%")
-                ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', "%{$q}%"))
-            )
+            // Pencarian per kata, sama seperti katalog. Tiap kata dibungkus grup
+            // sendiri — versi lama menulis where()->orWhereHas() tanpa closure,
+            // sehingga SQL-nya jadi `sku_code LIKE ? OR (produk cocok AND stock > 0)`
+            // dan SKU stok habis yang kodenya cocok tetap ikut terbawa.
+            ->tap(function ($query) use ($q) {
+                foreach (SearchTerms::split($q) as $term) {
+                    $like = "%{$term}%";
+                    $query->where(function ($sq) use ($like) {
+                        $sq->where('sku_code', 'like', $like)
+                           ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', $like));
+                    });
+                }
+            })
             ->where('stock', '>', 0)
             ->orderBy('id')
             ->limit(20)

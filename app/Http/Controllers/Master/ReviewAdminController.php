@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Support\SearchTerms;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\ProductReview;
@@ -31,11 +32,19 @@ class ReviewAdminController extends Controller implements HasMiddleware
         $perPage = (int) $request->input('per_page', 10);
 
         $reviews = ProductReview::with(['product:id,name', 'user:id,name'])
-            ->when($search, fn ($q) => $q->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('body', 'like', "%{$search}%")
-                  ->orWhereHas('product', fn ($q) => $q->where('name', 'like', "%{$search}%"));
-            }))
+            // Pencarian per kata, sama seperti katalog: setiap kata wajib cocok
+            // (AND) tapi boleh di kolom mana pun (OR). Cari "budi monitor" jadi
+            // menemukan ulasan Budi untuk produk monitor apa pun.
+            ->tap(function ($query) use ($search) {
+                foreach (SearchTerms::split($search) as $term) {
+                    $like = "%{$term}%";
+                    $query->where(function ($q) use ($like) {
+                        $q->where('name', 'like', $like)
+                          ->orWhere('body', 'like', $like)
+                          ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', $like));
+                    });
+                }
+            })
             ->when($rating, fn ($q) => $q->where('rating', $rating))
             ->when($status !== null && $status !== '', fn ($q) => $q->where('is_approved', $status === '1'))
             ->latest()

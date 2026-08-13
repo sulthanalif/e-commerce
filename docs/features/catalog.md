@@ -53,10 +53,20 @@ Product (parent)
 
 ## Pencarian Produk
 
-Logikanya **satu tempat**: `Product::scopeSearchTerms()`, dipakai bersama oleh katalog publik
-(`ShopController`) dan katalog admin (`ProductService::getProducts()`) supaya perilakunya tidak
-pernah melenceng satu sama lain. Bedanya cuma satu: admin ikut mencari `online_code`, lewat
-parameter `$extraColumns`.
+Pemecahan katanya **satu tempat**: `App\Support\SearchTerms::split()` — memecah input jadi
+kata, meng-escape wildcard, dan membatasi jumlahnya. Bentuk query-nya diserahkan ke pemanggil
+karena tiap fitur punya kolom berbeda.
+
+| Fitur | Query | Kolom yang dicari |
+|-------|-------|-------------------|
+| Katalog publik `/shop` | `Product::scopeSearchTerms()` | nama, product_code, brand, kategori |
+| Katalog admin | scope yang sama + `$extraColumns` | ditambah `online_code` |
+| Ulasan admin | `ReviewAdminController` | nama pengulas, isi ulasan, nama produk |
+| Order Manual (picker) | `ManualOrderController::searchProducts()` | sku_code, nama produk |
+
+Karena setiap kata wajib cocok tapi boleh di kolom mana pun, pencarian jadi bisa menggabungkan
+konteks: di Ulasan admin, `budi monitor` menemukan ulasan Budi untuk produk monitor, sedangkan
+`siti monitor` nol hasil kalau Siti tidak pernah mengulas monitor.
 
 Input **dipecah jadi kata**, bukan dicocokkan sebagai frasa:
 setiap kata wajib cocok (AND) tapi boleh di kolom mana pun (OR).
@@ -94,8 +104,11 @@ produk — sama dengan tanpa pencarian.
 > akan jadi **satu-satunya** yang diambil. `ProductService` karena itu memakai
 > `->select('products.*')` secara eksplisit.
 
-Pencarian produk di **Ulasan admin** (`ReviewAdminController`) dan **Order Manual**
-(`ManualOrderController`) masih memakai `LIKE %frasa%` lama — belum ikut disamakan.
+> **Bungkus tiap kata dalam grup `where()` sendiri.** Order Manual dulu menulis
+> `where('sku_code', ...)->orWhereHas('product', ...)` tanpa closure, lalu `->where('stock','>',0)`
+> di belakangnya. SQL yang dihasilkan `sku_code LIKE ? OR (produk cocok AND stock > 0)` — karena
+> `AND` mengikat lebih kuat — sehingga **SKU stok habis yang kodenya cocok tetap muncul** di
+> pemilih produk. Sudah diperbaiki bersamaan dengan penyeragaman ini.
 
 ---
 

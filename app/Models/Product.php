@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SearchTerms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -85,9 +86,6 @@ class Product extends Model
         return $this->hasManyThrough(OrderItem::class, ProductSku::class, 'product_id', 'product_sku_id');
     }
 
-    /** Kata pencarian yang diproses; sisanya diabaikan agar query tetap murah. */
-    public const MAX_SEARCH_TERMS = 6;
-
     /**
      * Pencarian produk per kata, bukan per frasa.
      *
@@ -107,25 +105,16 @@ class Product extends Model
      */
     public function scopeSearchTerms(Builder $query, ?string $search, array $extraColumns = []): Builder
     {
-        $search = trim((string) $search);
-        if ($search === '') {
+        $terms = SearchTerms::split($search);
+        if (! $terms) {
             return $query;
         }
-
-        $terms = array_slice(
-            array_filter(preg_split('/\s+/', $search) ?: []),
-            0,
-            self::MAX_SEARCH_TERMS
-        );
 
         $scoreSql      = [];
         $scoreBindings = [];
 
-        foreach ($terms as $term) {
-            // % dan _ adalah wildcard LIKE. Tanpa di-escape, mengetik "50%"
-            // berubah jadi pola tangkap-semua.
-            $escaped = addcslashes($term, '%_\\');
-            $like    = "%{$escaped}%";
+        foreach ($terms as $escaped) {
+            $like = "%{$escaped}%";
 
             // Nama yang DIAWALI kata kunci dapat bobot lebih besar. Nama produk di
             // katalog ini diawali jenis barangnya ("Monitor ...", "Memory ..."),

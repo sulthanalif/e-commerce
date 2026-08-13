@@ -51,6 +51,41 @@ Product (parent)
 
 ---
 
+## Pencarian Produk (halaman /shop)
+
+`ShopController::applySearch()`. Input **dipecah jadi kata**, bukan dicocokkan sebagai frasa:
+setiap kata wajib cocok (AND) tapi boleh di kolom mana pun (OR).
+
+Dulu memakai `LIKE %{seluruh input}%`, yang menuntut kata-katanya berdampingan persis — cari
+`monitor 27` hanya menghasilkan **1** produk, padahal ada 286 monitor di katalog. Sekarang
+kata `monitor` dan `27` boleh terpisah jauh di dalam nama, jadi
+`Monitor MSI LED IPS MAG 272QPF E20 - WQHD 27" Inch` ikut ketemu (117 hasil).
+
+Kolom yang dicari: `products.name`, `products.product_code`, nama **brand**, nama **kategori**.
+
+> **`sku_code` sengaja tidak ikut dicari.** Kode SKU itu identifier internal berbentuk gabungan,
+> dan substring di dalamnya membuat hasil ngawur: `PRD-MSI-MINIPC-0002-NONMONITOR-BAREBONETANPASSDRAM`
+> ikut cocok untuk kata `monitor` **dan** `ram`, sehingga Mini PC muncul di puncak hasil
+> pencarian monitor.
+
+**Urutan relevansi** (`search_score`), dihitung dari nama produk saja:
+
+| Kondisi | Poin per kata |
+|---------|---------------|
+| Nama **diawali** kata kunci | 3 |
+| Nama memuat kata kunci di mana saja | 1 |
+
+Bobot awalan itu penting karena nama produk di katalog ini diawali jenis barangnya
+("Monitor …", "Memory …"). Tanpanya, cari `monitor` menaruh *"Packing Kayu 30 - 32 Inch Monitor"*
+di atas monitor sungguhan. Skor diterapkan **sebelum** `sort` pilihan pengguna.
+
+Dua pengaman: `%` dan `_` di-escape (`addcslashes`) supaya mengetik `50%` tidak jadi pola
+tangkap-semua, dan jumlah kata dibatasi `MAX_SEARCH_TERMS` (6) karena tiap kata menambah satu
+grup `WHERE` berisi subquery `EXISTS`. Terukur ~0,8 detik untuk 1 maupun 6 kata di 3.033 produk —
+sama dengan tanpa pencarian.
+
+---
+
 ## Perubahan Kode Online (saat Brand/Category diganti)
 
 Saat admin edit produk dan mengubah `brand_id`/`category_id`, `online_code` di-regenerate otomatis mengikuti format `PRD-{BRAND}-{CATEGORY}-{NNNN}` (lihat `GeneratesSkuCode::generateProductBaseCode()`).

@@ -1083,7 +1083,13 @@ onUnmounted(() => {
                                     ></i>
                                     {{ cicilanText }}
                                 </p>
-                                <div class="jp-product-key-specs">
+                                <!-- Garis pemisahnya ikut blok ini, jadi tanpa
+                                     v-if produk tanpa key spec menyisakan garis
+                                     nyangkut di bawah harga. -->
+                                <div
+                                    v-if="displayKeySpecs.length"
+                                    class="jp-product-key-specs"
+                                >
                                     <span
                                         v-for="s in displayKeySpecs"
                                         :key="s.label"

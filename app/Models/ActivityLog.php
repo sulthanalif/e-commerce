@@ -32,7 +32,9 @@ class ActivityLog extends Model
     /**
      * Catat satu baris log aktivitas.
      *
-     * @param string $actor  'auto' = resolve dari auth()->user() | 'sistem' = paksa system actor
+     * @param string|User $actor  'auto' = resolve dari auth()->user() | 'sistem' = paksa
+     *                            system actor | instance User = pelaku ditentukan pemanggil
+     *                            (dipakai queue job, yang tidak punya sesi login).
      */
     public static function record(
         string  $module,
@@ -41,7 +43,7 @@ class ActivityLog extends Model
         ?string $subjectType  = null,
         ?string $subjectId    = null,
         ?string $subjectLabel = null,
-        string  $actor        = 'auto',
+        string|User $actor    = 'auto',
     ): void {
         try {
             $userId     = null;
@@ -49,7 +51,11 @@ class ActivityLog extends Model
             $ip         = null;
             $ua         = null;
 
-            if ($actor !== 'sistem') {
+            if ($actor instanceof User) {
+                $roleName   = $actor->roles->first()?->name ?? 'user';
+                $userId     = $actor->id;
+                $actorLabel = "{$actor->name} ({$roleName})";
+            } elseif ($actor !== 'sistem') {
                 $user       = auth()->user();
                 $userId     = $user?->id;
                 $roleName   = $user?->roles->first()?->name ?? 'user';

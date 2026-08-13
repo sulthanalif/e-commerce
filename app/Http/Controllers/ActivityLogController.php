@@ -91,6 +91,8 @@ class ActivityLogController extends Controller
             'bulk_pickup'     => 'Bulk Pickup',
             'cancel_order'    => 'Batalkan Pesanan',
             'bulk_update'     => 'Bulk Update',
+            'bulk_delete'     => 'Bulk Hapus',
+            'import'          => 'Import',
         ];
     }
 }

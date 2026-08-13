@@ -6,6 +6,7 @@ use App\Imports\ProductCombinedImport;
 use App\Imports\ProductParentImport;
 use App\Imports\ProductPriceUpdateImport;
 use App\Imports\ProductSkuImport;
+use App\Models\ActivityLog;
 use App\Models\ProductImport;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,6 +36,7 @@ class ProcessProductImportJob implements ShouldQueue
 
             if ($rows === null) {
                 $record->update(['status' => 'failed', 'summary' => 'File kosong atau hanya berisi header.']);
+                $this->catat($record, 'File kosong atau hanya berisi header.');
                 return;
             }
 
@@ -52,17 +54,52 @@ class ProcessProductImportJob implements ShouldQueue
                 DB::transaction(fn () => $importer->import($chunk));
             }
 
+            $summary = $this->buildSummary($record->type, $importer);
+
             $record->update([
                 'status'  => 'done',
-                'summary' => $this->buildSummary($record->type, $importer),
+                'summary' => $summary,
                 'errors'  => $importer->errors,
             ]);
+
+            $this->catat($record, $summary);
         } catch (\Throwable $e) {
             Log::error('ProcessProductImportJob gagal: ' . $e->getMessage(), ['exception' => $e, 'import_id' => $record->id]);
             $record->update(['status' => 'failed', 'summary' => 'Kesalahan pada sistem saat memproses import.']);
+            $this->catat($record, 'Import gagal diproses.');
         } finally {
             Storage::delete($record->file_path);
         }
+    }
+
+    /**
+     * Job jalan tanpa sesi login, jadi pelakunya diambil dari pengunggah file —
+     * kalau tidak, semua import tercatat atas nama "sistem".
+     */
+    private function catat(ProductImport $record, string $ringkasan): void
+    {
+        $jenis = match ($record->type) {
+            'combined' => 'produk lengkap',
+            'parent'   => 'produk parent',
+            'sku'      => 'SKU',
+            'prices'   => 'update harga',
+            default    => $record->type,
+        };
+
+        // Ringkasan sukses sudah diawali kata "Import", jadi tidak perlu diulang.
+        $teks = str_starts_with($ringkasan, 'Import') || str_starts_with($ringkasan, 'Update')
+            ? $ringkasan
+            : "Import {$jenis}: {$ringkasan}";
+
+        ActivityLog::record(
+            'product',
+            'import',
+            $teks,
+            ProductImport::class,
+            $record->id,
+            "Import {$jenis}",
+            $record->user ?? 'sistem',
+        );
     }
 
     private function buildSummary(string $type, object $importer): string

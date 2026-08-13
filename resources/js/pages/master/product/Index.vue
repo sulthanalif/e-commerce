@@ -519,8 +519,13 @@ const actionList = computed<ActionItem<Product>[]>(() => [
               {
                   label: 'Edit Produk',
                   icon: Pencil,
+                  // Tab baru — edit produk sering dibuka sambil tetap
+                  // menahan posisi/filter daftar.
                   onClick: (p: Product) =>
-                      router.get(route('master.products.edit', p.id)),
+                      window.open(
+                          route('master.products.edit', p.id),
+                          '_blank',
+                      ),
               },
           ]
         : []),

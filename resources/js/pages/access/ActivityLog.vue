@@ -96,6 +96,8 @@ const actionVariant: Record<
     bulk_pickup: 'outline',
     cancel_order: 'destructive',
     bulk_update: 'secondary',
+    bulk_delete: 'destructive',
+    import: 'default',
 };
 </script>
 

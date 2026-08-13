@@ -141,7 +141,10 @@ const breadcrumbs = [
                 </div>
                 <Button
                     @click="
-                        router.get(route('master.products.edit', product.id))
+                        window.open(
+                            route('master.products.edit', product.id),
+                            '_blank',
+                        )
                     "
                     class="gap-2"
                 >

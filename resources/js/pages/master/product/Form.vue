@@ -94,6 +94,7 @@ interface Product {
     performance_data: PerformanceData | null;
     short_description: string | null;
     warranty: string | null;
+    installment_note: string | null;
     tags: string[] | null;
     is_active: boolean;
     images: { id: string; image_path: string }[];
@@ -112,6 +113,7 @@ interface ProductForm {
     performance_data: PerformanceData;
     short_description: string;
     warranty: string;
+    installment_note: string;
     tags: string[];
     is_active: boolean;
     images: File[];
@@ -149,6 +151,7 @@ const form = useForm<ProductForm>({
     }) as PerformanceData,
     short_description: props.product?.short_description ?? '',
     warranty: props.product?.warranty ?? '',
+    installment_note: props.product?.installment_note ?? '',
     tags: (props.product?.tags ?? []) as string[],
     is_active: props.product ? !!props.product.is_active : true,
     images: [] as File[],
@@ -215,6 +218,7 @@ const saveToDraft = () => {
             performance_data: form.performance_data,
             short_description: form.short_description,
             warranty: form.warranty,
+            installment_note: form.installment_note,
             tags: form.tags,
             attributes: form.attributes,
         }),
@@ -458,6 +462,7 @@ watch(
         form.specifications,
         form.short_description,
         form.warranty,
+        form.installment_note,
         form.tags,
         form.attributes,
     ],
@@ -1793,6 +1798,27 @@ const breadcrumbs = [
                                     placeholder="gaming, amd, budget..."
                                 />
                                 <InputError :message="form.errors.tags" />
+                            </div>
+                            <div class="col-span-2 space-y-2">
+                                <Label
+                                    >Catatan Cicilan
+                                    <span
+                                        class="text-xs font-normal text-muted-foreground"
+                                        >(Opsional)</span
+                                    ></Label
+                                >
+                                <Input
+                                    v-model="form.installment_note"
+                                    placeholder="Contoh: Cicilan 0% mulai Rp 937.500/bulan (24 bulan via BCA/Mandiri/BNI)"
+                                />
+                                <p class="text-xs text-muted-foreground">
+                                    Tampil di bawah harga pada halaman detail
+                                    produk. Kosongkan kalau produk ini tidak
+                                    ada cicilan — barisnya ikut hilang.
+                                </p>
+                                <InputError
+                                    :message="form.errors.installment_note"
+                                />
                             </div>
                         </CardContent>
                     </Card>

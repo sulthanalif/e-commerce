@@ -58,6 +58,8 @@ interface ProductData {
     badge?: string | null;
     badgeType?: string | null;
     description?: string;
+    warranty?: string | null;
+    installmentNote?: string | null;
     keySpecs: { icon: string; label: string }[];
     specs: SpecSection[];
     performanceData?: PerformanceData | null;
@@ -318,6 +320,18 @@ const defaultRelatedProducts: RelatedProduct[] = [
 
 // ─── Use props or fallback to defaults ────────────────────────
 const product = props.product ?? defaultProduct;
+
+// Lama garansi diisi bebas oleh admin ("12 bulan", "3 Tahun"). Kalau kosong,
+// kalimatnya tetap tampil tanpa angka — bukan angka contoh yang sudah usang.
+// Kosong = baris cicilan (beserta ikonnya) tidak dirender sama sekali.
+const cicilanText = computed(() => (product.installmentNote ?? '').trim());
+
+const garansiText = computed(() => {
+    const lama = (product.warranty ?? '').trim();
+    return lama
+        ? `${lama} Garansi Resmi Distributor Indonesia`
+        : 'Garansi Resmi Distributor Indonesia';
+});
 const relatedProducts = props.relatedProducts ?? defaultRelatedProducts;
 
 const page = usePage();
@@ -1059,13 +1073,15 @@ onUnmounted(() => {
                                         >HEMAT {{ discountPct }}%</span
                                     >
                                 </div>
-                                <p class="jp-product-price-note">
+                                <p
+                                    v-if="cicilanText"
+                                    class="jp-product-price-note"
+                                >
                                     <i
                                         class="fa-solid fa-credit-card"
                                         aria-hidden="true"
                                     ></i>
-                                    Cicilan 0% mulai Rp 937.500/bulan (24 bulan
-                                    via BCA/Mandiri/BNI)
+                                    {{ cicilanText }}
                                 </p>
                                 <div class="jp-product-key-specs">
                                     <span
@@ -1342,8 +1358,7 @@ onUnmounted(() => {
                                         >Garansi</span
                                     >
                                     <span class="jp-product-meta-value"
-                                        >3 Tahun Garansi Resmi Distributor
-                                        NVIDIA Indonesia</span
+                                        >{{ garansiText }}</span
                                     >
                                 </div>
                                 <div class="jp-product-meta-row">

@@ -375,6 +375,8 @@ class ShopController extends Controller
             'badge'           => $badge,
             'badgeType'       => $badgeType,
             'description'     => $p->description,
+            'warranty'        => $p->warranty,
+            'installmentNote' => $p->installment_note,
             'keySpecs'        => $keySpecs,
             'specs'           => $p->specifications ?? [],
             'performanceData' => $p->performance_data ?? null,

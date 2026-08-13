@@ -27,6 +27,7 @@ class StoreProductRequest extends FormRequest
             'description'       => ['required', 'string'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'warranty'          => ['nullable', 'string', 'max:100'],
+            'installment_note'  => ['nullable', 'string', 'max:255'],
             'tags'              => ['nullable', 'array'],
             'tags.*'            => ['string', 'max:50'],
 
@@ -148,6 +149,7 @@ class StoreProductRequest extends FormRequest
             product_code:      $validated['product_code'],
             short_description: $validated['short_description'] ?? null,
             warranty:          $validated['warranty'] ?? null,
+            installment_note:  $validated['installment_note'] ?? null,
             tags:              $validated['tags'] ?? null,
             attributes:            $validated['attributes'] ?? [],
             skus:                  $validated['skus'],

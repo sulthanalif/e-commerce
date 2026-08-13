@@ -13,6 +13,7 @@ readonly class StoreProductDto
         public ?string $product_code,
         public ?string $short_description,
         public ?string $warranty,
+        public ?string $installment_note,
         public ?array $tags,
         public ?array $attributes,
         public array $skus,

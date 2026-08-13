@@ -23,6 +23,7 @@ class Product extends Model
         'specifications',
         'short_description',
         'warranty',
+        'installment_note',
         'tags',
         'attribute_names',
         'brand_id',

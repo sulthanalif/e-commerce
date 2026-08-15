@@ -3143,7 +3143,7 @@ onUnmounted(() => {
                                         class="fa-brands fa-whatsapp"
                                         aria-hidden="true"
                                     ></i>
-                                    WhatsApp — Senin–Sabtu 09.00–18.00
+                                    WhatsApp
                                 </a>
                             </li>
                             <li>

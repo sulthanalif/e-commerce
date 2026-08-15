@@ -118,7 +118,7 @@ class BlogPostController extends Controller implements HasMiddleware
         $request->validate(['image' => 'required|image|max:4096']);
 
         try {
-            $path = ImageHandler::upload($request->file('image'), 'blog/content', 1200, 85);
+            $path = ImageHandler::upload($request->file('image'), 'blog/content', null, 1200, 85);
             return response()->json(['url' => asset('storage/' . $path)]);
         } catch (\Throwable $e) {
             Log::error('Blog image upload error: ' . $e->getMessage());

@@ -38,6 +38,7 @@ class ActivityLogController extends Controller
             'action'        => $log->action,
             'description'   => $log->description,
             'subject_label' => $log->subject_label,
+            'properties'    => $log->properties,
             'ip_address'    => $log->ip_address,
             'created_at'    => $log->created_at->translatedFormat('d M Y, H:i:s'),
         ]);

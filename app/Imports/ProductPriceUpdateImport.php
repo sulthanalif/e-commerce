@@ -11,6 +11,9 @@ class ProductPriceUpdateImport
     public int   $updated = 0;
     public int   $skipped = 0;
 
+    /** Detail untuk log aktivitas: [['label' => 'Produk · SKU', 'before' => 1000, 'after' => 1200], ...] */
+    public array $changes = [];
+
     public function import(array $rows): void
     {
         foreach ($rows as $index => $row) {
@@ -47,10 +50,10 @@ class ProductPriceUpdateImport
             // Cari SKU: utamakan sku_code, fallback ke warehouse_sku
             $sku = null;
             if ($skuCode !== '') {
-                $sku = ProductSku::where('sku_code', $skuCode)->first();
+                $sku = ProductSku::with('product:id,name')->where('sku_code', $skuCode)->first();
             }
             if (! $sku && $warehouseSku !== '') {
-                $sku = ProductSku::where('warehouse_sku', $warehouseSku)->first();
+                $sku = ProductSku::with('product:id,name')->where('warehouse_sku', $warehouseSku)->first();
             }
 
             if (! $sku) {
@@ -60,8 +63,19 @@ class ProductPriceUpdateImport
                 continue;
             }
 
-            $sku->update(['price' => (float) $row['price']]);
+            $oldPrice = (float) $sku->price;
+            $newPrice = (float) $row['price'];
+
+            $sku->update(['price' => $newPrice]);
             $this->updated++;
+
+            if ($oldPrice !== $newPrice) {
+                $this->changes[] = [
+                    'label'  => trim(($sku->product->name ?? '-') . ' · ' . ($sku->sku_code ?: $warehouseSku)),
+                    'before' => $oldPrice,
+                    'after'  => $newPrice,
+                ];
+            }
         }
     }
 }

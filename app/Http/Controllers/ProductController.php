@@ -134,6 +134,11 @@ class ProductController extends Controller implements HasMiddleware
             }
         }
 
+        $before = \App\Models\ProductSku::with('product:id,name,product_code')
+            ->whereIn('id', array_column($data['skus'], 'id'))
+            ->get()
+            ->keyBy('id');
+
         foreach ($data['skus'] as $skuData) {
             \App\Models\ProductSku::where('id', $skuData['id'])->update([
                 'price'         => $skuData['price'],
@@ -146,7 +151,33 @@ class ProductController extends Controller implements HasMiddleware
             ]);
         }
 
-        ActivityLog::record('product', 'bulk_update', "Bulk update harga/stok " . count($data['skus']) . " SKU produk");
+        $items = [];
+        foreach (\App\Models\ProductSku::with('product:id,name,product_code')->whereIn('id', $before->keys())->get() as $sku) {
+            $old        = $before[$sku->id];
+            $oldFields  = $this->skuFields($old);
+            $newFields  = $this->skuFields($sku);
+            $skuChanges = [];
+
+            foreach ($newFields as $label => $value) {
+                if (($oldFields[$label] ?? null) !== $value) {
+                    $skuChanges[] = $this->change($label, $oldFields[$label] ?? null, $value);
+                }
+            }
+
+            if ($skuChanges) {
+                $items[] = [
+                    'label'   => trim(($sku->product->name ?? '-') . ' · ' . ($sku->sku_code ?: 'SKU')),
+                    'changes' => $skuChanges,
+                ];
+            }
+        }
+
+        ActivityLog::record(
+            'product', 'bulk_update',
+            'Bulk update SKU: ' . count($items) . ' dari ' . count($data['skus']) . ' SKU berubah',
+            null, null, null, 'auto',
+            ['items' => $items],
+        );
 
         return response()->json(['success' => true, 'updated' => count($data['skus'])]);
     }
@@ -155,7 +186,16 @@ class ProductController extends Controller implements HasMiddleware
     {
         try {
             $product = $this->service->storeProduct($request->toDto());
-            ActivityLog::record('product', 'create', "Membuat produk: {$request->name}", Product::class, $product->id, $request->name);
+            ActivityLog::record(
+                'product', 'create', "Membuat produk: {$request->name}",
+                Product::class, $product->id, $request->name, 'auto',
+                [
+                    'changes' => $this->fieldsAsChanges($this->productFields($product), true),
+                    'items'   => $product->load('skus')->skus
+                        ->map(fn ($s) => ['label' => $s->sku_code ?: 'SKU', 'changes' => $this->fieldsAsChanges($this->skuFields($s), true)])
+                        ->all(),
+                ],
+            );
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil ditambahkan');
         } catch (\Throwable $th) {
             Log::error('Error when create product: ' . $th->getMessage());
@@ -304,8 +344,16 @@ class ProductController extends Controller implements HasMiddleware
     public function update(StoreProductRequest $request, string $id)
     {
         try {
+            $before = $this->productSnapshot(Product::with(['category:id,name', 'brand:id,name', 'skus'])->findOrFail($id));
+
             $this->service->updateProduct($request->toDto(), $id);
-            ActivityLog::record('product', 'update', "Mengubah produk: {$request->name}", Product::class, $id, $request->name);
+
+            $after = Product::with(['category:id,name', 'brand:id,name', 'skus'])->findOrFail($id);
+            ActivityLog::record(
+                'product', 'update', "Mengubah produk: {$request->name}",
+                Product::class, $id, $request->name, 'auto',
+                $this->diffProduct($before, $after),
+            );
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil diperbarui');
         } catch (\Throwable $th) {
             Log::error('Error when update product: ' . $th->getMessage());
@@ -317,18 +365,44 @@ class ProductController extends Controller implements HasMiddleware
     {
         $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string', 'exists:products,id']])['ids'];
 
+        $items = Product::with(['category:id,name', 'brand:id,name', 'skus'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->map(fn ($p) => [
+                'label'   => trim(($p->product_code ? "[{$p->product_code}] " : '') . $p->name),
+                'changes' => [
+                    $this->change('Kategori', $p->category?->name, null),
+                    $this->change('Brand', $p->brand?->name, null),
+                    $this->change('Varian', $p->skus->count() . ' SKU', 'dihapus'),
+                ],
+            ])
+            ->all();
+
         foreach ($ids as $id) {
             $this->service->deleteProduct($id);
         }
 
-        ActivityLog::record('product', 'bulk_delete', 'Menghapus ' . count($ids) . ' produk sekaligus');
+        ActivityLog::record(
+            'product', 'bulk_delete', 'Menghapus ' . count($ids) . ' produk sekaligus',
+            null, null, null, 'auto',
+            ['items' => $items],
+        );
         return response()->json(['success' => true]);
     }
 
     public function toggleStatus(string $id)
     {
         $product = Product::findOrFail($id);
-        $product->update(['is_active' => ! $product->is_active]);
+        $wasActive = $product->is_active;
+        $product->update(['is_active' => ! $wasActive]);
+
+        ActivityLog::record(
+            'product', 'update',
+            ($wasActive ? 'Menonaktifkan' : 'Mengaktifkan') . " produk: {$product->name}",
+            Product::class, $product->id, $product->name, 'auto',
+            ['changes' => [$this->change('Status', $wasActive ? 'Aktif' : 'Nonaktif', $wasActive ? 'Nonaktif' : 'Aktif')]],
+        );
+
         return back()->with('success', $product->is_active ? 'Produk diaktifkan.' : 'Produk dinonaktifkan.');
     }
 
@@ -420,6 +494,8 @@ class ProductController extends Controller implements HasMiddleware
             }
         }
 
+        $before = $this->snapshotMany(array_column($data['products'], 'id'));
+
         foreach ($data['products'] as $row) {
             $product = Product::findOrFail($row['id']);
 
@@ -455,6 +531,14 @@ class ProductController extends Controller implements HasMiddleware
 
             $product->update($updates);
         }
+
+        $items = $this->diffMany($before);
+        ActivityLog::record(
+            'product', 'bulk_update',
+            'Bulk edit produk: ' . count($items) . ' dari ' . count($data['products']) . ' produk berubah',
+            null, null, null, 'auto',
+            ['items' => $items],
+        );
 
         return response()->json(['success' => true]);
     }
@@ -523,18 +607,39 @@ class ProductController extends Controller implements HasMiddleware
             };
         }
 
+        $before = $this->snapshotMany($data['ids']);
+
         $this->service->bulkSetUniform($data['ids'], $updates);
 
+        $items  = $this->diffMany($before);
         $labels = implode(', ', array_map(fn ($f) => self::BULK_FIELD_LABELS[$f] ?? $f, $fields));
-        ActivityLog::record('product', 'bulk_update', "Samakan {$labels} untuk " . count($data['ids']) . ' produk');
+        ActivityLog::record(
+            'product', 'bulk_update', "Samakan {$labels} untuk " . count($data['ids']) . ' produk',
+            null, null, null, 'auto',
+            ['items' => $items],
+        );
 
         return response()->json(['success' => true]);
     }
 
     public function bulkToggleStatus(Request $request)
     {
-        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string', 'exists:products,id']])['ids'];
+        $ids   = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string', 'exists:products,id']])['ids'];
+        $items = Product::whereIn('id', $ids)->get(['id', 'name', 'product_code', 'is_active'])
+            ->map(fn ($p) => [
+                'label'   => trim(($p->product_code ? "[{$p->product_code}] " : '') . $p->name),
+                'changes' => [$this->change('Status', $p->is_active ? 'Aktif' : 'Nonaktif', $p->is_active ? 'Nonaktif' : 'Aktif')],
+            ])
+            ->all();
+
         Product::whereIn('id', $ids)->update(['is_active' => DB::raw('NOT is_active')]);
+
+        ActivityLog::record(
+            'product', 'bulk_update', 'Membalik status aktif ' . count($ids) . ' produk',
+            null, null, null, 'auto',
+            ['items' => $items],
+        );
+
         return response()->json(['success' => true]);
     }
 
@@ -543,12 +648,210 @@ class ProductController extends Controller implements HasMiddleware
         try {
             $product = $this->service->findById($id);
             $name    = $product?->name ?? $id;
+
+            $detail = $product ? [
+                'changes' => $this->fieldsAsChanges($this->productFields($product), false),
+                'items'   => $product->loadMissing('skus')->skus
+                    ->map(fn ($s) => ['label' => $s->sku_code ?: 'SKU', 'changes' => $this->fieldsAsChanges($this->skuFields($s), false)])
+                    ->all(),
+            ] : null;
+
             $this->service->deleteProduct($id);
-            ActivityLog::record('product', 'delete', "Menghapus produk: {$name}", Product::class, $id, $name);
+            ActivityLog::record('product', 'delete', "Menghapus produk: {$name}", Product::class, $id, $name, 'auto', $detail);
             return redirect()->route('master.products.index')->with('success', 'Produk berhasil dihapus');
         } catch (\Throwable $th) {
             Log::error('Error when delete product: ' . $th->getMessage());
             return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus produk.');
         }
+    }
+
+    /* ── Detail untuk log aktivitas ─────────────────────────────────────────
+       Diff dihitung di controller, bukan di service: ini urusan pencatatan,
+       bukan urusan domain produk. */
+
+    /** Field teks panjang: yang dicatat cuma ringkasannya, isinya tidak masuk log. */
+    private const LOG_LONG_FIELDS = ['Deskripsi', 'Spesifikasi', 'Data performa'];
+
+    /** Nilai field produk siap tampil, label => nilai. */
+    private function productFields(Product $product): array
+    {
+        $product->loadMissing(['category:id,name', 'brand:id,name']);
+
+        return [
+            'Kode toko'         => $product->product_code,
+            'Nama produk'       => $product->name,
+            'Kategori'          => $product->category?->name,
+            'Brand'             => $product->brand?->name,
+            'Garansi'           => $product->warranty,
+            'Catatan cicilan'   => $product->installment_note,
+            'Tag'               => $product->tags ? implode(', ', $product->tags) : null,
+            'Status'            => $product->is_active ? 'Aktif' : 'Nonaktif',
+            'Deskripsi singkat' => $product->short_description,
+            'Deskripsi'         => $this->textSummary($product->description),
+            'Spesifikasi'       => $this->textSummary($product->specifications),
+            'Data performa'     => $this->textSummary($product->performance_data),
+        ];
+    }
+
+    /**
+     * Hash isi asli field panjang. Perlu terpisah dari productFields() karena
+     * dua teks berbeda bisa punya ringkasan yang sama persis (panjang sama).
+     */
+    private function productRaw(Product $product): array
+    {
+        return [
+            'Deskripsi'     => md5((string) $product->description),
+            'Spesifikasi'   => md5((string) json_encode($product->specifications)),
+            'Data performa' => md5((string) json_encode($product->performance_data)),
+        ];
+    }
+
+    private function textSummary(mixed $value): ?string
+    {
+        if (blank($value)) return null;
+        if (is_array($value)) return count($value) . ' bagian';
+
+        return 'terisi ' . number_format(mb_strlen((string) $value), 0, ',', '.') . ' karakter';
+    }
+
+    /** Snapshot lengkap sebuah produk (field + hash + SKU), dipakai sebagai "sebelum". */
+    private function productSnapshot(Product $product): array
+    {
+        $product->loadMissing('skus');
+
+        return [
+            'fields' => $this->productFields($product),
+            'raw'    => $this->productRaw($product),
+            'skus'   => $product->skus->mapWithKeys(fn ($s) => [$s->id => [
+                'label'  => $s->sku_code ?: 'SKU',
+                'fields' => $this->skuFields($s),
+            ]])->all(),
+        ];
+    }
+
+    private function skuFields(\App\Models\ProductSku $sku): array
+    {
+        return [
+            'Harga'      => $this->rupiah($sku->price),
+            'Stok'       => (string) $sku->stock,
+            'Berat'      => (float) $sku->weight . ' gr',
+            'SKU gudang' => $sku->warehouse_sku,
+        ];
+    }
+
+    private function rupiah(mixed $value): string
+    {
+        return 'Rp ' . number_format((float) $value, 0, ',', '.');
+    }
+
+    private function change(string $label, ?string $before, ?string $after): array
+    {
+        return ['label' => $label, 'before' => $before ?? '—', 'after' => $after ?? '—'];
+    }
+
+    /** Bandingkan snapshot lama dengan kondisi produk sekarang. */
+    private function diffProduct(array $before, Product $after): array
+    {
+        $fields  = $this->productFields($after);
+        $raw     = $this->productRaw($after);
+        $changes = [];
+
+        foreach ($fields as $label => $new) {
+            $old     = $before['fields'][$label] ?? null;
+            $changed = in_array($label, self::LOG_LONG_FIELDS, true)
+                ? ($before['raw'][$label] ?? null) !== $raw[$label]
+                : $old !== $new;
+
+            if ($changed) {
+                $changes[] = $this->change($label, $old, $new);
+            }
+        }
+
+        $items = [];
+        foreach ($after->loadMissing('skus')->skus as $sku) {
+            $old = $before['skus'][$sku->id] ?? null;
+            $new = $this->skuFields($sku);
+
+            if (! $old) {
+                $items[] = ['label' => $sku->sku_code ?: 'SKU baru', 'changes' => [$this->change('Varian', null, 'ditambahkan')]];
+                continue;
+            }
+
+            $skuChanges = [];
+            foreach ($new as $label => $value) {
+                if (($old['fields'][$label] ?? null) !== $value) {
+                    $skuChanges[] = $this->change($label, $old['fields'][$label] ?? null, $value);
+                }
+            }
+            if ($skuChanges) {
+                $items[] = ['label' => $sku->sku_code ?: 'SKU', 'changes' => $skuChanges];
+            }
+        }
+
+        $remaining = $after->skus->pluck('id')->all();
+        foreach ($before['skus'] as $id => $old) {
+            if (! in_array($id, $remaining, true)) {
+                $items[] = ['label' => $old['label'], 'changes' => [$this->change('Varian', 'ada', 'dihapus')]];
+            }
+        }
+
+        return array_filter(['changes' => $changes, 'items' => $items]);
+    }
+
+    /**
+     * Diff satu produk dalam bentuk item untuk log bulk. Perubahan SKU cukup
+     * diringkas jumlahnya — detail per SKU ada di log bulk update harga/stok.
+     */
+    private function diffAsItem(array $before, Product $after): ?array
+    {
+        $diff    = $this->diffProduct($before, $after);
+        $changes = $diff['changes'] ?? [];
+
+        if (! empty($diff['items'])) {
+            $changes[] = $this->change('Varian', null, count($diff['items']) . ' SKU berubah');
+        }
+
+        if (! $changes) return null;
+
+        return [
+            'label'   => trim(($after->product_code ? "[{$after->product_code}] " : '') . $after->name),
+            'changes' => $changes,
+        ];
+    }
+
+    /** Snapshot sekumpulan produk, dikunci per id. */
+    private function snapshotMany(array $ids): array
+    {
+        return Product::with(['category:id,name', 'brand:id,name', 'skus'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->mapWithKeys(fn ($p) => [$p->id => $this->productSnapshot($p)])
+            ->all();
+    }
+
+    /** Bandingkan snapshot kumpulan produk dengan kondisi terkini. */
+    private function diffMany(array $before): array
+    {
+        $items = [];
+        foreach (Product::with(['category:id,name', 'brand:id,name', 'skus'])->whereIn('id', array_keys($before))->get() as $product) {
+            $item = $this->diffAsItem($before[$product->id], $product);
+            if ($item) $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /** Semua field jadi daftar perubahan satu arah (produk baru / produk dihapus). */
+    private function fieldsAsChanges(array $fields, bool $created): array
+    {
+        $changes = [];
+        foreach ($fields as $label => $value) {
+            if (blank($value)) continue;
+            $changes[] = $created
+                ? $this->change($label, null, $value)
+                : $this->change($label, $value, null);
+        }
+
+        return $changes;
     }
 }

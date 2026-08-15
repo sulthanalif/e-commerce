@@ -407,6 +407,7 @@ Pivot: `blog_post_category`, `blog_post_tag`
 | description | text |
 | subject_type | string nullable (model class) |
 | subject_id | string nullable (ULID) |
+| properties | json nullable — detail perubahan: `{changes:[{label,before,after}], items:[{label,changes:[]}], total, truncated}`, maks 200 item |
 
 ---
 

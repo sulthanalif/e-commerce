@@ -23,8 +23,26 @@ import {
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem, type PaginatedResponse } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
-import { Search, X } from 'lucide-vue-next';
+import { ChevronDown, ChevronRight, Search, X } from 'lucide-vue-next';
 import { ref } from 'vue';
+
+interface LogChange {
+    label: string;
+    before: string;
+    after: string;
+}
+
+interface LogItem {
+    label: string;
+    changes?: LogChange[];
+}
+
+interface LogProperties {
+    changes?: LogChange[];
+    items?: LogItem[];
+    total?: number;
+    truncated?: boolean;
+}
 
 interface LogEntry {
     id: string;
@@ -33,6 +51,7 @@ interface LogEntry {
     action: string;
     description: string;
     subject_label: string | null;
+    properties: LogProperties | null;
     ip_address: string | null;
     created_at: string;
 }
@@ -78,6 +97,20 @@ function goToPage(page: number) {
         { ...cleanParams(), page },
         { preserveScroll: true },
     );
+}
+
+const expanded = ref<Set<string>>(new Set());
+
+function hasDetail(log: LogEntry) {
+    return Boolean(
+        log.properties?.changes?.length || log.properties?.items?.length,
+    );
+}
+
+function toggleDetail(id: string) {
+    const next = new Set(expanded.value);
+    next.has(id) ? next.delete(id) : next.add(id);
+    expanded.value = next;
 }
 
 const actionVariant: Record<
@@ -225,6 +258,8 @@ const actionVariant: Record<
                 <div class="overflow-x-auto rounded-md">
                     <Table>
                         <colgroup>
+                            <col class="w-10" />
+                            <!-- Toggle detail -->
                             <col class="w-40" />
                             <!-- Waktu -->
                             <col class="w-40" />
@@ -240,6 +275,7 @@ const actionVariant: Record<
                         </colgroup>
                         <TableHeader>
                             <TableRow>
+                                <TableHead />
                                 <TableHead class="whitespace-nowrap"
                                     >Waktu</TableHead
                                 >
@@ -253,10 +289,31 @@ const actionVariant: Record<
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow
+                            <template
                                 v-for="log in props.logs.data"
                                 :key="log.id"
                             >
+                            <TableRow>
+                                <TableCell class="align-top">
+                                    <button
+                                        v-if="hasDetail(log)"
+                                        type="button"
+                                        class="rounded p-1 text-muted-foreground hover:bg-muted"
+                                        :aria-expanded="expanded.has(log.id)"
+                                        :aria-label="
+                                            expanded.has(log.id)
+                                                ? 'Sembunyikan detail'
+                                                : 'Lihat detail perubahan'
+                                        "
+                                        @click="toggleDetail(log.id)"
+                                    >
+                                        <ChevronDown
+                                            v-if="expanded.has(log.id)"
+                                            class="h-4 w-4"
+                                        />
+                                        <ChevronRight v-else class="h-4 w-4" />
+                                    </button>
+                                </TableCell>
                                 <TableCell
                                     class="text-xs whitespace-nowrap text-muted-foreground"
                                 >
@@ -304,9 +361,83 @@ const actionVariant: Record<
                                 </TableCell>
                             </TableRow>
 
+                            <!-- Detail perubahan -->
+                            <TableRow
+                                v-if="expanded.has(log.id) && log.properties"
+                                class="bg-muted/40 hover:bg-muted/40"
+                            >
+                                <TableCell />
+                                <TableCell colspan="5" class="space-y-4 py-4">
+                                    <!-- Perubahan pada subjek utama -->
+                                    <div
+                                        v-if="log.properties.changes?.length"
+                                        class="overflow-x-auto"
+                                    >
+                                        <table class="w-full text-xs">
+                                            <thead
+                                                class="text-muted-foreground"
+                                            >
+                                                <tr class="text-left">
+                                                    <th class="py-1 pr-4 font-medium">Field</th>
+                                                    <th class="py-1 pr-4 font-medium">Sebelum</th>
+                                                    <th class="py-1 font-medium">Sesudah</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr
+                                                    v-for="(c, i) in log.properties.changes"
+                                                    :key="i"
+                                                    class="border-t border-border/50"
+                                                >
+                                                    <td class="py-1 pr-4 font-medium">{{ c.label }}</td>
+                                                    <td class="py-1 pr-4 text-muted-foreground line-through">{{ c.before }}</td>
+                                                    <td class="py-1 font-medium">{{ c.after }}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <!-- Daftar item terdampak (bulk / SKU) -->
+                                    <div
+                                        v-if="log.properties.items?.length"
+                                        class="space-y-2"
+                                    >
+                                        <div
+                                            v-for="(item, i) in log.properties.items"
+                                            :key="i"
+                                            class="rounded border border-border/50 bg-background px-3 py-2"
+                                        >
+                                            <div class="text-xs font-semibold">
+                                                {{ item.label }}
+                                            </div>
+                                            <div
+                                                v-for="(c, j) in item.changes ?? []"
+                                                :key="j"
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ c.label }}:
+                                                <span class="line-through">{{ c.before }}</span>
+                                                →
+                                                <span class="font-medium text-foreground">{{ c.after }}</span>
+                                            </div>
+                                        </div>
+
+                                        <p
+                                            v-if="log.properties.truncated"
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Menampilkan
+                                            {{ log.properties.items.length }} dari
+                                            {{ log.properties.total }} item.
+                                        </p>
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                            </template>
+
                             <TableRow v-if="props.logs.data.length === 0">
                                 <TableCell
-                                    colspan="6"
+                                    colspan="7"
                                     class="py-10 text-center text-muted-foreground"
                                 >
                                     Tidak ada log yang ditemukan

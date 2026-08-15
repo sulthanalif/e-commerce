@@ -62,7 +62,7 @@ class ProcessProductImportJob implements ShouldQueue
                 'errors'  => $importer->errors,
             ]);
 
-            $this->catat($record, $summary);
+            $this->catat($record, $summary, $this->detail($importer));
         } catch (\Throwable $e) {
             Log::error('ProcessProductImportJob gagal: ' . $e->getMessage(), ['exception' => $e, 'import_id' => $record->id]);
             $record->update(['status' => 'failed', 'summary' => 'Kesalahan pada sistem saat memproses import.']);
@@ -76,7 +76,27 @@ class ProcessProductImportJob implements ShouldQueue
      * Job jalan tanpa sesi login, jadi pelakunya diambil dari pengunggah file —
      * kalau tidak, semua import tercatat atas nama "sistem".
      */
-    private function catat(ProductImport $record, string $ringkasan): void
+    /**
+     * Detail perubahan harga per SKU. Importer lain baru mencatat jumlah, jadi
+     * ringkasan teksnya sudah cukup — tidak ada daftar item yang bisa diambil.
+     */
+    private function detail(object $importer): ?array
+    {
+        if (! $importer instanceof ProductPriceUpdateImport || ! $importer->changes) {
+            return null;
+        }
+
+        $rupiah = fn ($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
+
+        return [
+            'items' => array_map(fn ($c) => [
+                'label'   => $c['label'],
+                'changes' => [['label' => 'Harga', 'before' => $rupiah($c['before']), 'after' => $rupiah($c['after'])]],
+            ], $importer->changes),
+        ];
+    }
+
+    private function catat(ProductImport $record, string $ringkasan, ?array $detail = null): void
     {
         $jenis = match ($record->type) {
             'combined' => 'produk lengkap',
@@ -99,6 +119,7 @@ class ProcessProductImportJob implements ShouldQueue
             $record->id,
             "Import {$jenis}",
             $record->user ?? 'sistem',
+            $detail,
         );
     }
 

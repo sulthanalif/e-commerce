@@ -299,12 +299,14 @@ const removeAffiliate = (id: string) => {
 
 // ── Filtered options (exclude already-selected) ───────────────────────────────
 const categoryOptions = computed(() =>
-    props.categories
+    [...props.categories]
+        .sort((a, b) => a.name.localeCompare(b.name))
         .filter((c) => !form.categories.find((x) => x.id === c.id))
         .map((c) => ({ value: c.id, label: c.name })),
 );
 const brandOptions = computed(() =>
-    props.brands
+    [...props.brands]
+        .sort((a, b) => a.name.localeCompare(b.name))
         .filter((b) => !form.brands.find((x) => x.id === b.id))
         .map((b) => ({ value: b.id, label: b.name })),
 );

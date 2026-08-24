@@ -192,7 +192,9 @@ const selectedBrandName = computed(() =>
 );
 
 const brandOptions = computed(() =>
-    props.brands.map((b) => ({ value: b.id, label: b.name })),
+    [...props.brands]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((b) => ({ value: b.id, label: b.name })),
 );
 
 // Sama seperti FE: kata terakhir dapat warna aksen.

@@ -23,7 +23,7 @@ import {
     Share2,
     Trash2,
 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 interface Brand {
     id: string;
@@ -49,6 +49,10 @@ interface FooterData {
 }
 
 const props = defineProps<{ footer: FooterData; brands: Brand[] }>();
+
+const sortedBrands = computed(() =>
+    [...props.brands].sort((a, b) => a.name.localeCompare(b.name)),
+);
 
 const SOCIAL_OPTIONS = [
     { value: 'whatsapp', label: 'WhatsApp', icon: 'fa-brands fa-whatsapp' },
@@ -443,7 +447,7 @@ const breadcrumbs = [{ title: 'Footer Settings', href: '#' }];
                 <CardContent class="pt-5">
                     <div class="flex flex-wrap gap-3">
                         <div
-                            v-for="brand in brands"
+                            v-for="brand in sortedBrands"
                             :key="brand.id"
                             @click="toggleBrand(brand.id)"
                             class="flex cursor-pointer items-center gap-2 rounded-lg border-2 px-4 py-2.5 transition-all select-none hover:bg-slate-50"

@@ -230,12 +230,16 @@ class ShopController extends Controller
             ->groupBy('brand_id')
             ->pluck('cnt', 'brand_id');
 
-        $categoryTree = Category::whereNull('parent_id')->where('is_active', true)->with('children')->get()
+        $categoryTree = Category::whereNull('parent_id')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('name')])
+            ->get()
             ->map(function ($cat) use ($categoryCounts) {
                 $cat->children->each(fn ($child) => $child->count = $categoryCounts[$child->id] ?? 0);
                 return $cat;
             });
-        $brandList = Brand::where('is_active', true)->orderBy('order')->get(['id', 'name', 'slug'])
+        $brandList = Brand::where('is_active', true)->orderBy('name')->get(['id', 'name', 'slug'])
             ->each(fn ($b) => $b->count = $brandCounts[$b->id] ?? 0);
 
         $filters = [

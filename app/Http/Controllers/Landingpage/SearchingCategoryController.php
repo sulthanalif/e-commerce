@@ -30,7 +30,8 @@ class SearchingCategoryController extends Controller implements HasMiddleware
     {
         $parentCategories = Category::whereNull('parent_id')
             ->where('is_active', true)
-            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('id')])
+            ->orderBy('name')
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('name')])
             ->get()
             ->map(fn ($cat) => [
                 'id'       => $cat->id,

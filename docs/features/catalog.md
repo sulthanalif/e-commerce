@@ -162,6 +162,7 @@ Variant suffix SKU (bagian setelah `{NNNN}`, mis. `-OCEDITION`) diturunkan dari 
 - Nested: `parent_id` untuk sub-kategori
 - Satu produk hanya punya satu kategori
 - `slug` unik untuk URL
+- Seluruh daftar dan filter kategori di frontend maupun backend diurutkan secara alfabetis (`name` ASC)
 
 ---
 
@@ -169,6 +170,7 @@ Variant suffix SKU (bagian setelah `{NNNN}`, mis. `-OCEDITION`) diturunkan dari 
 
 - Flat list (tidak nested)
 - Punya logo image
+- Seluruh daftar dan filter brand di frontend maupun backend diurutkan secara alfabetis (`name` ASC)
 
 ---
 

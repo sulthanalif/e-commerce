@@ -53,6 +53,13 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const form = ref<Record<string, any>>({ ...props.filters });
 
+const sortedCategories = computed(() =>
+    [...props.categories].sort((a, b) => a.name.localeCompare(b.name)),
+);
+const sortedBrands = computed(() =>
+    [...props.brands].sort((a, b) => a.name.localeCompare(b.name)),
+);
+
 watch(
     () => props.filters,
     (newFilters) => {
@@ -153,7 +160,7 @@ const statusLabel: Record<string, string> = {
                                         >Semua Kategori</SelectItem
                                     >
                                     <SelectItem
-                                        v-for="c in categories"
+                                        v-for="c in sortedCategories"
                                         :key="c.id"
                                         :value="String(c.id)"
                                         >{{ c.name }}</SelectItem
@@ -178,7 +185,7 @@ const statusLabel: Record<string, string> = {
                                         >Semua Brand</SelectItem
                                     >
                                     <SelectItem
-                                        v-for="b in brands"
+                                        v-for="b in sortedBrands"
                                         :key="b.id"
                                         :value="String(b.id)"
                                         >{{ b.name }}</SelectItem

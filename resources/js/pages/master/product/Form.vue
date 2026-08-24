@@ -511,14 +511,18 @@ onMounted(() => {
 
 // --- OPTIONS ---
 const categoryOptions = computed(() =>
-    props.categories.map((cat) => ({
-        value: cat.id.toString(),
-        label: cat.parent ? `${cat.parent.name} > ${cat.name}` : cat.name,
-    })),
+    props.categories
+        .map((cat) => ({
+            value: cat.id.toString(),
+            label: cat.parent ? `${cat.parent.name} > ${cat.name}` : cat.name,
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
 );
 
 const brandOptions = computed(() =>
-    props.brands.map((b) => ({ value: b.id.toString(), label: b.name })),
+    [...props.brands]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((b) => ({ value: b.id.toString(), label: b.name })),
 );
 
 // --- SKU CODE PREVIEW ---

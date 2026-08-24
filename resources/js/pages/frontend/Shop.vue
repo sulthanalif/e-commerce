@@ -202,13 +202,15 @@ const isMobileViewport = ref(false);
 const catChips = computed(() => {
     const base = [{ key: 'all', icon: 'fa-solid fa-th-large', label: 'Semua' }];
     if (props.categories && props.categories.length > 0) {
-        const children = props.categories.flatMap((cat) =>
-            (cat.children ?? []).map((child) => ({
-                key: child.slug,
-                icon: categoryIconMap[child.slug] ?? 'fa-solid fa-box',
-                label: child.name,
-            })),
-        );
+        const children = props.categories
+            .flatMap((cat) =>
+                (cat.children ?? []).map((child) => ({
+                    key: child.slug,
+                    icon: categoryIconMap[child.slug] ?? 'fa-solid fa-box',
+                    label: child.name,
+                })),
+            )
+            .sort((a, b) => a.label.localeCompare(b.label));
         return [...base, ...children];
     }
     return [
@@ -233,13 +235,15 @@ const setChip = (key: string) => {
 // ─── Sidebar categories (dynamic from DB, counts computed server-side — global, unaffected by active filters) ───
 const sidebarCategories = computed(() => {
     if (props.categories && props.categories.length > 0) {
-        return props.categories.flatMap((cat) =>
-            (cat.children ?? []).map((child) => ({
-                value: child.slug,
-                label: child.name,
-                count: child.count ?? 0,
-            })),
-        );
+        return props.categories
+            .flatMap((cat) =>
+                (cat.children ?? []).map((child) => ({
+                    value: child.slug,
+                    label: child.name,
+                    count: child.count ?? 0,
+                })),
+            )
+            .sort((a, b) => a.label.localeCompare(b.label));
     }
     return [] as { value: string; label: string; count: number }[];
 });
@@ -247,11 +251,13 @@ const sidebarCategories = computed(() => {
 // ─── Sidebar brands (dynamic from DB, counts computed server-side) ───
 const sidebarBrands = computed(() => {
     if (props.brands && props.brands.length > 0) {
-        return props.brands.map((b) => ({
-            value: b.slug,
-            label: b.name,
-            count: b.count ?? 0,
-        }));
+        return [...props.brands]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((b) => ({
+                value: b.slug,
+                label: b.name,
+                count: b.count ?? 0,
+            }));
     }
     return [] as { value: string; label: string; count: number }[];
 });

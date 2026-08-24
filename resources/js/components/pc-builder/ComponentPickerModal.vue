@@ -91,7 +91,7 @@ const priceRanges = computed(() => {
 
 const brands = computed(() => {
     const all = props.options.map((o) => o.brand).filter(Boolean);
-    return [...new Set(all)].sort();
+    return [...new Set(all)].sort((a, b) => a.localeCompare(b));
 });
 
 const filtered = computed(() => {

@@ -83,10 +83,14 @@ const props = defineProps<{
 }>();
 
 const brandOptions = computed(() =>
-    props.brands.map((b) => ({ value: b.id, label: b.name })),
+    [...props.brands]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((b) => ({ value: b.id, label: b.name })),
 );
 const categoryOptions = computed(() =>
-    props.categories.map((c) => ({ value: c.id, label: c.name })),
+    [...props.categories]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((c) => ({ value: c.id, label: c.name })),
 );
 
 // ─── Filter ───────────────────────────────────

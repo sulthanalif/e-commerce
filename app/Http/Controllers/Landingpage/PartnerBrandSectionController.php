@@ -67,7 +67,7 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
     {
         return Inertia::render('landingpage/PartnerBrand/Form', [
             'brands'    => Brand::where('is_active', true)
-                            ->orderBy('order')
+                            ->orderBy('name')
                             ->get(['id', 'name', 'slug']),
             'products'  => $this->productOptions(),
         ]);
@@ -110,7 +110,7 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
                 'banner_bg_to'    => $item->banner_bg_to   ?? '#0d1b3e',
             ],
             'brands'    => Brand::where('is_active', true)
-                            ->orderBy('order')
+                            ->orderBy('name')
                             ->get(['id', 'name', 'slug']),
             'products'  => $this->productOptions(),
         ]);

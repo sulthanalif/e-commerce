@@ -456,8 +456,8 @@ class ReportController extends Controller implements HasMiddleware
                 'out_of_stock'      => (int) ($summary->out_of_stock ?? 0),
             ],
             'filters'    => array_merge($filters, ['low_stock_threshold' => $threshold]),
-            'categories' => DB::table('categories')->where('is_active', true)->get(['id', 'name']),
-            'brands'     => DB::table('brands')->where('is_active', true)->get(['id', 'name']),
+            'categories' => DB::table('categories')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'brands'     => DB::table('brands')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

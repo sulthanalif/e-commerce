@@ -17,7 +17,7 @@ class BrandService
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%");
             })
-            ->orderBy('order', 'asc')
+            ->orderBy('name', 'asc')
             ->paginate($perPage);
     }
 
@@ -79,6 +79,6 @@ class BrandService
 
     public function getAllBrands()
     {
-        return Brand::where('is_active', true)->orderBy('order', 'asc')->get();
+        return Brand::where('is_active', true)->orderBy('name', 'asc')->get();
     }
 }

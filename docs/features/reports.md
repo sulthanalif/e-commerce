@@ -40,4 +40,4 @@ Tiap laporan punya endpoint export:
 
 ## Filter
 
-Tiap laporan mendukung filter berbeda sesuai konteks (tanggal, status, kategori, dll).
+Tiap laporan mendukung filter berbeda sesuai konteks (tanggal, status, kategori, dll). Pada laporan stok produk, opsi filter kategori dan brand diurutkan secara alfabetis (A–Z).

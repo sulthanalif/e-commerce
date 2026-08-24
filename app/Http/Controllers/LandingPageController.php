@@ -173,10 +173,11 @@ class LandingPageController extends Controller
         $parents = Category::whereNull('parent_id')
             ->where('is_active', true)
             ->when($sc?->category_ids, fn ($q) => $q->whereIn('id', $sc->category_ids))
+            ->orderBy('name')
             ->with(['children' => fn ($q) => $q
                 ->where('is_active', true)
                 ->when($sc?->child_category_ids, fn ($q2) => $q2->whereIn('id', $sc->child_category_ids))
-                ->orderBy('id')
+                ->orderBy('name')
             ])
             ->get();
 
@@ -220,6 +221,7 @@ class LandingPageController extends Controller
             'footer'      => $this->footerService->getLatest(),
             'brands'      => Brand::where('is_active', true)
                                 ->when($searchingCategory?->brand_ids, fn ($q) => $q->whereIn('id', $searchingCategory->brand_ids))
+                                ->orderBy('name')
                                 ->get(),
 
             // 1. Section Searching Category (Grid)
@@ -330,6 +332,7 @@ class LandingPageController extends Controller
                 if ($featured && ! empty($featured->category_ids)) {
                     return Category::whereIn('id', $featured->category_ids)
                         ->where('is_active', true)
+                        ->orderBy('name')
                         ->get(['id', 'name']);
                 }
                 return collect();

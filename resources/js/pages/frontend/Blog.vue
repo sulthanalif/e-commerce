@@ -21,6 +21,7 @@ interface BlogPost {
     excerpt: string | null;
     featured_image: string | null;
     is_featured: boolean;
+    views_count?: number;
     published_at: string | null;
     categories: BlogCategory[];
     author: { name: string } | null;
@@ -229,6 +230,17 @@ const formatDate = (dateStr: string | null) => {
                                     ></i>
                                     {{ featuredPost.author.name }}
                                 </span>
+                                <span>
+                                    <i
+                                        class="fa-regular fa-eye"
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{
+                                        (
+                                            featuredPost.views_count ?? 0
+                                        ).toLocaleString('id-ID')
+                                    }}
+                                </span>
                             </div>
                             <Link
                                 :href="route('blog.detail', featuredPost.slug)"
@@ -321,6 +333,17 @@ const formatDate = (dateStr: string | null) => {
                                                     formatDate(
                                                         post.published_at,
                                                     )
+                                                }}
+                                            </span>
+                                            <span>
+                                                <i
+                                                    class="fa-regular fa-eye"
+                                                    aria-hidden="true"
+                                                ></i>
+                                                {{
+                                                    (
+                                                        post.views_count ?? 0
+                                                    ).toLocaleString('id-ID')
                                                 }}
                                             </span>
                                             <Link

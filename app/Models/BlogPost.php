@@ -14,12 +14,13 @@ class BlogPost extends Model
 
     protected $fillable = [
         'user_id', 'title', 'slug', 'excerpt', 'content',
-        'featured_image', 'is_featured', 'meta_title', 'meta_description',
+        'featured_image', 'is_featured', 'views_count', 'meta_title', 'meta_description',
         'status', 'published_at',
     ];
 
     protected $casts = [
         'is_featured'  => 'boolean',
+        'views_count'  => 'integer',
         'published_at' => 'datetime',
     ];
 
@@ -28,6 +29,11 @@ class BlogPost extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function views(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(BlogPostView::class, 'blog_post_id');
     }
 
     public function categories(): BelongsToMany

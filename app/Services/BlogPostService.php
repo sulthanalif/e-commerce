@@ -126,6 +126,57 @@ class BlogPostService
             ->get();
     }
 
+    public function recordView(BlogPost $post, ?string $ipAddress = null, ?string $userAgent = null, ?string $userId = null): void
+    {
+        $today = today()->toDateString();
+        $sessionKey = 'viewed_blog_' . $post->id . '_' . $today;
+
+        if (session()->has($sessionKey)) {
+            return;
+        }
+
+        session()->put($sessionKey, true);
+
+        $alreadyRecorded = \App\Models\BlogPostView::where('blog_post_id', $post->id)
+            ->where('viewed_date', $today)
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->when(! $userId && $ipAddress, fn ($q) => $q->where('ip_address', $ipAddress))
+            ->exists();
+
+        if (! $alreadyRecorded) {
+            \App\Models\BlogPostView::create([
+                'blog_post_id' => $post->id,
+                'user_id'      => $userId,
+                'ip_address'   => $ipAddress,
+                'user_agent'   => $userAgent,
+                'viewed_date'  => $today,
+            ]);
+        }
+
+        $post->increment('views_count');
+    }
+
+    public function getAnalyticsSummary(): array
+    {
+        $totalPosts = BlogPost::count();
+        $totalPublished = BlogPost::published()->count();
+        $totalViews = (int) BlogPost::sum('views_count');
+        $viewsToday = (int) \App\Models\BlogPostView::where('viewed_date', today()->toDateString())->count();
+        $topPost = BlogPost::published()->orderByDesc('views_count')->first(['id', 'title', 'slug', 'views_count']);
+
+        return [
+            'total_posts'     => $totalPosts,
+            'total_published' => $totalPublished,
+            'total_views'     => $totalViews,
+            'views_today'     => $viewsToday,
+            'top_post'        => $topPost ? [
+                'title' => $topPost->title,
+                'views' => (int) $topPost->views_count,
+                'slug'  => $topPost->slug,
+            ] : null,
+        ];
+    }
+
     private function uniqueSlug(string $value, ?string $exceptId = null): string
     {
         $base = Str::slug($value);

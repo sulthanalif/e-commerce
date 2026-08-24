@@ -18,6 +18,7 @@ CMS blog dengan post, kategori, dan tag. Editor menggunakan Tiptap (rich text). 
 | Service | `app/Services/BlogCategoryService.php` |
 | Service | `app/Services/BlogTagService.php` |
 | Model | `app/Models/BlogPost.php` |
+| Model | `app/Models/BlogPostView.php` |
 | Model | `app/Models/BlogCategory.php` |
 | Model | `app/Models/BlogTag.php` |
 | Vue (CMS) | `resources/js/pages/blog/` |
@@ -31,11 +32,25 @@ BlogPost
 ├── title, slug (unik, SEO-friendly)
 ├── content (HTML dari Tiptap)
 ├── excerpt
-├── thumbnail
+├── thumbnail / featured_image
+├── views_count (penghitung total pembaca)
 ├── is_published, published_at
 ├── BlogCategory (belongsToMany via blog_post_category)
-└── BlogTag (belongsToMany via blog_post_tag)
+├── BlogTag (belongsToMany via blog_post_tag)
+└── BlogPostView (hasMany — log pembaca per hari / IP)
 ```
+
+---
+
+## Analisis & Tracking Pembaca (Blog Analytics)
+
+- **Tracking Views:** Setiap pembaca membuka `/blog/{slug}`, sistem mencatat kunjungan harian unik per IP/User di tabel `blog_post_views` dan menambah counter `views_count` di artikel terkait dengan proteksi session anti-spam.
+- **Admin Stats Overview:** Halaman kelola artikel CMS (`blogs.posts.index`) menampilkan 4 kartu metrik analitik:
+  1. **Total Pembaca:** Akumulasi total views dari seluruh artikel.
+  2. **Pembaca Hari Ini:** Total pembaca unik pada hari berjalan.
+  3. **Artikel Terpopuler:** Artikel dengan jumlah pembaca terbanyak.
+  4. **Status Publikasi:** Rasio artikel published dibanding total post.
+- **Tampilan di Frontend Publik:** Jumlah pembaca ditampilkan pada header artikel di halaman detail (`BlogDetail.vue`) dan badge kartu artikel di halaman listing (`Blog.vue`).
 
 ---
 

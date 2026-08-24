@@ -2,6 +2,7 @@
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import DataTable, {
     type ActionItem,
 } from '@/components/ui/data-table/DataTable.vue';
@@ -19,7 +20,17 @@ import { formatDateTime } from '@/lib/utils';
 import { type PaginatedResponse } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { type ColumnDef } from '@tanstack/vue-table';
-import { Eye, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
+import {
+    BookOpen,
+    Eye,
+    Flame,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+    TrendingUp,
+    X,
+} from 'lucide-vue-next';
 import { computed, h, ref } from 'vue';
 
 interface BlogCategory {
@@ -33,10 +44,23 @@ interface BlogPost {
     slug: string;
     status: 'draft' | 'published';
     is_featured: boolean;
+    views_count: number;
     published_at: string | null;
     categories: BlogCategory[];
     author: { id: string; name: string } | null;
     created_at: string;
+}
+
+interface BlogAnalytics {
+    total_posts: number;
+    total_published: number;
+    total_views: number;
+    views_today: number;
+    top_post: {
+        title: string;
+        views: number;
+        slug: string;
+    } | null;
 }
 
 const page = usePage();
@@ -50,6 +74,7 @@ const canDelete = computed(() => !!authPermissions['blog-post-delete']);
 
 const props = defineProps<{
     posts: PaginatedResponse<BlogPost>;
+    analytics?: BlogAnalytics;
     filters: { search?: string; status?: string };
 }>();
 
@@ -193,6 +218,22 @@ const columns: ColumnDef<BlogPost>[] = [
         },
     },
     {
+        accessorKey: 'views_count',
+        header: 'Pembaca',
+        cell: ({ row }) =>
+            h(
+                'div',
+                { class: 'flex items-center gap-1.5 text-sm font-medium' },
+                [
+                    h(Eye, { class: 'h-3.5 w-3.5 text-muted-foreground' }),
+                    h(
+                        'span',
+                        (row.original.views_count ?? 0).toLocaleString('id-ID'),
+                    ),
+                ],
+            ),
+    },
+    {
         accessorKey: 'published_at',
         header: 'Tanggal Post',
         cell: ({ row }) =>
@@ -273,6 +314,122 @@ const breadcrumbs = [
                 >
                     <Plus class="h-4 w-4" /> Tulis Post
                 </Button>
+            </div>
+
+            <!-- Analytics Summary Cards -->
+            <div
+                v-if="props.analytics"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+                <Card class="border shadow-sm">
+                    <CardContent class="flex items-center gap-4 p-5">
+                        <div
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
+                        >
+                            <Eye class="h-6 w-6" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-medium text-muted-foreground">
+                                Total Pembaca
+                            </p>
+                            <h3 class="text-xl font-bold tracking-tight">
+                                {{
+                                    (
+                                        props.analytics.total_views ?? 0
+                                    ).toLocaleString('id-ID')
+                                }}
+                            </h3>
+                            <p class="text-xs text-muted-foreground truncate">
+                                Total tayangan artikel
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card class="border shadow-sm">
+                    <CardContent class="flex items-center gap-4 p-5">
+                        <div
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
+                        >
+                            <TrendingUp class="h-6 w-6" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-medium text-muted-foreground">
+                                Pembaca Hari Ini
+                            </p>
+                            <h3 class="text-xl font-bold tracking-tight">
+                                {{
+                                    (
+                                        props.analytics.views_today ?? 0
+                                    ).toLocaleString('id-ID')
+                                }}
+                            </h3>
+                            <p class="text-xs text-muted-foreground truncate">
+                                Kunjungan unik hari ini
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card class="border shadow-sm">
+                    <CardContent class="flex items-center gap-4 p-5">
+                        <div
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
+                        >
+                            <Flame class="h-6 w-6" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-medium text-muted-foreground">
+                                Artikel Terpopuler
+                            </p>
+                            <h3 class="text-xl font-bold tracking-tight">
+                                {{
+                                    props.analytics.top_post
+                                        ? (
+                                              props.analytics.top_post.views ??
+                                              0
+                                          ).toLocaleString('id-ID') + ' views'
+                                        : '—'
+                                }}
+                            </h3>
+                            <p
+                                class="text-xs text-muted-foreground truncate"
+                                :title="props.analytics.top_post?.title"
+                            >
+                                {{
+                                    props.analytics.top_post?.title ??
+                                    'Belum ada data'
+                                }}
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card class="border shadow-sm">
+                    <CardContent class="flex items-center gap-4 p-5">
+                        <div
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400"
+                        >
+                            <BookOpen class="h-6 w-6" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-medium text-muted-foreground">
+                                Status Publikasi
+                            </p>
+                            <h3 class="text-xl font-bold tracking-tight">
+                                {{ props.analytics.total_published }}
+                                <span
+                                    class="text-sm font-normal text-muted-foreground"
+                                >
+                                    / {{ props.analytics.total_posts }}
+                                </span>
+                            </h3>
+                            <p class="text-xs text-muted-foreground truncate">
+                                Terbit dari total post
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
 
             <div

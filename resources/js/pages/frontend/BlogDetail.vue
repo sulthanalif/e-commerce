@@ -23,6 +23,7 @@ interface BlogPost {
     content: string;
     featured_image: string | null;
     is_featured: boolean;
+    views_count?: number;
     meta_title: string | null;
     meta_description: string | null;
     published_at: string | null;
@@ -177,6 +178,18 @@ const copyLink = () => {
                                             aria-hidden="true"
                                         ></i>
                                         {{ post.reading_time }} menit baca
+                                    </span>
+                                    <span class="jp-article-meta-item">
+                                        <i
+                                            class="fa-regular fa-eye"
+                                            aria-hidden="true"
+                                        ></i>
+                                        {{
+                                            (
+                                                post.views_count ?? 0
+                                            ).toLocaleString('id-ID')
+                                        }}
+                                        pembaca
                                     </span>
                                 </div>
                             </header>

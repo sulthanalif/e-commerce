@@ -31,13 +31,15 @@ class BlogController extends Controller
         ]);
     }
 
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $post = $this->postService->findPublishedBySlug($slug);
 
         if (! $post) {
             abort(404);
         }
+
+        $this->postService->recordView($post, $request->ip(), $request->userAgent(), auth()->id());
 
         $relatedPosts = $this->postService->paginatePublished(3, [
             'category' => $post->categories->first()?->slug,

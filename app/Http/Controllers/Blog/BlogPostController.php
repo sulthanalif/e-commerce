@@ -38,10 +38,12 @@ class BlogPostController extends Controller implements HasMiddleware
         $filters = $request->only(['search', 'status']);
         $perPage = (int) $request->input('per_page', 15);
         $posts = $this->service->paginate($perPage, $filters);
+        $analytics = $this->service->getAnalyticsSummary();
 
         return Inertia::render('blog/posts/Index', [
-            'posts'   => $posts,
-            'filters' => $filters,
+            'posts'     => $posts,
+            'analytics' => $analytics,
+            'filters'   => $filters,
         ]);
     }
 

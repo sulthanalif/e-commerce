@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Helpers\ImageHandler;
 use App\Models\BlogPost;
+use App\Models\BlogPostView;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -174,6 +175,124 @@ class BlogPostService
                 'views' => (int) $topPost->views_count,
                 'slug'  => $topPost->slug,
             ] : null,
+        ];
+    }
+
+    public function getPostAnalytics(BlogPost $post): array
+    {
+        $today = today()->toDateString();
+        $date7 = today()->subDays(6)->toDateString();
+        $date30 = today()->subDays(29)->toDateString();
+
+        // 1. Core View Counts
+        $totalViews = (int) $post->views_count;
+        $viewsToday = (int) BlogPostView::where('blog_post_id', $post->id)->where('viewed_date', $today)->count();
+        $viewsLast7Days = (int) BlogPostView::where('blog_post_id', $post->id)->where('viewed_date', '>=', $date7)->count();
+        $viewsLast30Days = (int) BlogPostView::where('blog_post_id', $post->id)->where('viewed_date', '>=', $date30)->count();
+
+        // 2. Trend Views per Day (Last 14 days)
+        $dailyViewCounts = BlogPostView::where('blog_post_id', $post->id)
+            ->where('viewed_date', '>=', today()->subDays(13)->toDateString())
+            ->selectRaw('viewed_date, count(*) as cnt')
+            ->groupBy('viewed_date')
+            ->pluck('cnt', 'viewed_date');
+
+        $chartData = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $dt = today()->subDays($i);
+            $dStr = $dt->toDateString();
+            $chartData[] = [
+                'date'     => $dStr,
+                'label'    => $dt->format('d M'),
+                'views'    => (int) ($dailyViewCounts[$dStr] ?? 0),
+            ];
+        }
+
+        // 3. Content Analysis
+        $rawText = strip_tags($post->content ?? '');
+        $wordCount = str_word_count($rawText);
+        $charCount = mb_strlen($rawText);
+        preg_match_all('/<h[23][^>]*>/i', $post->content ?? '', $headings);
+        preg_match_all('/<img[^>]*>/i', $post->content ?? '', $images);
+        $headingCount = count($headings[0] ?? []);
+        $imageCount = count($images[0] ?? []) + ($post->featured_image ? 1 : 0);
+
+        // 4. Device Breakdown from Recent Views
+        $viewsWithAgents = BlogPostView::where('blog_post_id', $post->id)
+            ->whereNotNull('user_agent')
+            ->latest()
+            ->take(200)
+            ->pluck('user_agent');
+
+        $devices = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0, 'other' => 0];
+        foreach ($viewsWithAgents as $ua) {
+            if (preg_match('/(iPad|Tablet|PlayBook|Silk)/i', $ua)) {
+                $devices['tablet']++;
+            } elseif (preg_match('/(Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini)/i', $ua)) {
+                $devices['mobile']++;
+            } elseif (preg_match('/(Windows|Macintosh|Linux|X11)/i', $ua)) {
+                $devices['desktop']++;
+            } else {
+                $devices['other']++;
+            }
+        }
+
+        $totalDeviceHits = array_sum($devices);
+        $deviceBreakdown = [
+            'desktop'    => $devices['desktop'],
+            'mobile'     => $devices['mobile'],
+            'tablet'     => $devices['tablet'],
+            'other'      => $devices['other'],
+            'desktop_pct'=> $totalDeviceHits > 0 ? round(($devices['desktop'] / $totalDeviceHits) * 100) : 0,
+            'mobile_pct' => $totalDeviceHits > 0 ? round(($devices['mobile'] / $totalDeviceHits) * 100) : 0,
+            'tablet_pct' => $totalDeviceHits > 0 ? round(($devices['tablet'] / $totalDeviceHits) * 100) : 0,
+        ];
+
+        // 5. Recent Visitor Logs (Last 10)
+        $recentVisitors = BlogPostView::with('user:id,name,email')
+            ->where('blog_post_id', $post->id)
+            ->latest()
+            ->take(10)
+            ->get()
+            ->map(function ($v) {
+                $deviceType = 'Desktop';
+                if ($v->user_agent) {
+                    if (preg_match('/(iPad|Tablet|PlayBook|Silk)/i', $v->user_agent)) {
+                        $deviceType = 'Tablet';
+                    } elseif (preg_match('/(Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini)/i', $v->user_agent)) {
+                        $deviceType = 'Mobile';
+                    }
+                }
+
+                $ipMasked = '—';
+                if ($v->ip_address) {
+                    $lastDot = strrpos($v->ip_address, '.');
+                    $ipMasked = $lastDot !== false ? substr($v->ip_address, 0, $lastDot) . '.***' : $v->ip_address;
+                }
+
+                return [
+                    'id'          => $v->id,
+                    'user_name'   => $v->user?->name ?? 'Pengunjung Tamu (Guest)',
+                    'ip_address'  => $ipMasked,
+                    'device'      => $deviceType,
+                    'viewed_date' => $v->viewed_date->toDateString(),
+                    'created_at'  => $v->created_at ? $v->created_at->format('d M Y H:i') : '—',
+                ];
+            });
+
+        return [
+            'total_views'        => $totalViews,
+            'views_today'        => $viewsToday,
+            'views_last_7_days'  => $viewsLast7Days,
+            'views_last_30_days' => $viewsLast30Days,
+            'reading_time'       => $post->reading_time,
+            'word_count'         => $wordCount,
+            'char_count'         => $charCount,
+            'heading_count'      => $headingCount,
+            'image_count'        => $imageCount,
+            'chart_data'         => $chartData,
+            'device_breakdown'   => $deviceBreakdown,
+            'recent_visitors'    => $recentVisitors,
         ];
     }
 

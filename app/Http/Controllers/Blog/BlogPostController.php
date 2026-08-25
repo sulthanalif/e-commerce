@@ -26,7 +26,7 @@ class BlogPostController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:blog-page', only: ['index']),
+            new Middleware('can:blog-page', only: ['index', 'show']),
             new Middleware('can:blog-post-create', only: ['create', 'store']),
             new Middleware('can:blog-post-edit', only: ['edit', 'update']),
             new Middleware('can:blog-post-delete', only: ['destroy']),
@@ -44,6 +44,22 @@ class BlogPostController extends Controller implements HasMiddleware
             'posts'     => $posts,
             'analytics' => $analytics,
             'filters'   => $filters,
+        ]);
+    }
+
+    public function show(string $id)
+    {
+        $post = $this->service->findById($id);
+
+        if (! $post) {
+            abort(404);
+        }
+
+        $analytics = $this->service->getPostAnalytics($post);
+
+        return Inertia::render('blog/posts/Show', [
+            'post'      => $post,
+            'analytics' => $analytics,
         ]);
     }
 

@@ -50,6 +50,12 @@ BlogPost
   2. **Pembaca Hari Ini:** Total pembaca unik pada hari berjalan.
   3. **Artikel Terpopuler:** Artikel dengan jumlah pembaca terbanyak.
   4. **Status Publikasi:** Rasio artikel published dibanding total post.
+- **Halaman Detail & Analisis Per Post (`blogs.posts.show`):**
+  - **Metrik Kunjungan:** Total Views, Views Hari Ini, Views 7 Hari Terakhir, dan Views 30 Hari Terakhir.
+  - **Grafik Tren:** Visualisasi interaktif grafik batang kunjungan harian selama 14 hari terakhir.
+  - **Analisis Konten & Keterbacaan:** Estimasi waktu baca, jumlah kata, jumlah karakter, sub-judul (H2/H3), dan jumlah gambar.
+  - **Distribusi Perangkat:** Proporsi pengunjung Desktop vs Mobile vs Tablet.
+  - **Log Kunjungan Terbaru:** Tabel 10 aktivitas pembaca terakhir lengkap dengan waktu, masked IP, dan jenis perangkat.
 - **Tampilan di Frontend Publik:** Jumlah pembaca ditampilkan pada header artikel di halaman detail (`BlogDetail.vue`) dan badge kartu artikel di halaman listing (`Blog.vue`).
 
 ---

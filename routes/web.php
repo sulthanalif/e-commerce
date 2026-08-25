@@ -391,7 +391,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
 
         Route::prefix('blogs')->name('blogs.')->middleware('throttle:60,1')->group(function () {
             // BlogPostController, BlogCategoryController, BlogTagController have HasMiddleware
-            Route::resource('posts', BlogPostController::class)->except(['show']);
+            Route::resource('posts', BlogPostController::class);
             Route::resource('categories', BlogCategoryController::class)->except(['show', 'create', 'edit']);
             Route::resource('tags', BlogTagController::class)->except(['show', 'create', 'edit']);
             Route::post('upload-image', [BlogPostController::class, 'uploadImage'])->name('upload-image');

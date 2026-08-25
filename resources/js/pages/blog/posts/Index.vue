@@ -21,6 +21,7 @@ import { type PaginatedResponse } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { type ColumnDef } from '@tanstack/vue-table';
 import {
+    BarChart3,
     BookOpen,
     Eye,
     Flame,
@@ -160,7 +161,13 @@ const columns: ColumnDef<BlogPost>[] = [
             h('div', { class: 'max-w-xs' }, [
                 h(
                     'div',
-                    { class: 'font-medium line-clamp-2' },
+                    {
+                        class: 'font-medium line-clamp-2 cursor-pointer hover:underline text-primary',
+                        onClick: () =>
+                            router.visit(
+                                route('blogs.posts.show', row.original.id),
+                            ),
+                    },
                     row.getValue('title'),
                 ),
                 row.original.categories.length > 0
@@ -261,6 +268,12 @@ const columns: ColumnDef<BlogPost>[] = [
 ];
 
 const actionList = computed<ActionItem<BlogPost>[]>(() => [
+    {
+        label: 'Detail & Analisis',
+        icon: BarChart3,
+        onClick: (post: BlogPost) =>
+            router.visit(route('blogs.posts.show', post.id)),
+    },
     ...(canEdit.value
         ? [
               {

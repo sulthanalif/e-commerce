@@ -207,88 +207,80 @@ const imageUrl = (path: string | null) =>
             </div>
 
             <!-- 4 Metric Cards -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
-                        >
-                            <Eye class="h-6 w-6" />
+            <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Total Pembaca
+                        </CardTitle>
+                        <Eye class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{ (analytics.total_views ?? 0).toLocaleString('id-ID') }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Total Pembaca
-                            </p>
-                            <h3 class="text-2xl font-bold tracking-tight">
-                                {{ (analytics.total_views ?? 0).toLocaleString('id-ID') }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Sepanjang waktu (all time)
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Sepanjang waktu (all time)
+                        </p>
                     </CardContent>
                 </Card>
 
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
-                        >
-                            <TrendingUp class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Pembaca Hari Ini
+                        </CardTitle>
+                        <TrendingUp class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{ (analytics.views_today ?? 0).toLocaleString('id-ID') }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Pembaca Hari Ini
-                            </p>
-                            <h3 class="text-2xl font-bold tracking-tight">
-                                {{ (analytics.views_today ?? 0).toLocaleString('id-ID') }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Kunjungan unik hari ini
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Kunjungan unik hari ini
+                        </p>
                     </CardContent>
                 </Card>
 
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
-                        >
-                            <Calendar class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            7 Hari Terakhir
+                        </CardTitle>
+                        <Calendar class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{ (analytics.views_last_7_days ?? 0).toLocaleString('id-ID') }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                7 Hari Terakhir
-                            </p>
-                            <h3 class="text-2xl font-bold tracking-tight">
-                                {{ (analytics.views_last_7_days ?? 0).toLocaleString('id-ID') }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Pembaca minggu ini
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Pembaca minggu ini
+                        </p>
                     </CardContent>
                 </Card>
 
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400"
-                        >
-                            <BarChart3 class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            30 Hari Terakhir
+                        </CardTitle>
+                        <BarChart3 class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{ (analytics.views_last_30_days ?? 0).toLocaleString('id-ID') }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                30 Hari Terakhir
-                            </p>
-                            <h3 class="text-2xl font-bold tracking-tight">
-                                {{ (analytics.views_last_30_days ?? 0).toLocaleString('id-ID') }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Pembaca bulan ini
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Pembaca bulan ini
+                        </p>
                     </CardContent>
                 </Card>
             </div>

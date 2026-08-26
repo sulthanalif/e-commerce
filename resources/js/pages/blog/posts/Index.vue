@@ -2,7 +2,12 @@
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import DataTable, {
     type ActionItem,
 } from '@/components/ui/data-table/DataTable.vue';
@@ -332,115 +337,106 @@ const breadcrumbs = [
             <!-- Analytics Summary Cards -->
             <div
                 v-if="props.analytics"
-                class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                class="grid gap-4 md:grid-cols-2 lg:grid-cols-4"
             >
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
-                        >
-                            <Eye class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Total Pembaca
+                        </CardTitle>
+                        <Eye class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{
+                                (
+                                    props.analytics.total_views ?? 0
+                                ).toLocaleString('id-ID')
+                            }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Total Pembaca
-                            </p>
-                            <h3 class="text-xl font-bold tracking-tight">
-                                {{
-                                    (
-                                        props.analytics.total_views ?? 0
-                                    ).toLocaleString('id-ID')
-                                }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Total tayangan artikel
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Total tayangan artikel
+                        </p>
                     </CardContent>
                 </Card>
 
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
-                        >
-                            <TrendingUp class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Pembaca Hari Ini
+                        </CardTitle>
+                        <TrendingUp class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{
+                                (
+                                    props.analytics.views_today ?? 0
+                                ).toLocaleString('id-ID')
+                            }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Pembaca Hari Ini
-                            </p>
-                            <h3 class="text-xl font-bold tracking-tight">
-                                {{
-                                    (
-                                        props.analytics.views_today ?? 0
-                                    ).toLocaleString('id-ID')
-                                }}
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Kunjungan unik hari ini
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Kunjungan unik hari ini
+                        </p>
                     </CardContent>
                 </Card>
 
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
-                        >
-                            <Flame class="h-6 w-6" />
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Artikel Terpopuler
+                        </CardTitle>
+                        <Flame class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold truncate">
+                            {{
+                                props.analytics.top_post
+                                    ? (
+                                          props.analytics.top_post.views ?? 0
+                                      ).toLocaleString('id-ID') + ' views'
+                                    : '—'
+                            }}
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Artikel Terpopuler
-                            </p>
-                            <h3 class="text-xl font-bold tracking-tight">
-                                {{
-                                    props.analytics.top_post
-                                        ? (
-                                              props.analytics.top_post.views ??
-                                              0
-                                          ).toLocaleString('id-ID') + ' views'
-                                        : '—'
-                                }}
-                            </h3>
-                            <p
-                                class="text-xs text-muted-foreground truncate"
-                                :title="props.analytics.top_post?.title"
+                        <p
+                            class="text-xs text-muted-foreground truncate"
+                            :title="props.analytics.top_post?.title"
+                        >
+                            {{
+                                props.analytics.top_post?.title ??
+                                'Belum ada data'
+                            }}
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader
+                        class="flex flex-row items-center justify-between pb-2"
+                    >
+                        <CardTitle class="text-sm font-medium">
+                            Status Publikasi
+                        </CardTitle>
+                        <BookOpen class="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold">
+                            {{ props.analytics.total_published }}
+                            <span
+                                class="text-sm font-normal text-muted-foreground"
                             >
-                                {{
-                                    props.analytics.top_post?.title ??
-                                    'Belum ada data'
-                                }}
-                            </p>
+                                / {{ props.analytics.total_posts }}
+                            </span>
                         </div>
-                    </CardContent>
-                </Card>
-
-                <Card class="border shadow-sm">
-                    <CardContent class="flex items-center gap-4 p-5">
-                        <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400"
-                        >
-                            <BookOpen class="h-6 w-6" />
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-xs font-medium text-muted-foreground">
-                                Status Publikasi
-                            </p>
-                            <h3 class="text-xl font-bold tracking-tight">
-                                {{ props.analytics.total_published }}
-                                <span
-                                    class="text-sm font-normal text-muted-foreground"
-                                >
-                                    / {{ props.analytics.total_posts }}
-                                </span>
-                            </h3>
-                            <p class="text-xs text-muted-foreground truncate">
-                                Terbit dari total post
-                            </p>
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Terbit dari total post
+                        </p>
                     </CardContent>
                 </Card>
             </div>

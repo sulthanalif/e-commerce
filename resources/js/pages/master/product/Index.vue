@@ -16,6 +16,11 @@ import {
 import { Input } from '@/components/ui/input';
 import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -30,6 +35,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { type ColumnDef } from '@tanstack/vue-table';
 import axios from 'axios';
 import {
+    Banknote,
     Box,
     ClipboardList,
     Download,
@@ -77,6 +83,8 @@ const props = defineProps<{
         category_id?: string;
         brand_id?: string;
         status?: string;
+        price_min?: number | string | null;
+        price_max?: number | string | null;
     };
     importErrors?: string[];
     importSummary?: string;
@@ -97,24 +105,105 @@ const categoryOptions = computed(() =>
 const filterCategory = ref<string | null>(props.filters?.category_id ?? null);
 const filterBrand = ref<string | null>(props.filters?.brand_id ?? null);
 const filterStatus = ref<string | null>(props.filters?.status ?? null);
+const filterPriceMin = ref<number | null>(
+    props.filters?.price_min != null ? Number(props.filters.price_min) : null,
+);
+const filterPriceMax = ref<number | null>(
+    props.filters?.price_max != null ? Number(props.filters.price_max) : null,
+);
+const tempPriceMin = ref<number | null>(filterPriceMin.value);
+const tempPriceMax = ref<number | null>(filterPriceMax.value);
+const isPricePopoverOpen = ref(false);
+
+const hasPriceFilter = computed(
+    () => filterPriceMin.value !== null || filterPriceMax.value !== null,
+);
 
 const hasActiveFilters = computed(
-    () => !!(filterCategory.value || filterBrand.value || filterStatus.value),
+    () =>
+        !!(
+            filterCategory.value ||
+            filterBrand.value ||
+            filterStatus.value ||
+            hasPriceFilter.value
+        ),
 );
+
+const pricePresets = [
+    { label: '< 1 Jt', min: null, max: 1000000 },
+    { label: '1 – 5 Jt', min: 1000000, max: 5000000 },
+    { label: '5 – 15 Jt', min: 5000000, max: 15000000 },
+    { label: '15 – 30 Jt', min: 15000000, max: 30000000 },
+    { label: '> 30 Jt', min: 30000000, max: null },
+];
+
+const isPresetSelected = (preset: { min: number | null; max: number | null }) => {
+    return tempPriceMin.value === preset.min && tempPriceMax.value === preset.max;
+};
+
+const applyPreset = (preset: { min: number | null; max: number | null }) => {
+    if (isPresetSelected(preset)) {
+        tempPriceMin.value = null;
+        tempPriceMax.value = null;
+    } else {
+        tempPriceMin.value = preset.min;
+        tempPriceMax.value = preset.max;
+    }
+};
+
+const formatCompact = (val: number): string => {
+    if (val >= 1000000000) return `${val / 1000000000}M`;
+    if (val >= 1000000) return `${val / 1000000}Jt`;
+    if (val >= 1000) return `${val / 1000}rb`;
+    return `Rp ${val.toLocaleString('id-ID')}`;
+};
+
+const priceFilterButtonLabel = computed(() => {
+    if (filterPriceMin.value != null && filterPriceMax.value != null) {
+        return `${formatCompact(filterPriceMin.value)} – ${formatCompact(filterPriceMax.value)}`;
+    }
+    if (filterPriceMin.value != null) {
+        return `≥ ${formatCompact(filterPriceMin.value)}`;
+    }
+    if (filterPriceMax.value != null) {
+        return `≤ ${formatCompact(filterPriceMax.value)}`;
+    }
+    return 'Rentang Harga';
+});
 
 const applyFilters = () =>
     handleFilterChange({
         category_id: filterCategory.value,
         brand_id: filterBrand.value,
         status: filterStatus.value,
+        price_min: filterPriceMin.value,
+        price_max: filterPriceMax.value,
     });
+
+const confirmPriceFilter = () => {
+    filterPriceMin.value = tempPriceMin.value;
+    filterPriceMax.value = tempPriceMax.value;
+    isPricePopoverOpen.value = false;
+    applyFilters();
+};
 
 const resetFilters = () => {
     filterCategory.value = null;
     filterBrand.value = null;
     filterStatus.value = null;
+    filterPriceMin.value = null;
+    filterPriceMax.value = null;
+    tempPriceMin.value = null;
+    tempPriceMax.value = null;
     applyFilters();
 };
+
+watch(isPricePopoverOpen, (open) => {
+    if (open) {
+        tempPriceMin.value = filterPriceMin.value;
+        tempPriceMax.value = filterPriceMax.value;
+    }
+});
 
 const page = usePage();
 const authPermissions = (page.props.auth as any).permissions as Record<
@@ -956,6 +1045,125 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                                 <SelectItem value="draft">Draft</SelectItem>
                             </SelectContent>
                         </Select>
+
+                        <!-- Filter Rentang Harga -->
+                        <Popover v-model:open="isPricePopoverOpen">
+                            <PopoverTrigger as-child>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    class="h-9 gap-2 border-dashed"
+                                    :class="{
+                                        'border-primary bg-primary/5 font-medium text-primary':
+                                            hasPriceFilter,
+                                    }"
+                                >
+                                    <Banknote class="h-4 w-4" />
+                                    <span>{{ priceFilterButtonLabel }}</span>
+                                    <span
+                                        v-if="hasPriceFilter"
+                                        class="ml-0.5 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary"
+                                    >
+                                        ✓
+                                    </span>
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent class="w-80 p-4" align="start">
+                                <div class="space-y-3">
+                                    <div
+                                        class="flex items-center justify-between border-b pb-2"
+                                    >
+                                        <span class="text-xs font-semibold"
+                                            >Filter Rentang Harga</span
+                                        >
+                                        <button
+                                            v-if="
+                                                tempPriceMin !== null ||
+                                                tempPriceMax !== null
+                                            "
+                                            type="button"
+                                            class="text-[11px] text-muted-foreground transition-colors hover:text-destructive"
+                                            @click="
+                                                tempPriceMin = null;
+                                                tempPriceMax = null;
+                                            "
+                                        >
+                                            Reset
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="space-y-1">
+                                            <label
+                                                class="text-[11px] font-medium text-muted-foreground"
+                                                >Harga Min</label
+                                            >
+                                            <InputCurrency
+                                                v-model="tempPriceMin"
+                                                placeholder="Rp Min"
+                                                class="h-8 text-xs"
+                                            />
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label
+                                                class="text-[11px] font-medium text-muted-foreground"
+                                                >Harga Max</label
+                                            >
+                                            <InputCurrency
+                                                v-model="tempPriceMax"
+                                                placeholder="Rp Max"
+                                                class="h-8 text-xs"
+                                            />
+                                        </div>
+                                    </div>
+                                    <!-- Preset Pilihan Cepat -->
+                                    <div class="space-y-1 pt-1">
+                                        <span
+                                            class="text-[10px] text-muted-foreground"
+                                            >Pilihan Cepat:</span
+                                        >
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <Button
+                                                v-for="preset in pricePresets"
+                                                :key="preset.label"
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                class="h-6 px-2 text-[11px]"
+                                                :class="{
+                                                    'border-primary bg-primary/10 font-semibold text-primary':
+                                                        isPresetSelected(preset),
+                                                }"
+                                                @click="applyPreset(preset)"
+                                            >
+                                                {{ preset.label }}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <div
+                                        class="flex items-center justify-end gap-2 border-t pt-2.5"
+                                    >
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="h-7 text-xs"
+                                            @click="isPricePopoverOpen = false"
+                                        >
+                                            Batal
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            class="h-7 text-xs"
+                                            @click="confirmPriceFilter"
+                                        >
+                                            Terapkan
+                                        </Button>
+                                    </div>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+
                         <Button
                             v-if="hasActiveFilters"
                             variant="ghost"

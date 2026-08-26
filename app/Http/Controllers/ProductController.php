@@ -38,8 +38,10 @@ class ProductController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
-        $search  = $request->input('search', null);
-        $perPage = (int) $request->input('per_page', 10);
+        $search   = $request->input('search', null);
+        $perPage  = (int) $request->input('per_page', 10);
+        $priceMin = $request->filled('price_min') ? (float) $request->input('price_min') : null;
+        $priceMax = $request->filled('price_max') ? (float) $request->input('price_max') : null;
 
         $products   = $this->service->getProducts(
             $search,
@@ -47,6 +49,8 @@ class ProductController extends Controller implements HasMiddleware
             $request->input('category_id', null),
             $request->input('brand_id', null),
             $request->input('status', null),
+            $priceMin,
+            $priceMax,
         );
         $brands     = $this->brandService->getAllBrands()->map(fn ($b) => ['id' => $b->id, 'name' => $b->name]);
         $categories = $this->categoryService->getFirstLevelChildren()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]);
@@ -55,7 +59,7 @@ class ProductController extends Controller implements HasMiddleware
             'products'   => $products,
             'brands'     => $brands,
             'categories' => $categories,
-            'filters'    => $request->only(['search', 'category_id', 'brand_id', 'status']),
+            'filters'    => $request->only(['search', 'category_id', 'brand_id', 'status', 'price_min', 'price_max']),
         ]);
     }
 

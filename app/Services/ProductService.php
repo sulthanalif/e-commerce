@@ -26,8 +26,15 @@ class ProductService
         private ImageHandler $imageHandler,
     ) {}
 
-    public function getProducts(?string $search, int $perPage, ?string $categoryId = null, ?string $brandId = null, ?string $status = null)
-    {
+    public function getProducts(
+        ?string $search,
+        int $perPage,
+        ?string $categoryId = null,
+        ?string $brandId = null,
+        ?string $status = null,
+        ?float $priceMin = null,
+        ?float $priceMax = null,
+    ) {
         return Product::query()
             // select eksplisit wajib: scopeSearchTerms menambahkan kolom
             // search_score lewat selectRaw, dan tanpa select dasar kolom itu
@@ -40,6 +47,9 @@ class ProductService
             ->when($categoryId, fn ($query, $categoryId) => $query->where('category_id', $categoryId))
             ->when($brandId, fn ($query, $brandId) => $query->where('brand_id', $brandId))
             ->when($status, fn ($query, $status) => $query->where('is_active', $status === 'active'))
+            ->when($priceMin !== null && $priceMax !== null, fn ($query) => $query->whereHas('skus', fn ($sq) => $sq->whereBetween('price', [$priceMin, $priceMax])))
+            ->when($priceMin !== null && $priceMax === null, fn ($query) => $query->whereHas('skus', fn ($sq) => $sq->where('price', '>=', $priceMin)))
+            ->when($priceMin === null && $priceMax !== null, fn ($query) => $query->whereHas('skus', fn ($sq) => $sq->where('price', '<=', $priceMax)))
             // Relevansi mendahului urutan terbaru saat ada kata pencarian.
             ->when($search, fn ($query) => $query->orderByDesc('search_score'))
             ->latest()

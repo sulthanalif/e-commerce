@@ -66,8 +66,12 @@ use App\Http\Controllers\Settings\ClipperSettingController;
 use App\Http\Controllers\Affiliate\ClipperSubmissionController;
 use App\Http\Controllers\Affiliate\AdminClipperController;
 use App\Http\Controllers\Affiliate\AdminClipperJobController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+
+// SEO & Google Search Console Sitemap
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 Route::get('/', [LandingPageController::class, 'index'])
     ->name('home');

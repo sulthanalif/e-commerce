@@ -1,2 +1,48 @@
 User-agent: *
-Disallow:
+Allow: /
+Allow: /shop
+Allow: /product/
+Allow: /blog
+Allow: /event/
+Allow: /careers
+Allow: /portfolio
+Allow: /contact
+Allow: /pc-builder
+Allow: /affiliate
+
+# Disallow private user & checkout pages
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order/
+Disallow: /account
+Disallow: /my-orders
+Disallow: /my-points
+Disallow: /my-builds
+Disallow: /wishlist
+
+# Disallow admin & internal management pages
+Disallow: /dashboard
+Disallow: /ai/
+Disallow: /master/
+Disallow: /transactions/
+Disallow: /reports/
+Disallow: /settings/
+Disallow: /finance/
+Disallow: /careers/job-categories
+Disallow: /careers/job-postings
+Disallow: /careers/job-applications
+Disallow: /blogs/
+Disallow: /landingpage/
+Disallow: /affiliates/
+Disallow: /affiliate-commission-rules/
+Disallow: /affiliate-commissions/
+Disallow: /affiliate-withdrawals/
+Disallow: /clipper-jobs/
+Disallow: /clipper/
+Disallow: /affiliate-dashboard/
+Disallow: /sales-dashboard/
+Disallow: /webhooks/
+Disallow: /api/
+
+# Sitemap location for Google Search Console & other crawlers
+Sitemap: https://jayapc.com/sitemap.xml

@@ -25,9 +25,13 @@ class StoreBlogPostRequest extends FormRequest
             'status'           => ['required', Rule::in(['draft', 'published'])],
             'published_at'     => ['nullable', 'date'],
             'category_ids'     => ['nullable', 'array'],
-            'category_ids.*'   => ['string', 'exists:blog_categories,id'],
+            'category_ids.*'   => ['string', 'max:100'],
+            'categories'       => ['nullable', 'array'],
+            'categories.*'     => ['string', 'max:100'],
             'tag_ids'          => ['nullable', 'array'],
-            'tag_ids.*'        => ['string', 'exists:blog_tags,id'],
+            'tag_ids.*'        => ['string', 'max:100'],
+            'tags'             => ['nullable', 'array'],
+            'tags.*'           => ['string', 'max:100'],
         ];
     }
 }

@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Helpers\ImageHandler;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogPostView;
+use App\Models\BlogTag;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -47,9 +49,12 @@ class BlogPostService
 
     public function store(array $data): BlogPost
     {
-        $categoryIds = $data['category_ids'] ?? [];
-        $tagIds      = $data['tag_ids'] ?? [];
-        unset($data['category_ids'], $data['tag_ids']);
+        $rawCategories = $data['categories'] ?? $data['category_ids'] ?? [];
+        $rawTags       = $data['tags'] ?? $data['tag_ids'] ?? [];
+        unset($data['categories'], $data['category_ids'], $data['tags'], $data['tag_ids']);
+
+        $categoryIds = $this->resolveCategoryIds($rawCategories);
+        $tagIds      = $this->resolveTagIds($rawTags);
 
         $data['user_id'] = auth()->id();
         $data['slug']    = $this->uniqueSlug($data['slug'] ?? $data['title']);
@@ -71,9 +76,12 @@ class BlogPostService
 
     public function update(BlogPost $post, array $data): BlogPost
     {
-        $categoryIds = $data['category_ids'] ?? [];
-        $tagIds      = $data['tag_ids'] ?? [];
-        unset($data['category_ids'], $data['tag_ids']);
+        $rawCategories = $data['categories'] ?? $data['category_ids'] ?? [];
+        $rawTags       = $data['tags'] ?? $data['tag_ids'] ?? [];
+        unset($data['categories'], $data['category_ids'], $data['tags'], $data['tag_ids']);
+
+        $categoryIds = $this->resolveCategoryIds($rawCategories);
+        $tagIds      = $this->resolveTagIds($rawTags);
 
         $data['slug'] = $this->uniqueSlug($data['slug'] ?? $data['title'], $post->id);
 
@@ -306,6 +314,98 @@ class BlogPostService
                 ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
                 ->exists()
         ) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
+    }
+
+    private function resolveCategoryIds(array $categories): array
+    {
+        $ids = [];
+        foreach ($categories as $cat) {
+            $cat = trim((string) $cat);
+            if ($cat === '') {
+                continue;
+            }
+
+            if (Str::isUlid($cat)) {
+                $found = BlogCategory::find($cat);
+                if ($found) {
+                    $ids[] = $found->id;
+                    continue;
+                }
+            }
+
+            $category = BlogCategory::where('name', $cat)
+                ->orWhere('slug', Str::slug($cat))
+                ->first();
+
+            if (! $category) {
+                $category = BlogCategory::create([
+                    'name' => $cat,
+                    'slug' => $this->uniqueCategorySlug($cat),
+                ]);
+            }
+
+            $ids[] = $category->id;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    private function resolveTagIds(array $tags): array
+    {
+        $ids = [];
+        foreach ($tags as $tag) {
+            $tag = trim((string) $tag);
+            if ($tag === '') {
+                continue;
+            }
+
+            if (Str::isUlid($tag)) {
+                $found = BlogTag::find($tag);
+                if ($found) {
+                    $ids[] = $found->id;
+                    continue;
+                }
+            }
+
+            $tagModel = BlogTag::where('name', $tag)
+                ->orWhere('slug', Str::slug($tag))
+                ->first();
+
+            if (! $tagModel) {
+                $tagModel = BlogTag::create([
+                    'name' => $tag,
+                    'slug' => $this->uniqueTagSlug($tag),
+                ]);
+            }
+
+            $ids[] = $tagModel->id;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    private function uniqueCategorySlug(string $value): string
+    {
+        $base = Str::slug($value) ?: 'category';
+        $slug = $base;
+        $i = 1;
+        while (BlogCategory::where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$i}";
+            $i++;
+        }
+        return $slug;
+    }
+
+    private function uniqueTagSlug(string $value): string
+    {
+        $base = Str::slug($value) ?: 'tag';
+        $slug = $base;
+        $i = 1;
+        while (BlogTag::where('slug', $slug)->exists()) {
             $slug = "{$base}-{$i}";
             $i++;
         }

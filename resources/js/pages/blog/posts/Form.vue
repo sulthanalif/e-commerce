@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TagInput from '@/components/forms/TagInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,14 +63,27 @@ const form = useForm({
     published_at: props.post?.published_at
         ? props.post.published_at.slice(0, 16)
         : '',
-    category_ids: props.post?.categories.map((c) => c.id) ?? ([] as string[]),
-    tag_ids: props.post?.tags.map((t) => t.id) ?? ([] as string[]),
+    categories: props.post?.categories.map((c) => c.name) ?? ([] as string[]),
+    tags: props.post?.tags.map((t) => t.name) ?? ([] as string[]),
 });
+
+const categorySuggestions = computed(() => props.categories.map((c) => c.name));
+const tagSuggestions = computed(() => props.tags.map((t) => t.name));
 
 onMounted(() => {
     const prefill = localStorage.getItem('blog_prefill');
     if (prefill) {
         const data = JSON.parse(prefill);
+        if (data.category_ids && !data.categories) {
+            data.categories = props.categories
+                .filter((c) => data.category_ids.includes(c.id))
+                .map((c) => c.name);
+        }
+        if (data.tag_ids && !data.tags) {
+            data.tags = props.tags
+                .filter((t) => data.tag_ids.includes(t.id))
+                .map((t) => t.name);
+        }
         Object.assign(form, data);
         if (data.meta_title) metaTitleManual.value = true;
         if (data.meta_description) metaDescManual.value = true;
@@ -91,18 +105,6 @@ const onImageChange = (e: Event) => {
 const removeImage = () => {
     form.featured_image = null;
     imagePreview.value = null;
-};
-
-const toggleCategory = (id: string) => {
-    const idx = form.category_ids.indexOf(id);
-    if (idx >= 0) form.category_ids.splice(idx, 1);
-    else form.category_ids.push(id);
-};
-
-const toggleTag = (id: string) => {
-    const idx = form.tag_ids.indexOf(id);
-    if (idx >= 0) form.tag_ids.splice(idx, 1);
-    else form.tag_ids.push(id);
 };
 
 // ── Slug auto-fill ────────────────────────────────────────────────────────────
@@ -776,28 +778,18 @@ const breadcrumbs = [
                     <div
                         class="flex flex-col gap-3 rounded-xl border bg-card p-5"
                     >
-                        <h3 class="text-sm font-semibold">Kategori</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                v-for="cat in props.categories"
-                                :key="cat.id"
-                                type="button"
-                                class="rounded-full border px-3 py-1 text-sm transition-colors"
-                                :class="
-                                    form.category_ids.includes(cat.id)
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-input hover:bg-accent'
-                                "
-                                @click="toggleCategory(cat.id)"
-                            >
-                                {{ cat.name }}
-                            </button>
-                        </div>
+                        <Label class="text-sm font-semibold">Kategori</Label>
+                        <TagInput
+                            v-model="form.categories"
+                            :suggestions="categorySuggestions"
+                            placeholder="Pilih atau ketik kategori..."
+                            preserve-case
+                        />
                         <p
-                            v-if="!props.categories.length"
-                            class="text-xs text-muted-foreground"
+                            v-if="form.errors.categories"
+                            class="text-xs text-destructive"
                         >
-                            Belum ada kategori.
+                            {{ form.errors.categories }}
                         </p>
                     </div>
 
@@ -805,28 +797,18 @@ const breadcrumbs = [
                     <div
                         class="flex flex-col gap-3 rounded-xl border bg-card p-5"
                     >
-                        <h3 class="text-sm font-semibold">Tag</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                v-for="tag in props.tags"
-                                :key="tag.id"
-                                type="button"
-                                class="rounded-full border px-3 py-1 text-sm transition-colors"
-                                :class="
-                                    form.tag_ids.includes(tag.id)
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-input hover:bg-accent'
-                                "
-                                @click="toggleTag(tag.id)"
-                            >
-                                {{ tag.name }}
-                            </button>
-                        </div>
+                        <Label class="text-sm font-semibold">Tag</Label>
+                        <TagInput
+                            v-model="form.tags"
+                            :suggestions="tagSuggestions"
+                            placeholder="Pilih atau ketik tag..."
+                            preserve-case
+                        />
                         <p
-                            v-if="!props.tags.length"
-                            class="text-xs text-muted-foreground"
+                            v-if="form.errors.tags"
+                            class="text-xs text-destructive"
                         >
-                            Belum ada tag.
+                            {{ form.errors.tags }}
                         </p>
                     </div>
                 </div>

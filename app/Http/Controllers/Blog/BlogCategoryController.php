@@ -30,11 +30,13 @@ class BlogCategoryController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
-        $perPage = (int) $request->input('per_page', 15);
-        $categories = $this->service->paginate($perPage);
+        $perPage    = (int) $request->input('per_page', 15);
+        $search     = $request->input('search');
+        $categories = $this->service->paginate($perPage, $search);
 
         return Inertia::render('blog/categories/Index', [
             'categories' => $categories,
+            'filters'    => $request->only(['search', 'per_page']),
         ]);
     }
 

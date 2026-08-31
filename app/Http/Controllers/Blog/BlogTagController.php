@@ -31,10 +31,12 @@ class BlogTagController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         $perPage = (int) $request->input('per_page', 15);
-        $tags = $this->service->paginate($perPage);
+        $search  = $request->input('search');
+        $tags    = $this->service->paginate($perPage, $search);
 
         return Inertia::render('blog/tags/Index', [
-            'tags' => $tags,
+            'tags'    => $tags,
+            'filters' => $request->only(['search', 'per_page']),
         ]);
     }
 

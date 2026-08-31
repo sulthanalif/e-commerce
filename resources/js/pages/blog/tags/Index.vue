@@ -37,7 +37,10 @@ const canCreate = computed(() => !!authPermissions['blog-tag-create']);
 const canEdit = computed(() => !!authPermissions['blog-tag-edit']);
 const canDelete = computed(() => !!authPermissions['blog-tag-delete']);
 
-const props = defineProps<{ tags: PaginatedResponse<BlogTag> }>();
+const props = defineProps<{
+    tags: PaginatedResponse<BlogTag>;
+    filters?: Record<string, string>;
+}>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } =
     useDataTable({

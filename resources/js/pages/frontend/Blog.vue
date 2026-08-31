@@ -64,7 +64,11 @@ const selectTag = (slug: string) => {
 };
 
 const goToPage = (url: string | null) => {
-    if (url) router.visit(url);
+    if (url) router.visit(url, { preserveState: true, replace: true });
+};
+
+const goToPageNumber = (page: number) => {
+    applyFilter({ page: String(page) });
 };
 
 const featuredPost = computed(
@@ -424,11 +428,7 @@ const formatDate = (dateStr: string | null) => {
                                             ? 'page'
                                             : undefined
                                     "
-                                    @click="
-                                        goToPage(
-                                            props.posts.links[p]?.url ?? null,
-                                        )
-                                    "
+                                    @click="goToPageNumber(p)"
                                 >
                                     {{ p }}
                                 </button>

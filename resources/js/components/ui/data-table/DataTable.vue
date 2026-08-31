@@ -82,7 +82,11 @@ const emit = defineEmits<{
 const sorting = ref<SortingState>([])
 const columnFilters = ref<ColumnFiltersState>([])
 const columnVisibility = ref<VisibilityState>({})
-const searchInput = ref('')
+const searchInput = ref(
+  typeof window !== 'undefined'
+    ? (new URLSearchParams(window.location.search).get('search') ?? '')
+    : ''
+)
 
 watch(searchInput, (val) => {
   emit('searchChange', val)

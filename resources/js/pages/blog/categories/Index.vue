@@ -39,7 +39,10 @@ const canCreate = computed(() => !!authPermissions['blog-category-create']);
 const canEdit = computed(() => !!authPermissions['blog-category-edit']);
 const canDelete = computed(() => !!authPermissions['blog-category-delete']);
 
-const props = defineProps<{ categories: PaginatedResponse<BlogCategory> }>();
+const props = defineProps<{
+    categories: PaginatedResponse<BlogCategory>;
+    filters?: Record<string, string>;
+}>();
 
 const { handlePageChange, handlePerPageChange, handleSearchChange } =
     useDataTable({

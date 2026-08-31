@@ -54,6 +54,7 @@ class ProductService
             ->when($search, fn ($query) => $query->orderByDesc('search_score'))
             ->latest()
             ->paginate($perPage)
+            ->withQueryString()
             ->through(fn ($product) => [
                 'id'            => $product->id,
                 'product_code'  => $product->product_code,

@@ -50,7 +50,8 @@ class CategoryService
                     ->orWhere('slug', 'like', "%{$search}%");
             })
             ->orderBy('name')
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function getParents()

@@ -18,7 +18,8 @@ class BrandService
                     ->orWhere('slug', 'like', "%{$search}%");
             })
             ->orderBy('name', 'asc')
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function storeBrand(BrandDto $dto)

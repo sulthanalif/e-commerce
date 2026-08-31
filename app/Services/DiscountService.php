@@ -15,7 +15,8 @@ class DiscountService
         return Discount::withCount('items')
             ->when($request->input('search'), fn ($q) => $q->where('title', 'like', '%' . $request->input('search') . '%'))
             ->latest()
-            ->paginate($request->input('per_page', 10));
+            ->paginate($request->input('per_page', 10))
+            ->withQueryString();
     }
 
     public function findById(string $id)

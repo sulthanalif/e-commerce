@@ -38,7 +38,8 @@ class CategoryController extends Controller implements HasMiddleware
 
         return Inertia::render('master/Category', [
             'categories' => $categories,
-            'parents' => $parents,
+            'parents'    => $parents,
+            'filters'    => $request->only(['search', 'per_page']),
         ]);
     }
     

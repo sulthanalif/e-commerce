@@ -41,9 +41,7 @@ class BrandController extends Controller implements HasMiddleware
 
         return Inertia::render('master/Brand', [
             'brands' => $brands,
-            'filters' => [
-                'search' => $search
-            ]
+            'filters' => $request->only(['search', 'per_page']),
         ]);
     }
 

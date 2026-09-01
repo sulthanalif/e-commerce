@@ -21,6 +21,7 @@ import {
     Package,
     Pin,
     Save,
+    Sparkles,
     Store,
     X,
 } from 'lucide-vue-next';
@@ -46,7 +47,8 @@ interface Product {
 
 interface PartnerBrandData {
     id?: string;
-    brand_id: string | null;
+    brand_id?: string | null;
+    brand_ids?: string[];
     product_ids: string[];
     pinned_product_ids: string[];
     start_date: string | null;
@@ -71,9 +73,16 @@ const props = defineProps<{
 
 const page = usePage();
 
+const initialBrandIds =
+    props.item?.brand_ids && props.item.brand_ids.length > 0
+        ? props.item.brand_ids
+        : props.item?.brand_id
+          ? [props.item.brand_id]
+          : [];
+
 const form = useForm({
     _method: props.item?.id ? 'PUT' : 'POST',
-    brand_id: props.item?.brand_id ?? (null as string | null),
+    brand_ids: initialBrandIds as string[],
     product_ids: props.item?.product_ids ?? ([] as string[]),
     pinned_product_ids: props.item?.pinned_product_ids ?? ([] as string[]),
     start_date: props.item?.start_date ?? '',
@@ -117,14 +126,46 @@ const removeBannerImage = () => {
     bannerPreview.value = null;
 };
 
+const brandOptions = computed(() =>
+    [...props.brands]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((b) => ({ value: b.id, label: b.name })),
+);
+
+const selectedBrands = computed(() =>
+    props.brands.filter((b) => form.brand_ids.includes(b.id)),
+);
+
+const selectedBrandNames = computed(() =>
+    selectedBrands.value.map((b) => b.name),
+);
+
+const selectedBrandNamesLabel = computed(() =>
+    selectedBrandNames.value.join(' × '),
+);
+
+const isCollab = computed(() => form.brand_ids.length > 1);
+
+const removeBrand = (brandId: string) => {
+    form.brand_ids = form.brand_ids.filter((id) => id !== brandId);
+};
+
+const selectAllBrands = () => {
+    form.brand_ids = props.brands.map((b) => b.id);
+};
+
+const clearBrands = () => {
+    form.brand_ids = [];
+};
+
 const brandProducts = computed(() =>
-    form.brand_id
-        ? props.products.filter((p) => p.brand_id === form.brand_id)
+    form.brand_ids.length > 0
+        ? props.products.filter((p) => form.brand_ids.includes(p.brand_id))
         : [],
 );
 
 watch(
-    () => form.brand_id,
+    () => [...form.brand_ids],
     () => {
         const validIds = new Set(brandProducts.value.map((p) => p.id));
         form.product_ids = form.product_ids.filter((id) => validIds.has(id));
@@ -132,6 +173,7 @@ watch(
             validIds.has(id),
         );
     },
+    { deep: true },
 );
 
 const pickerOpen = ref(false);
@@ -185,22 +227,15 @@ const bannerGradient = computed(
         `linear-gradient(135deg, ${form.banner_bg_from} 0%, ${form.banner_bg_to} 100%)`,
 );
 
-const selectedBrandName = computed(() =>
-    form.brand_id
-        ? (props.brands.find((b) => b.id === form.brand_id)?.name ?? '')
-        : '',
-);
-
-const brandOptions = computed(() =>
-    [...props.brands]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((b) => ({ value: b.id, label: b.name })),
-);
+const defaultSectionTitle = computed(() => {
+    if (form.brand_ids.length === 0) return 'Brand Collection';
+    if (form.brand_ids.length === 1) return `${selectedBrandNamesLabel.value} Collection`;
+    return `${selectedBrandNamesLabel.value} Collab`;
+});
 
 // Sama seperti FE: kata terakhir dapat warna aksen.
 const sectionTitleParts = computed(() => {
-    const raw =
-        form.section_title.trim() || `${selectedBrandName.value} Collection`;
+    const raw = form.section_title.trim() || defaultSectionTitle.value;
     const i = raw.lastIndexOf(' ');
     return i === -1
         ? { head: '', accent: raw }
@@ -229,7 +264,7 @@ const rotatingCount = computed(() =>
 const statusInfo = computed(() => {
     if (!form.is_active)
         return { label: 'Non-Aktif', variant: 'secondary' as const };
-    if (!form.brand_id)
+    if (form.brand_ids.length === 0)
         return { label: 'Belum ada brand', variant: 'secondary' as const };
     if (form.product_ids.length === 0)
         return { label: 'Belum ada produk', variant: 'secondary' as const };
@@ -243,7 +278,7 @@ const statusInfo = computed(() => {
 
 const hiddenReason = computed(() => {
     if (!form.is_active) return 'status non-aktif';
-    if (!form.brand_id) return 'belum ada brand dipilih';
+    if (form.brand_ids.length === 0) return 'belum ada brand dipilih';
     if (form.product_ids.length === 0) return 'belum ada produk dipilih';
     if (previewProductIds.value.length === 0)
         return 'semua produk terpilih stoknya habis';
@@ -333,22 +368,73 @@ const breadcrumbs = [
                             </CardTitle>
                         </CardHeader>
                         <CardContent class="space-y-4">
-                            <div class="space-y-1.5">
-                                <Label class="text-xs text-muted-foreground"
-                                    >Brand</Label
-                                >
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <Label class="text-xs text-muted-foreground"
+                                        >Brand Mitra / Kolaborasi</Label
+                                    >
+                                    <div
+                                        v-if="brandOptions.length > 0"
+                                        class="flex gap-2 text-[11px]"
+                                    >
+                                        <button
+                                            type="button"
+                                            @click="selectAllBrands"
+                                            class="font-medium text-primary hover:underline"
+                                        >
+                                            Pilih Semua
+                                        </button>
+                                        <button
+                                            v-if="form.brand_ids.length > 0"
+                                            type="button"
+                                            @click="clearBrands"
+                                            class="font-medium text-destructive hover:underline"
+                                        >
+                                            Kosongkan
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <ComboBox
-                                    v-model="form.brand_id"
+                                    v-model="form.brand_ids"
                                     :options="brandOptions"
                                     placeholder="-- Pilih brand --"
                                     search-placeholder="Cari brand..."
                                     empty-text="Brand tidak ditemukan."
+                                    multiple
                                 />
+
+                                <!-- Selected Brands Badges -->
+                                <div
+                                    v-if="selectedBrands.length > 0"
+                                    class="flex flex-wrap gap-1.5 pt-1"
+                                >
+                                    <Badge
+                                        v-for="b in selectedBrands"
+                                        :key="b.id"
+                                        variant="secondary"
+                                        class="flex items-center gap-1.5 px-2.5 py-1 text-xs"
+                                    >
+                                        <span>{{ b.name }}</span>
+                                        <button
+                                            type="button"
+                                            @click="removeBrand(b.id)"
+                                            class="text-muted-foreground hover:text-destructive transition-colors ml-0.5"
+                                            title="Hapus brand"
+                                        >
+                                            <X class="h-3 w-3" />
+                                        </button>
+                                    </Badge>
+                                </div>
+
+                                <p class="text-[11px] text-muted-foreground">
+                                    Bisa memilih lebih dari satu brand untuk event kolaborasi / co-branding.
+                                </p>
                                 <p
-                                    v-if="form.errors.brand_id"
+                                    v-if="form.errors.brand_ids"
                                     class="text-xs text-destructive"
                                 >
-                                    {{ form.errors.brand_id }}
+                                    {{ form.errors.brand_ids }}
                                 </p>
                             </div>
 
@@ -359,16 +445,15 @@ const breadcrumbs = [
                                 <Input
                                     v-model="form.section_title"
                                     :placeholder="
-                                        selectedBrandName
-                                            ? `${selectedBrandName} Collection`
-                                            : 'mis. ASUS Collection'
+                                        selectedBrandNamesLabel
+                                            ? defaultSectionTitle
+                                            : 'mis. ASUS Collection atau ASUS × ROG Collab'
                                     "
                                 />
                                 <p class="text-[11px] text-muted-foreground">
                                     Kosongkan untuk memakai default
                                     <span class="font-medium"
-                                        >“{{ selectedBrandName || 'Brand' }}
-                                        Collection”</span
+                                        >“{{ defaultSectionTitle }}”</span
                                     >. Kata terakhir otomatis diberi warna
                                     aksen.
                                 </p>
@@ -403,7 +488,7 @@ const breadcrumbs = [
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        :disabled="!form.brand_id"
+                                        :disabled="form.brand_ids.length === 0"
                                         @click="pickerOpen = true"
                                     >
                                         <Package class="mr-1.5 h-3.5 w-3.5" />
@@ -422,17 +507,17 @@ const breadcrumbs = [
                         </CardHeader>
                         <CardContent>
                             <div
-                                v-if="!form.brand_id"
+                                v-if="form.brand_ids.length === 0"
                                 class="py-8 text-center text-sm text-muted-foreground"
                             >
-                                Pilih brand terlebih dahulu untuk melihat produk
+                                Pilih minimal satu brand terlebih dahulu untuk melihat produk
                                 yang tersedia.
                             </div>
                             <div
                                 v-else-if="brandProducts.length === 0"
                                 class="py-8 text-center text-sm text-muted-foreground"
                             >
-                                Tidak ada produk aktif dari brand ini.
+                                Tidak ada produk aktif dari brand terpilih.
                             </div>
                             <div
                                 v-else-if="form.product_ids.length === 0"
@@ -465,6 +550,12 @@ const breadcrumbs = [
                                         <p
                                             class="flex items-center gap-1.5 text-xs text-muted-foreground"
                                         >
+                                            <Badge
+                                                variant="outline"
+                                                class="px-1.5 py-0 text-[10px]"
+                                            >
+                                                {{ getProduct(id)?.brand }}
+                                            </Badge>
                                             {{
                                                 fmt(
                                                     getProduct(id)?.min_price ??
@@ -536,7 +627,8 @@ const breadcrumbs = [
 
                     <CompatibilityProductPickerModal
                         :open="pickerOpen"
-                        :slot-label="selectedBrandName || 'Produk'"
+                        title-label="Pilih Produk"
+                        :slot-label="selectedBrandNamesLabel || 'Produk'"
                         slot-icon="🏪"
                         :options="pickerOptions"
                         multiple
@@ -627,7 +719,7 @@ const breadcrumbs = [
                                     >
                                     <Input
                                         v-model="form.banner_cta_link"
-                                        placeholder="mis. /shop?brand=asus-rog"
+                                        placeholder="mis. /shop?brand=asus"
                                     />
                                 </div>
                             </div>
@@ -874,13 +966,18 @@ const breadcrumbs = [
                         </CardHeader>
                         <CardContent>
                             <div
-                                class="space-y-1 text-sm text-muted-foreground"
+                                class="space-y-2 text-sm text-muted-foreground"
                             >
-                                <div class="flex justify-between">
-                                    <span>Brand</span>
-                                    <span class="font-medium text-foreground">{{
-                                        selectedBrandName || '-'
-                                    }}</span>
+                                <div class="flex justify-between items-start gap-2">
+                                    <span class="shrink-0">Brand</span>
+                                    <div class="text-right">
+                                        <span class="font-medium text-foreground block">{{
+                                            selectedBrandNamesLabel || '-'
+                                        }}</span>
+                                        <span v-if="isCollab" class="text-[11px] text-primary font-medium">
+                                            Event Kolaborasi ({{ form.brand_ids.length }} Brand)
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="flex justify-between">
                                     <span>Produk dipilih</span>
@@ -929,7 +1026,7 @@ const breadcrumbs = [
                     "
                 >
                     <div
-                        v-if="!form.brand_id"
+                        v-if="form.brand_ids.length === 0"
                         style="
                             text-align: center;
                             padding: 48px 0;
@@ -946,7 +1043,7 @@ const breadcrumbs = [
                         >
                             🏪
                         </div>
-                        Pilih brand untuk melihat preview.
+                        Pilih minimal satu brand untuk melihat preview.
                     </div>
 
                     <template v-else>
@@ -984,7 +1081,7 @@ const breadcrumbs = [
                                             display: inline-block;
                                         "
                                     ></span>
-                                    Partner Brand
+                                    {{ isCollab ? 'Event Kolaborasi' : 'Partner Brand' }}
                                 </div>
                                 <h2
                                     style="
@@ -1023,7 +1120,7 @@ const breadcrumbs = [
                                     white-space: nowrap;
                                 "
                             >
-                                Lihat Semua Produk {{ selectedBrandName }} →
+                                Lihat Semua Produk {{ selectedBrandNamesLabel }} →
                             </div>
                         </div>
 
@@ -1148,7 +1245,7 @@ const breadcrumbs = [
                                                 text-transform: uppercase;
                                             "
                                         >
-                                            {{ selectedBrandName }}
+                                            {{ getProduct(id)?.brand || selectedBrandNamesLabel }}
                                         </div>
                                         <div
                                             style="

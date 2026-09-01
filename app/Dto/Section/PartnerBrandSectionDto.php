@@ -5,7 +5,7 @@ namespace App\Dto\Section;
 readonly class PartnerBrandSectionDto
 {
     public function __construct(
-        public ?string $brand_id,
+        public array   $brand_ids,
         public array   $product_ids,
         public array   $pinned_product_ids,
         public ?string $start_date,
@@ -20,12 +20,17 @@ readonly class PartnerBrandSectionDto
         public mixed   $banner_image,
         public ?string $banner_bg_from,
         public ?string $banner_bg_to,
+        public ?string $brand_id = null,
     ) {}
 
     public function toArray(): array
     {
+        $filteredBrandIds = array_values(array_filter($this->brand_ids));
+        $primaryBrandId   = $this->brand_id ?: ($filteredBrandIds[0] ?? null);
+
         return [
-            'brand_id'        => $this->brand_id,
+            'brand_id'        => $primaryBrandId,
+            'brand_ids'       => $filteredBrandIds,
             'product_ids'     => $this->product_ids,
             // Pin cuma boleh nempel di produk yang beneran dipilih.
             'pinned_product_ids' => array_values(array_intersect($this->pinned_product_ids, $this->product_ids)),

@@ -11,7 +11,7 @@ class PartnerBrandSection extends Model
     use HasUlids;
 
     protected $fillable = [
-        'brand_id', 'product_ids', 'pinned_product_ids', 'start_date', 'end_date', 'is_active',
+        'brand_id', 'brand_ids', 'product_ids', 'pinned_product_ids', 'start_date', 'end_date', 'is_active',
         'section_title',
         'banner_badge', 'banner_title', 'banner_subtitle',
         'banner_cta_text', 'banner_cta_link', 'banner_image',
@@ -19,6 +19,7 @@ class PartnerBrandSection extends Model
     ];
 
     protected $casts = [
+        'brand_ids'          => 'array',
         'product_ids'        => 'array',
         'pinned_product_ids' => 'array',
         'start_date'  => 'date',
@@ -29,5 +30,10 @@ class PartnerBrandSection extends Model
     public function brand(): BelongsTo
     {
         return $this->belongsTo(Brand::class);
+    }
+
+    public function getResolvedBrandIdsAttribute(): array
+    {
+        return !empty($this->brand_ids) ? $this->brand_ids : ($this->brand_id ? [$this->brand_id] : []);
     }
 }

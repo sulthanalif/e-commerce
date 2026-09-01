@@ -30,6 +30,7 @@ import { toast } from 'vue-sonner';
 interface PartnerBrandListItem {
     id: string;
     brand_name: string;
+    brand_names?: string[];
     start_date: string;
     end_date: string;
     is_active: boolean;
@@ -172,7 +173,19 @@ const breadcrumbs = [
                                     <td
                                         class="px-4 py-4 font-semibold text-foreground"
                                     >
-                                        {{ item.brand_name }}
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <template v-if="item.brand_names && item.brand_names.length > 1">
+                                                <Badge
+                                                    v-for="bname in item.brand_names"
+                                                    :key="bname"
+                                                    variant="secondary"
+                                                    class="font-medium text-xs bg-primary/10 text-primary border-primary/20"
+                                                >
+                                                    {{ bname }}
+                                                </Badge>
+                                            </template>
+                                            <span v-else>{{ item.brand_name }}</span>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-4">
                                         <div class="flex items-center gap-3">

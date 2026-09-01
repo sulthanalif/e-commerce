@@ -34,7 +34,7 @@ export const lpPartnerBrandTour: TourDefinition = {
             popover: {
                 title: '1. Pilih Brand',
                 description:
-                    'Pilih brand yang ingin dijadwalkan tampil di section Partner Brand halaman depan. Setelah memilih brand, daftar produk dari brand tersebut akan muncul di kartu berikutnya.',
+                    'Pilih satu atau beberapa brand (untuk event kolaborasi/colab) yang ingin dijadwalkan tampil di section Partner Brand halaman depan. Setelah memilih brand, daftar produk dari brand tersebut akan muncul di kartu berikutnya.',
                 side: 'right',
             },
         },

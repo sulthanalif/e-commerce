@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Package, Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import { Check, Package, RotateCcw, Search, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 interface SlotProduct {
@@ -19,9 +19,7 @@ const props = withDefaults(
         options: SlotProduct[];
         multiple?: boolean;
         /**
-         * Judul kecil di atas nama slot. Default-nya menebak dari `multiple`,
-         * tapi sejak pemilih Produk Utama juga multi-select tebakan itu keliru —
-         * pemanggil sebaiknya menyebutkan sendiri.
+         * Judul modal di atas nama slot.
          */
         titleLabel?: string;
         modelValue?: string | string[]; // string for single, string[] for multiple
@@ -39,6 +37,7 @@ const emit = defineEmits<{
 
 const query = ref('');
 const selectedBrand = ref('');
+const selectedCategory = ref('');
 
 // Temporary state for multiple selection
 const localSelectedIds = ref<string[]>([]);
@@ -50,6 +49,7 @@ watch(
         if (isOpen) {
             query.value = '';
             selectedBrand.value = '';
+            selectedCategory.value = '';
             visibleCount.value = PAGE_SIZE;
             if (props.multiple) {
                 localSelectedIds.value = Array.isArray(props.modelValue)
@@ -62,8 +62,19 @@ watch(
     },
 );
 
+const resetFilters = () => {
+    query.value = '';
+    selectedBrand.value = '';
+    selectedCategory.value = '';
+};
+
 const brands = computed(() => {
     const all = props.options.map((o) => o.brand_name).filter(Boolean);
+    return [...new Set(all)].sort((a, b) => (a ?? '').localeCompare(b ?? ''));
+});
+
+const categories = computed(() => {
+    const all = props.options.map((o) => o.category_name).filter(Boolean);
     return [...new Set(all)].sort((a, b) => (a ?? '').localeCompare(b ?? ''));
 });
 
@@ -74,10 +85,13 @@ const filtered = computed(() => {
             !q ||
             p.name.toLowerCase().includes(q) ||
             (p.product_code ?? '').toLowerCase().includes(q) ||
-            (p.brand_name ?? '').toLowerCase().includes(q);
+            (p.brand_name ?? '').toLowerCase().includes(q) ||
+            (p.category_name ?? '').toLowerCase().includes(q);
         const matchBrand =
             !selectedBrand.value || p.brand_name === selectedBrand.value;
-        return matchSearch && matchBrand;
+        const matchCategory =
+            !selectedCategory.value || p.category_name === selectedCategory.value;
+        return matchSearch && matchBrand && matchCategory;
     });
 });
 
@@ -99,7 +113,7 @@ const onScroll = (e: Event) => {
     }
 };
 
-watch([query, selectedBrand], () => {
+watch([query, selectedBrand, selectedCategory], () => {
     visibleCount.value = PAGE_SIZE;
 });
 
@@ -175,10 +189,7 @@ const close = () => {
                             <div>
                                 <p class="modal-title-label">
                                     {{
-                                        titleLabel ??
-                                        (multiple
-                                            ? 'Pilih Kompatibilitas'
-                                            : 'Pilih Produk Utama')
+                                        titleLabel ?? 'Pilih Produk'
                                     }}
                                 </p>
                                 <p class="modal-slot-name">{{ slotLabel }}</p>
@@ -198,49 +209,106 @@ const close = () => {
                         </div>
                     </div>
 
-                    <!-- Search + Brand filter -->
+                    <!-- Search + Category + Brand filter row -->
                     <div class="modal-search-area">
-                        <div class="search-wrapper">
-                            <Search class="search-icon" />
-                            <input
-                                v-model="query"
-                                type="text"
-                                class="search-input"
-                                placeholder="Cari nama atau kode produk..."
-                                autofocus
-                            />
-                            <span
-                                v-if="query"
-                                class="search-clear"
-                                @click="query = ''"
-                                >×</span
+                        <div class="filter-controls-row">
+                            <!-- Search input -->
+                            <div class="search-wrapper">
+                                <Search class="search-icon" />
+                                <input
+                                    v-model="query"
+                                    type="text"
+                                    class="search-input"
+                                    placeholder="Cari nama atau kode produk..."
+                                    autofocus
+                                />
+                                <span
+                                    v-if="query"
+                                    class="search-clear"
+                                    @click="query = ''"
+                                    >×</span
+                                >
+                            </div>
+
+                            <!-- Dropdown Kategori -->
+                            <select
+                                v-if="categories.length > 0"
+                                v-model="selectedCategory"
+                                class="filter-dropdown"
                             >
+                                <option value="">Semua Kategori ({{ categories.length }})</option>
+                                <option
+                                    v-for="cat in categories"
+                                    :key="cat"
+                                    :value="cat"
+                                >
+                                    {{ cat }}
+                                </option>
+                            </select>
+
+                            <!-- Dropdown Brand (tampil jika ada lebih dari 1 brand) -->
+                            <select
+                                v-if="brands.length > 1"
+                                v-model="selectedBrand"
+                                class="filter-dropdown"
+                            >
+                                <option value="">Semua Brand ({{ brands.length }})</option>
+                                <option
+                                    v-for="b in brands"
+                                    :key="b"
+                                    :value="b"
+                                >
+                                    {{ b }}
+                                </option>
+                            </select>
+
+                            <!-- Tombol Reset Filter -->
+                            <button
+                                v-if="selectedCategory || selectedBrand || query"
+                                type="button"
+                                class="btn-reset-filter"
+                                @click="resetFilters"
+                                title="Reset semua filter dan pencarian"
+                            >
+                                <RotateCcw class="h-3.5 w-3.5" />
+                                <span>Reset</span>
+                            </button>
                         </div>
 
-                        <div v-if="brands.length > 0" class="brand-filter">
-                            <SlidersHorizontal
-                                class="h-3.5 w-3.5 shrink-0 text-slate-400"
-                            />
-                            <div class="brand-chips">
+                        <!-- Active filter indicator -->
+                        <div
+                            v-if="selectedCategory || selectedBrand"
+                            class="active-filter-bar"
+                        >
+                            <span class="active-label">Filter aktif:</span>
+                            <span
+                                v-if="selectedCategory"
+                                class="active-badge"
+                            >
+                                Kategori: <strong>{{ selectedCategory }}</strong>
                                 <button
                                     type="button"
-                                    class="brand-chip"
-                                    :class="{ active: !selectedBrand }"
+                                    @click="selectedCategory = ''"
+                                    class="badge-remove"
+                                    title="Hapus filter kategori"
+                                >
+                                    <X class="h-3 w-3" />
+                                </button>
+                            </span>
+                            <span
+                                v-if="selectedBrand"
+                                class="active-badge"
+                            >
+                                Brand: <strong>{{ selectedBrand }}</strong>
+                                <button
+                                    type="button"
                                     @click="selectedBrand = ''"
+                                    class="badge-remove"
+                                    title="Hapus filter brand"
                                 >
-                                    Semua
+                                    <X class="h-3 w-3" />
                                 </button>
-                                <button
-                                    type="button"
-                                    v-for="brand in brands"
-                                    :key="brand"
-                                    class="brand-chip"
-                                    :class="{ active: selectedBrand === brand }"
-                                    @click="selectedBrand = brand"
-                                >
-                                    {{ brand }}
-                                </button>
-                            </div>
+                            </span>
                         </div>
                     </div>
 
@@ -456,26 +524,36 @@ const close = () => {
 .modal-search-area {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 0.5rem;
     padding: 0.875rem 1.5rem;
     border-bottom: 1px solid #e2e8f0;
+    background: #fcfcfd;
     flex-shrink: 0;
+}
+
+.filter-controls-row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
 }
 
 .search-wrapper {
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    background: #f8fafc;
+    background: #fff;
     border: 1.5px solid #e2e8f0;
     border-radius: 10px;
     padding: 0.5rem 0.875rem;
-    transition: border-color 0.15s;
+    flex: 1;
+    min-width: 220px;
+    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .search-wrapper:focus-within {
     border-color: #3b82f6;
-    background: #fff;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .search-icon {
@@ -511,42 +589,100 @@ const close = () => {
     color: #475569;
 }
 
-/* Brand chips */
-.brand-filter {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.brand-chips {
-    display: flex;
-    gap: 0.375rem;
-    flex-wrap: wrap;
-}
-
-.brand-chip {
-    padding: 0.1875rem 0.625rem;
-    font-size: 0.6875rem;
+.filter-dropdown {
+    height: 38px;
+    padding: 0 2rem 0 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
+    color: #334155;
+    background-color: #fff;
     border: 1.5px solid #e2e8f0;
-    border-radius: 20px;
-    background: #fff;
+    border-radius: 10px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 0.875rem;
+    min-width: 160px;
+}
+
+.filter-dropdown:focus,
+.filter-dropdown:hover {
+    border-color: #3b82f6;
+}
+
+.btn-reset-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 38px;
+    padding: 0 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 600;
     color: #64748b;
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
     cursor: pointer;
     transition: all 0.15s;
     white-space: nowrap;
 }
 
-.brand-chip:hover {
-    border-color: #93c5fd;
-    color: #2563eb;
-    background: #eff6ff;
+.btn-reset-filter:hover {
+    background: #fef2f2;
+    color: #ef4444;
+    border-color: #fca5a5;
 }
 
-.brand-chip.active {
-    background: #2563eb;
-    color: #fff;
-    border-color: #2563eb;
+.active-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+}
+
+.active-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+}
+
+.active-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.1875rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+}
+
+.active-badge strong {
+    font-weight: 700;
+}
+
+.badge-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: none;
+    border: none;
+    color: #3b82f6;
+    cursor: pointer;
+}
+
+.badge-remove:hover {
+    color: #ef4444;
 }
 
 /* Body / grid */

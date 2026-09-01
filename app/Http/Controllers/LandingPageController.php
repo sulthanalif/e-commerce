@@ -50,9 +50,22 @@ class LandingPageController extends Controller
             ->where('end_date', '>=', $today)
             ->first();
 
-        if (! $setting || ! $setting->brand_id || empty($setting->product_ids)) {
+        if (! $setting) {
             return null;
         }
+
+        $brandIds = $setting->resolved_brand_ids;
+        if (empty($brandIds) || empty($setting->product_ids)) {
+            return null;
+        }
+
+        $brands = Brand::whereIn('id', $brandIds)->get();
+        if ($brands->isEmpty()) {
+            return null;
+        }
+
+        $brandNames = $brands->pluck('name')->join(' × ');
+        $primaryBrand = $brands->first();
 
         $activeDiscount = fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
             ->where('is_active', true)
@@ -69,6 +82,7 @@ class LandingPageController extends Controller
             // Produk yang semua SKU-nya habis tidak ditampilkan sama sekali.
             ->whereHas('skus', fn ($q) => $q->where('stock', '>', 0))
             ->with([
+                'brand',
                 'images',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
@@ -92,7 +106,7 @@ class LandingPageController extends Controller
                     ->concat($rest->shuffle())
                     ->take(self::PARTNER_BRAND_LIMIT);
             })
-            ->map(function ($p) use ($eventLabels, $pinnedIds) {
+            ->map(function ($p) use ($eventLabels, $pinnedIds, $brandNames) {
                 $minPrice      = (float) $p->skus->min('price');
                 $discItem      = null;
                 $discounted    = null;
@@ -116,6 +130,8 @@ class LandingPageController extends Controller
                     'id'                  => $p->id,
                     'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
                     'name'                => $p->name,
+                    'brand_name'          => $p->brand?->name ?? $brandNames,
+                    'brand_slug'          => $p->brand?->slug ?? '',
                     'is_pinned'           => in_array($p->id, $pinnedIds),
                     'image'               => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
                     'min_price'           => $minPrice,
@@ -153,8 +169,10 @@ class LandingPageController extends Controller
         if (empty($products)) return null;
 
         return [
-            'brand_name'      => $setting->brand?->name ?? '',
-            'brand_slug'      => $setting->brand?->slug ?? '',
+            'brand_name'      => $brandNames,
+            'brand_names'     => $brands->pluck('name')->all(),
+            'brand_slug'      => $primaryBrand?->slug ?? '',
+            'is_collab'       => $brands->count() > 1,
             'products'        => $products,
             'section_title'   => $setting->section_title,
             'banner_badge'    => $setting->banner_badge,

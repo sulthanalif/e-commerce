@@ -27,6 +27,7 @@ class PartnerBrandSectionSeeder extends Seeder
         PartnerBrandSection::updateOrCreate(
             ['brand_id' => $brand->id],
             [
+                'brand_ids'       => [$brand->id],
                 'product_ids'     => $productIds,
                 'start_date'      => now()->subMonth()->toDateString(),
                 'end_date'        => now()->addYear()->toDateString(),

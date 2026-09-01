@@ -104,11 +104,15 @@ const props = defineProps<{
     };
     partnerBrand?: {
         brand_name: string;
+        brand_names?: string[];
         brand_slug: string;
+        is_collab?: boolean;
         products: {
             id: string;
             sku_id?: string;
             name: string;
+            brand_name?: string;
+            brand_slug?: string;
             is_pinned?: boolean;
             image: string;
             min_price: number;
@@ -865,11 +869,14 @@ const fmtSold = (n: number) =>
 const isOutOfStock = (p: { skus?: { stock: number }[] }) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);
 
-// Judul section partner brand: kata terakhir diberi warna aksen, seperti default "{Brand} Collection".
+// Judul section partner brand: kata terakhir diberi warna aksen, seperti default "{Brand} Collection" atau "{Brand} Collab".
 const partnerBrandTitle = computed(() => {
+    const defaultName = props.partnerBrand?.brand_name ?? '';
     const raw =
         props.partnerBrand?.section_title?.trim() ||
-        `${props.partnerBrand?.brand_name ?? ''} Collection`;
+        (props.partnerBrand?.is_collab
+            ? `${defaultName} Collab`
+            : `${defaultName} Collection`);
     const i = raw.lastIndexOf(' ');
     return i === -1
         ? { head: '', accent: raw }
@@ -1202,7 +1209,8 @@ onUnmounted(() => {
                 <div class="jp-section-header">
                     <div class="jp-section-header-left">
                         <div class="jp-section-label">
-                            <i class="fa-solid fa-star"></i> Partner Brand
+                            <i :class="partnerBrand.is_collab ? 'fa-solid fa-handshake' : 'fa-solid fa-star'"></i>
+                            {{ partnerBrand.is_collab ? 'Event Kolaborasi' : 'Partner Brand' }}
                         </div>
                         <h2 class="jp-section-title" id="jpBrandTitle">
                             {{ partnerBrandTitle.head }}
@@ -1219,7 +1227,7 @@ onUnmounted(() => {
                     </div>
                     <div class="jp-section-header-right">
                         <Link
-                            :href="`/shop?brand=${partnerBrand.brand_slug}`"
+                            :href="partnerBrand.banner_cta_link || (partnerBrand.brand_slug ? `/shop?brand=${partnerBrand.brand_slug}` : '/shop')"
                             class="jp-see-all"
                         >
                             Lihat Semua Produk {{ partnerBrand.brand_name }}
@@ -1317,7 +1325,7 @@ onUnmounted(() => {
                                                 p.discounted_price ??
                                                 p.min_price,
                                             image: p.image,
-                                            brand: partnerBrand.brand_name,
+                                            brand: p.brand_name || partnerBrand.brand_name,
                                         })
                                     "
                                 >
@@ -1332,7 +1340,7 @@ onUnmounted(() => {
                             </div>
                             <div class="jp-product-card-body">
                                 <span class="jp-product-card-brand">{{
-                                    partnerBrand.brand_name
+                                    p.brand_name || partnerBrand.brand_name
                                 }}</span>
                                 <h3 class="jp-product-card-name">
                                     <Link :href="`/product/${p.id}`">{{
@@ -1409,7 +1417,7 @@ onUnmounted(() => {
                                         (modalProduct = {
                                             id: p.id,
                                             name: p.name,
-                                            brand: partnerBrand.brand_name,
+                                            brand: p.brand_name || partnerBrand.brand_name,
                                             image: p.image,
                                             skus: p.skus,
                                         })

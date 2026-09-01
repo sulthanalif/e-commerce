@@ -31,16 +31,27 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
 
     public function index()
     {
+        $allBrands = Brand::all()->keyBy('id');
+
         return Inertia::render('landingpage/PartnerBrand/Index', [
-            'items' => $this->service->getAll()->map(fn ($item) => [
-                'id'              => $item->id,
-                'brand_name'      => $item->brand?->name,
-                'start_date'      => $item->start_date?->toDateString(),
-                'end_date'        => $item->end_date?->toDateString(),
-                'is_active'       => $item->is_active,
-                'banner_title'    => $item->banner_title,
-                'banner_image'    => $item->banner_image ? '/storage/' . $item->banner_image : null,
-            ]),
+            'items' => $this->service->getAll()->map(function ($item) use ($allBrands) {
+                $brandIds = $item->resolved_brand_ids;
+                $brandNames = collect($brandIds)->map(fn ($bid) => $allBrands->get($bid)?->name)->filter()->values();
+                $displayBrandName = $brandNames->isNotEmpty() ? $brandNames->join(' × ') : ($item->brand?->name ?? '-');
+
+                return [
+                    'id'              => $item->id,
+                    'brand_id'        => $item->brand_id,
+                    'brand_ids'       => $brandIds,
+                    'brand_name'      => $displayBrandName,
+                    'brand_names'     => $brandNames->all(),
+                    'start_date'      => $item->start_date?->toDateString(),
+                    'end_date'        => $item->end_date?->toDateString(),
+                    'is_active'       => $item->is_active,
+                    'banner_title'    => $item->banner_title,
+                    'banner_image'    => $item->banner_image ? '/storage/' . $item->banner_image : null,
+                ];
+            }),
         ]);
     }
 
@@ -90,24 +101,27 @@ class PartnerBrandSectionController extends Controller implements HasMiddleware
         $item = $this->service->findById($id);
         if (!$item) abort(404);
 
+        $brandIds = $item->resolved_brand_ids;
+
         return Inertia::render('landingpage/PartnerBrand/Form', [
             'item' => [
-                'id'              => $item->id,
-                'brand_id'        => $item->brand_id,
+                'id'                 => $item->id,
+                'brand_id'           => $item->brand_id,
+                'brand_ids'          => $brandIds,
                 'product_ids'        => $item->product_ids ?? [],
                 'pinned_product_ids' => $item->pinned_product_ids ?? [],
-                'start_date'      => $item->start_date?->toDateString(),
-                'end_date'        => $item->end_date?->toDateString(),
-                'is_active'       => $item->is_active,
-                'section_title'   => $item->section_title,
-                'banner_badge'    => $item->banner_badge,
-                'banner_title'    => $item->banner_title,
-                'banner_subtitle' => $item->banner_subtitle,
-                'banner_cta_text' => $item->banner_cta_text,
-                'banner_cta_link' => $item->banner_cta_link,
-                'banner_image'    => $item->banner_image ? '/storage/' . $item->banner_image : null,
-                'banner_bg_from'  => $item->banner_bg_from ?? '#0a0a14',
-                'banner_bg_to'    => $item->banner_bg_to   ?? '#0d1b3e',
+                'start_date'         => $item->start_date?->toDateString(),
+                'end_date'           => $item->end_date?->toDateString(),
+                'is_active'          => $item->is_active,
+                'section_title'      => $item->section_title,
+                'banner_badge'       => $item->banner_badge,
+                'banner_title'       => $item->banner_title,
+                'banner_subtitle'    => $item->banner_subtitle,
+                'banner_cta_text'    => $item->banner_cta_text,
+                'banner_cta_link'    => $item->banner_cta_link,
+                'banner_image'       => $item->banner_image ? '/storage/' . $item->banner_image : null,
+                'banner_bg_from'     => $item->banner_bg_from ?? '#0a0a14',
+                'banner_bg_to'       => $item->banner_bg_to   ?? '#0d1b3e',
             ],
             'brands'    => Brand::where('is_active', true)
                             ->orderBy('name')

@@ -803,12 +803,18 @@ const submit = () => {
     }
 }
 
-.jp-prose :deep(ul),
+.jp-prose :deep(ul) {
+    list-style-type: disc;
+    padding-left: 1.5rem;
+    margin: 0.75rem 0;
+}
 .jp-prose :deep(ol) {
+    list-style-type: decimal;
     padding-left: 1.5rem;
     margin: 0.75rem 0;
 }
 .jp-prose :deep(li) {
+    display: list-item;
     margin: 0.35rem 0;
     line-height: 1.65;
 }

@@ -133,3 +133,24 @@ test('public user can search and filter published blogs', function () {
         ->where('posts.data.0.id', $post->id)
     );
 });
+
+test('public user can view blog detail with list content', function () {
+    $user = User::factory()->create();
+    $post = BlogPost::create([
+        'user_id' => $user->id,
+        'title' => 'Review Spesifikasi PC',
+        'slug' => 'review-spesifikasi-pc',
+        'content' => '<h2>Spesifikasi</h2><ul><li>Point 1</li><li>Point 2</li></ul><ol><li>Langkah 1</li></ol>',
+        'status' => 'published',
+        'published_at' => now()->subHour(),
+    ]);
+
+    $response = $this->get(route('blog.detail', $post->slug));
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('frontend/BlogDetail')
+        ->where('post.id', $post->id)
+        ->where('post.content', fn ($content) => str_contains($content, '<ul><li>Point 1</li>'))
+    );
+});
+

@@ -550,3 +550,36 @@ const copyLink = () => {
         </main>
     </LandingLayout>
 </template>
+
+<style scoped>
+:deep(.jp-article-body ul) {
+    list-style-type: disc !important;
+    padding-left: 1.5rem !important;
+    margin-bottom: 1.25rem !important;
+}
+
+:deep(.jp-article-body ol) {
+    list-style-type: decimal !important;
+    padding-left: 1.5rem !important;
+    margin-bottom: 1.25rem !important;
+}
+
+:deep(.jp-article-body li) {
+    display: list-item !important;
+    margin-bottom: 0.5rem !important;
+}
+
+:deep(.jp-article-body ul ul),
+:deep(.jp-article-body ol ul) {
+    list-style-type: circle !important;
+    margin-top: 0.25rem !important;
+    margin-bottom: 0 !important;
+}
+
+:deep(.jp-article-body ol ol),
+:deep(.jp-article-body ul ol) {
+    list-style-type: lower-latin !important;
+    margin-top: 0.25rem !important;
+    margin-bottom: 0 !important;
+}
+</style>

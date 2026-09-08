@@ -55,10 +55,12 @@ const props = defineProps<{
 
 const isEdit = computed(() => !!props.event?.id);
 
+const parseBool = (v: any) => v === true || v === 'true' || v === 1 || v === '1';
+
 // Config dikelola terpisah sebagai reactive agar v-model bisa langsung ke key dinamis
 const configData = reactive<Record<string, any>>({
-    show_out_of_stock: props.event?.config?.show_out_of_stock ?? false,
     ...(props.event?.config ?? {}),
+    show_out_of_stock: parseBool(props.event?.config?.show_out_of_stock),
 });
 
 const form = useForm({
@@ -218,7 +220,10 @@ const formatDate = (d: string | null) => {
 // Submit
 const submit = () => {
     // Sync configData → form.config (toRaw agar tidak membawa proxy metadata)
-    form.config = { ...toRaw(configData) };
+    form.config = {
+        ...toRaw(configData),
+        show_out_of_stock: Boolean(configData.show_out_of_stock),
+    };
 
     const url = isEdit.value
         ? route('landingpage.events.update', props.event!.id)

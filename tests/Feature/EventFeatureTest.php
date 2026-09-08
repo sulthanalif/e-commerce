@@ -165,3 +165,53 @@ it('filters out of stock products on event page based on show_out_of_stock confi
     $productOutOfStock->delete();
 });
 
+it('properly coerces show_out_of_stock string values in store and update and passes boolean to edit', function () {
+    // 1. Store with string "false" (typical FormData serialization)
+    $slug1 = 'event-str-false-' . rand(1000, 9999);
+    $response = $this->actingAs($this->user)->post(route('landingpage.events.store'), [
+        'name' => 'Event Str False',
+        'slug' => $slug1,
+        'type' => 'flash_sale',
+        'is_active' => false,
+        'config' => [
+            'show_out_of_stock' => 'false',
+        ],
+    ]);
+    $response->assertRedirect(route('landingpage.events.index'));
+
+    $event1 = Event::where('slug', $slug1)->first();
+    expect($event1->config['show_out_of_stock'])->toBeFalse();
+
+    // Check edit endpoint returns boolean
+    $editResponse = $this->actingAs($this->user)->get(route('landingpage.events.edit', $event1->id));
+    $editResponse->assertOk();
+    $editResponse->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->component('landingpage/Events/Form')
+        ->where('event.config.show_out_of_stock', false)
+    );
+
+    // 2. Update with string "true"
+    $response = $this->actingAs($this->user)->put(route('landingpage.events.update', $event1->id), [
+        'name' => 'Event Str True',
+        'slug' => $slug1,
+        'type' => 'flash_sale',
+        'is_active' => false,
+        'config' => [
+            'show_out_of_stock' => 'true',
+        ],
+    ]);
+    $response->assertRedirect(route('landingpage.events.index'));
+
+    $event1->refresh();
+    expect($event1->config['show_out_of_stock'])->toBeTrue();
+
+    $editResponse = $this->actingAs($this->user)->get(route('landingpage.events.edit', $event1->id));
+    $editResponse->assertOk();
+    $editResponse->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->component('landingpage/Events/Form')
+        ->where('event.config.show_out_of_stock', true)
+    );
+
+    $event1->delete();
+});
+

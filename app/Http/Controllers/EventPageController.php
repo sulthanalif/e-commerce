@@ -19,7 +19,7 @@ class EventPageController extends Controller
             ->firstOrFail();
 
         $products = [];
-        $showOutOfStock = (bool) ($event->config['show_out_of_stock'] ?? false);
+        $showOutOfStock = filter_var($event->config['show_out_of_stock'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         if ($event->discount) {
             $products = $event->discount->items

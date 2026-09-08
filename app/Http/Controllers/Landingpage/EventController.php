@@ -81,12 +81,14 @@ class EventController extends Controller implements HasMiddleware
                 'type'         => $event->type,
                 'start_date'   => $event->start_date?->format('Y-m-d\TH:i'),
                 'end_date'     => $event->end_date?->format('Y-m-d\TH:i'),
-                'is_active'    => $event->is_active,
+                'is_active'    => (bool) $event->is_active,
                 'headline'     => $event->headline,
                 'subheadline'  => $event->subheadline,
                 'theme_color'  => $event->theme_color,
                 'banner_image' => $event->banner_image ? '/storage/' . $event->banner_image : null,
-                'config'       => $event->config ?? [],
+                'config'       => array_merge($event->config ?? [], [
+                    'show_out_of_stock' => filter_var($event->config['show_out_of_stock'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                ]),
                 'discount_id'  => $event->discount_id,
             ],
             'discounts' => $this->discountList(),
@@ -174,6 +176,12 @@ class EventController extends Controller implements HasMiddleware
         ]);
 
         unset($validated['banner_image']);
+
+        if (isset($validated['config']) && is_array($validated['config'])) {
+            if (array_key_exists('show_out_of_stock', $validated['config'])) {
+                $validated['config']['show_out_of_stock'] = filter_var($validated['config']['show_out_of_stock'], FILTER_VALIDATE_BOOLEAN);
+            }
+        }
 
         return $validated;
     }

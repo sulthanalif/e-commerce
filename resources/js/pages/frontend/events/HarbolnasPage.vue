@@ -136,6 +136,19 @@ const dots = Array.from({ length: 18 }).map((_, i) => ({
                 }"
             />
 
+            <!-- Banner Image Texture (if present) -->
+            <div
+                v-if="event.banner_image"
+                class="pe-none position-absolute mix-blend-luminosity"
+                style="
+                    inset: 0;
+                    background-size: cover;
+                    background-position: center;
+                    opacity: 0.15;
+                "
+                :style="`background-image:url('${event.banner_image}')`"
+            />
+
             <!-- Content Area -->
             <div
                 class="position-relative jp-container d-flex flex-column align-items-center justify-content-center hero-content text-center"

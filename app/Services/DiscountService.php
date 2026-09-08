@@ -21,7 +21,12 @@ class DiscountService
 
     public function findById(string $id)
     {
-        return Discount::with(['items.productSku.product.images', 'items.productSku.attributeValues.attribute'])->findOrFail($id);
+        return Discount::with([
+            'items.productSku.product.images',
+            'items.productSku.product.category',
+            'items.productSku.product.brand',
+            'items.productSku.attributeValues.attribute'
+        ])->findOrFail($id);
     }
 
     public function store(StoreDiscountDto $dto): int

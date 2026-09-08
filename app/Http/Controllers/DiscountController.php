@@ -73,6 +73,10 @@ class DiscountController extends Controller implements HasMiddleware
                 'items'       => $discount->items->map(fn ($item) => [
                     'product_sku_id' => $item->product_sku_id,
                     'product_name'   => $item->productSku->product->name,
+                    'product_code'   => $item->productSku->product->product_code,
+                    'sku_code'       => $item->productSku->sku_code,
+                    'category_name'  => $item->productSku->product->category?->name,
+                    'brand_name'     => $item->productSku->product->brand?->name,
                     'variant'        => $item->productSku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
                     'product_image'  => ($di = ImageHandler::firstImagePath($item->productSku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
                     'price'          => (float) $item->productSku->price,
@@ -112,15 +116,19 @@ class DiscountController extends Controller implements HasMiddleware
 
     private function getSkuOptions(): array
     {
-        return ProductSku::with(['product.images', 'attributeValues.attribute'])
+        return ProductSku::with(['product.images', 'product.category', 'product.brand', 'attributeValues.attribute'])
             ->whereHas('product', fn ($q) => $q->where('is_active', true))
             ->get()
             ->map(fn ($sku) => [
-                'id'           => $sku->id,
-                'product_name' => $sku->product->name,
-                'variant'      => $sku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
-                'image'        => ($di = ImageHandler::firstImagePath($sku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
-                'price'        => (float) $sku->price,
+                'id'            => $sku->id,
+                'product_name'  => $sku->product->name,
+                'product_code'  => $sku->product->product_code,
+                'sku_code'      => $sku->sku_code,
+                'variant'       => $sku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
+                'category_name' => $sku->product->category?->name,
+                'brand_name'    => $sku->product->brand?->name,
+                'image'         => ($di = ImageHandler::firstImagePath($sku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
+                'price'         => (float) $sku->price,
             ])
             ->toArray();
     }

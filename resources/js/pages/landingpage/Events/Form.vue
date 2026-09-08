@@ -591,7 +591,9 @@ const breadcrumbs = [
                                         Tampilkan produk diskon di halaman event meski semua stok SKU-nya 0 (default: nonaktif).
                                     </p>
                                 </div>
-                                <div class="relative inline-flex h-5 w-9 shrink-0 items-center">
+                                <div
+                                    class="relative inline-flex h-5 w-9 items-center"
+                                >
                                     <input
                                         id="show_out_of_stock"
                                         type="checkbox"

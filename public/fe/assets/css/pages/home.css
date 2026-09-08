@@ -554,23 +554,36 @@
 
 /* ── Event Banner Section ─────────────────────────────────── */
 .jp-event-banner {
-    display        : block;
+    display        : flex;
+    align-items    : center;
     position       : relative;
     border-radius  : var(--jp-radius-2xl);
     overflow       : hidden;
-    height         : 160px;
+    min-height     : 160px;
     text-decoration: none;
     cursor         : pointer;
+    background-size: cover;
+    background-position: center;
     transition     : transform .2s, box-shadow .2s;
 }
 .jp-event-banner:hover {
     transform  : translateY(-2px);
     box-shadow : var(--jp-shadow-lg);
 }
+
+/* Banner Event Bergambar (Rasio Asli 1600:532 ~ 3:1) */
+.jp-event-banner-photo {
+    aspect-ratio       : 1600 / 532;
+    min-height         : 0;
+    background-size    : cover;
+    background-position: center;
+    background-repeat  : no-repeat;
+}
+
 .jp-event-banner-overlay {
     position  : absolute;
     inset     : 0;
-    background: linear-gradient(90deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.25) 60%, rgba(0,0,0,.1) 100%);
+    background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.10) 100%);
     z-index   : 1;
 }
 .jp-event-banner-content {
@@ -581,6 +594,7 @@
     justify-content: space-between;
     gap            : var(--jp-space-6);
     padding        : var(--jp-space-6) var(--jp-space-8);
+    width          : 100%;
 }
 .jp-event-banner-left {
     display       : flex;
@@ -604,7 +618,7 @@
     width          : fit-content;
 }
 .jp-event-banner-title {
-    font-size  : var(--jp-text-2xl);
+    font-size  : var(--jp-text-3xl);
     font-weight: var(--jp-fw-extrabold);
     color      : #fff;
     margin     : 0;
@@ -630,14 +644,59 @@
     align-items: center;
     gap        : .35rem;
 }
-@media (max-width: 600px) {
-    .jp-event-banner-content {
-        flex-direction: column;
-        align-items   : flex-start;
-        padding       : var(--jp-space-5) var(--jp-space-5);
+
+@media (max-width: 991px) {
+    .jp-event-banner-title {
+        font-size: var(--jp-text-2xl);
     }
-    .jp-event-banner-right { align-items: flex-start; }
-    .jp-event-banner-title { font-size: var(--jp-text-xl); }
+}
+
+@media (max-width: 767px) {
+    .jp-event-banner {
+        border-radius: var(--jp-radius-xl);
+    }
+    .jp-event-banner-photo {
+        aspect-ratio: 1600 / 532;
+        min-height  : 140px;
+    }
+    .jp-event-banner-content {
+        padding    : var(--jp-space-4) var(--jp-space-5);
+        gap        : var(--jp-space-3);
+        align-items: center;
+    }
+    .jp-event-banner-badge {
+        font-size: 9px;
+        padding  : 2px 6px;
+    }
+    .jp-event-banner-title {
+        font-size  : var(--jp-text-base);
+        line-height: 1.2;
+    }
+    .jp-event-banner-sub {
+        display: none;
+    }
+    .jp-event-banner-right {
+        gap: var(--jp-space-1);
+    }
+    .jp-event-banner-countdown {
+        font-size: 10px;
+    }
+    .jp-event-banner-right .jp-btn {
+        padding  : 0.35rem 0.65rem;
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .jp-event-banner-photo {
+        min-height: 120px;
+    }
+    .jp-event-banner-title {
+        font-size: var(--jp-text-sm);
+    }
+    .jp-event-banner-countdown {
+        display: none;
+    }
 }
 
 

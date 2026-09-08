@@ -19,6 +19,7 @@ class EventPageController extends Controller
             ->firstOrFail();
 
         $products = [];
+        $showOutOfStock = (bool) ($event->config['show_out_of_stock'] ?? false);
 
         if ($event->discount) {
             $products = $event->discount->items
@@ -67,6 +68,16 @@ class EventPageController extends Controller
                         'discounted_price' => $mappedSkus->min('price'),
                         'skus'             => $mappedSkus->toArray(),
                     ];
+                })
+                ->filter(function ($product) use ($showOutOfStock) {
+                    if ($showOutOfStock) {
+                        return true;
+                    }
+                    $skus = $product['skus'] ?? [];
+                    if (empty($skus)) {
+                        return false;
+                    }
+                    return collect($skus)->sum('stock') > 0;
                 })
                 ->values()
                 ->toArray();

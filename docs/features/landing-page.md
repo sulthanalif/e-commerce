@@ -258,7 +258,15 @@ superadmin pun tidak memilikinya.
 - Punya `slug` unik untuk halaman event publik (`/event/{slug}`)
 - Bisa diattach ke `discount_id` (diskon yang berlaku saat event)
 - Punya tanggal mulai dan selesai (datetime)
-- Gambar event (banner)
+- **Pengaturan Stok Produk:**
+  - Opsi `show_out_of_stock` di dalam `config` (`config.show_out_of_stock`).
+  - **Default: false (nonaktif)** — produk dalam diskon event yang semua stok SKU-nya habis (`total_stock <= 0`) otomatis difilter dan tidak ditampilkan di halaman event publik (`/event/{slug}`).
+  - Jika diaktifkan (true), produk habis tetap dimuat dengan status out-of-stock.
+- **Banner Event:**
+  - Rekomendasi kanvas: **1600×532px** (rasio ~3:1, widescreen hero).
+  - Tampil di **Halaman Depan (Homepage)** pada section Active Event (`.jp-event-banner.jp-event-banner-photo`) dengan `aspect-ratio: 1600 / 532`, menjaga gambar tampil utuh sesuai rasio aslinya tanpa terpotong (*zero crop*).
+  - Tampil di **Halaman Detail Event** (`/event/{slug}`) sebagai latar belakang hero responsif.
+  - Form admin di `landingpage/Events/Form.vue` menyediakan preview dengan rasio `aspect-[1600/532]`.
 
 ---
 

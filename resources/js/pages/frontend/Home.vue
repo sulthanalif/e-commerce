@@ -1144,9 +1144,10 @@ onUnmounted(() => {
                 <a
                     :href="`/event/${activeEvent.slug}`"
                     class="jp-event-banner"
+                    :class="{ 'jp-event-banner-photo': activeEvent.banner_image }"
                     :style="
                         activeEvent.banner_image
-                            ? `background-image: url('${activeEvent.banner_image}'); background-size: cover; background-position: center;`
+                            ? `background-image: url('${activeEvent.banner_image}');`
                             : `background: linear-gradient(135deg, ${activeEvent.theme_color}dd 0%, ${activeEvent.theme_color}88 100%);`
                     "
                 >

@@ -57,6 +57,7 @@ const isEdit = computed(() => !!props.event?.id);
 
 // Config dikelola terpisah sebagai reactive agar v-model bisa langsung ke key dinamis
 const configData = reactive<Record<string, any>>({
+    show_out_of_stock: props.event?.config?.show_out_of_stock ?? false,
     ...(props.event?.config ?? {}),
 });
 
@@ -93,12 +94,13 @@ watch(
 );
 
 // Reset configData saat type berubah agar tidak ada sisa config type lama
-// Exclude global style keys from being deleted
+// Exclude global style & feature keys from being deleted
 const globalStyleKeys = [
     'text_color',
     'bg_color',
     'btn_color',
     'btn_text_color',
+    'show_out_of_stock',
 ];
 watch(
     () => form.type,
@@ -576,6 +578,30 @@ const breadcrumbs = [
                                     }}</span>
                                     SKU terdaftar
                                 </p>
+                            </div>
+
+                            <Separator class="my-1" />
+
+                            <div class="flex items-center justify-between gap-3 pt-1">
+                                <div class="space-y-0.5">
+                                    <Label for="show_out_of_stock" class="text-xs font-semibold cursor-pointer">
+                                        Tampilkan Produk Stok Habis
+                                    </Label>
+                                    <p class="text-[11px] leading-tight text-muted-foreground">
+                                        Tampilkan produk diskon di halaman event meski semua stok SKU-nya 0 (default: nonaktif).
+                                    </p>
+                                </div>
+                                <div class="relative inline-flex h-5 w-9 shrink-0 items-center">
+                                    <input
+                                        id="show_out_of_stock"
+                                        type="checkbox"
+                                        v-model="configData.show_out_of_stock"
+                                        class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary"
+                                    />
+                                    <span
+                                        class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"
+                                    ></span>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>

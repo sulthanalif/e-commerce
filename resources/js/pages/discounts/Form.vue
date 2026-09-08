@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/AlertDialog.vue';
 import DiscountProductPickerModal, {
     SkuOption,
 } from '@/components/discounts/DiscountProductPickerModal.vue';
@@ -28,6 +29,11 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Calendar,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
     DollarSign,
     Package,
     Percent,
@@ -35,11 +41,12 @@ import {
     RotateCcw,
     Save,
     Search,
+    SlidersHorizontal,
     Tag,
     Trash2,
     X,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 // ─── Types ────────────────────────────────────────────────────────
@@ -206,15 +213,42 @@ const handleApplyProducts = (payload: {
 
 const removeItem = (skuId: string) => {
     form.items = form.items.filter((i) => i.product_sku_id !== skuId);
+    selectedTableSkuIds.value = selectedTableSkuIds.value.filter(
+        (id) => id !== skuId,
+    );
+};
+
+// ─── Delete Confirmation Modal ─────────────────────────────────────
+const confirmModal = ref({
+    open: false,
+    title: '',
+    description: '',
+    confirmText: 'Ya, Hapus',
+    onConfirm: () => {},
+});
+
+const handleConfirmModal = () => {
+    confirmModal.value.onConfirm();
+    confirmModal.value.open = false;
 };
 
 const clearAllItems = () => {
-    if (confirm('Apakah Anda yakin ingin menghapus semua produk dari daftar ini?')) {
-        form.items = [];
-        listSearch.value = '';
-        listCategory.value = '';
-        listBrand.value = '';
-    }
+    if (form.items.length === 0) return;
+    confirmModal.value = {
+        open: true,
+        title: 'Hapus Semua Produk?',
+        description:
+            'Apakah Anda yakin ingin menghapus semua produk dari daftar diskon ini?',
+        confirmText: 'Ya, Hapus Semua',
+        onConfirm: () => {
+            form.items = [];
+            selectedTableSkuIds.value = [];
+            listSearch.value = '';
+            listCategory.value = '';
+            listBrand.value = '';
+            toast.success('Semua produk berhasil dihapus dari daftar.');
+        },
+    };
 };
 
 // ─── Filter & Search in List Form ──────────────────────────────────
@@ -289,6 +323,232 @@ const displayedItems = computed(() => {
     });
 });
 
+// ─── Pagination in List Form ───────────────────────────────────────
+const currentPage = ref(1);
+const perPage = ref<number>(25);
+
+const totalPages = computed(() => {
+    return Math.max(1, Math.ceil(displayedItems.value.length / perPage.value));
+});
+
+const paginatedItems = computed(() => {
+    const size = perPage.value;
+    const start = (currentPage.value - 1) * size;
+    return displayedItems.value.slice(start, start + size);
+});
+
+const pageStart = computed(() => {
+    if (displayedItems.value.length === 0) return 0;
+    return (currentPage.value - 1) * perPage.value + 1;
+});
+
+const pageEnd = computed(() => {
+    if (displayedItems.value.length === 0) return 0;
+    return Math.min(
+        currentPage.value * perPage.value,
+        displayedItems.value.length,
+    );
+});
+
+const pageNumbers = computed(() => {
+    const total = totalPages.value;
+    const current = currentPage.value;
+    const delta = 2;
+    const range: (number | string)[] = [];
+
+    for (let i = 1; i <= total; i++) {
+        if (
+            i === 1 ||
+            i === total ||
+            (i >= current - delta && i <= current + delta)
+        ) {
+            range.push(i);
+        } else if (range[range.length - 1] !== '...') {
+            range.push('...');
+        }
+    }
+
+    return range;
+});
+
+const goToPage = (page: number | string) => {
+    if (typeof page === 'number' && page >= 1 && page <= totalPages.value) {
+        currentPage.value = page;
+    }
+};
+
+const nextPage = () => {
+    if (currentPage.value < totalPages.value) {
+        currentPage.value++;
+    }
+};
+
+const prevPage = () => {
+    if (currentPage.value > 1) {
+        currentPage.value--;
+    }
+};
+
+// Reset page when filters change
+watch([listSearch, listCategory, listBrand, perPage], () => {
+    currentPage.value = 1;
+});
+
+watch(totalPages, (max) => {
+    if (currentPage.value > max) {
+        currentPage.value = max;
+    }
+});
+
+// ─── Table Checkbox Selection State ────────────────────────────────
+const selectedTableSkuIds = ref<string[]>([]);
+const selectedTableSet = computed(() => new Set(selectedTableSkuIds.value));
+
+const isTableSkuSelected = (skuId: string) =>
+    selectedTableSet.value.has(skuId);
+
+const toggleTableSkuSelection = (skuId: string) => {
+    const set = new Set(selectedTableSkuIds.value);
+    if (set.has(skuId)) {
+        set.delete(skuId);
+    } else {
+        set.add(skuId);
+    }
+    selectedTableSkuIds.value = Array.from(set);
+};
+
+const isAllPageSelected = computed(() => {
+    if (paginatedItems.value.length === 0) return false;
+    return paginatedItems.value.every(({ item }) =>
+        selectedTableSet.value.has(item.product_sku_id),
+    );
+});
+
+const isSomePageSelected = computed(() => {
+    if (isAllPageSelected.value) return false;
+    return paginatedItems.value.some(({ item }) =>
+        selectedTableSet.value.has(item.product_sku_id),
+    );
+});
+
+const toggleSelectAllPage = () => {
+    const set = new Set(selectedTableSkuIds.value);
+    if (isAllPageSelected.value) {
+        // Deselect all on current page
+        for (const { item } of paginatedItems.value) {
+            set.delete(item.product_sku_id);
+        }
+    } else {
+        // Select all on current page
+        for (const { item } of paginatedItems.value) {
+            set.add(item.product_sku_id);
+        }
+    }
+    selectedTableSkuIds.value = Array.from(set);
+};
+
+const selectAllFilteredTable = () => {
+    const set = new Set(selectedTableSkuIds.value);
+    for (const { item } of displayedItems.value) {
+        set.add(item.product_sku_id);
+    }
+    selectedTableSkuIds.value = Array.from(set);
+    toast.success(`${displayedItems.value.length} produk hasil filter dicentang.`);
+};
+
+const clearTableSelection = () => {
+    selectedTableSkuIds.value = [];
+};
+
+const deleteSelectedTableItems = () => {
+    if (selectedTableSkuIds.value.length === 0) return;
+    const count = selectedTableSkuIds.value.length;
+    confirmModal.value = {
+        open: true,
+        title: 'Hapus Produk Terpilih?',
+        description: `Apakah Anda yakin ingin menghapus ${count} produk terpilih dari daftar diskon?`,
+        confirmText: 'Ya, Hapus',
+        onConfirm: () => {
+            const removeSet = new Set(selectedTableSkuIds.value);
+            form.items = form.items.filter(
+                (i) => !removeSet.has(i.product_sku_id),
+            );
+            selectedTableSkuIds.value = [];
+            toast.success(`${count} produk terpilih berhasil dihapus dari daftar.`);
+        },
+    };
+};
+
+// ─── Bulk Edit (Atur Diskon Massal) ────────────────────────────────
+const showBulkEdit = ref(false);
+const bulkType = ref<'percentage' | 'fixed'>('percentage');
+const bulkValue = ref<number | ''>(10);
+const bulkMaxQty = ref<number | ''>('');
+const bulkTarget = ref<'selected' | 'page' | 'filtered' | 'all'>('selected');
+
+// Auto switch bulkTarget when selections change
+watch(selectedTableSkuIds, (selected) => {
+    if (selected.length > 0) {
+        bulkTarget.value = 'selected';
+    } else if (bulkTarget.value === 'selected') {
+        bulkTarget.value = 'all';
+    }
+});
+
+const applyBulkSettings = () => {
+    let targets: { item: DiscountItem; originalIndex: number }[] = [];
+
+    if (bulkTarget.value === 'selected') {
+        if (selectedTableSkuIds.value.length === 0) {
+            toast.error('Belum ada produk yang dicentang. Centang produk terlebih dahulu.');
+            return;
+        }
+        const set = selectedTableSet.value;
+        targets = form.items
+            .map((item, originalIndex) => ({ item, originalIndex }))
+            .filter(({ item }) => set.has(item.product_sku_id));
+    } else if (bulkTarget.value === 'page') {
+        targets = paginatedItems.value;
+    } else if (bulkTarget.value === 'filtered') {
+        targets = displayedItems.value;
+    } else {
+        targets = form.items.map((item, originalIndex) => ({
+            item,
+            originalIndex,
+        }));
+    }
+
+    if (targets.length === 0) {
+        toast.error('Tidak ada produk yang dipilih untuk diterapkan.');
+        return;
+    }
+
+    const type = bulkType.value;
+    const val = Number(bulkValue.value) || 0;
+    const maxQty =
+        bulkMaxQty.value !== '' && bulkMaxQty.value !== null
+            ? Number(bulkMaxQty.value)
+            : null;
+
+    for (const { originalIndex } of targets) {
+        const item = form.items[originalIndex];
+        item.type = type;
+        item.value = val;
+        item.max_qty = maxQty;
+
+        if (type === 'percentage') {
+            const pct = Math.min(100, Math.max(0, val));
+            item.nominal = Math.round(item.price * (1 - pct / 100));
+        } else {
+            item.nominal = Math.max(0, item.price - val);
+        }
+    }
+
+    toast.success(
+        `Diskon berhasil disetel untuk ${targets.length} produk.`,
+    );
+};
+
 // ─── Price preview ────────────────────────────────────────────────
 const discountedPrice = (item: DiscountItem): number => {
     const v = Number(item.value) || 0;
@@ -316,6 +576,16 @@ const submit = () => {
         );
         return;
     }
+
+    form.transform((data) => ({
+        ...data,
+        items: data.items.map((i) => ({
+            product_sku_id: i.product_sku_id,
+            type: i.type,
+            value: Number(i.value),
+            max_qty: i.max_qty ? Number(i.max_qty) : null,
+        })),
+    }));
 
     if (isEdit.value) {
         form.put(route('discounts.update', props.discount!.id), {
@@ -525,6 +795,17 @@ const breadcrumbs = [
 
                     <div class="flex items-center gap-2">
                         <Button
+                            v-if="form.items.length > 0"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-9 gap-1.5 text-xs font-medium shadow-2xs"
+                            @click="showBulkEdit = !showBulkEdit"
+                        >
+                            <SlidersHorizontal class="h-3.5 w-3.5 text-primary" />
+                            {{ showBulkEdit ? 'Tutup Atur Massal' : 'Atur Diskon Massal' }}
+                        </Button>
+                        <Button
                             type="button"
                             variant="default"
                             class="gap-2 shadow-xs"
@@ -544,6 +825,151 @@ const breadcrumbs = [
                 </CardHeader>
 
                 <CardContent class="space-y-4">
+                    <!-- ── Bulk Setting Form Panel ── -->
+                    <div
+                        v-if="form.items.length > 0 && showBulkEdit"
+                        class="rounded-xl border bg-card p-4 shadow-2xs space-y-4 animate-in fade-in"
+                    >
+                        <div class="flex items-center justify-between border-b pb-3">
+                            <div class="flex items-center gap-2.5">
+                                <div class="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                                    <SlidersHorizontal class="h-4 w-4" />
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-semibold text-foreground">
+                                        Pengaturan Diskon Massal
+                                    </h3>
+                                    <p class="text-xs text-muted-foreground">
+                                        Terapkan tipe diskon, potongan harga, dan batas kuota sekaligus untuk produk.
+                                    </p>
+                                </div>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                                @click="showBulkEdit = false"
+                                title="Tutup"
+                            >
+                                <X class="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <!-- Form Grid -->
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
+                            <!-- Target Scope -->
+                            <div class="space-y-1.5">
+                                <Label class="text-xs font-medium">Terapkan Ke</Label>
+                                <select
+                                    v-model="bulkTarget"
+                                    class="h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+                                >
+                                    <option
+                                        v-if="selectedTableSkuIds.length > 0"
+                                        value="selected"
+                                    >
+                                        Item Dicentang ({{ selectedTableSkuIds.length }} produk)
+                                    </option>
+                                    <option value="page">
+                                        Halaman Ini ({{ paginatedItems.length }} produk)
+                                    </option>
+                                    <option
+                                        v-if="displayedItems.length !== form.items.length"
+                                        value="filtered"
+                                    >
+                                        Hasil Filter ({{ displayedItems.length }} produk)
+                                    </option>
+                                    <option value="all">
+                                        Semua Produk ({{ form.items.length }} produk)
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Tipe Diskon -->
+                            <div class="space-y-1.5">
+                                <Label class="text-xs font-medium">Tipe Diskon</Label>
+                                <div class="grid grid-cols-2 gap-1 rounded-md border bg-muted/40 p-1 text-xs font-semibold h-9">
+                                    <button
+                                        type="button"
+                                        class="flex items-center justify-center gap-1.5 rounded transition-all"
+                                        :class="bulkType === 'percentage' ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="bulkType = 'percentage'"
+                                    >
+                                        <Percent class="h-3.5 w-3.5" /> Persen (%)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="flex items-center justify-center gap-1.5 rounded transition-all"
+                                        :class="bulkType === 'fixed' ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="bulkType = 'fixed'"
+                                    >
+                                        <DollarSign class="h-3.5 w-3.5" /> Nominal (Rp)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Nilai Diskon -->
+                            <div class="space-y-1.5">
+                                <Label class="text-xs font-medium">
+                                    {{ bulkType === 'percentage' ? 'Potongan Persen (%)' : 'Potongan Nominal (Rp)' }}
+                                </Label>
+                                <div v-if="bulkType === 'percentage'" class="relative">
+                                    <Input
+                                        type="number"
+                                        v-model="bulkValue"
+                                        class="h-9 pr-8 text-right font-semibold text-xs shadow-2xs"
+                                        placeholder="10"
+                                        step="0.01"
+                                        min="0"
+                                        max="100"
+                                    />
+                                    <span class="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-muted-foreground pointer-events-none">%</span>
+                                </div>
+                                <InputCurrency
+                                    v-else
+                                    v-model="bulkValue"
+                                    class="h-9 font-semibold text-xs shadow-2xs"
+                                    placeholder="0"
+                                />
+                            </div>
+
+                            <!-- Maks Qty -->
+                            <div class="space-y-1.5">
+                                <Label class="text-xs font-medium">Maks. Qty</Label>
+                                <Input
+                                    type="number"
+                                    v-model.number="bulkMaxQty"
+                                    class="h-9 text-xs shadow-2xs"
+                                    placeholder="Tanpa batas"
+                                    min="1"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Action footer -->
+                        <div class="flex items-center justify-end gap-2 pt-2 border-t">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="h-8 text-xs"
+                                @click="showBulkEdit = false"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                class="h-8 gap-1.5 text-xs font-semibold px-4 shadow-2xs"
+                                @click="applyBulkSettings"
+                            >
+                                <Check class="h-3.5 w-3.5" />
+                                Terapkan Perubahan
+                            </Button>
+                        </div>
+                    </div>
+
                     <!-- ── Table Toolbar (Search in list, Category & Brand Filters, and actions) ── -->
                     <div
                         v-if="form.items.length > 0"
@@ -631,247 +1057,438 @@ const breadcrumbs = [
                         </div>
                     </div>
 
-                    <!-- ── Table of Selected Items (Wide Columns with Horizontal Scroll) ── -->
+                    <!-- ── Selected Items Banner & Bulk Action Bar ── -->
+                    <div
+                        v-if="selectedTableSkuIds.length > 0"
+                        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2.5 text-xs animate-in fade-in"
+                    >
+                        <div class="flex items-center gap-2">
+                            <Badge
+                                variant="default"
+                                class="bg-primary text-primary-foreground font-semibold px-2 py-0.5"
+                            >
+                                {{ selectedTableSkuIds.length }} Dipilih
+                            </Badge>
+                            <span class="font-medium text-foreground">
+                                produk dicentang
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="h-7 text-xs gap-1 bg-background shadow-2xs"
+                                @click="selectAllFilteredTable"
+                            >
+                                Centang Semua Hasil Filter ({{ displayedItems.length }})
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="h-7 text-xs gap-1 bg-background text-primary shadow-2xs font-semibold"
+                                @click="showBulkEdit = true"
+                            >
+                                <SlidersHorizontal class="h-3.5 w-3.5" />
+                                Atur Diskon Terpilih
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                class="h-7 text-xs gap-1 shadow-2xs"
+                                @click="deleteSelectedTableItems"
+                            >
+                                <Trash2 class="h-3.5 w-3.5" />
+                                Hapus ({{ selectedTableSkuIds.length }})
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                @click="clearTableSelection"
+                            >
+                                Batal Pilih
+                            </Button>
+                        </div>
+                    </div>
+
+                    <!-- ── Table of Selected Items (Wide Columns with Horizontal Scroll & Pagination) ── -->
                     <div
                         v-if="form.items.length > 0"
-                        class="overflow-hidden rounded-xl border bg-background"
+                        class="space-y-3"
                         data-tour="discount-form-sku-table"
                     >
-                        <div class="overflow-x-auto">
-                            <Table class="min-w-[1150px]">
-                                <TableHeader>
-                                    <TableRow class="bg-muted/40 hover:bg-muted/40">
-                                        <TableHead class="min-w-[320px]">Produk & Keterangan</TableHead>
-                                        <TableHead class="w-36 text-right">Harga Asli</TableHead>
-                                        <TableHead class="w-44 text-center">Tipe Diskon</TableHead>
-                                        <TableHead class="w-52 text-center">Potongan</TableHead>
-                                        <TableHead class="w-56 text-center">Harga Akhir (Rp)</TableHead>
-                                        <TableHead class="w-36 text-right">Estimasi Harga</TableHead>
-                                        <TableHead class="w-28 text-center">Maks. Qty</TableHead>
-                                        <TableHead class="w-14 text-center"></TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    <TableRow
-                                        v-for="({ item, originalIndex }) in displayedItems"
-                                        :key="item.product_sku_id"
-                                        class="hover:bg-muted/20 transition-colors"
-                                    >
-                                        <!-- Produk & Keterangan (Wrap name & metadata tags) -->
-                                        <TableCell class="py-3.5">
-                                            <div class="flex items-start gap-3">
-                                                <img
-                                                    :src="item.product_image"
-                                                    :alt="item.product_name"
-                                                    class="h-11 w-11 shrink-0 rounded-lg border bg-muted object-cover shadow-2xs mt-0.5"
-                                                    @error="
-                                                        (
-                                                             $event.target as HTMLImageElement
-                                                        ).src = '/images/default.jpg'
-                                                    "
+                        <div class="overflow-hidden rounded-xl border bg-background">
+                            <div class="overflow-x-auto">
+                                <Table class="min-w-[1150px]">
+                                    <TableHeader>
+                                        <TableRow class="bg-muted/40 hover:bg-muted/40">
+                                            <!-- Master Checkbox -->
+                                            <TableHead class="w-12 text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    :checked="isAllPageSelected"
+                                                    :indeterminate.prop="isSomePageSelected"
+                                                    @change="toggleSelectAllPage"
+                                                    class="h-4 w-4 rounded border-input text-primary accent-primary cursor-pointer align-middle"
+                                                    title="Pilih semua di halaman ini"
                                                 />
-                                                <div class="min-w-0 max-w-[340px]">
-                                                    <p
-                                                        class="text-sm font-semibold text-foreground leading-snug break-words whitespace-normal"
-                                                        :title="item.product_name"
-                                                    >
-                                                        {{ item.product_name }}
-                                                    </p>
-                                                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                                        <!-- Brand -->
-                                                        <span
-                                                            v-if="item.brand_name"
-                                                            class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700"
+                                            </TableHead>
+                                            <TableHead class="min-w-[320px]">Produk & Keterangan</TableHead>
+                                            <TableHead class="w-36 text-right">Harga Asli</TableHead>
+                                            <TableHead class="w-44 text-center">Tipe Diskon</TableHead>
+                                            <TableHead class="w-52 text-center">Potongan</TableHead>
+                                            <TableHead class="w-56 text-center">Harga Akhir (Rp)</TableHead>
+                                            <TableHead class="w-36 text-right">Estimasi Harga</TableHead>
+                                            <TableHead class="w-28 text-center">Maks. Qty</TableHead>
+                                            <TableHead class="w-14 text-center"></TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        <TableRow
+                                            v-for="({ item, originalIndex }) in paginatedItems"
+                                            :key="item.product_sku_id"
+                                            :class="[
+                                                'transition-colors',
+                                                isTableSkuSelected(item.product_sku_id)
+                                                    ? 'bg-primary/5 hover:bg-primary/10'
+                                                    : 'hover:bg-muted/20',
+                                            ]"
+                                        >
+                                            <!-- Checkbox per item -->
+                                            <TableCell class="w-12 text-center py-3.5">
+                                                <input
+                                                    type="checkbox"
+                                                    :checked="isTableSkuSelected(item.product_sku_id)"
+                                                    @change="toggleTableSkuSelection(item.product_sku_id)"
+                                                    class="h-4 w-4 rounded border-input text-primary accent-primary cursor-pointer align-middle"
+                                                />
+                                            </TableCell>
+
+                                            <!-- Produk & Keterangan (Wrap name & metadata tags) -->
+                                            <TableCell class="py-3.5">
+                                                <div class="flex items-start gap-3">
+                                                    <img
+                                                        :src="item.product_image"
+                                                        :alt="item.product_name"
+                                                        class="h-11 w-11 shrink-0 rounded-lg border bg-muted object-cover shadow-2xs mt-0.5"
+                                                        @error="
+                                                            (
+                                                                $event.target as HTMLImageElement
+                                                            ).src = '/images/default.jpg'
+                                                        "
+                                                    />
+                                                    <div class="min-w-0 max-w-[340px]">
+                                                        <p
+                                                            class="text-sm font-semibold text-foreground leading-snug break-words whitespace-normal"
+                                                            :title="item.product_name"
                                                         >
-                                                            {{ item.brand_name }}
-                                                        </span>
-                                                        <!-- Varian -->
-                                                        <span
-                                                            v-if="item.variant"
-                                                            class="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground border border-border/50"
-                                                        >
-                                                            {{ item.variant }}
-                                                        </span>
-                                                        <!-- Kategori -->
-                                                        <span
-                                                            v-if="item.category_name"
-                                                            class="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary border border-primary/20"
-                                                        >
-                                                            {{ item.category_name }}
-                                                        </span>
+                                                            {{ item.product_name }}
+                                                        </p>
+                                                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                            <!-- Brand -->
+                                                            <span
+                                                                v-if="item.brand_name"
+                                                                class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700"
+                                                            >
+                                                                {{ item.brand_name }}
+                                                            </span>
+                                                            <!-- Varian -->
+                                                            <span
+                                                                v-if="item.variant"
+                                                                class="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground border border-border/50"
+                                                            >
+                                                                {{ item.variant }}
+                                                            </span>
+                                                            <!-- Kategori -->
+                                                            <span
+                                                                v-if="item.category_name"
+                                                                class="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary border border-primary/20"
+                                                            >
+                                                                {{ item.category_name }}
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        </TableCell>
+                                            </TableCell>
 
-                                        <!-- Harga asli (per SKU) -->
-                                        <TableCell
-                                            class="text-right text-sm font-semibold text-muted-foreground py-3.5 whitespace-nowrap"
-                                        >
-                                            {{ fmt(item.price) }}
-                                        </TableCell>
-
-                                        <!-- Tipe Diskon Switcher -->
-                                        <TableCell class="text-center py-3.5">
-                                            <div
-                                                class="inline-flex w-full overflow-hidden rounded-lg border bg-muted/40 p-0.5 text-xs font-semibold"
+                                            <!-- Harga asli (per SKU) -->
+                                            <TableCell
+                                                class="text-right text-sm font-semibold text-muted-foreground py-3.5 whitespace-nowrap"
                                             >
-                                                <button
-                                                    type="button"
-                                                    @click="
-                                                        onTypeChange(
-                                                            originalIndex,
-                                                            'percentage',
-                                                        )
-                                                    "
-                                                    :class="[
-                                                        'flex flex-1 items-center justify-center gap-1.5 py-1.5 px-2 rounded-md transition-all',
-                                                        item.type === 'percentage'
-                                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                                            : 'text-muted-foreground hover:text-foreground',
-                                                    ]"
-                                                >
-                                                    <Percent class="h-3.5 w-3.5" /> %
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    @click="
-                                                        onTypeChange(
-                                                            originalIndex,
-                                                            'fixed',
-                                                        )
-                                                    "
-                                                    :class="[
-                                                        'flex flex-1 items-center justify-center gap-1.5 py-1.5 px-2 rounded-md transition-all',
-                                                        item.type === 'fixed'
-                                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                                            : 'text-muted-foreground hover:text-foreground',
-                                                    ]"
-                                                >
-                                                    <DollarSign class="h-3.5 w-3.5" /> Rp
-                                                </button>
-                                            </div>
-                                        </TableCell>
+                                                {{ fmt(item.price) }}
+                                            </TableCell>
 
-                                        <!-- Nilai (Potongan) — Lebar & Jelas -->
-                                        <TableCell class="py-3.5">
-                                            <div
-                                                v-if="item.type === 'percentage'"
-                                                class="relative"
-                                            >
-                                                <Input
-                                                    type="number"
+                                            <!-- Tipe Diskon Switcher -->
+                                            <TableCell class="text-center py-3.5">
+                                                <div
+                                                    class="inline-flex w-full overflow-hidden rounded-lg border bg-muted/40 p-0.5 text-xs font-semibold"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            onTypeChange(
+                                                                originalIndex,
+                                                                'percentage',
+                                                            )
+                                                        "
+                                                        :class="[
+                                                            'flex flex-1 items-center justify-center gap-1.5 py-1.5 px-2 rounded-md transition-all',
+                                                            item.type === 'percentage'
+                                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                                : 'text-muted-foreground hover:text-foreground',
+                                                        ]"
+                                                    >
+                                                        <Percent class="h-3.5 w-3.5" /> %
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        @click="
+                                                            onTypeChange(
+                                                                originalIndex,
+                                                                'fixed',
+                                                            )
+                                                        "
+                                                        :class="[
+                                                            'flex flex-1 items-center justify-center gap-1.5 py-1.5 px-2 rounded-md transition-all',
+                                                            item.type === 'fixed'
+                                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                                : 'text-muted-foreground hover:text-foreground',
+                                                        ]"
+                                                    >
+                                                        <DollarSign class="h-3.5 w-3.5" /> Rp
+                                                    </button>
+                                                </div>
+                                            </TableCell>
+
+                                            <!-- Nilai (Potongan) — Lebar & Jelas -->
+                                            <TableCell class="py-3.5">
+                                                <div
+                                                    v-if="item.type === 'percentage'"
+                                                    class="relative"
+                                                >
+                                                    <Input
+                                                        type="number"
+                                                        v-model="form.items[originalIndex].value"
+                                                        class="h-9 pr-8 text-right font-bold text-primary text-sm shadow-2xs"
+                                                        placeholder="0"
+                                                        step="0.01"
+                                                        min="0"
+                                                        max="100"
+                                                        @input="
+                                                            syncNominalFromValue(originalIndex)
+                                                        "
+                                                    />
+                                                    <div
+                                                        class="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-bold text-primary pointer-events-none"
+                                                    >
+                                                        %
+                                                    </div>
+                                                </div>
+                                                <InputCurrency
+                                                    v-else
                                                     v-model="form.items[originalIndex].value"
-                                                    class="h-9 pr-8 text-right font-bold text-primary text-sm shadow-2xs"
+                                                    class="h-9 font-bold text-primary text-sm shadow-2xs"
                                                     placeholder="0"
-                                                    step="0.01"
-                                                    min="0"
-                                                    max="100"
-                                                    @input="
+                                                    @update:model-value="
                                                         syncNominalFromValue(originalIndex)
                                                     "
                                                 />
-                                                <div
-                                                    class="absolute top-1/2 right-3 -translate-y-1/2 text-xs font-bold text-primary pointer-events-none"
-                                                >
-                                                    %
+                                            </TableCell>
+
+                                            <!-- Nominal (Harga Akhir) — Lebar & Jelas -->
+                                            <TableCell class="py-3.5">
+                                                <InputCurrency
+                                                    v-model="form.items[originalIndex].nominal"
+                                                    class="h-9 text-sm font-semibold shadow-2xs"
+                                                    placeholder="0"
+                                                    @update:model-value="
+                                                        syncValueFromNominal(originalIndex)
+                                                    "
+                                                />
+                                            </TableCell>
+
+                                            <!-- Harga setelah diskon (Preview) -->
+                                            <TableCell class="text-right py-3.5 whitespace-nowrap">
+                                                <div v-if="hasValue(item)">
+                                                    <div
+                                                        class="text-xs text-muted-foreground line-through"
+                                                    >
+                                                        {{ fmt(item.price) }}
+                                                    </div>
+                                                    <div
+                                                        class="text-sm font-bold text-primary"
+                                                    >
+                                                        {{ fmt(discountedPrice(item)) }}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                            <InputCurrency
-                                                v-else
-                                                v-model="form.items[originalIndex].value"
-                                                class="h-9 font-bold text-primary text-sm shadow-2xs"
-                                                placeholder="0"
-                                                @update:model-value="
-                                                    syncNominalFromValue(originalIndex)
-                                                "
-                                            />
-                                        </TableCell>
-
-                                        <!-- Nominal (Harga Akhir) — Lebar & Jelas -->
-                                        <TableCell class="py-3.5">
-                                            <InputCurrency
-                                                v-model="form.items[originalIndex].nominal"
-                                                class="h-9 text-sm font-semibold shadow-2xs"
-                                                placeholder="0"
-                                                @update:model-value="
-                                                    syncValueFromNominal(originalIndex)
-                                                "
-                                            />
-                                        </TableCell>
-
-                                        <!-- Harga setelah diskon (Preview) -->
-                                        <TableCell class="text-right py-3.5 whitespace-nowrap">
-                                            <div v-if="hasValue(item)">
-                                                <div
-                                                    class="text-xs text-muted-foreground line-through"
+                                                <span
+                                                    v-else
+                                                    class="text-xs text-muted-foreground font-medium"
+                                                    >—</span
                                                 >
-                                                    {{ fmt(item.price) }}
-                                                </div>
-                                                <div
-                                                    class="text-sm font-bold text-primary"
-                                                >
-                                                    {{ fmt(discountedPrice(item)) }}
-                                                </div>
-                                            </div>
-                                            <span
-                                                v-else
-                                                class="text-xs text-muted-foreground font-medium"
-                                                >—</span
-                                            >
-                                        </TableCell>
+                                            </TableCell>
 
-                                        <!-- Maks. Qty -->
-                                        <TableCell class="text-center py-3.5">
-                                            <Input
-                                                type="number"
-                                                v-model.number="
-                                                    form.items[originalIndex].max_qty
-                                                "
-                                                class="h-9 w-full text-center text-sm font-medium shadow-2xs"
-                                                placeholder="∞"
-                                                min="1"
-                                            />
-                                        </TableCell>
+                                            <!-- Maks. Qty -->
+                                            <TableCell class="text-center py-3.5">
+                                                <Input
+                                                    type="number"
+                                                    v-model.number="
+                                                        form.items[originalIndex].max_qty
+                                                    "
+                                                    class="h-9 w-full text-center text-sm font-medium shadow-2xs"
+                                                    placeholder="Tanpa batas"
+                                                    min="1"
+                                                />
+                                            </TableCell>
 
-                                        <!-- Hapus -->
-                                        <TableCell class="text-center py-3.5">
-                                            <button
-                                                type="button"
-                                                class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                                                @click="
-                                                    removeItem(item.product_sku_id)
-                                                "
-                                                title="Hapus dari daftar promo"
-                                            >
-                                                <Trash2 class="h-4 w-4" />
-                                            </button>
-                                        </TableCell>
-                                    </TableRow>
-
-                                    <!-- Empty search / filter in list -->
-                                    <TableRow v-if="displayedItems.length === 0">
-                                        <TableCell colspan="8" class="h-32 text-center">
-                                            <div class="flex flex-col items-center justify-center gap-1.5 text-muted-foreground">
-                                                <Search class="h-5 w-5 opacity-40" />
-                                                <p class="text-sm font-medium">
-                                                    Tidak ditemukan produk yang cocok dengan filter aktif
-                                                </p>
-                                                <Button
+                                            <!-- Hapus -->
+                                            <TableCell class="text-center py-3.5">
+                                                <button
                                                     type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    class="h-7 text-xs text-primary gap-1"
-                                                    @click="resetListFilters"
+                                                    class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                    @click="
+                                                        removeItem(item.product_sku_id)
+                                                    "
+                                                    title="Hapus dari daftar promo"
                                                 >
-                                                    <RotateCcw class="h-3 w-3" />
-                                                    Reset Filter
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                </TableBody>
-                            </Table>
+                                                    <Trash2 class="h-4 w-4" />
+                                                </button>
+                                            </TableCell>
+                                        </TableRow>
+
+                                        <!-- Empty search / filter in list -->
+                                        <TableRow v-if="displayedItems.length === 0">
+                                            <TableCell colspan="9" class="h-32 text-center">
+                                                <div class="flex flex-col items-center justify-center gap-1.5 text-muted-foreground">
+                                                    <Search class="h-5 w-5 opacity-40" />
+                                                    <p class="text-sm font-medium">
+                                                        Tidak ditemukan produk yang cocok dengan filter aktif
+                                                    </p>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        class="h-7 text-xs text-primary gap-1"
+                                                        @click="resetListFilters"
+                                                    >
+                                                        <RotateCcw class="h-3 w-3" />
+                                                        Reset Filter
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+
+                        <!-- Pagination Footer -->
+                        <div
+                            v-if="displayedItems.length > 0"
+                            class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 px-1 text-xs text-muted-foreground"
+                        >
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span>
+                                    Menampilkan
+                                    <strong class="text-foreground">{{ pageStart }}</strong>
+                                    -
+                                    <strong class="text-foreground">{{ pageEnd }}</strong>
+                                    dari
+                                    <strong class="text-foreground">{{ displayedItems.length }}</strong>
+                                    produk
+                                </span>
+                                <span class="text-muted-foreground/40">|</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span>Tampilkan:</span>
+                                    <select
+                                        v-model="perPage"
+                                        class="h-7 rounded-md border border-input bg-background px-2 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                                    >
+                                        <option :value="10">10 / hal</option>
+                                        <option :value="25">25 / hal</option>
+                                        <option :value="50">50 / hal</option>
+                                        <option :value="100">100 / hal</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Page navigation buttons -->
+                            <div
+                                v-if="totalPages > 1"
+                                class="flex items-center gap-1"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    class="h-8 w-8 shadow-2xs"
+                                    :disabled="currentPage === 1"
+                                    @click="goToPage(1)"
+                                    title="Halaman Pertama"
+                                >
+                                    <ChevronsLeft class="h-4 w-4" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    class="h-8 w-8 shadow-2xs"
+                                    :disabled="currentPage === 1"
+                                    @click="prevPage"
+                                    title="Halaman Sebelumnya"
+                                >
+                                    <ChevronLeft class="h-4 w-4" />
+                                </Button>
+
+                                <div class="flex items-center gap-1">
+                                    <template v-for="(p, idx) in pageNumbers" :key="idx">
+                                        <span
+                                            v-if="p === '...'"
+                                            class="px-1 text-muted-foreground"
+                                        >
+                                            ...
+                                        </span>
+                                        <Button
+                                            v-else
+                                            type="button"
+                                            :variant="p === currentPage ? 'default' : 'outline'"
+                                            size="icon"
+                                            class="h-8 w-8 text-xs font-semibold shadow-2xs"
+                                            @click="goToPage(p)"
+                                        >
+                                            {{ p }}
+                                        </Button>
+                                    </template>
+                                </div>
+
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    class="h-8 w-8 shadow-2xs"
+                                    :disabled="currentPage === totalPages"
+                                    @click="nextPage"
+                                    title="Halaman Selanjutnya"
+                                >
+                                    <ChevronRight class="h-4 w-4" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    class="h-8 w-8 shadow-2xs"
+                                    :disabled="currentPage === totalPages"
+                                    @click="goToPage(totalPages)"
+                                    title="Halaman Terakhir"
+                                >
+                                    <ChevronsRight class="h-4 w-4" />
+                                </Button>
+                            </div>
                         </div>
                     </div>
 
@@ -924,6 +1541,16 @@ const breadcrumbs = [
             :excluded-ids="excludedSkuIds"
             @close="isPickerOpen = false"
             @apply="handleApplyProducts"
+        />
+
+        <!-- ── Modal Konfirmasi Hapus ── -->
+        <ConfirmDialog
+            v-model:open="confirmModal.open"
+            :title="confirmModal.title"
+            :description="confirmModal.description"
+            :confirm-text="confirmModal.confirmText"
+            variant="destructive"
+            @confirm="handleConfirmModal"
         />
     </AppLayout>
 </template>

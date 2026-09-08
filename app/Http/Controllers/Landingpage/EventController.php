@@ -61,7 +61,7 @@ class EventController extends Controller implements HasMiddleware
         $event = Event::create($data);
 
         if ($request->hasFile('banner_image')) {
-            $path = ImageHandler::upload($request->file('banner_image'), 'events');
+            $path = ImageHandler::upload($request->file('banner_image'), 'events', null, 1600);
             $event->update(['banner_image' => $path]);
         }
 
@@ -102,7 +102,7 @@ class EventController extends Controller implements HasMiddleware
         $event->update($data);
 
         if ($request->hasFile('banner_image')) {
-            $path = ImageHandler::upload($request->file('banner_image'), 'events', $event->getRawOriginal('banner_image'));
+            $path = ImageHandler::upload($request->file('banner_image'), 'events', $event->getRawOriginal('banner_image'), 1600);
             $event->update(['banner_image' => $path]);
         } elseif ($request->boolean('remove_banner_image') && $event->getRawOriginal('banner_image')) {
             ImageHandler::delete($event->getRawOriginal('banner_image'));

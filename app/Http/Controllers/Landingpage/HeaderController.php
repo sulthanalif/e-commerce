@@ -36,7 +36,7 @@ class HeaderController extends Controller implements HasMiddleware
     public function update(HeaderRequest $request)
     {
         try {
-            $header = Header::firstOrCreate([]);
+            $header = $this->headerService->dataHeader();
             $this->headerService->update($header, $request->toDto());
 
             return redirect()->back()->with('success', 'Berhasil mengupdate tampilan istana, Yang Mulia! 👑');

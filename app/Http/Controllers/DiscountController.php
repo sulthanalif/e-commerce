@@ -50,7 +50,7 @@ class DiscountController extends Controller implements HasMiddleware
         try {
             $id = $this->service->store($request->toDto());
             ActivityLog::record('discount', 'create', "Membuat diskon: {$request->title}", null, $id, $request->title);
-            return redirect()->route('discounts.edit', $id)
+            return redirect()->route('discounts.index')
                              ->with('success', 'Diskon berhasil dibuat.');
         } catch (\Throwable $e) {
             Log::error('Discount store error: ' . $e->getMessage());
@@ -72,14 +72,14 @@ class DiscountController extends Controller implements HasMiddleware
                 'is_active'   => $discount->is_active,
                 'items'       => $discount->items->map(fn ($item) => [
                     'product_sku_id' => $item->product_sku_id,
-                    'product_name'   => $item->productSku->product->name,
-                    'product_code'   => $item->productSku->product->product_code,
-                    'sku_code'       => $item->productSku->sku_code,
-                    'category_name'  => $item->productSku->product->category?->name,
-                    'brand_name'     => $item->productSku->product->brand?->name,
-                    'variant'        => $item->productSku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
-                    'product_image'  => ($di = ImageHandler::firstImagePath($item->productSku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
-                    'price'          => (float) $item->productSku->price,
+                    'product_name'   => $item->productSku?->product?->name ?? 'Produk',
+                    'product_code'   => $item->productSku?->product?->product_code,
+                    'sku_code'       => $item->productSku?->sku_code,
+                    'category_name'  => $item->productSku?->product?->category?->name,
+                    'brand_name'     => $item->productSku?->product?->brand?->name,
+                    'variant'        => $item->productSku?->attributeValues ? $item->productSku->attributeValues->pluck('value')->join(' / ') : '',
+                    'product_image'  => ($di = ImageHandler::firstImagePath($item->productSku?->product?->images ?? collect())) ? '/storage/'.$di : '/images/default.jpg',
+                    'price'          => (float) ($item->productSku?->price ?? 0),
                     'type'           => $item->type,
                     'value'          => (float) $item->value,
                     'max_qty'        => $item->max_qty,
@@ -94,7 +94,8 @@ class DiscountController extends Controller implements HasMiddleware
         try {
             $this->service->update($id, $request->toDto());
             ActivityLog::record('discount', 'update', "Mengubah diskon: {$request->title}", null, $id, $request->title);
-            return redirect()->back()->with('success', 'Diskon berhasil diperbarui.');
+            return redirect()->route('discounts.index')
+                             ->with('success', 'Diskon berhasil diperbarui.');
         } catch (\Throwable $e) {
             Log::error('Discount update error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Terjadi kesalahan saat memperbarui diskon.');
@@ -116,18 +117,25 @@ class DiscountController extends Controller implements HasMiddleware
 
     private function getSkuOptions(): array
     {
-        return ProductSku::with(['product.images', 'product.category', 'product.brand', 'attributeValues.attribute'])
+        return ProductSku::select(['id', 'product_id', 'sku_code', 'price'])
+            ->with([
+                'product:id,name,product_code,category_id,brand_id',
+                'product.images:id,product_id,image_path',
+                'product.category:id,name',
+                'product.brand:id,name',
+                'attributeValues:id,product_sku_id,value',
+            ])
             ->whereHas('product', fn ($q) => $q->where('is_active', true))
             ->get()
             ->map(fn ($sku) => [
                 'id'            => $sku->id,
-                'product_name'  => $sku->product->name,
-                'product_code'  => $sku->product->product_code,
+                'product_name'  => $sku->product?->name ?? 'Produk',
+                'product_code'  => $sku->product?->product_code,
                 'sku_code'      => $sku->sku_code,
-                'variant'       => $sku->attributeValues->map(fn ($av) => $av->value)->join(' / '),
-                'category_name' => $sku->product->category?->name,
-                'brand_name'    => $sku->product->brand?->name,
-                'image'         => ($di = ImageHandler::firstImagePath($sku->product->images)) ? '/storage/'.$di : '/images/default.jpg',
+                'variant'       => $sku->attributeValues ? $sku->attributeValues->pluck('value')->join(' / ') : '',
+                'category_name' => $sku->product?->category?->name,
+                'brand_name'    => $sku->product?->brand?->name,
+                'image'         => ($di = ImageHandler::firstImagePath($sku->product?->images ?? collect())) ? '/storage/'.$di : '/images/default.jpg',
                 'price'         => (float) $sku->price,
             ])
             ->toArray();

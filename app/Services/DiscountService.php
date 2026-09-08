@@ -8,6 +8,8 @@ use App\Models\DiscountItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+use Illuminate\Support\Str;
+
 class DiscountService
 {
     public function getAll(Request $request)
@@ -22,14 +24,17 @@ class DiscountService
     public function findById(string $id)
     {
         return Discount::with([
-            'items.productSku.product.images',
-            'items.productSku.product.category',
-            'items.productSku.product.brand',
-            'items.productSku.attributeValues.attribute'
+            'items' => fn ($q) => $q->select(['id', 'discount_id', 'product_sku_id', 'type', 'value', 'max_qty']),
+            'items.productSku:id,product_id,sku_code,price',
+            'items.productSku.product:id,name,product_code,category_id,brand_id',
+            'items.productSku.product.images:id,product_id,image_path',
+            'items.productSku.product.category:id,name',
+            'items.productSku.product.brand:id,name',
+            'items.productSku.attributeValues:id,product_sku_id,value',
         ])->findOrFail($id);
     }
 
-    public function store(StoreDiscountDto $dto): int
+    public function store(StoreDiscountDto $dto): string
     {
         return DB::transaction(function () use ($dto) {
             $discount = Discount::create([
@@ -40,14 +45,20 @@ class DiscountService
                 'is_active'   => $dto->is_active,
             ]);
 
-            foreach ($dto->items as $item) {
-                DiscountItem::create([
-                    'discount_id'    => $discount->id,
-                    'product_sku_id' => $item['product_sku_id'],
-                    'type'           => $item['type'],
-                    'value'          => $item['value'],
-                    'max_qty'        => $item['max_qty'] ?? null,
-                ]);
+            $now = now();
+            $records = array_map(fn ($item) => [
+                'id'             => (string) Str::ulid(),
+                'discount_id'    => $discount->id,
+                'product_sku_id' => $item['product_sku_id'],
+                'type'           => $item['type'],
+                'value'          => $item['value'],
+                'max_qty'        => $item['max_qty'] ?? null,
+                'created_at'     => $now,
+                'updated_at'     => $now,
+            ], $dto->items);
+
+            foreach (array_chunk($records, 500) as $chunk) {
+                DiscountItem::insert($chunk);
             }
 
             return $discount->id;
@@ -67,14 +78,21 @@ class DiscountService
             ]);
 
             $discount->items()->delete();
-            foreach ($dto->items as $item) {
-                DiscountItem::create([
-                    'discount_id'    => $discount->id,
-                    'product_sku_id' => $item['product_sku_id'],
-                    'type'           => $item['type'],
-                    'value'          => $item['value'],
-                    'max_qty'        => $item['max_qty'] ?? null,
-                ]);
+
+            $now = now();
+            $records = array_map(fn ($item) => [
+                'id'             => (string) Str::ulid(),
+                'discount_id'    => $discount->id,
+                'product_sku_id' => $item['product_sku_id'],
+                'type'           => $item['type'],
+                'value'          => $item['value'],
+                'max_qty'        => $item['max_qty'] ?? null,
+                'created_at'     => $now,
+                'updated_at'     => $now,
+            ], $dto->items);
+
+            foreach (array_chunk($records, 500) as $chunk) {
+                DiscountItem::insert($chunk);
             }
         });
     }

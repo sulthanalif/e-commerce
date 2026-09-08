@@ -13,7 +13,6 @@ import {
     RotateCcw,
     Search,
     SlidersHorizontal,
-    Sparkles,
     Tag,
     X,
 } from 'lucide-vue-next';
@@ -211,21 +210,26 @@ const onImgError = (e: Event) => {
     (e.target as HTMLImageElement).src = '/images/default.jpg';
 };
 
-// ─── Selection Actions ───────────────────────────────────────────────
-const toggleSelection = (skuId: string) => {
-    const idx = localSelectedIds.value.indexOf(skuId);
-    if (idx > -1) {
-        localSelectedIds.value.splice(idx, 1);
-    } else {
-        localSelectedIds.value.push(skuId);
-    }
-};
+// ─── Selection Actions (O(1) Set lookup) ─────────────────────────────
+const selectedIdSet = computed(() => new Set(localSelectedIds.value));
 
-const isSelected = (id: string) => localSelectedIds.value.includes(id);
+const isSelected = (id: string) => selectedIdSet.value.has(id);
+
+const toggleSelection = (skuId: string) => {
+    const set = new Set(localSelectedIds.value);
+    if (set.has(skuId)) {
+        set.delete(skuId);
+    } else {
+        set.add(skuId);
+    }
+    localSelectedIds.value = Array.from(set);
+};
 
 const selectAllFiltered = () => {
     const currentSet = new Set(localSelectedIds.value);
-    filtered.value.forEach((p) => currentSet.add(p.id));
+    for (const p of filtered.value) {
+        currentSet.add(p.id);
+    }
     localSelectedIds.value = Array.from(currentSet);
 };
 
@@ -311,7 +315,7 @@ const close = () => {
                     <div class="preset-section">
                         <div class="preset-header">
                             <div class="flex items-center gap-2">
-                                <Sparkles class="h-4 w-4 text-amber-500" />
+                                <SlidersHorizontal class="h-4 w-4 text-primary" />
                                 <span class="font-semibold text-slate-800 text-xs sm:text-sm">
                                     Set Awal Diskon (Otomatis terisi ke produk yang dipilih)
                                 </span>
@@ -390,7 +394,7 @@ const close = () => {
                                     <input
                                         type="number"
                                         v-model.number="presetMaxQty"
-                                        placeholder="Tanpa batas (∞)"
+                                        placeholder="Tanpa batas"
                                         min="1"
                                         class="preset-input"
                                     />

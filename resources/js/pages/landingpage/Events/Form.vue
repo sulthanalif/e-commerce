@@ -675,7 +675,7 @@ const breadcrumbs = [
                                 <Label>Banner Image</Label>
                                 <div
                                     v-if="bannerPreview"
-                                    class="relative aspect-[21/9] sm:aspect-[3/1] overflow-hidden rounded-lg border bg-muted"
+                                    class="relative aspect-[1600/532] overflow-hidden rounded-lg border bg-muted"
                                 >
                                     <img
                                         :src="bannerPreview"
@@ -692,7 +692,7 @@ const breadcrumbs = [
                                 </div>
                                 <label
                                     v-else
-                                    class="flex aspect-[21/9] sm:aspect-[3/1] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 transition-colors hover:bg-muted/50"
+                                    class="flex aspect-[1600/532] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 transition-colors hover:bg-muted/50"
                                 >
                                     <Image
                                         class="h-7 w-7 text-muted-foreground"
@@ -724,7 +724,7 @@ const breadcrumbs = [
                                             >Rekomendasi:</span
                                         >
                                         <span class="font-semibold"
-                                            >1920×640px</span
+                                            >1600×532px</span
                                         > (Hero Banner Widescreen, Rasio ~3:1)
                                     </p>
                                 </div>

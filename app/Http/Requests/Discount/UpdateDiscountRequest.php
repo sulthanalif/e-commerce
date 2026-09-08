@@ -21,11 +21,28 @@ class UpdateDiscountRequest extends FormRequest
             'end_date'            => 'required|date|after_or_equal:start_date',
             'is_active'           => 'required|boolean',
             'items'               => 'required|array|min:1',
-            'items.*.product_sku_id' => 'required|string|exists:product_skus,id',
+            'items.*.product_sku_id' => 'required|string',
             'items.*.type'        => 'required|in:percentage,fixed',
             'items.*.value'       => 'required|numeric|min:0',
             'items.*.max_qty'     => 'nullable|integer|min:1',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $items = $this->input('items', []);
+            if (!is_array($items) || empty($items)) return;
+
+            $skuIds = array_column($items, 'product_sku_id');
+            $uniqueSkuIds = array_unique($skuIds);
+
+            // Single fast batch query instead of N individual exists queries
+            $existingCount = \App\Models\ProductSku::whereIn('id', $uniqueSkuIds)->count();
+            if ($existingCount !== count($uniqueSkuIds)) {
+                $validator->errors()->add('items', 'Terdapat SKU produk yang tidak valid atau sudah tidak tersedia.');
+            }
+        });
     }
 
     public function toDto(): StoreDiscountDto

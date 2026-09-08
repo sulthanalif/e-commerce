@@ -154,6 +154,12 @@ class LandingpageSeeder extends Seeder
                     'button2'      => ['text' => '', 'link' => '', 'icon' => '', 'is_wa' => false],
                 ],
             ],
+            'stats'     => [
+                ['label' => 'Pelanggan Puas',    'value' => '5.000+'],
+                ['label' => 'Produk Tersedia',   'value' => '500+'],
+                ['label' => 'Rating Toko',       'value' => '4.9'],
+                ['label' => 'Resmi Distributor', 'value' => '✓ Garansi'],
+            ],
             'footer' => [
                 ['title' => 'Garansi Resmi',    'sub_title' => 'Distributor terpercaya',   'icon' => 'fa-solid fa-shield-halved'],
                 ['title' => 'Pengiriman Cepat', 'sub_title' => 'Same-day Jakarta',          'icon' => 'fa-solid fa-truck-fast'],
@@ -166,12 +172,6 @@ class LandingpageSeeder extends Seeder
         GamingPc::updateOrCreate(['id' => 1], [
             'hero_title'         => 'Rakit PC Impianmu',
             'hero_description'   => 'Pilih budget dan kebutuhan, kami carikan rekomendasi komponen terbaik.',
-            'stats'              => [
-                ['label' => 'Pelanggan Puas',    'value' => '5.000+'],
-                ['label' => 'Produk Tersedia',   'value' => '500+'],
-                ['label' => 'Rating Toko',       'value' => '4.9'],
-                ['label' => 'Resmi Distributor', 'value' => '✓ Garansi'],
-            ],
             'configurator_title' => 'PC CONFIGURATOR',
             'budgets'            => [
                 ['id' => '3-5jt',  'label' => 'Rp 3–5 Juta'],

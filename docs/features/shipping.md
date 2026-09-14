@@ -139,8 +139,36 @@ Shipper mengirim update status ke `POST /webhooks/shipper`
 URL didaftarkan manual di Shipper Dashboard (tidak ada endpoint API-nya):
 `https://jayapc.com/webhooks/shipper`.
 
+Payload yang dikirim (terverifikasi dari ping registrasi 14 Sep 2026): `auth`, `order_id`,
+`tracking_id`, `order_tracking_id`, `external_id`, `event_name`, `status_date`, `internal`,
+`external`, `internal_status`, `external_status`, `awb`. Perhatikan: **`order_id` adalah object ID
+internal Shipper**, ID order yang kita simpan di `shipper_order_id` ada di **`tracking_id`**.
+`awb` hanya dikirim kalau resi sudah terbit. `event_name` tidak ada di dokumentasi resmi.
+
+Saat registrasi, Shipper mem-ping endpoint dengan payload berisi semua field bernilai `null`.
+Karena itu handler **selalu** membalas 200 — membalas 4xx membuat registrasi ditolak dengan
+pesan "endpoint tidak mendukung".
+
+Event yang di-subscribe: **Shipping Status Changed** (opsional: AWB Created, AWB Failed).
+
 Kalau webhook mati, status tetap ter-update lewat `shipper:sync` yang jalan tiap jam
 (`routes/console.php`) — hanya tidak realtime.
+
+### Mapping status
+
+`ShipperService::mapShipperStatusCode()` — kode dari
+[daftar resmi Shipper Status](https://logistics-docs.shipper.id/docs/shipper-external-status):
+
+| Kode | Status order |
+|---|---|
+| 1000, 1001 | tidak berubah (masih persiapan) |
+| 1010–1420 | `shipping` |
+| 2000, 2010, 3000 | `completed` |
+| 999 | `cancelled` |
+
+1370 (Gagal Kirim) & 1380 (Paket Hilang/Rusak) status final di sisi Shipper, tapi sengaja
+**tidak** ditutup otomatis — dibiarkan `shipping` + `Log::warning` supaya admin menangani
+klaim/retur. Tidak ada kode ≥ 4000 di daftar Shipper.
 
 ---
 

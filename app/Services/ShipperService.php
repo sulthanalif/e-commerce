@@ -495,11 +495,15 @@ class ShipperService
     }
 
     /**
-     * Returns our order status based on the latest Shipper tracking entry, or null if no change.
-     * Shipper shipper_status.code uses 4-digit ranges:
-     *   1000-1999 = persiapan (no change)
-     *   2000-3999 = pickup / dalam pengiriman → shipping
-     *   4000+     = terkirim → completed
+     * Status order kita berdasarkan tracking Shipper terakhir, atau null kalau belum berubah.
+     *
+     * Kode diambil dari daftar resmi Shipper Status (= external_status pada webhook):
+     * https://logistics-docs.shipper.id/docs/shipper-external-status
+     *   999                  = dibatalkan (FINAL)
+     *   1000, 1001           = masih persiapan
+     *   1010-1420            = sudah dijemput / dalam perjalanan / retur
+     *   1370, 1380           = gagal kirim & paket hilang (FINAL) — butuh tindakan admin
+     *   2000, 2010, 3000     = terkirim (FINAL)
      */
     public function resolveStatusFromTracking(array $orderDetail): ?string
     {
@@ -509,8 +513,26 @@ class ShipperService
         $latest = end($trackings);
         $code   = (int) ($latest['shipper_status']['code'] ?? 0);
 
-        if ($code >= 4000) return 'completed';
-        if ($code >= 2000) return 'shipping';
+        if (in_array($code, [1370, 1380], true)) {
+            Log::warning('Shipper: order butuh tindakan manual', [
+                'order_id' => $orderDetail['order_id'] ?? null,
+                'code'     => $code,
+                'status'   => $latest['shipper_status']['name'] ?? '',
+            ]);
+        }
+
+        return self::mapShipperStatusCode($code);
+    }
+
+    public static function mapShipperStatusCode(int $code): ?string
+    {
+        if (in_array($code, [2000, 2010, 3000], true)) return 'completed';
+        if ($code === 999) return 'cancelled';
+
+        // ponytail: gagal kirim (1370) & paket hilang (1380) sengaja TIDAK ditutup otomatis —
+        // order tetap berstatus shipping supaya admin menanganinya (klaim/retur/refund).
+        // Ubah ke 'cancelled' kalau nanti mau otomatis.
+        if ($code >= 1010 && $code <= 1420) return 'shipping';
 
         return null;
     }

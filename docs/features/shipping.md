@@ -23,7 +23,7 @@ Integrasi dengan **Shipper API v3** untuk kalkulasi ongkir, pembuatan order peng
 | `shipper_api_key` | API key Shipper merchant |
 | `shipper_origin_area_id` | ID area asal pengiriman (dari Shipper area database) |
 | `active_couriers` | Array kurir yang aktif (JNE, SICEPAT, dll) |
-| `shipping_insurance` | Aktifkan asuransi otomatis |
+| `shipping_insurance` | Bebankan biaya asuransi ke pembeli (lihat [Asuransi](#asuransi)) |
 | `handling_fee` | Biaya handling tambahan |
 | `internal_delivery_*` | Konfigurasi opsi antar toko sendiri |
 
@@ -40,6 +40,31 @@ Buyer input alamat pengiriman
 → Return list kurir + harga ke frontend
 → Buyer pilih kurir → lanjut checkout
 ```
+
+---
+
+## Asuransi
+
+**Order Shipper SELALU dibuat dengan `use_insurance: true`.** Ini bukan pilihan: kalau nilai
+barang melewati threshold Shipper, `use_insurance: false` ditolak dengan error
+`21018 — This order must use insurance.` (terverifikasi di sandbox, 14 Sep 2026).
+
+Setting `shipping_insurance` karena itu **tidak** menentukan asuransi aktif atau tidak, tapi
+**siapa yang menanggung biayanya** — diterapkan di `ShipperService::buyerPrice()`:
+
+| `shipping_insurance` | Di atas threshold (`must_use_insurance: true`) | Di bawah threshold |
+|---|---|---|
+| `true` (pembeli menanggung) | `final_price` (asuransi sudah termasuk) | `final_price + insurance_fee` |
+| `false` (toko menanggung) | `final_price - insurance_fee` | `final_price` |
+
+Catatan penting dari respons pricing Shipper:
+- Di atas threshold, `final_price` = `discounted_price` + `insurance_fee`.
+- Di bawah threshold, `final_price` **tidak pernah** memuat asuransi. Biaya sebenarnya baru
+  diketahui setelah order dibuat (`courier.insurance_amount`), makanya ditambahkan manual.
+- Param `use_insurance` pada endpoint **pricing** tidak berpengaruh sama sekali — sudah diuji,
+  hasilnya identik. Karena itu tidak dikirim.
+
+Tes: `tests/Unit/ShipperBuyerPriceTest.php`.
 
 ---
 
@@ -96,6 +121,32 @@ Untuk cari area origin/destination:
 - `GET /checkout/shipper-area` — dipakai checkout frontend
 - `GET /settings/shipping/search-area` — dipakai admin setelan
 - `ShipperService::searchArea(query)` → Hit Shipper API area endpoint
+
+---
+
+## Webhook
+
+Shipper mengirim update status ke `POST /webhooks/shipper`
+(`ShipperWebhookController`, throttle 60/menit, tanpa auth — dicocokkan lewat
+`shipper_order_id`).
+
+| Kondisi | Response |
+|---|---|
+| Tanpa `order_id` | `400` |
+| `order_id` tidak ada di DB | `404 {"message":"Order not found"}` |
+| Order ditemukan | `200 {"message":"OK"}` + dispatch `SyncShipperOrderStatus` |
+
+URL didaftarkan manual di Shipper Dashboard (tidak ada endpoint API-nya):
+`https://jayapc.com/webhooks/shipper`.
+
+Kalau webhook mati, status tetap ter-update lewat `shipper:sync` yang jalan tiap jam
+(`routes/console.php`) — hanya tidak realtime.
+
+---
+
+## Hasil UAT
+
+Form UAT V3 yang sudah diisi + bukti request/response ada di `docs/uat/`.
 
 ---
 

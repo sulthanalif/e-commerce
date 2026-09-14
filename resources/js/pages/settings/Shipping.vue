@@ -567,12 +567,14 @@ const closeCityDrop = () => {
                                 <Label
                                     for="shipping_insurance"
                                     class="cursor-pointer font-normal text-gray-600"
-                                    >Aktifkan Asuransi Otomatis</Label
+                                    >Bebankan Biaya Asuransi ke Pembeli</Label
                                 >
                             </div>
                             <p class="text-xs text-gray-400">
-                                Shipper akan menghitung biaya asuransi
-                                berdasarkan total harga produk.
+                                Semua order Shipper selalu diasuransikan. Jika
+                                aktif, biaya asuransi ditambahkan ke ongkir yang
+                                dilihat pembeli. Jika nonaktif, biaya tersebut
+                                ditanggung toko.
                             </p>
                         </div>
 

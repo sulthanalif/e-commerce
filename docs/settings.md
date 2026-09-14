@@ -29,7 +29,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `shipper_api_key` | string | null | API key Shipper |
 | `shipper_origin_area_id` | string | null | ID area asal pengiriman (Shipper area ID) |
 | `active_couriers` | JSON array | `[]` | Kurir yang aktif (JNE, SICEPAT, dll) |
-| `shipping_insurance` | bool | false | Asuransi pengiriman otomatis |
+| `shipping_insurance` | bool | false | Bebankan biaya asuransi ke pembeli (order selalu diasuransikan — lihat `docs/features/shipping.md`) |
 | `handling_fee` | decimal | 0 | Biaya handling (ditambahkan ke ongkir) |
 | `internal_delivery_enabled` | bool | false | Aktifkan antar toko |
 | `internal_delivery_name` | string | `Antar Toko` | Nama opsi antar toko |

@@ -104,9 +104,10 @@ Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookControll
     ->name('webhooks.midtrans')
     ->middleware('throttle:60,1');
 
-Route::post('/webhooks/shipper', [\App\Http\Controllers\ShipperWebhookController::class, 'handle'])
+// GET ikut diterima: sebagian validator webhook mengecek endpoint lewat GET sebelum POST.
+Route::match(['get', 'post'], '/webhooks/shipper', [\App\Http\Controllers\ShipperWebhookController::class, 'handle'])
     ->name('webhooks.shipper')
-    ->middleware('throttle:60,1');
+    ->middleware('throttle:120,1');
 
 // Wilayah Indonesia API
 Route::prefix('api/region')->name('region.')->group(function () {

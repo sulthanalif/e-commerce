@@ -69,18 +69,19 @@ class ShipperService
             $handlingFee      = (float) StoreSetting::get('handling_fee', 0);
             $activeCouriers   = json_decode(StoreSetting::get('active_couriers', '[]'), true) ?? [];
 
+            // ponytail: use_insurance tidak dikirim ke endpoint pricing — sudah diuji di sandbox,
+            // hasilnya identik dengan/tanpa param ini. Asuransi baru berpengaruh saat create order.
             $basePayload = [
-                'origin'        => ['area_id' => (int) $params['origin_area_id']],
-                'destination'   => ['area_id' => (int) $params['destination_area_id']],
-                'weight'        => (float) ($params['weight'] ?? 1),
-                'height'        => (float) ($params['height'] ?? 10),
-                'length'        => (float) ($params['length'] ?? 10),
-                'width'         => (float) ($params['width'] ?? 10),
-                'item_value'    => (int) ($params['item_value'] ?? 0),
-                'cod'           => false,
-                'for_order'     => true,
-                'use_insurance' => $insuranceEnabled,
-                'sort_by'       => ['final_price'],
+                'origin'      => ['area_id' => (int) $params['origin_area_id']],
+                'destination' => ['area_id' => (int) $params['destination_area_id']],
+                'weight'      => (float) ($params['weight'] ?? 1),
+                'height'      => (float) ($params['height'] ?? 10),
+                'length'      => (float) ($params['length'] ?? 10),
+                'width'       => (float) ($params['width'] ?? 10),
+                'item_value'  => (int) ($params['item_value'] ?? 0),
+                'cod'         => false,
+                'for_order'   => true,
+                'sort_by'     => ['final_price'],
             ];
 
             $allRates = [];
@@ -88,7 +89,7 @@ class ShipperService
                 try {
                     $response = $this->http()->post("{$this->baseUrl()}/pricing/domestic/{$rateType}", $basePayload);
                     if ($response->successful()) {
-                        $allRates = array_merge($allRates, $this->formatRates($response->json(), $activeCouriers, $handlingFee));
+                        $allRates = array_merge($allRates, $this->formatRates($response->json(), $activeCouriers, $handlingFee, $insuranceEnabled));
                     }
                 } catch (\Exception $e) {
                     Log::warning("Shipper getRates failed for {$rateType}", ['error' => $e->getMessage()]);
@@ -272,7 +273,9 @@ class ShipperService
         $storeName        = StoreSetting::get('store_name', 'Toko');
         $storePhone       = StoreSetting::get('store_phone', '');
         $storeAddress     = StoreSetting::get('store_address', '-');
-        // Insurance wajib true — mayoritas kurir di Shipper API mensyaratkan use_insurance=true
+        // Selalu true: kalau item_value melewati threshold Shipper, use_insurance=false ditolak
+        // dengan error 21018 "This order must use insurance.". Siapa yang menanggung biayanya
+        // diatur di harga yang ditampilkan ke pembeli — lihat self::buyerPrice().
         $insuranceEnabled = true;
 
         $consigneePhone = $this->normalizePhone($order->receiver_phone);
@@ -591,7 +594,25 @@ class ShipperService
         }
     }
 
-    private function formatRates(array $response, array $activeCouriers = [], float $handlingFee = 0): array
+    /**
+     * Ongkir yang ditampilkan ke pembeli.
+     *
+     * Order SELALU dibuat dengan use_insurance=true (lihat createOrderForOrder), jadi biaya
+     * asuransi selalu ada. Yang diatur setting `shipping_insurance` adalah siapa yang menanggung:
+     * - true  → dibebankan ke pembeli. Di atas threshold Shipper sudah memasukkannya ke final_price
+     *           (must_use_insurance=true), di bawah threshold harus ditambahkan sendiri.
+     * - false → ditanggung toko, jadi komponen asuransi dikeluarkan dari harga yang ditampilkan.
+     */
+    public static function buyerPrice(float $finalPrice, float $insuranceFee, bool $mustUseInsurance, bool $chargeInsuranceToBuyer): float
+    {
+        if ($chargeInsuranceToBuyer) {
+            return $finalPrice + ($mustUseInsurance ? 0 : $insuranceFee);
+        }
+
+        return $finalPrice - ($mustUseInsurance ? $insuranceFee : 0);
+    }
+
+    private function formatRates(array $response, array $activeCouriers = [], float $handlingFee = 0, bool $insuranceEnabled = true): array
     {
         // Jika admin belum pilih kurir sama sekali, kembalikan kosong
         // agar tidak ada kurir tidak terautentikasi yang muncul ke user.
@@ -623,7 +644,12 @@ class ShipperService
                 'service'      => $pricing['rate']['name'] ?? '',
                 'service_code' => $rateId,
                 'rate_type'    => $pricing['rate']['type'] ?? '',
-                'price'        => $finalPrice + $handlingFee,
+                'price'        => self::buyerPrice(
+                    $finalPrice,
+                    (float) ($pricing['insurance_fee'] ?? 0),
+                    (bool) ($pricing['must_use_insurance'] ?? false),
+                    $insuranceEnabled,
+                ) + $handlingFee,
                 'etd'          => ($pricing['min_day'] ?? 0) . '-' . ($pricing['max_day'] ?? 0) . ' hari',
             ];
         }

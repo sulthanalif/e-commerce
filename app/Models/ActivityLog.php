@@ -77,7 +77,9 @@ class ActivityLog extends Model
                 $request = app('request');
                 if ($request && $request->hasSession()) {
                     $ip = $request->ip();
-                    $ua = substr($request->userAgent() ?? '', 0, 500);
+                    // 255 = lebar kolom. Sebelumnya 500, insert-nya gagal diam-diam
+                    // (tertelan try/catch) untuk UA panjang seperti browser dalam-aplikasi.
+                    $ua = mb_substr($request->userAgent() ?? '', 0, 255);
                 }
             }
 

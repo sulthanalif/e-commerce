@@ -2,6 +2,7 @@
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import DOMPurify from 'dompurify';
+import { computed, ref } from 'vue';
 
 const sanitize = (html: string) => DOMPurify.sanitize(html);
 
@@ -37,6 +38,11 @@ const props = defineProps<{
     post: BlogPost;
     relatedPosts: BlogPost[];
 }>();
+
+const showAllCategories = ref(false);
+const visibleCategories = computed(() => 
+    showAllCategories.value ? props.post.categories : props.post.categories.slice(0, 10)
+);
 
 const imageUrl = (path: string | null) =>
     path ? `/storage/${path}` : 'https://placehold.co/1200x525?text=Blog';
@@ -371,79 +377,47 @@ const copyLink = () => {
                                     </h2>
                                 </div>
                                 <div
-                                    class="jp-blog-widget-body"
-                                    style="
-                                        padding-top: var(--jp-space-2);
-                                        padding-bottom: var(--jp-space-2);
-                                    "
+                                    class="jp-blog-widget-body flex flex-col gap-2 py-2"
                                 >
                                     <Link
-                                        v-for="(cat, i) in post.categories"
+                                        v-for="cat in visibleCategories"
                                         :key="cat.id"
                                         :href="
                                             route('blog', {
                                                 category: cat.slug,
                                             })
                                         "
-                                        class="jp-blog-cat-chip"
-                                        :style="{
-                                            display: 'block',
-                                            marginBottom:
-                                                i < post.categories.length - 1
-                                                    ? 'var(--jp-space-2)'
-                                                    : '0',
-                                        }"
+                                        class="jp-blog-cat-chip block w-full text-left"
                                     >
                                         {{ cat.name }}
                                     </Link>
+                                    <button 
+                                        v-if="post.categories.length > 10" 
+                                        @click="showAllCategories = !showAllCategories"
+                                        class="text-sm text-blue-600 hover:underline text-left mt-2"
+                                    >
+                                        {{ showAllCategories ? 'Tampilkan Lebih Sedikit' : 'Lihat Lainnya...' }}
+                                    </button>
                                 </div>
                             </div>
 
                             <!-- PC Builder CTA -->
-                            <div
-                                style="
-                                    background: var(--jp-primary);
-                                    border-radius: var(--jp-radius-xl);
-                                    padding: var(--jp-space-6);
-                                    color: #fff;
-                                    text-align: center;
-                                "
-                            >
+                            <div class="bg-primary rounded-xl p-6 text-white text-center mt-8">
                                 <i
-                                    class="fa-solid fa-screwdriver-wrench"
-                                    style="
-                                        font-size: 2rem;
-                                        opacity: 0.8;
-                                        margin-bottom: var(--jp-space-4);
-                                        display: block;
-                                    "
+                                    class="fa-solid fa-screwdriver-wrench text-[2rem] opacity-80 mb-4 block text-white"
                                     aria-hidden="true"
                                 ></i>
-                                <h3
-                                    style="
-                                        font-size: var(--jp-text-base);
-                                        font-weight: var(--jp-fw-bold);
-                                        text-transform: uppercase;
-                                        letter-spacing: var(--jp-ls-tight);
-                                        margin-bottom: var(--jp-space-3);
-                                    "
-                                >
+                                <h3 class="text-base font-bold uppercase tracking-tight mb-3 text-white">
                                     Siap Rakit PC?
                                 </h3>
-                                <p
-                                    style="
-                                        font-size: var(--jp-text-xs);
-                                        opacity: 0.8;
-                                        margin-bottom: var(--jp-space-4);
-                                        line-height: var(--jp-lh-relaxed);
-                                    "
-                                >
+                                <p class="text-xs opacity-80 mb-4 leading-relaxed text-white">
                                     Gunakan PC Configurator kami untuk menemukan
                                     komponen terbaik sesuai budget.
                                 </p>
                                 <Link
                                     href="/pc-builder"
-                                    class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                                    class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors w-full shadow-sm"
+                                    style="color: var(--primary);"
                                 >
                                     <i
                                         class="fa-solid fa-screwdriver-wrench"

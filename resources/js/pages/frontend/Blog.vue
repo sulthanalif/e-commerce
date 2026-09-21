@@ -63,6 +63,17 @@ const selectTag = (slug: string) => {
     applyFilter({ tag: activeTag.value });
 };
 
+const showAllCategories = ref(false);
+const showAllTags = ref(false);
+
+const visibleCategories = computed(() => 
+    showAllCategories.value ? props.categories : props.categories.slice(0, 10)
+);
+
+const visibleTags = computed(() => 
+    showAllTags.value ? props.tags : props.tags.slice(0, 10)
+);
+
 const goToPage = (url: string | null) => {
     if (url) router.visit(url, { preserveState: true, replace: true });
 };
@@ -507,14 +518,10 @@ const formatDate = (dateStr: string | null) => {
                                     </h3>
                                 </div>
                                 <div
-                                    class="jp-blog-widget-body"
-                                    style="
-                                        padding-top: var(--jp-space-2);
-                                        padding-bottom: var(--jp-space-2);
-                                    "
+                                    class="jp-blog-widget-body flex flex-col gap-2 py-2"
                                 >
                                     <button
-                                        v-for="(cat, i) in props.categories"
+                                        v-for="cat in visibleCategories"
                                         :key="cat.id"
                                         type="button"
                                         :class="[
@@ -524,17 +531,17 @@ const formatDate = (dateStr: string | null) => {
                                                     activeCategory === cat.slug,
                                             },
                                         ]"
-                                        :style="{
-                                            display: 'flex',
-                                            width: '100%',
-                                            marginBottom:
-                                                i < props.categories.length - 1
-                                                    ? 'var(--jp-space-2)'
-                                                    : '0',
-                                        }"
+                                        class="w-full flex text-left"
                                         @click="selectCategory(cat.slug)"
                                     >
                                         {{ cat.name }}
+                                    </button>
+                                    <button 
+                                        v-if="props.categories.length > 10" 
+                                        @click="showAllCategories = !showAllCategories"
+                                        class="text-sm text-blue-600 hover:underline text-left mt-2"
+                                    >
+                                        {{ showAllCategories ? 'Tampilkan Lebih Sedikit' : 'Lihat Lainnya...' }}
                                     </button>
                                 </div>
                             </div>
@@ -550,7 +557,7 @@ const formatDate = (dateStr: string | null) => {
                                 <div class="jp-blog-widget-body">
                                     <div class="jp-tag-cloud">
                                         <button
-                                            v-for="tag in props.tags"
+                                            v-for="tag in visibleTags"
                                             :key="tag.id"
                                             type="button"
                                             :class="[
@@ -565,54 +572,33 @@ const formatDate = (dateStr: string | null) => {
                                             {{ tag.name }}
                                         </button>
                                     </div>
+                                    <button 
+                                        v-if="props.tags.length > 10" 
+                                        @click="showAllTags = !showAllTags"
+                                        class="text-sm text-blue-600 hover:underline mt-4 block"
+                                    >
+                                        {{ showAllTags ? 'Tampilkan Lebih Sedikit' : 'Lihat Lainnya...' }}
+                                    </button>
                                 </div>
                             </div>
 
                             <!-- PC Builder CTA -->
-                            <div
-                                style="
-                                    background: var(--jp-primary);
-                                    border-radius: var(--jp-radius-xl);
-                                    padding: var(--jp-space-6);
-                                    color: #fff;
-                                    text-align: center;
-                                "
-                            >
+                            <div class="bg-primary rounded-xl p-6 text-white text-center mt-8">
                                 <i
-                                    class="fa-solid fa-screwdriver-wrench"
-                                    style="
-                                        font-size: 2rem;
-                                        opacity: 0.8;
-                                        margin-bottom: var(--jp-space-4);
-                                        display: block;
-                                    "
+                                    class="fa-solid fa-screwdriver-wrench text-[2rem] opacity-80 mb-4 block text-white"
                                     aria-hidden="true"
                                 ></i>
-                                <h3
-                                    style="
-                                        font-size: var(--jp-text-base);
-                                        font-weight: var(--jp-fw-bold);
-                                        text-transform: uppercase;
-                                        letter-spacing: var(--jp-ls-tight);
-                                        margin-bottom: var(--jp-space-3);
-                                    "
-                                >
+                                <h3 class="text-base font-bold uppercase tracking-tight mb-3 text-white">
                                     Siap Rakit PC?
                                 </h3>
-                                <p
-                                    style="
-                                        font-size: var(--jp-text-xs);
-                                        opacity: 0.8;
-                                        margin-bottom: var(--jp-space-4);
-                                        line-height: var(--jp-lh-relaxed);
-                                    "
-                                >
+                                <p class="text-xs opacity-80 mb-4 leading-relaxed text-white">
                                     Gunakan PC Configurator kami untuk menemukan
                                     komponen terbaik sesuai budget.
                                 </p>
                                 <Link
                                     href="/pc-builder"
-                                    class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                                    class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors w-full shadow-sm"
+                                    style="color: var(--primary);"
                                 >
                                     <i
                                         class="fa-solid fa-screwdriver-wrench"

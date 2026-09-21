@@ -78,9 +78,33 @@ const goToPage = (url: string | null) => {
     if (url) router.visit(url, { preserveState: true, replace: true });
 };
 
-const goToPageNumber = (page: number) => {
+const goToPageNumber = (page: number | '...') => {
+    if (page === '...' || page === props.posts.current_page) return;
     applyFilter({ page: String(page) });
 };
+
+const pageNumbers = computed(() => {
+    const pages: (number | '...')[] = [];
+    const total = props.posts.last_page;
+    const current = props.posts.current_page;
+    const delta = 2;
+    if (total <= delta * 2 + 5) {
+        for (let i = 1; i <= total; i++) pages.push(i);
+    } else {
+        pages.push(1);
+        if (current > delta + 2) pages.push('...');
+        for (
+            let i = Math.max(2, current - delta);
+            i <= Math.min(total - 1, current + delta);
+            i++
+        ) {
+            pages.push(i);
+        }
+        if (current < total - delta - 1) pages.push('...');
+        pages.push(total);
+    }
+    return pages;
+});
 
 const featuredPost = computed(
     () =>
@@ -407,54 +431,74 @@ const formatDate = (dateStr: string | null) => {
                             <!-- Pagination -->
                             <nav
                                 v-if="props.posts.last_page > 1"
-                                class="jp-pagination"
-                                aria-label="Navigasi halaman"
-                                style="margin-top: var(--jp-space-8)"
+                                aria-label="Navigasi halaman blog"
+                                style="margin-top: var(--jp-space-8); display: flex; justify-content: center;"
                             >
-                                <button
-                                    type="button"
-                                    class="jp-pagination-btn"
-                                    :disabled="!props.posts.prev_page_url"
-                                    aria-label="Halaman sebelumnya"
-                                    @click="goToPage(props.posts.prev_page_url)"
-                                >
-                                    <i
-                                        class="fa-solid fa-chevron-left"
-                                        aria-hidden="true"
-                                    ></i>
-                                </button>
-                                <button
-                                    v-for="p in props.posts.last_page"
-                                    :key="p"
-                                    type="button"
-                                    :class="[
-                                        'jp-pagination-btn',
-                                        {
-                                            active:
-                                                p === props.posts.current_page,
-                                        },
-                                    ]"
-                                    :aria-current="
-                                        p === props.posts.current_page
-                                            ? 'page'
-                                            : undefined
-                                    "
-                                    @click="goToPageNumber(p)"
-                                >
-                                    {{ p }}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="jp-pagination-btn"
-                                    :disabled="!props.posts.next_page_url"
-                                    aria-label="Halaman berikutnya"
-                                    @click="goToPage(props.posts.next_page_url)"
-                                >
-                                    <i
-                                        class="fa-solid fa-chevron-right"
-                                        aria-hidden="true"
-                                    ></i>
-                                </button>
+                                <ul class="jp-pagination" role="list">
+                                    <li
+                                        :class="[
+                                            'jp-page-item',
+                                            { disabled: !props.posts.prev_page_url },
+                                        ]"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="jp-page-link"
+                                            :disabled="!props.posts.prev_page_url"
+                                            aria-label="Halaman sebelumnya"
+                                            @click="goToPage(props.posts.prev_page_url)"
+                                        >
+                                            <i
+                                                class="fa-solid fa-chevron-left"
+                                                aria-hidden="true"
+                                            ></i>
+                                        </button>
+                                    </li>
+                                    <li
+                                        v-for="(p, i) in pageNumbers"
+                                        :key="i"
+                                        :class="[
+                                            'jp-page-item',
+                                            {
+                                                active: p === props.posts.current_page,
+                                                disabled: p === '...',
+                                            },
+                                        ]"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="jp-page-link"
+                                            :disabled="p === '...'"
+                                            :aria-current="
+                                                p === props.posts.current_page
+                                                    ? 'page'
+                                                    : undefined
+                                            "
+                                            @click="goToPageNumber(p)"
+                                        >
+                                            {{ p }}
+                                        </button>
+                                    </li>
+                                    <li
+                                        :class="[
+                                            'jp-page-item',
+                                            { disabled: !props.posts.next_page_url },
+                                        ]"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="jp-page-link"
+                                            :disabled="!props.posts.next_page_url"
+                                            aria-label="Halaman berikutnya"
+                                            @click="goToPage(props.posts.next_page_url)"
+                                        >
+                                            <i
+                                                class="fa-solid fa-chevron-right"
+                                                aria-hidden="true"
+                                            ></i>
+                                        </button>
+                                    </li>
+                                </ul>
                             </nav>
                         </div>
 

@@ -258,3 +258,44 @@
     margin-top: 0.25rem !important;
     margin-bottom: 0 !important;
 }
+
+/* ── Rich Text & Article Body Content Tables ── */
+.jp-article-body table,
+.jp-prose table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin: 1.5rem 0;
+    font-size: 0.875rem;
+    display: block;
+    overflow-x: auto;
+}
+
+.jp-article-body th,
+.jp-prose th {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.jp-article-body td,
+.jp-prose td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
+}
+
+.jp-article-body tr:last-child td,
+.jp-prose tr:last-child td {
+    border-bottom: none;
+}
+
+.jp-article-body tr:nth-child(even) td,
+.jp-prose tr:nth-child(even) td {
+    background-color: var(--muted);
+}

@@ -583,22 +583,54 @@ const formatDate = (dateStr: string | null) => {
                             </div>
 
                             <!-- PC Builder CTA -->
-                            <div class="bg-primary rounded-xl p-6 text-white text-center mt-8">
+                            <div
+                                style="
+                                    background: var(--jp-primary);
+                                    border-radius: var(--jp-radius-xl);
+                                    padding: var(--jp-space-6);
+                                    color: #fff;
+                                    text-align: center;
+                                    margin-top: 1.5rem;
+                                "
+                            >
                                 <i
-                                    class="fa-solid fa-screwdriver-wrench text-[2rem] opacity-80 mb-4 block text-white"
+                                    class="fa-solid fa-screwdriver-wrench"
+                                    style="
+                                        font-size: 2rem;
+                                        color: #ffffff;
+                                        opacity: 0.9;
+                                        margin-bottom: var(--jp-space-4);
+                                        display: block;
+                                    "
                                     aria-hidden="true"
                                 ></i>
-                                <h3 class="text-base font-bold uppercase tracking-tight mb-3 text-white">
+                                <h3
+                                    style="
+                                        font-size: var(--jp-text-base);
+                                        font-weight: var(--jp-fw-bold);
+                                        text-transform: uppercase;
+                                        letter-spacing: var(--jp-ls-tight);
+                                        margin-bottom: var(--jp-space-3);
+                                        color: #ffffff !important;
+                                    "
+                                >
                                     Siap Rakit PC?
                                 </h3>
-                                <p class="text-xs opacity-80 mb-4 leading-relaxed text-white">
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: rgba(255, 255, 255, 0.85) !important;
+                                        margin-bottom: var(--jp-space-4);
+                                        line-height: var(--jp-lh-relaxed);
+                                    "
+                                >
                                     Gunakan PC Configurator kami untuk menemukan
                                     komponen terbaik sesuai budget.
                                 </p>
                                 <Link
                                     href="/pc-builder"
-                                    class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors w-full shadow-sm"
-                                    style="color: var(--primary);"
+                                    class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                                    style="color: #ffffff !important;"
                                 >
                                     <i
                                         class="fa-solid fa-screwdriver-wrench"

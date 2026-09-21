@@ -66,8 +66,46 @@ const shareWA = () => {
     );
 };
 
-const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
+const isCopied = ref(false);
+
+const copyLink = async () => {
+    const url = window.location.href;
+    let successful = false;
+
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(url);
+            successful = true;
+        } catch {
+            successful = false;
+        }
+    }
+
+    if (!successful) {
+        const textArea = document.createElement('textarea');
+        textArea.value = url;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        textArea.setAttribute('readonly', '');
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        textArea.setSelectionRange(0, 99999);
+        try {
+            successful = document.execCommand('copy');
+        } catch {
+            successful = false;
+        }
+        document.body.removeChild(textArea);
+    }
+
+    if (successful) {
+        isCopied.value = true;
+        setTimeout(() => {
+            isCopied.value = false;
+        }, 2000);
+    }
 };
 </script>
 
@@ -282,25 +320,14 @@ const copyLink = () => {
                                     @click="copyLink"
                                 >
                                     <i
-                                        class="fa-solid fa-link"
+                                        :class="isCopied ? 'fa-solid fa-check text-green-600' : 'fa-solid fa-link'"
                                         aria-hidden="true"
                                     ></i>
-                                    Salin Link
+                                    {{ isCopied ? 'Tersalin!' : 'Salin Link' }}
                                 </button>
                             </div>
 
-                            <!-- Author Box -->
-                            <div
-                                v-if="post.author"
-                                class="jp-author-box"
-                                aria-label="Tentang penulis"
-                            >
-                                <div class="jp-author-info">
-                                    <div class="jp-author-name">
-                                        {{ post.author.name }}
-                                    </div>
-                                </div>
-                            </div>
+
                         </article>
 
                         <!-- Sidebar -->
@@ -402,22 +429,54 @@ const copyLink = () => {
                             </div>
 
                             <!-- PC Builder CTA -->
-                            <div class="bg-primary rounded-xl p-6 text-white text-center mt-8">
+                            <div
+                                style="
+                                    background: var(--jp-primary);
+                                    border-radius: var(--jp-radius-xl);
+                                    padding: var(--jp-space-6);
+                                    color: #fff;
+                                    text-align: center;
+                                    margin-top: 1.5rem;
+                                "
+                            >
                                 <i
-                                    class="fa-solid fa-screwdriver-wrench text-[2rem] opacity-80 mb-4 block text-white"
+                                    class="fa-solid fa-screwdriver-wrench"
+                                    style="
+                                        font-size: 2rem;
+                                        color: #ffffff;
+                                        opacity: 0.9;
+                                        margin-bottom: var(--jp-space-4);
+                                        display: block;
+                                    "
                                     aria-hidden="true"
                                 ></i>
-                                <h3 class="text-base font-bold uppercase tracking-tight mb-3 text-white">
+                                <h3
+                                    style="
+                                        font-size: var(--jp-text-base);
+                                        font-weight: var(--jp-fw-bold);
+                                        text-transform: uppercase;
+                                        letter-spacing: var(--jp-ls-tight);
+                                        margin-bottom: var(--jp-space-3);
+                                        color: #ffffff !important;
+                                    "
+                                >
                                     Siap Rakit PC?
                                 </h3>
-                                <p class="text-xs opacity-80 mb-4 leading-relaxed text-white">
+                                <p
+                                    style="
+                                        font-size: var(--jp-text-xs);
+                                        color: rgba(255, 255, 255, 0.85) !important;
+                                        margin-bottom: var(--jp-space-4);
+                                        line-height: var(--jp-lh-relaxed);
+                                    "
+                                >
                                     Gunakan PC Configurator kami untuk menemukan
                                     komponen terbaik sesuai budget.
                                 </p>
                                 <Link
                                     href="/pc-builder"
-                                    class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white rounded-lg text-sm font-bold hover:bg-gray-50 transition-colors w-full shadow-sm"
-                                    style="color: var(--primary);"
+                                    class="jp-btn jp-btn-accent jp-btn-sm jp-btn-block"
+                                    style="color: #ffffff !important;"
                                 >
                                     <i
                                         class="fa-solid fa-screwdriver-wrench"

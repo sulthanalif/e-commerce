@@ -232,6 +232,17 @@ class OrderController extends Controller
         $oldStatus = $order->status;
         if ($oldStatus === $status) return true;
 
+        // Batalkan di Shipper dulu: kalau Shipper menolak (mis. paket sudah dijemput), order lokal
+        // jangan ikut batal supaya status kita tidak berbeda dengan kondisi kiriman sebenarnya.
+        if ($status === 'cancelled' && $order->shipper_order_id
+            && $order->shipper_rate_id !== 'internal' && strtolower($order->courier ?? '') !== 'internal') {
+            $result = $this->shipper->cancelOrder($order->shipper_order_id, $note ?: 'Dibatalkan oleh admin');
+            if (! $result['success']) {
+                session()->flash('error', "Order #{$order->order_number} gagal dibatalkan di Shipper: {$result['message']}");
+                return false;
+            }
+        }
+
         // Proceed with status update immediately (non-blocking)
         $this->service->updateStatus($order, $status, $note, auth()->id());
         $order->refresh();

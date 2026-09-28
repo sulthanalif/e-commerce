@@ -11,10 +11,10 @@ class ShipperService
 {
     private function baseUrl(): string
     {
-        $fromDb = StoreSetting::get('shipper_base_url', '');
-        if ($fromDb) return rtrim($fromDb, '/');
+        $url = rtrim(StoreSetting::get('shipper_base_url', '') ?: config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
 
-        return rtrim(config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
+        // Tanpa /v3 Shipper menjawab 403 "Unauthorized Access", seolah API key salah.
+        return str_ends_with($url, '/v3') ? $url : $url . '/v3';
     }
 
     private function apiKey(): string
@@ -535,6 +535,33 @@ class ShipperService
         if ($code >= 1010 && $code <= 1420) return 'shipping';
 
         return null;
+    }
+
+    /**
+     * Batalkan order di Shipper. Order yang sudah berstatus batal di Shipper (999) dianggap sukses,
+     * karena Shipper menolak cancel ulang dengan 25002 "Order Cannot Be Canceled".
+     */
+    public function cancelOrder(string $shipperOrderId, string $reason): array
+    {
+        try {
+            $response = $this->http()->delete("{$this->baseUrl()}/order/{$shipperOrderId}", ['reason' => $reason]);
+
+            // Dokumentasi Shipper: sukses hanya kalau data.cancel_order.cancel = true.
+            if ($response->successful() && $response->json('data.cancel_order.cancel') === true) {
+                Log::info('Shipper cancelOrder success', ['order_id' => $shipperOrderId, 'body' => $response->json()]);
+                return ['success' => true];
+            }
+
+            if ($this->resolveStatusFromTracking($this->getOrderDetail($shipperOrderId)) === 'cancelled') {
+                return ['success' => true];
+            }
+
+            Log::warning('Shipper cancelOrder failed', ['order_id' => $shipperOrderId, 'status' => $response->status(), 'body' => $response->body()]);
+            return ['success' => false, 'message' => $response->json('metadata.errors.0.message', 'Gagal membatalkan order di Shipper.')];
+        } catch (\Exception $e) {
+            Log::error('Shipper cancelOrder exception', ['error' => $e->getMessage()]);
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
     }
 
     /**

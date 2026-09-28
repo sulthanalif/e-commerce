@@ -164,8 +164,8 @@ Untuk cari area origin/destination:
 - Kata kunci `"<kelurahan> <kecamatan> <kota>"`, lalu `"<kelurahan> <kecamatan>"`. Kecamatan saja
   tidak cukup: 10 hasil teratas "Gambir" semuanya di Sumatera Utara.
 - Hanya menerima hasil yang nama kelurahan, kecamatan, dan kota **sama persis** setelah dinormalisasi
-  (huruf kecil, buang "Kota/Kabupaten/Kab/Administrasi/Adm" dan tanda baca). Nama dari API wilayah
-  ("Kota Administrasi Jakarta Selatan") dan Shipper ("Bogor, Kab.") berbeda format.
+  (huruf kecil, buang "Kota/Kabupaten/Kab/Administrasi/Adm", tanda baca, dan spasi). Nama dari API wilayah
+  ("Kota Administrasi Jakarta Selatan", "Gegerkalong") dan Shipper ("Bogor, Kab.", "Geger Kalong") berbeda format.
 - Tidak ada yang cocok → `null`. Jangan pakai hasil pertama; sebelum 29 Sep 2026 checkout memakai
   hasil pertama pencarian nama kecamatan, sehingga ongkir dan order Shipper bisa ke tujuan yang salah.
 

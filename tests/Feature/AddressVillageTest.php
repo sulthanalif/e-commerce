@@ -43,6 +43,14 @@ it('memilih kelurahan yang cocok, bukan hasil pertama', function () use ($area) 
         ->and($s->resolveAreaId('Cibinong', 'Gunung Sindur', 'Kabupaten Bogor'))->toBe('12971');
 });
 
+it('mengabaikan beda spasi antara API wilayah dan Shipper', function () use ($area) {
+    Http::fake(['*/location*' => Http::response(['data' => [
+        $area(12260, 'Geger Kalong', 'Sukasari', 'Bandung, Kota'),
+    ]])]);
+
+    expect(app(ShipperService::class)->resolveAreaId('Gegerkalong', 'Sukasari', 'Kota Bandung'))->toBe('12260');
+});
+
 it('tidak menebak kalau tidak ada yang cocok', function () use ($area) {
     Http::fake(['*/location*' => Http::response(['data' => [
         $area(80654, 'Pasar Gambir', 'Tebing Tinggi Kota', 'Tebing Tinggi'),

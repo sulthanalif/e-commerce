@@ -193,23 +193,25 @@ class ShipperService
      * Jangan pakai hasil pertama pencarian: kata kunci kecamatan saja bisa jatuh ke kota lain
      * ("Gambir" → Tebing Tinggi, Sumut), dan ID kecamatan yang dikirim sebagai area_id diterima
      * Shipper sebagai kelurahan lain. Nama kota dari API wilayah ("Kota Administrasi Jakarta
-     * Selatan") dan Shipper ("Bogor, Kab.") berbeda format, jadi dinormalisasi dulu.
+     * Selatan") dan Shipper ("Bogor, Kab.") berbeda format, spasinya pun bisa beda
+     * ("Gegerkalong" vs "Geger Kalong"), jadi dibandingkan tanpa kata administratif dan tanpa spasi.
      */
     public function resolveAreaId(string $village, string $district, string $city = ''): ?string
     {
-        $norm = fn (?string $s) => trim(preg_replace(
+        $words = fn (?string $s) => trim(preg_replace(
             ['/\b(kota|kabupaten|kab|administrasi|adm)\b/u', '/[^a-z0-9]+/u'],
             ['', ' '],
             mb_strtolower($s ?? ''),
         ));
-        [$v, $d, $c] = [$norm($village), $norm($district), $norm($city)];
+        $key = fn (?string $s) => str_replace(' ', '', $words($s));
+        [$v, $d, $c] = [$key($village), $key($district), $key($city)];
         if ($v === '' || $d === '') return null;
 
-        foreach (array_unique(array_filter(["$village $district $c", "$village $district"])) as $keyword) {
+        foreach (array_unique(array_filter([trim("$village $district {$words($city)}"), "$village $district"])) as $keyword) {
             foreach ($this->searchArea($keyword) as $a) {
-                if ($norm($a['adm_level_5']['name'] ?? '') === $v
-                    && $norm($a['adm_level_4']['name'] ?? '') === $d
-                    && ($c === '' || $norm($a['adm_level_3']['name'] ?? '') === $c)) {
+                if ($key($a['adm_level_5']['name'] ?? '') === $v
+                    && $key($a['adm_level_4']['name'] ?? '') === $d
+                    && ($c === '' || $key($a['adm_level_3']['name'] ?? '') === $c)) {
                     return (string) $a['adm_level_5']['id'];
                 }
             }

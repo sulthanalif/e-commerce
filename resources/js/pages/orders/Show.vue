@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import {
     AlertCircle,
     ArrowLeft,
@@ -31,7 +31,7 @@ import {
     User,
     XCircle,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 interface OrderItem {
     id: string;
@@ -278,6 +278,40 @@ const updateStatus = () => {
         },
     );
 };
+
+// ── Tunggu shipment Shipper ───────────────────────────────────────────────────
+// CreateShipperShipment jalan di queue setelah "Proses Pesanan", jadi ID Shipper
+// belum ada saat halaman kembali. Muat ulang prop order tiap 3 detik sampai muncul.
+// ponytail: berhenti setelah ~1 menit; kalau job gagal admin pakai "Buat Pengiriman Shipper".
+const awaitingShipper = computed(
+    () =>
+        props.order.status === 'processing' &&
+        !props.order.shipper_order_id &&
+        !isInternalDelivery.value,
+);
+let shipperPolls = 0;
+const { start: startShipperPoll, stop: stopShipperPoll } = usePoll(
+    3000,
+    {
+        only: ['order'],
+        onFinish: () => {
+            if (!awaitingShipper.value || ++shipperPolls >= 20) stopShipperPoll();
+        },
+    },
+    { autoStart: false },
+);
+watch(
+    awaitingShipper,
+    (waiting) => {
+        if (waiting) {
+            shipperPolls = 0;
+            startShipperPoll();
+        } else {
+            stopShipperPoll();
+        }
+    },
+    { immediate: true },
+);
 
 // ── Snap link copy ────────────────────────────────────────────────────────────
 const snapCopied = ref(false);

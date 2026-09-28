@@ -30,13 +30,15 @@ Relasi: `hasOne(Affiliate)`, roles/permissions via Spatie pivot
 | id | ULID | PK |
 | user_id | ULID FK | → users |
 | label | string | Rumah, Kantor, dll |
-| recipient_name | string | |
-| phone | string | |
-| province, city, district, village | string | |
-| province_code, city_code, district_code, village_code | string | |
+| slug | string | |
+| receiver_name | string | |
+| phone_number | string | |
+| province, city, district | string | Nama dari API wilayah |
+| village | string nullable | Kelurahan/desa (sejak 29 Sep 2026) |
 | postal_code | string | |
 | full_address | text | |
 | is_default | bool | |
+| shipper_area_id | string nullable | Area Shipper level kelurahan (lihat `features/shipping.md`) |
 
 ---
 

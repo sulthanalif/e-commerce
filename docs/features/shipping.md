@@ -33,8 +33,11 @@ Integrasi dengan **Shipper API v3** untuk kalkulasi ongkir, pembuatan order peng
 ## Flow: Kalkulasi Ongkir (Checkout)
 
 ```
-Buyer input alamat pengiriman
-→ POST /checkout/shipping-rates
+Buyer pilih provinsi → kota → kecamatan → kelurahan (WilayahSelector)
+→ Saat kelurahan dipilih: GET /checkout/shipper-area?village=&district=&city=
+→ ShipperService::resolveAreaId() → area_id Shipper level kelurahan (lihat Shipper Area)
+→ area_id kosong: tampilkan pesan "Kelurahan ini belum dikenali...", tarif tidak diambil
+→ POST /checkout/shipping-rates (destination_area_id = area_id kelurahan)
 → CheckoutController@getShippingRates
 → ShipperService::getRates(origin, destination, weight, dimensions)
 → Hit Shipper API /v3/pricing/domestic
@@ -143,9 +146,32 @@ Opsi pengiriman sendiri (tanpa Shipper) untuk area tertentu:
 ## Shipper Area
 
 Untuk cari area origin/destination:
-- `GET /checkout/shipper-area` — dipakai checkout frontend
+- `GET /checkout/shipper-area?village=&district=&city=` → `{"area_id": "..."}` (kosong kalau tidak cocok).
+  Dipakai `WilayahSelector` (Akun & Checkout) dan form order manual admin (`orders/Create.vue`),
+  dipanggil saat **kelurahan** dipilih.
 - `GET /settings/shipping/search-area` — dipakai admin setelan
-- `ShipperService::searchArea(query)` → Hit Shipper API area endpoint
+- `ShipperService::searchArea(query)` → `GET /v3/location?keyword=` (maks. 10 hasil)
+
+**Area ID wajib level kelurahan (`adm_level_5`).** Diuji di sandbox:
+
+| Dikirim ke pricing | Hasil |
+|---|---|
+| `area_id` kelurahan | Tarif untuk tujuan yang benar |
+| `suburb_id` kecamatan saja | Ditolak (31012) |
+| ID kecamatan sebagai `area_id` | **Diterima** tapi dianggap kelurahan lain (491 Kebayoran Baru → Serahi, Kintamani) |
+
+`ShipperService::resolveAreaId(village, district, city)`:
+- Kata kunci `"<kelurahan> <kecamatan> <kota>"`, lalu `"<kelurahan> <kecamatan>"`. Kecamatan saja
+  tidak cukup: 10 hasil teratas "Gambir" semuanya di Sumatera Utara.
+- Hanya menerima hasil yang nama kelurahan, kecamatan, dan kota **sama persis** setelah dinormalisasi
+  (huruf kecil, buang "Kota/Kabupaten/Kab/Administrasi/Adm" dan tanda baca). Nama dari API wilayah
+  ("Kota Administrasi Jakarta Selatan") dan Shipper ("Bogor, Kab.") berbeda format.
+- Tidak ada yang cocok → `null`. Jangan pakai hasil pertama; sebelum 29 Sep 2026 checkout memakai
+  hasil pertama pencarian nama kecamatan, sehingga ongkir dan order Shipper bisa ke tujuan yang salah.
+
+Alamat tersimpan (`addresses`) menyimpan `village` dan `shipper_area_id`. Alamat yang dibuat sebelum
+29 Sep 2026 tidak punya `village` dan `shipper_area_id`-nya bisa salah; perbaiki dengan edit alamat
+dan pilih ulang kecamatan → kelurahan.
 
 ---
 

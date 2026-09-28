@@ -21,6 +21,7 @@ const props = defineProps<{
         province?: string;
         city?: string;
         district?: string;
+        village?: string;
         postalCode?: string;
     };
 }>();
@@ -109,6 +110,10 @@ onMounted(async () => {
             selDistrict.value = { code: '', name: iv.district };
             qDistrict.value = iv.district;
         }
+        if (iv.village) {
+            selVillage.value = { code: '', name: iv.village };
+            qVillage.value = iv.village;
+        }
         if (iv.postalCode) {
             postalCode.value = iv.postalCode;
         }
@@ -163,23 +168,30 @@ const pickDistrict = async (d: Region) => {
     shipperAreaId.value = '';
     loadingVillages.value = true;
     try {
-        const [vRes, sRes] = await Promise.allSettled([
-            axios.get(`/api/region/villages/${d.code}`),
-            axios.get('/checkout/shipper-area', { params: { q: d.name } }),
-        ]);
-        if (vRes.status === 'fulfilled') villages.value = vRes.value.data;
-        if (sRes.status === 'fulfilled')
-            shipperAreaId.value = sRes.value.data.area_id ?? '';
+        const res = await axios.get(`/api/region/villages/${d.code}`);
+        villages.value = res.data;
     } finally {
         loadingVillages.value = false;
     }
     emitChange();
 };
 
-const pickVillage = (v: Region) => {
+// Area Shipper harus level kelurahan; dicocokkan di backend dengan kelurahan + kecamatan + kota.
+const pickVillage = async (v: Region) => {
     selVillage.value = v;
     qVillage.value = v.name;
     openVillage.value = false;
+    shipperAreaId.value = '';
+    try {
+        const res = await axios.get('/checkout/shipper-area', {
+            params: {
+                village: v.name,
+                district: selDistrict.value?.name ?? '',
+                city: selCity.value?.name ?? '',
+            },
+        });
+        shipperAreaId.value = res.data.area_id ?? '';
+    } catch {}
     emitChange();
 };
 

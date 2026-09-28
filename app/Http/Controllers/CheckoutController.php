@@ -425,14 +425,15 @@ class CheckoutController extends Controller
 
     public function searchShipperArea(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['required', 'string', 'min:3', 'max:100']]);
-        $results = $this->shipperService->searchArea($request->q);
-        $areaId  = '';
-        if (! empty($results)) {
-            $first  = $results[0];
-            $areaId = (string) ($first['adm_level_cur']['id'] ?? $first['id'] ?? '');
-        }
-        return response()->json(['area_id' => $areaId]);
+        $request->validate([
+            'village'  => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'city'     => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $areaId = $this->shipperService->resolveAreaId($request->village, $request->district, $request->city ?? '');
+
+        return response()->json(['area_id' => $areaId ?? '']);
     }
 
     public function resolveSkus(Request $request): JsonResponse

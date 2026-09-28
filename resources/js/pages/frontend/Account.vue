@@ -15,6 +15,7 @@ interface Address {
     province: string;
     city: string;
     district: string;
+    village: string | null;
     postal_code: string;
     full_address: string;
     is_default: boolean;
@@ -115,6 +116,7 @@ const emptyAddressForm = () => ({
     province: '',
     city: '',
     district: '',
+    village: '',
     postal_code: '',
     full_address: '',
     is_default: false,
@@ -135,6 +137,7 @@ const openAddressForm = (addr?: Address) => {
         addressForm.province = addr.province;
         addressForm.city = addr.city;
         addressForm.district = addr.district;
+        addressForm.village = addr.village ?? '';
         addressForm.postal_code = addr.postal_code;
         addressForm.full_address = addr.full_address;
         addressForm.is_default = addr.is_default;
@@ -207,6 +210,7 @@ const onAddressWilayahChange = (sel: WilayahSelection) => {
     addressForm.province = sel.province;
     addressForm.city = sel.city;
     addressForm.district = sel.district;
+    addressForm.village = sel.village;
     addressForm.postal_code = sel.postalCode;
     addressForm.shipper_area_id = sel.shipperAreaId;
 };
@@ -763,6 +767,10 @@ const s = {
                                     >
                                         {{ addr.full_address }},
                                         {{
+                                            addr.village
+                                                ? addr.village + ', '
+                                                : ''
+                                        }}{{
                                             addr.district
                                                 ? addr.district + ', '
                                                 : ''
@@ -962,6 +970,8 @@ const s = {
                                               province: editingAddress.province,
                                               city: editingAddress.city,
                                               district: editingAddress.district,
+                                              village:
+                                                  editingAddress.village ?? '',
                                               postalCode:
                                                   editingAddress.postal_code,
                                           }

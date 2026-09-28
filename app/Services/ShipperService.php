@@ -187,6 +187,37 @@ class ShipperService
         }
     }
 
+    /**
+     * Area ID Shipper (level kelurahan) untuk alamat dari WilayahSelector, atau null kalau tidak ada yang cocok.
+     *
+     * Jangan pakai hasil pertama pencarian: kata kunci kecamatan saja bisa jatuh ke kota lain
+     * ("Gambir" → Tebing Tinggi, Sumut), dan ID kecamatan yang dikirim sebagai area_id diterima
+     * Shipper sebagai kelurahan lain. Nama kota dari API wilayah ("Kota Administrasi Jakarta
+     * Selatan") dan Shipper ("Bogor, Kab.") berbeda format, jadi dinormalisasi dulu.
+     */
+    public function resolveAreaId(string $village, string $district, string $city = ''): ?string
+    {
+        $norm = fn (?string $s) => trim(preg_replace(
+            ['/\b(kota|kabupaten|kab|administrasi|adm)\b/u', '/[^a-z0-9]+/u'],
+            ['', ' '],
+            mb_strtolower($s ?? ''),
+        ));
+        [$v, $d, $c] = [$norm($village), $norm($district), $norm($city)];
+        if ($v === '' || $d === '') return null;
+
+        foreach (array_unique(array_filter(["$village $district $c", "$village $district"])) as $keyword) {
+            foreach ($this->searchArea($keyword) as $a) {
+                if ($norm($a['adm_level_5']['name'] ?? '') === $v
+                    && $norm($a['adm_level_4']['name'] ?? '') === $d
+                    && ($c === '' || $norm($a['adm_level_3']['name'] ?? '') === $c)) {
+                    return (string) $a['adm_level_5']['id'];
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function getLogistics(): array
     {
         try {

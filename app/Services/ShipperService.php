@@ -110,8 +110,10 @@ class ShipperService
 
             return $this->fallbackRates();
         } catch (\Exception $e) {
+            // Jangan tampilkan tarif cadangan saat Shipper error: harganya karangan dan
+            // order Shipper-nya tidak punya rate_id yang valid.
             Log::error('Shipper getRates exception', ['error' => $e->getMessage()]);
-            return $this->fallbackRates();
+            return [];
         }
     }
 

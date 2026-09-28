@@ -383,6 +383,7 @@ const fetchRates = async () => {
         const data = res.data;
         shippingRates.value = Array.isArray(data.rates) ? data.rates : [];
         insuranceActive.value = !!data.insurance;
+        if (data.message) rateError.value = data.message;
 
         // Auto-select: prefer Cargo if heavy (>= 10kg), otherwise Regular. Pick cheapest in that category.
         if (shippingRates.value.length > 0) {
@@ -1613,7 +1614,7 @@ const submitOrder = async () => {
                                                     {{
                                                         hasAddresses
                                                             ? 'Pilih alamat untuk melihat pilihan kurir.'
-                                                            : 'Pilih kecamatan di atas untuk melihat pilihan kurir.'
+                                                            : 'Pilih kelurahan di atas untuk melihat pilihan kurir.'
                                                     }}
                                                 </span>
                                             </div>

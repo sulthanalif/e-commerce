@@ -48,12 +48,13 @@ class PaymentController extends Controller implements HasMiddleware
             'midtrans_environment'      => $raw['midtrans_environment'] ?? 'sandbox',
             'midtrans_enabled_payments' => json_decode($raw['midtrans_enabled_payments'] ?? '[]', true) ?? [],
             'midtrans_merchant_id'      => $raw['midtrans_merchant_id'] ?? '',
+            // Dikirim ke semua role supaya bagian setting gateway yang tidak aktif bisa disembunyikan.
+            'payment_gateway'           => $raw['payment_gateway'] ?? 'midtrans',
         ];
 
         $isSuperadmin = auth()->user()->hasRole('superadmin');
         if ($isSuperadmin) {
             $settings += [
-                'payment_gateway'         => $raw['payment_gateway'] ?? 'midtrans',
                 'faspay_merchant_id'      => $raw['faspay_merchant_id'] ?? '',
                 'faspay_merchant_name'    => $raw['faspay_merchant_name'] ?? '',
                 'faspay_user_id'          => $raw['faspay_user_id'] ?? '',

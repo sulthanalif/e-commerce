@@ -30,8 +30,8 @@ interface Settings {
     midtrans_environment: string;
     midtrans_enabled_payments: string[];
     midtrans_merchant_id: string;
+    payment_gateway: 'midtrans' | 'faspay' | 'none';
     // Hanya dikirim untuk superadmin
-    payment_gateway?: 'midtrans' | 'faspay' | 'none';
     faspay_merchant_id?: string;
     faspay_merchant_name?: string;
     faspay_user_id?: string;
@@ -192,6 +192,14 @@ const GATEWAY_OPTIONS = [
         hint: 'Hanya transfer bank manual.',
     },
 ] as const;
+
+// Hanya setting gateway yang dipilih yang ditampilkan. Role selain superadmin tidak bisa
+// memilih, jadi mengikuti nilai tersimpan.
+const activeGateway = computed(() =>
+    props.isSuperadmin
+        ? (form as any).payment_gateway
+        : props.settings.payment_gateway,
+);
 
 const allFaspayChannels = computed(() => Object.keys(props.faspayChannels));
 const setAllFaspayChannels = (on: boolean) => {
@@ -457,7 +465,7 @@ const submit = () => {
 
                 <!-- Faspay Xpress (khusus superadmin) -->
                 <div
-                    v-if="isSuperadmin"
+                    v-if="isSuperadmin && activeGateway === 'faspay'"
                     class="space-y-4 rounded-xl border border-gray-200 bg-white p-6"
                 >
                     <div>
@@ -643,6 +651,7 @@ const submit = () => {
 
                 <!-- Midtrans Payment Gateway -->
                 <div
+                    v-if="activeGateway === 'midtrans'"
                     class="space-y-5 rounded-xl border border-gray-200 bg-white p-6"
                     data-tour="setelan-midtrans"
                 >

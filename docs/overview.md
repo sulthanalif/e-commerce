@@ -30,7 +30,7 @@
 | Data Tables | TanStack Vue Table | - |
 | Icons | Lucide Vue | - |
 | Rich Text | Tiptap (blog editor) | - |
-| Payment | Midtrans (midtrans/midtrans-php 2.6+) | - |
+| Payment | Midtrans (midtrans/midtrans-php 2.6+) atau Faspay Xpress v4 (HTTP, tanpa SDK). Hanya satu aktif, lihat `payment_gateway` | - |
 | Logistik | Shipper API v3 | - |
 | Excel Export | Maatwebsite/Excel 3.1 | - |
 | PDF | barryvdh/laravel-dompdf 3.1 | - |
@@ -84,7 +84,7 @@ Dashboard Affiliate (/affiliate-dashboard)
 | `routes/settings.php` | Route settings user (profil, password, 2FA) |
 | `resources/js/app.ts` | Entry point Vue + Inertia |
 | `resources/js/pages/` | Semua halaman Vue (struktur mirror dari route) |
-| `bootstrap/app.php` | Registrasi middleware (termasuk exclude CSRF untuk webhook Midtrans) |
+| `bootstrap/app.php` | Registrasi middleware (termasuk exclude CSRF untuk webhook Midtrans, Faspay, Shipper) |
 
 ---
 

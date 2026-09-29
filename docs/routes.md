@@ -29,9 +29,12 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | POST | `/order/{orderNumber}/renew-payment` | `orders.renew-payment` | `CheckoutController@renewPayment` [throttle:5,1] |
 | POST | `/order/{orderNumber}/check-payment` | `orders.check-payment` | `CheckoutController@checkPayment` [throttle:20,1] |
 | POST | `/order/{orderNumber}/change-payment` | `orders.change-payment` | `CheckoutController@changePaymentMethod` [throttle:5,1] |
+| POST | `/order/{orderNumber}/faspay-pay` | `orders.faspay-pay` | `CheckoutController@faspayPay` [throttle:10,1] |
+| GET | `/payment/faspay/return` | `faspay.return` | `CheckoutController@faspayReturn` (return URL Faspay, `?bill_no=`) |
 | POST | `/order/{orderNumber}/reviews` | `order.review.store` | `OrderReviewController@store` [throttle:10,1] |
 | GET | `/order/{orderNumber}/qr-image` | `orders.qr-image` | `CheckoutController@qrImage` |
 | POST | `/webhooks/midtrans` | `webhooks.midtrans` | `MidtransWebhookController@handle` [no CSRF] |
+| POST | `/webhooks/faspay` | `webhooks.faspay` | `FaspayWebhookController@handle` [no CSRF, throttle:60,1] |
 | GET | `/api/region/provinces` | `region.provinces` | `RegionController@provinces` |
 | GET | `/api/region/regencies/{provinceCode}` | `region.regencies` | `RegionController@regencies` |
 | GET | `/api/region/districts/{regencyCode}` | `region.districts` | `RegionController@districts` |
@@ -155,6 +158,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | GET/PUT | `/settings/profile` | `admin-settings.profile.*` | `setting-store` |
 | GET/PUT | `/settings/shipping` | `admin-settings.shipping.*` | `setting-shipping` |
 | GET/PUT | `/settings/payment` | `admin-settings.payment.*` | `setting-payment` |
+| GET | `/settings/payment/test-faspay` | `admin-settings.payment.test-faspay` | `setting-payment` + `role:superadmin` |
 | GET/PUT | `/settings/career` | `admin-settings.career.*` | `career-setting-page` |
 | GET/PUT | `/settings/chat-ai` | `admin-settings.chat-ai.*` | `chat-ai-setting` |
 | GET/PUT | `/settings/affiliate` | `admin-settings.affiliate.*` | `affiliate-setting` |

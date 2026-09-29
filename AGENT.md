@@ -23,7 +23,7 @@ Panduan agent AI untuk proyek ini. Baca sebelum menulis kode apapun.
 | Routing | Inertia.js v2 (SPA tanpa full page reload) |
 | Styling | Tailwind CSS v4 |
 | Komponen UI | Reka UI + shadcn-vue (New York v4) |
-| Payment | Midtrans |
+| Payment | Midtrans atau Faspay Xpress (satu aktif, dipilih superadmin) |
 | Logistik | Shipper API v3 |
 | Excel | Maatwebsite/Excel 3.1 + PHPSpreadsheet |
 | PDF | barryvdh/laravel-dompdf 3.1 |

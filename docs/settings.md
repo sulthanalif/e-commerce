@@ -44,7 +44,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 
 ---
 
-## Payment (Midtrans)
+## Payment (Midtrans / Faspay)
 
 | Key | Tipe | Default | Deskripsi |
 |-----|------|---------|-----------|
@@ -53,6 +53,14 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `midtrans_environment` | string | `sandbox` | `sandbox` atau `production` |
 | `midtrans_enabled_payments` | JSON array | `[]` | Metode bayar yang aktif |
 | `midtrans_merchant_id` | string | null | Merchant ID Midtrans |
+| `payment_gateway` | string | `midtrans` | Gateway aktif: `midtrans`, `faspay`, atau `none` (hanya transfer bank). Satu key supaya dua gateway tidak mungkin aktif bersamaan. Khusus superadmin |
+| `faspay_merchant_id` | string | null | Merchant ID Faspay (superadmin) |
+| `faspay_merchant_name` | string | null | Nama merchant, dipakai saat membatalkan transaksi |
+| `faspay_user_id` | string | null | User ID API Faspay |
+| `faspay_password` | string | null | Password API Faspay. Tidak pernah dikirim ke halaman; kosong saat simpan = tidak diubah |
+| `faspay_xpress_url` | string | sandbox | URL buat transaksi Xpress (`FaspayService::SANDBOX_XPRESS_URL`) |
+| `faspay_debit_url` | string | sandbox | Base URL inquiry & cancel (`FaspayService::SANDBOX_DEBIT_URL`) |
+| `faspay_enabled_channels` | JSON array | `[]` | Kode channel yang tampil di halaman Faspay. Kosong = semua channel di `FaspayService::CHANNELS` |
 | `tax_enabled` | bool | false | Aktifkan pajak |
 | `tax_percentage` | decimal | 11 | Persentase pajak (%) |
 | `service_fee` | decimal | 0 | Biaya layanan tetap |

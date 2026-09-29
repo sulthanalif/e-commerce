@@ -122,11 +122,13 @@ Ada tombol "Test Koneksi Shipper" untuk verifikasi API key.
 
 ---
 
-## Pembayaran (Midtrans)
+## Pembayaran (Midtrans / Faspay)
 
 Settings: `midtrans_server_key`, `midtrans_client_key`, `midtrans_environment`, `midtrans_enabled_payments`, `midtrans_merchant_id`, `bank_accounts`, `tax_enabled`, `tax_percentage`, `service_fee`
 
 Ada tombol "Test Midtrans" untuk verifikasi koneksi.
+
+Khusus superadmin: pilihan gateway aktif (`payment_gateway`: Midtrans / Faspay Xpress / tanpa gateway) dan semua setting `faspay_*`. Role lain yang punya `setting-payment` tidak melihat bagian ini, dan server membuang key tersebut dari request mereka. Faspay ditolak kalau Merchant ID, User ID, atau Password belum diisi. Tombol "Cek Koneksi Faspay" memakai inquiry transaksi fiktif (55 = kredensial salah, 03 = merchant tidak dikenal, 56 = IP belum di-whitelist). Halaman juga menampilkan URL notifikasi dan return URL yang harus didaftarkan ke Faspay.
 
 ---
 

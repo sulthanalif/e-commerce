@@ -133,7 +133,7 @@ Untuk variasi produk (warna, ukuran, dll).
 | affiliate_id | ULID nullable FK | Affiliate yang dapat komisi |
 | sales_id | ULID nullable FK | Admin sales yang input |
 | status | enum | pending\|waiting_confirmation\|processing\|shipped\|delivered\|completed\|cancelled |
-| payment_method | string | midtrans\|bank_transfer |
+| payment_method | string | midtrans\|faspay\|bank_transfer (setelah lunas Faspay: `Faspay - <channel>`) |
 | subtotal | decimal(15,2) | |
 | shipping_cost | decimal(15,2) | |
 | tax_amount | decimal(15,2) | |
@@ -147,6 +147,11 @@ Untuk variasi produk (warna, ukuran, dll).
 | midtrans_order_id | string nullable | |
 | midtrans_payment_type | string nullable | |
 | midtrans_payment_details | JSON nullable | |
+| faspay_bill_no | string(32) nullable, index | bill_no transaksi Faspay aktif: order_number, atau order_number-<timestamp> setelah diperbarui |
+| faspay_trx_id | string(32) nullable | trx_id dari redirect_url Faspay |
+| faspay_redirect_url | text nullable | Halaman bayar Faspay |
+| faspay_payment_channel | string(64) nullable | Channel yang dipakai pembeli (dari notifikasi/inquiry) |
+| faspay_expired_at | timestamp nullable | Kedaluwarsa transaksi Faspay |
 | shipper_order_id | string nullable | |
 | awb_number | string nullable | |
 | shipper_tracking_data | JSON nullable | |

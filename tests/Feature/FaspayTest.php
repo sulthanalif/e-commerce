@@ -1,0 +1,144 @@
+<?php
+
+use App\Models\Order;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\FaspayService;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    Mail::fake();
+    StoreSetting::set('payment_gateway', 'faspay');
+    StoreSetting::set('faspay_merchant_id', '98765');
+    StoreSetting::set('faspay_merchant_name', 'Jaya PC');
+    StoreSetting::set('faspay_user_id', 'bot98765');
+    StoreSetting::set('faspay_password', 'rahasia');
+
+    $this->order = Order::create([
+        'order_number' => 'ORD-FASPAY-1', 'total_product_price' => 500000, 'shipping_cost' => 10000,
+        'grand_total' => 510000, 'status' => 'pending', 'payment_method' => 'faspay',
+        'guest_email' => 'pembeli@example.com', 'receiver_name' => 'Budi', 'receiver_phone' => '081234567890',
+        'faspay_bill_no' => 'ORD-FASPAY-1', 'faspay_trx_id' => '9876530200004184',
+    ]);
+});
+
+$notify = fn (string $billNo, string $status, ?string $signature = null) => [
+    'request' => 'Payment Notification', 'trx_id' => '9876530200004184', 'merchant_id' => '98765',
+    'merchant' => 'Jaya PC', 'bill_no' => $billNo, 'payment_status_code' => $status,
+    'payment_status_desc' => 'Payment Success', 'bill_total' => '510000', 'payment_total' => '510000',
+    'payment_channel_uid' => '702', 'payment_channel' => 'BCA Virtual Account',
+    'signature' => $signature ?? sha1(md5('bot98765' . 'rahasia' . $billNo . $status)),
+];
+
+it('menghitung signature sesuai rumus dokumentasi Faspay', function () {
+    expect(app(FaspayService::class)->signature('ORD-1', '510000'))
+        ->toBe(sha1(md5('bot98765rahasiaORD-1510000')));
+});
+
+it('menandai order lunas dari notifikasi yang valid', function () use ($notify) {
+    $this->postJson(route('webhooks.faspay'), $notify('ORD-FASPAY-1', '2'))
+        ->assertOk()->assertJsonPath('response_code', '00');
+
+    $order = $this->order->fresh();
+    expect($order->status)->toBe('paid')
+        ->and($order->payment_method)->toBe('Faspay - BCA Virtual Account')
+        ->and($order->faspay_payment_channel)->toBe('BCA Virtual Account');
+});
+
+it('membaca notifikasi dalam format XML', function () use ($notify) {
+    $xml = '<?xml version="1.0"?><faspay>';
+    foreach ($notify('ORD-FASPAY-1', '2') as $k => $v) $xml .= "<{$k}>{$v}</{$k}>";
+    $xml .= '</faspay>';
+
+    $this->call('POST', route('webhooks.faspay'), [], [], [], ['CONTENT_TYPE' => 'application/xml'], $xml)
+        ->assertOk()->assertJsonPath('response_code', '00');
+
+    expect($this->order->fresh()->status)->toBe('paid');
+});
+
+it('menolak notifikasi dengan signature salah', function () use ($notify) {
+    $this->postJson(route('webhooks.faspay'), $notify('ORD-FASPAY-1', '2', 'palsu'))->assertForbidden();
+
+    expect($this->order->fresh()->status)->toBe('pending');
+});
+
+it('membatalkan order dari notifikasi kedaluwarsa', function () use ($notify) {
+    $this->postJson(route('webhooks.faspay'), $notify('ORD-FASPAY-1', '7'))->assertOk();
+
+    expect($this->order->fresh()->status)->toBe('cancelled');
+});
+
+it('mengabaikan notifikasi dari transaksi yang sudah diganti', function () use ($notify) {
+    $this->order->update(['faspay_bill_no' => 'ORD-FASPAY-1-1790000000']);
+
+    $this->postJson(route('webhooks.faspay'), $notify('ORD-FASPAY-1', '7'))->assertOk();
+
+    expect($this->order->fresh()->status)->toBe('pending');
+});
+
+it('membuat transaksi Xpress dan menyimpan trx_id dari redirect_url', function () {
+    Http::fake(['*/v4/post' => Http::response([
+        'bill_no' => 'ORD-FASPAY-1', 'response_code' => '00', 'response_desc' => 'Success',
+        'redirect_url' => 'https://xpress-sandbox.faspay.co.id/pws/100003/x?trx_id=1112223334445556&merchant_id=98765&bill_no=ORD-FASPAY-1',
+    ])]);
+
+    $result = app(FaspayService::class)->createTransaction($this->order, 'ORD-FASPAY-1');
+
+    expect($result['success'])->toBeTrue()->and($result['trx_id'])->toBe('1112223334445556');
+    Http::assertSent(fn ($r) => $r['bill_total'] === '510000'
+        && $r['signature'] === sha1(md5('bot98765rahasiaORD-FASPAY-1510000'))
+        && $r['msisdn'] === '6281234567890'
+        && count($r['payment_channel']) === count(FaspayService::CHANNELS));
+});
+
+it('menolak checkout dengan gateway yang dimatikan', function () {
+    StoreSetting::set('payment_gateway', 'midtrans');
+
+    $this->postJson(route('checkout.store'), [
+        'cart_items' => [['sku_id' => 'x', 'qty' => 1]], 'guest_email' => 'a@b.com', 'receiver_name' => 'A',
+        'receiver_phone' => '0812', 'shipping_address' => 'Jl', 'shipping_cost' => 0, 'payment_method' => 'faspay',
+    ])->assertStatus(422)->assertJsonValidationErrorFor('payment_method')
+        ->assertJsonPath('errors.payment_method.0', fn ($m) => str_contains($m, 'tidak tersedia'));
+});
+
+it('hanya superadmin yang bisa memilih gateway', function () {
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), ['payment_gateway' => 'none']);
+    expect(StoreSetting::get('payment_gateway'))->toBe('faspay');
+
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    $admin->assignRole('superadmin');
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), ['payment_gateway' => 'none']);
+    expect(StoreSetting::get('payment_gateway'))->toBe('none');
+});
+
+it('tidak pernah mengaktifkan Midtrans dan Faspay bersamaan', function () {
+    $midtrans = app(\App\Services\MidtransService::class);
+    $faspay   = app(FaspayService::class);
+
+    foreach (['midtrans' => [true, false], 'faspay' => [false, true], 'none' => [false, false]] as $gateway => [$m, $f]) {
+        StoreSetting::set('payment_gateway', $gateway);
+        expect($midtrans->isEnabled())->toBe($m)->and($faspay->isEnabled())->toBe($f);
+    }
+});
+
+it('menolak memilih Faspay tanpa kredensial lengkap', function () {
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+    $admin->assignRole('superadmin');
+    StoreSetting::set('payment_gateway', 'midtrans');
+
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
+        'payment_gateway' => 'faspay', 'faspay_merchant_id' => '', 'faspay_user_id' => 'bot98765',
+    ])->assertSessionHasErrors('payment_gateway');
+
+    expect(StoreSetting::get('payment_gateway'))->toBe('midtrans');
+});

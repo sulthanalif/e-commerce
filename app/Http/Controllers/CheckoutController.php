@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductSku;
 use App\Models\Voucher;
+use App\Services\FaspayService;
 use App\Services\MidtransService;
 use App\Services\OrderService;
 use App\Services\ShipperService;
@@ -33,6 +34,7 @@ class CheckoutController extends Controller
         private ShipperService  $shipperService,
         private VoucherService  $voucherService,
         private MidtransService $midtrans,
+        private FaspayService   $faspay,
     ) {}
 
     public function index(): Response
@@ -46,6 +48,10 @@ class CheckoutController extends Controller
             'addresses'              => $addresses,
             'bankAccounts'           => $this->bankAccounts(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
+            'paymentGateways'        => [
+                'midtrans' => $this->midtrans->isEnabled(),
+                'faspay'   => $this->faspay->isEnabled(),
+            ],
             'serviceFee'             => (float) \App\Models\StoreSetting::get('service_fee', 0),
         ]);
     }
@@ -307,6 +313,20 @@ class CheckoutController extends Controller
                 }
             }
 
+            // Faspay Xpress: pembeli langsung ke halaman Faspay. Kalau gagal, order tetap dibuat
+            // dan pembeli bisa klik "Bayar Sekarang" di halaman pesanan.
+            if ($order->payment_method === 'faspay') {
+                $faspayRedirect = $this->startFaspayTransaction($order);
+                if ($faspayRedirect) {
+                    return response()->json([
+                        'success'      => true,
+                        'order_number' => $order->order_number,
+                        'order_id'     => $order->id,
+                        'redirect'     => $faspayRedirect,
+                    ]);
+                }
+            }
+
             // Untuk guest order, sertakan token di URL redirect agar halaman bisa diakses
             $isGuest = $order->user_id === null;
             if ($isGuest && $order->access_token) {
@@ -403,6 +423,10 @@ class CheckoutController extends Controller
             'midtransClientKey'      => $this->midtrans->clientKey(),
             'midtransIsProduction'   => $this->midtrans->isProduction(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
+            'paymentGateways'        => [
+                'midtrans' => $this->midtrans->isEnabled(),
+                'faspay'   => $this->faspay->isEnabled(),
+            ],
         ]);
     }
 
@@ -540,6 +564,10 @@ class CheckoutController extends Controller
         abort_if(! $order, 404);
         $this->authorizeOrderAccess($order, $request);
 
+        if (FaspayService::isFaspayOrder($order)) {
+            return response()->json($this->syncFaspayStatus($order));
+        }
+
         if (! str_starts_with(strtolower($order->payment_method ?? ''), 'midtrans')) {
             return response()->json(['success' => false, 'message' => 'Bukan pesanan Midtrans.'], 422);
         }
@@ -600,7 +628,7 @@ class CheckoutController extends Controller
     public function changePaymentMethod(Request $request, string $orderNumber): JsonResponse
     {
         $request->validate([
-            'payment_type'    => ['required', 'string', 'in:bank_transfer,midtrans'],
+            'payment_type'    => ['required', 'string', 'in:bank_transfer,midtrans,faspay'],
             'midtrans_method' => ['nullable', 'string', 'max:50'],
             'bank_name'       => ['nullable', 'string', 'max:100'],
         ]);
@@ -611,6 +639,34 @@ class CheckoutController extends Controller
 
         if ($order->status !== 'pending') {
             return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diubah metode pembayarannya.'], 422);
+        }
+
+        if (($request->payment_type === 'midtrans' && ! $this->midtrans->isEnabled())
+            || ($request->payment_type === 'faspay' && ! $this->faspay->isEnabled())) {
+            return response()->json(['success' => false, 'message' => 'Metode pembayaran ini sedang tidak tersedia.'], 422);
+        }
+
+        // Transaksi Faspay lama dibatalkan supaya tidak bisa dibayar setelah metode diganti.
+        $this->cancelActiveFaspayTransaction($order, 'Metode pembayaran diganti pelanggan');
+
+        if ($request->payment_type === 'faspay') {
+            $order->update([
+                'payment_method'           => 'faspay',
+                'midtrans_snap_token'      => null,
+                'midtrans_order_id'        => null,
+                'midtrans_payment_details' => null,
+                'selected_midtrans_method' => null,
+            ]);
+            $redirect = $this->startFaspayTransaction($order);
+            if (! $redirect) {
+                return response()->json(['success' => false, 'message' => 'Gagal membuat transaksi Faspay. Coba beberapa saat lagi.'], 500);
+            }
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'status'   => $order->status,
+                'note'     => 'Metode pembayaran diubah ke Faspay oleh pelanggan.',
+            ]);
+            return response()->json(['success' => true, 'payment_type' => 'faspay', 'redirect' => $redirect]);
         }
 
         // Expire/cancel transaksi Midtrans lama jika ada.
@@ -862,6 +918,103 @@ class CheckoutController extends Controller
         }
     }
 
+    /**
+     * Tombol "Bayar Sekarang": pakai transaksi Faspay yang masih berlaku, atau buat baru kalau
+     * belum ada / sudah kedaluwarsa (bill_no baru supaya tidak bentrok dengan transaksi lama).
+     */
+    public function faspayPay(Request $request, string $orderNumber): JsonResponse
+    {
+        $order = $this->orderService->findByOrderNumber($orderNumber);
+        abort_if(! $order, 404);
+        $this->authorizeOrderAccess($order, $request);
+
+        if ($order->status !== 'pending' || ! FaspayService::isFaspayOrder($order)) {
+            return response()->json(['success' => false, 'message' => 'Pesanan ini tidak menunggu pembayaran Faspay.'], 422);
+        }
+        if (! $this->faspay->isEnabled()) {
+            return response()->json(['success' => false, 'message' => 'Faspay sedang tidak tersedia. Silakan ganti ke transfer bank.'], 422);
+        }
+
+        if ($order->faspay_redirect_url && $order->faspay_expired_at?->isFuture()) {
+            return response()->json(['success' => true, 'redirect' => $order->faspay_redirect_url]);
+        }
+
+        $redirect = $this->startFaspayTransaction($order);
+
+        return $redirect
+            ? response()->json(['success' => true, 'redirect' => $redirect])
+            : response()->json(['success' => false, 'message' => 'Gagal membuat transaksi Faspay. Coba beberapa saat lagi.'], 500);
+    }
+
+    /**
+     * Return URL Faspay (terdaftar di Faspay, juga dikirim sebagai return_url). Status TIDAK
+     * diambil dari query string (dokumentasi Faspay melarangnya) — dicek ulang lewat Inquiry.
+     */
+    public function faspayReturn(Request $request): RedirectResponse
+    {
+        $billNo = (string) $request->query('bill_no', '');
+        $order  = $billNo !== '' ? Order::where('faspay_bill_no', $billNo)->first() : null;
+
+        if (! $order) {
+            return redirect()->route('home');
+        }
+
+        if ($order->status === 'pending') {
+            $this->syncFaspayStatus($order);
+        }
+
+        $url = route('orders.show-user', $order->order_number);
+        return redirect()->to($order->user_id ? $url : $url . '?token=' . $order->access_token);
+    }
+
+    /** Buat transaksi Faspay baru untuk order dan simpan sebagai transaksi aktif. */
+    private function startFaspayTransaction(Order $order): ?string
+    {
+        // bill_no pertama = order_number; berikutnya diberi suffix waktu (maks. 32 karakter).
+        $billNo = $order->faspay_bill_no ? $order->order_number . '-' . time() : $order->order_number;
+        $result = $this->faspay->createTransaction($order, $billNo);
+
+        if (! $result['success']) {
+            return null;
+        }
+
+        $order->update([
+            'faspay_bill_no'         => $billNo,
+            'faspay_trx_id'          => $result['trx_id'],
+            'faspay_redirect_url'    => $result['redirect_url'],
+            'faspay_expired_at'      => $result['expired_at'],
+            'faspay_payment_channel' => null,
+        ]);
+
+        return $result['redirect_url'];
+    }
+
+    private function cancelActiveFaspayTransaction(Order $order, string $reason): void
+    {
+        if ($order->faspay_trx_id && ! $this->faspay->cancel($order, $reason)) {
+            Log::info('Faspay: pembatalan transaksi lama dilewati', ['order' => $order->order_number, 'bill_no' => $order->faspay_bill_no]);
+        }
+        $order->update(['faspay_trx_id' => null, 'faspay_redirect_url' => null, 'faspay_expired_at' => null]);
+    }
+
+    /** Inquiry ke Faspay lalu terapkan statusnya; dipakai return URL dan "Cek Pembayaran". */
+    private function syncFaspayStatus(Order $order): array
+    {
+        if (! in_array($order->status, ['pending', 'reviewing'])) {
+            return ['success' => true, 'status' => $order->status, 'already_paid' => $order->status !== 'cancelled'];
+        }
+
+        $data = $this->faspay->inquiry($order);
+        if ($data === null) {
+            return ['success' => false, 'message' => 'Belum ada transaksi Faspay aktif atau Faspay tidak bisa dihubungi.'];
+        }
+
+        $this->faspay->applyPaymentStatus($order, $order->faspay_bill_no, $data['payment_status_code'] ?? null, $data['payment_channel'] ?? null);
+        $order->refresh();
+
+        return ['success' => true, 'status' => $order->status, 'payment_status' => $data['payment_status_desc'] ?? null];
+    }
+
     private function authorizeOrderAccess(Order $order, Request $request): void
     {
         if ($order->user_id) {
@@ -885,6 +1038,9 @@ class CheckoutController extends Controller
             'midtrans_payment_type'     => $order->midtrans_payment_type,
             'midtrans_payment_details'  => $order->status === 'pending' ? $order->midtrans_payment_details : null,
             'selected_midtrans_method'  => $order->selected_midtrans_method,
+            'is_faspay'                 => FaspayService::isFaspayOrder($order),
+            'faspay_payment_channel'    => $order->faspay_payment_channel,
+            'faspay_expired_at'         => $order->status === 'pending' ? $order->faspay_expired_at?->toIso8601String() : null,
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,
             'estimated_days'   => $order->estimated_days,

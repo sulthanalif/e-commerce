@@ -243,6 +243,12 @@ class OrderController extends Controller
             }
         }
 
+        // Transaksi Faspay yang belum dibayar ikut dibatalkan supaya pembeli tidak bisa membayar
+        // order yang sudah batal. Best-effort: gagal di Faspay tidak menahan pembatalan lokal.
+        if ($status === 'cancelled' && $order->faspay_trx_id && \App\Services\FaspayService::isFaspayOrder($order)) {
+            app(\App\Services\FaspayService::class)->cancel($order, $note ?: 'Dibatalkan oleh admin');
+        }
+
         // Proceed with status update immediately (non-blocking)
         $this->service->updateStatus($order, $status, $note, auth()->id());
         $order->refresh();

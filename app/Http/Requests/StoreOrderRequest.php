@@ -33,7 +33,14 @@ class StoreOrderRequest extends FormRequest
             'courier_service'     => ['nullable', 'string', 'max:50'],
             'shipping_cost'       => ['required', 'numeric', 'min:0'],
             'estimated_days'      => ['nullable', 'string', 'max:50'],
-            'payment_method'      => ['required', 'string', 'max:50'],
+            'payment_method'      => ['required', 'string', 'max:50', function ($attr, $value, $fail) {
+                // Gateway yang dimatikan superadmin tidak boleh dipakai, walau request dikirim manual.
+                $method = strtolower((string) $value);
+                if (($method === 'midtrans' && ! app(\App\Services\MidtransService::class)->isEnabled())
+                    || ($method === 'faspay' && ! app(\App\Services\FaspayService::class)->isEnabled())) {
+                    $fail('Metode pembayaran ini sedang tidak tersedia. Silakan pilih metode lain.');
+                }
+            }],
             'midtrans_method'     => ['nullable', 'string', 'max:50'],
             'voucher_code'                => ['nullable', 'string', 'max:50'],
             'shipping_voucher_code'       => ['nullable', 'string', 'max:50'],

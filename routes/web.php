@@ -96,12 +96,19 @@ Route::post('/order/{orderNumber}/sync-tracking', [CheckoutController::class, 's
 Route::post('/order/{orderNumber}/renew-payment', [CheckoutController::class, 'renewPayment'])->name('orders.renew-payment')->middleware('throttle:5,1');
 Route::post('/order/{orderNumber}/check-payment', [CheckoutController::class, 'checkPayment'])->name('orders.check-payment')->middleware('throttle:20,1');
 Route::post('/order/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])->name('orders.change-payment')->middleware('throttle:5,1');
+Route::post('/order/{orderNumber}/faspay-pay', [CheckoutController::class, 'faspayPay'])->name('orders.faspay-pay')->middleware('throttle:10,1');
+// Return URL Faspay — di luar /order/{orderNumber} supaya tidak tertangkap sebagai nomor order.
+Route::get('/payment/faspay/return', [CheckoutController::class, 'faspayReturn'])->name('faspay.return');
 Route::post('/order/{orderNumber}/reviews', [OrderReviewController::class, 'store'])->name('order.review.store')->middleware('throttle:10,1');
 Route::get('/order/{orderNumber}/qr-image', [CheckoutController::class, 'qrImage'])->name('orders.qr-image');
 
 // Webhooks (no CSRF — dikecualikan via bootstrap/app.php)
 Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])
     ->name('webhooks.midtrans')
+    ->middleware('throttle:60,1');
+
+Route::post('/webhooks/faspay', [\App\Http\Controllers\FaspayWebhookController::class, 'handle'])
+    ->name('webhooks.faspay')
     ->middleware('throttle:60,1');
 
 // GET ikut diterima: sebagian validator webhook mengecek endpoint lewat GET sebelum POST.
@@ -351,6 +358,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
                 Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
                 Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+                Route::get('/payment/test-faspay', [\App\Http\Controllers\Settings\PaymentController::class, 'testFaspay'])->name('payment.test-faspay')->middleware('role:superadmin');
             });
 
             Route::middleware('can:career-setting-page')->group(function () {

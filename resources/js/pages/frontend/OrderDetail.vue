@@ -54,6 +54,9 @@ interface Order {
     midtrans_payment_type: string | null;
     midtrans_payment_details: Record<string, any> | null;
     selected_midtrans_method: string | null;
+    is_faspay?: boolean;
+    faspay_payment_channel?: string | null;
+    faspay_expired_at?: string | null;
     courier: string | null;
     courier_service: string | null;
     estimated_days: string | null;
@@ -104,6 +107,7 @@ const props = defineProps<{
     midtransClientKey?: string;
     midtransIsProduction?: boolean;
     midtransEnabledMethods: string[];
+    paymentGateways: { midtrans: boolean; faspay: boolean };
 }>();
 
 const orderRoute = (name: string) => {
@@ -358,6 +362,29 @@ const matchedBanks = computed(() => {
 const isMidtransOrder = computed(() =>
     (props.order.payment_method ?? '').toLowerCase().startsWith('midtrans'),
 );
+const isFaspayOrder = computed(() => !!props.order.is_faspay);
+
+// Faspay Xpress: backend memakai transaksi yang masih berlaku atau membuat yang baru,
+// lalu pembeli diarahkan ke halaman Faspay untuk memilih metode.
+const faspayLoading = ref(false);
+const faspayError = ref<string | null>(null);
+const payWithFaspay = async () => {
+    faspayLoading.value = true;
+    faspayError.value = null;
+    try {
+        const res = await axios.post(orderRoute('orders.faspay-pay'));
+        if (res.data.success && res.data.redirect) {
+            window.location.href = res.data.redirect;
+            return;
+        }
+        faspayError.value =
+            res.data.message ?? 'Gagal membuka halaman pembayaran.';
+    } catch (e: any) {
+        faspayError.value =
+            e?.response?.data?.message ?? 'Gagal membuka halaman pembayaran.';
+    }
+    faspayLoading.value = false;
+};
 
 // True jika order menggunakan Core API (VA, QRIS, e-wallet, minimarket) — bukan Snap popup
 const isCoreApiPayment = computed(() => {
@@ -391,7 +418,14 @@ const copyToClipboard = async (text: string, key: string) => {
 // --- Ganti Metode Modal ---
 const showChangeMethodModal = ref(false);
 const modalStep = ref<1 | 2>(1);
-const modalPaymentType = ref<'bank_transfer' | 'midtrans'>('midtrans');
+type ModalPaymentType = 'bank_transfer' | 'midtrans' | 'faspay';
+const defaultModalPaymentType = (): ModalPaymentType =>
+    props.paymentGateways.faspay
+        ? 'faspay'
+        : props.paymentGateways.midtrans
+          ? 'midtrans'
+          : 'bank_transfer';
+const modalPaymentType = ref<ModalPaymentType>(defaultModalPaymentType());
 const modalSelectedBank = ref<BankAccount | null>(
     props.bankAccounts[0] ?? null,
 );
@@ -406,7 +440,7 @@ const toggleModalGroup = (key: string) => {
 
 const openChangeMethodModal = () => {
     modalStep.value = 1;
-    modalPaymentType.value = 'midtrans';
+    modalPaymentType.value = defaultModalPaymentType();
     modalSelectedBank.value = props.bankAccounts[0] ?? null;
     modalMidtransMethod.value = '';
     openModalGroup.value = filteredModalMidtransGroups.value[0]?.key ?? null;
@@ -419,6 +453,11 @@ const closeChangeMethodModal = () => {
 };
 
 const goToModalStep2 = () => {
+    // Faspay tidak punya langkah 2: metode dipilih di halaman Faspay.
+    if (modalPaymentType.value === 'faspay') {
+        confirmChangeMethod();
+        return;
+    }
     modalStep.value = 2;
     if (modalPaymentType.value === 'midtrans') {
         openModalGroup.value =
@@ -435,7 +474,7 @@ const confirmChangeMethod = async () => {
         };
         if (modalPaymentType.value === 'bank_transfer') {
             payload.bank_name = modalSelectedBank.value?.bank ?? '';
-        } else {
+        } else if (modalPaymentType.value === 'midtrans') {
             payload.midtrans_method = modalMidtransMethod.value || null;
         }
 
@@ -445,7 +484,9 @@ const confirmChangeMethod = async () => {
         );
         if (res.data.success) {
             closeChangeMethodModal();
-            if (res.data.payment_type === 'bank_transfer') {
+            if (res.data.payment_type === 'faspay' && res.data.redirect) {
+                window.location.href = res.data.redirect;
+            } else if (res.data.payment_type === 'bank_transfer') {
                 window.location.reload();
             } else if (res.data.snap_token) {
                 snapLoading.value = true;
@@ -1964,6 +2005,118 @@ const submitReview = async (itemId: string) => {
                         </div>
                     </div>
 
+                    <!-- Faspay Payment Section -->
+                    <div
+                        v-if="isFaspayOrder && order.status === 'pending'"
+                        style="
+                            background: var(--jp-white);
+                            border: 1px solid var(--jp-gray-200);
+                            border-radius: var(--jp-radius-xl);
+                            padding: var(--jp-space-5);
+                            margin-bottom: var(--jp-space-4);
+                        "
+                    >
+                        <h2
+                            style="
+                                font-size: var(--jp-text-md);
+                                font-weight: var(--jp-fw-bold);
+                                color: var(--jp-gray-900);
+                                margin: 0 0 var(--jp-space-1);
+                            "
+                        >
+                            Selesaikan Pembayaran
+                        </h2>
+                        <p
+                            style="
+                                font-size: var(--jp-text-sm);
+                                color: var(--jp-gray-600);
+                                margin: 0 0 var(--jp-space-4);
+                            "
+                        >
+                            Pilih Virtual Account, e-wallet, QRIS, atau
+                            minimarket di halaman pembayaran Faspay.
+                            <template v-if="countdown">
+                                Sisa waktu:
+                                <strong>{{ countdown }}</strong>
+                            </template>
+                        </p>
+                        <p
+                            v-if="faspayError || checkError"
+                            role="alert"
+                            style="
+                                font-size: var(--jp-text-sm);
+                                color: #b91c1c;
+                                margin: 0 0 var(--jp-space-3);
+                            "
+                        >
+                            {{ faspayError || checkError }}
+                        </p>
+                        <p
+                            v-if="checkMessage"
+                            style="
+                                font-size: var(--jp-text-sm);
+                                color: var(--jp-gray-700);
+                                margin: 0 0 var(--jp-space-3);
+                            "
+                        >
+                            {{ checkMessage }}
+                        </p>
+                        <div
+                            style="
+                                display: flex;
+                                flex-wrap: wrap;
+                                gap: var(--jp-space-2);
+                            "
+                        >
+                            <button
+                                type="button"
+                                class="jp-btn jp-btn-accent"
+                                style="
+                                    flex: 2;
+                                    min-width: 180px;
+                                    min-height: 44px;
+                                "
+                                :disabled="faspayLoading"
+                                @click="payWithFaspay"
+                            >
+                                {{
+                                    faspayLoading
+                                        ? 'Membuka halaman pembayaran...'
+                                        : 'Bayar Sekarang'
+                                }}
+                            </button>
+                            <button
+                                type="button"
+                                class="jp-btn jp-btn-outline-primary"
+                                style="
+                                    flex: 1;
+                                    min-width: 140px;
+                                    min-height: 44px;
+                                "
+                                :disabled="checkLoading"
+                                @click="checkPaymentStatus"
+                            >
+                                {{
+                                    checkLoading
+                                        ? 'Memeriksa...'
+                                        : 'Cek Pembayaran'
+                                }}
+                            </button>
+                            <button
+                                type="button"
+                                class="jp-btn jp-btn-outline-primary"
+                                style="
+                                    flex: 1;
+                                    min-width: 140px;
+                                    min-height: 44px;
+                                "
+                                @click="changePaymentMethod"
+                            >
+                                Ganti Metode
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Midtrans Payment Section -->
                     <div
                         v-if="isMidtransOrder && order.status === 'pending'"
@@ -2584,7 +2737,8 @@ const submitReview = async (itemId: string) => {
                     <div
                         v-if="
                             ['pending', 'reviewing'].includes(order.status) &&
-                            !isMidtransOrder
+                            !isMidtransOrder &&
+                            !isFaspayOrder
                         "
                         style="
                             background: #fff;
@@ -3651,6 +3805,7 @@ const submitReview = async (itemId: string) => {
                                     </div>
                                 </label>
                                 <label
+                                    v-if="paymentGateways.midtrans"
                                     :style="[
                                         'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
                                         modalPaymentType === 'midtrans'
@@ -3709,6 +3864,58 @@ const submitReview = async (itemId: string) => {
                                         >
                                             VA, QRIS, GoPay, ShopeePay, Kartu
                                             Kredit, dll
+                                        </div>
+                                    </div>
+                                </label>
+                                <label
+                                    v-if="paymentGateways.faspay"
+                                    :style="[
+                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;',
+                                        modalPaymentType === 'faspay'
+                                            ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
+                                            : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);',
+                                    ]"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="modal_payment_type"
+                                        value="faspay"
+                                        v-model="modalPaymentType"
+                                        style="
+                                            width: 16px;
+                                            height: 16px;
+                                            accent-color: var(--jp-primary);
+                                            flex-shrink: 0;
+                                        "
+                                    />
+                                    <i
+                                        class="fa-solid fa-wallet"
+                                        style="
+                                            color: var(--jp-primary);
+                                            font-size: 18px;
+                                            flex-shrink: 0;
+                                        "
+                                    ></i>
+                                    <div style="flex: 1">
+                                        <div
+                                            style="
+                                                font-size: var(--jp-text-sm);
+                                                font-weight: var(--jp-fw-bold);
+                                                color: var(--jp-gray-800);
+                                            "
+                                        >
+                                            Bayar Online
+                                        </div>
+                                        <div
+                                            style="
+                                                font-size: var(--jp-text-xs);
+                                                color: var(--jp-gray-500);
+                                                margin-top: 1px;
+                                            "
+                                        >
+                                            Virtual Account, e-wallet, QRIS,
+                                            minimarket. Metode dipilih di
+                                            halaman pembayaran Faspay
                                         </div>
                                     </div>
                                 </label>

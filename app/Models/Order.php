@@ -25,6 +25,7 @@ class Order extends Model
         'payment_proof', 'notes',
         'midtrans_snap_token', 'midtrans_order_id', 'midtrans_transaction_id', 'midtrans_payment_type',
         'midtrans_payment_details', 'selected_midtrans_method',
+        'faspay_bill_no', 'faspay_trx_id', 'faspay_redirect_url', 'faspay_payment_channel', 'faspay_expired_at',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];
@@ -47,6 +48,7 @@ class Order extends Model
         'pickup_requested_at'      => 'datetime',
         'shipper_tracking_events'   => 'array',
         'midtrans_payment_details'  => 'array',
+        'faspay_expired_at'         => 'datetime',
     ];
 
     protected static function booted(): void

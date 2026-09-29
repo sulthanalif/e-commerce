@@ -30,6 +30,15 @@ interface Settings {
     midtrans_environment: string;
     midtrans_enabled_payments: string[];
     midtrans_merchant_id: string;
+    // Hanya dikirim untuk superadmin
+    payment_gateway?: 'midtrans' | 'faspay' | 'none';
+    faspay_merchant_id?: string;
+    faspay_merchant_name?: string;
+    faspay_user_id?: string;
+    faspay_password_set?: boolean;
+    faspay_xpress_url?: string;
+    faspay_debit_url?: string;
+    faspay_enabled_channels?: string[];
 }
 
 const MIDTRANS_PAYMENT_METHODS = [
@@ -79,7 +88,31 @@ const MIDTRANS_PAYMENT_METHODS = [
 
 const props = defineProps<{
     settings: Settings;
+    isSuperadmin: boolean;
+    faspayChannels: Record<string, string>;
+    faspayUrls: { notification: string; return: string } | null;
 }>();
+
+// Tes koneksi Faspay (superadmin)
+const testingFaspay = ref(false);
+const faspayResult = ref<{ success: boolean; message: string } | null>(null);
+const testFaspayConnection = async () => {
+    testingFaspay.value = true;
+    faspayResult.value = null;
+    try {
+        const res = await (
+            await import('axios')
+        ).default.get(route('admin-settings.payment.test-faspay'));
+        faspayResult.value = res.data;
+    } catch (e: any) {
+        faspayResult.value = {
+            success: false,
+            message: e?.response?.data?.message ?? 'Gagal menghubungi server.',
+        };
+    } finally {
+        testingFaspay.value = false;
+    }
+};
 
 const page = usePage();
 const flash = computed(
@@ -126,7 +159,46 @@ const form = useForm({
     midtrans_environment: props.settings.midtrans_environment ?? 'sandbox',
     midtrans_enabled_payments: (props.settings.midtrans_enabled_payments ??
         []) as string[],
+    // Field superadmin; untuk role lain diabaikan server.
+    ...(props.isSuperadmin
+        ? {
+              payment_gateway: props.settings.payment_gateway ?? 'midtrans',
+              faspay_merchant_id: props.settings.faspay_merchant_id ?? '',
+              faspay_merchant_name: props.settings.faspay_merchant_name ?? '',
+              faspay_user_id: props.settings.faspay_user_id ?? '',
+              faspay_password: '',
+              faspay_xpress_url: props.settings.faspay_xpress_url ?? '',
+              faspay_debit_url: props.settings.faspay_debit_url ?? '',
+              faspay_enabled_channels: (props.settings
+                  .faspay_enabled_channels ?? []) as string[],
+          }
+        : {}),
 });
+
+const GATEWAY_OPTIONS = [
+    {
+        value: 'midtrans',
+        label: 'Midtrans',
+        hint: 'Pembeli memilih metode bayar di checkout (Snap).',
+    },
+    {
+        value: 'faspay',
+        label: 'Faspay Xpress',
+        hint: 'Pembeli diarahkan ke halaman pembayaran Faspay.',
+    },
+    {
+        value: 'none',
+        label: 'Tanpa gateway',
+        hint: 'Hanya transfer bank manual.',
+    },
+] as const;
+
+const allFaspayChannels = computed(() => Object.keys(props.faspayChannels));
+const setAllFaspayChannels = (on: boolean) => {
+    (form as any).faspay_enabled_channels = on
+        ? [...allFaspayChannels.value]
+        : [];
+};
 
 const addBank = () => {
     form.bank_accounts.push({ bank: '', account_number: '', account_name: '' });
@@ -332,6 +404,239 @@ const submit = () => {
                             class="text-xs text-red-500"
                         >
                             {{ form.errors.service_fee }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Payment Gateway (khusus superadmin) -->
+                <div
+                    v-if="isSuperadmin"
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-6"
+                >
+                    <div>
+                        <h2 class="font-semibold text-gray-800">
+                            Payment Gateway
+                        </h2>
+                        <p class="mt-0.5 text-sm text-gray-500">
+                            Hanya satu gateway yang bisa aktif. Pesanan lama
+                            dari gateway lain tetap bisa dicek statusnya.
+                        </p>
+                    </div>
+                    <fieldset class="space-y-2">
+                        <legend class="sr-only">Gateway aktif</legend>
+                        <label
+                            v-for="opt in GATEWAY_OPTIONS"
+                            :key="opt.value"
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-100 p-3 hover:border-primary/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                        >
+                            <input
+                                type="radio"
+                                name="payment_gateway"
+                                :value="opt.value"
+                                v-model="(form as any).payment_gateway"
+                                class="mt-0.5 h-4 w-4 accent-primary"
+                            />
+                            <span>
+                                <span
+                                    class="block text-sm font-medium text-gray-800"
+                                    >{{ opt.label }}</span
+                                >
+                                <span class="block text-xs text-gray-500">{{
+                                    opt.hint
+                                }}</span>
+                            </span>
+                        </label>
+                    </fieldset>
+                    <p
+                        v-if="(form.errors as any).payment_gateway"
+                        class="text-xs text-red-500"
+                    >
+                        {{ (form.errors as any).payment_gateway }}
+                    </p>
+                </div>
+
+                <!-- Faspay Xpress (khusus superadmin) -->
+                <div
+                    v-if="isSuperadmin"
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-6"
+                >
+                    <div>
+                        <h2 class="font-semibold text-gray-800">
+                            Faspay Xpress
+                        </h2>
+                        <p class="mt-0.5 text-sm text-gray-500">
+                            Pembeli memilih metode pembayaran di halaman Faspay.
+                            Kredensial didapat dari Faspay.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="faspay_merchant_id">Merchant ID</Label>
+                            <Input
+                                id="faspay_merchant_id"
+                                v-model="(form as any).faspay_merchant_id"
+                                placeholder="98765"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="faspay_merchant_name"
+                                >Nama Merchant</Label
+                            >
+                            <Input
+                                id="faspay_merchant_name"
+                                v-model="(form as any).faspay_merchant_name"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="faspay_user_id">User ID</Label>
+                            <Input
+                                id="faspay_user_id"
+                                v-model="(form as any).faspay_user_id"
+                                autocomplete="off"
+                            />
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="faspay_password">Password</Label>
+                            <Input
+                                id="faspay_password"
+                                type="password"
+                                v-model="(form as any).faspay_password"
+                                autocomplete="new-password"
+                                :placeholder="
+                                    settings.faspay_password_set
+                                        ? 'Tersimpan. Isi untuk mengganti'
+                                        : ''
+                                "
+                            />
+                        </div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label for="faspay_xpress_url"
+                            >URL Xpress (buat transaksi)</Label
+                        >
+                        <Input
+                            id="faspay_xpress_url"
+                            v-model="(form as any).faspay_xpress_url"
+                        />
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label for="faspay_debit_url"
+                            >URL Debit (cek status &amp; batal)</Label
+                        >
+                        <Input
+                            id="faspay_debit_url"
+                            v-model="(form as any).faspay_debit_url"
+                        />
+                        <p class="text-xs text-gray-500">
+                            Bawaan: sandbox. Ganti ke URL production dari Faspay
+                            saat go-live.
+                        </p>
+                    </div>
+                    <div
+                        v-if="faspayUrls"
+                        class="space-y-1 rounded-lg bg-gray-50 p-3 text-xs text-gray-600"
+                    >
+                        <p class="font-semibold text-gray-700">
+                            Daftarkan ke Faspay:
+                        </p>
+                        <p>
+                            URL notifikasi:
+                            <code class="break-all">{{
+                                faspayUrls.notification
+                            }}</code>
+                        </p>
+                        <p>
+                            Return URL:
+                            <code class="break-all">{{
+                                faspayUrls.return
+                            }}</code>
+                        </p>
+                    </div>
+                    <div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="testingFaspay"
+                            @click="testFaspayConnection"
+                        >
+                            {{
+                                testingFaspay
+                                    ? 'Mengecek...'
+                                    : 'Cek Koneksi Faspay'
+                            }}
+                        </Button>
+                        <p class="mt-1.5 text-xs text-gray-500">
+                            Simpan dulu sebelum cek koneksi.
+                        </p>
+                        <p
+                            v-if="faspayResult"
+                            role="status"
+                            class="mt-2 w-fit rounded-lg px-3 py-2 text-sm font-medium"
+                            :class="
+                                faspayResult.success
+                                    ? 'border border-green-200 bg-green-50 text-green-700'
+                                    : 'border border-red-200 bg-red-50 text-red-700'
+                            "
+                        >
+                            {{ faspayResult.message }}
+                        </p>
+                    </div>
+                    <div class="space-y-2">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <Label
+                                >Metode yang ditampilkan di halaman
+                                Faspay</Label
+                            >
+                            <div class="flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="setAllFaspayChannels(true)"
+                                >
+                                    Pilih semua
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="setAllFaspayChannels(false)"
+                                >
+                                    Kosongkan
+                                </Button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            <label
+                                v-for="(name, code) in faspayChannels"
+                                :key="code"
+                                class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-100 p-2 hover:border-primary/30 hover:bg-primary/5"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :value="code"
+                                    v-model="
+                                        (form as any).faspay_enabled_channels
+                                    "
+                                    class="h-4 w-4 rounded accent-primary"
+                                />
+                                <span class="text-sm text-gray-700">{{
+                                    name
+                                }}</span>
+                                <span
+                                    class="ml-auto font-mono text-xs text-gray-400"
+                                    >{{ code }}</span
+                                >
+                            </label>
+                        </div>
+                        <p
+                            v-if="(form.errors as any).faspay_enabled_channels"
+                            class="text-xs text-red-500"
+                        >
+                            {{ (form.errors as any).faspay_enabled_channels }}
                         </p>
                     </div>
                 </div>

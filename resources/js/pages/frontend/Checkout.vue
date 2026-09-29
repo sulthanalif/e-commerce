@@ -3,10 +3,10 @@ import WilayahSelector, {
     type WilayahSelection,
 } from '@/components/forms/WilayahSelector.vue';
 import VoucherModal from '@/components/frontend/VoucherModal.vue';
-import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useCart } from '@/composables/useCart';
 import { usePhoneInput } from '@/composables/usePhoneInput';
 import { useVoucher } from '@/composables/useVoucher';
+import { useWhatsapp } from '@/composables/useWhatsapp';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -52,6 +52,7 @@ const props = defineProps<{
     addresses: Address[];
     bankAccounts: BankAccount[];
     midtransEnabledMethods: string[];
+    paymentGateways: { midtrans: boolean; faspay: boolean };
     serviceFee: number;
 }>();
 
@@ -446,11 +447,14 @@ const grandTotal = computed(() =>
 );
 
 // --- Payment ---
-const paymentType = ref<'bank_transfer' | 'midtrans'>('bank_transfer');
+const paymentType = ref<'bank_transfer' | 'midtrans' | 'faspay'>(
+    'bank_transfer',
+);
 const selectedBank = ref<BankAccount | null>(props.bankAccounts[0] ?? null);
 const selectedMidtransMethod = ref<string>('');
 const paymentMethod = computed(() => {
     if (paymentType.value === 'midtrans') return 'midtrans';
+    if (paymentType.value === 'faspay') return 'faspay';
     return selectedBank.value
         ? `Transfer ${selectedBank.value.bank}`
         : 'Transfer Bank';
@@ -1767,6 +1771,9 @@ const submitOrder = async () => {
                                                 </label>
                                                 <!-- Midtrans -->
                                                 <label
+                                                    v-if="
+                                                        paymentGateways.midtrans
+                                                    "
                                                     :style="[
                                                         'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;flex-wrap:wrap;',
                                                         paymentType ===
@@ -1838,6 +1845,77 @@ const submitOrder = async () => {
                                                             VA, GoPay,
                                                             ShopeePay, QRIS,
                                                             Kartu Kredit, dll
+                                                        </div>
+                                                    </div>
+                                                </label>
+                                                <!-- Faspay Xpress: metode dipilih di halaman Faspay -->
+                                                <label
+                                                    v-if="
+                                                        paymentGateways.faspay
+                                                    "
+                                                    :style="[
+                                                        'display:flex;align-items:center;gap:var(--jp-space-3);padding:14px 16px;border-radius:var(--jp-radius-lg);cursor:pointer;transition:all .15s;flex-wrap:wrap;',
+                                                        paymentType === 'faspay'
+                                                            ? 'background:#eff6ff;border:2px solid var(--jp-primary);'
+                                                            : 'background:var(--jp-bg-surface);border:2px solid var(--jp-gray-200);',
+                                                    ]"
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="payment_type"
+                                                        value="faspay"
+                                                        v-model="paymentType"
+                                                        style="
+                                                            width: 16px;
+                                                            height: 16px;
+                                                            accent-color: var(
+                                                                --jp-primary
+                                                            );
+                                                            flex-shrink: 0;
+                                                        "
+                                                    />
+                                                    <i
+                                                        class="fa-solid fa-wallet"
+                                                        style="
+                                                            color: var(
+                                                                --jp-primary
+                                                            );
+                                                            font-size: 18px;
+                                                            flex-shrink: 0;
+                                                        "
+                                                    ></i>
+                                                    <div style="flex: 1">
+                                                        <div
+                                                            style="
+                                                                font-size: var(
+                                                                    --jp-text-sm
+                                                                );
+                                                                font-weight: var(
+                                                                    --jp-fw-bold
+                                                                );
+                                                                color: var(
+                                                                    --jp-gray-800
+                                                                );
+                                                            "
+                                                        >
+                                                            Bayar Online
+                                                        </div>
+                                                        <div
+                                                            style="
+                                                                font-size: var(
+                                                                    --jp-text-xs
+                                                                );
+                                                                color: var(
+                                                                    --jp-gray-500
+                                                                );
+                                                                margin-top: 1px;
+                                                            "
+                                                        >
+                                                            Virtual Account,
+                                                            e-wallet, QRIS,
+                                                            minimarket. Metode
+                                                            dipilih di halaman
+                                                            pembayaran Faspay
                                                         </div>
                                                     </div>
                                                 </label>

@@ -185,6 +185,12 @@ class MidtransService
         }
     }
 
+    /** Default midtrans supaya perilaku lama tidak berubah sampai superadmin memilih gateway lain. */
+    public function isEnabled(): bool
+    {
+        return StoreSetting::get('payment_gateway', 'midtrans') === 'midtrans';
+    }
+
     public function clientKey(): string
     {
         return env('MIDTRANS_CLIENT_KEY', '') ?: (StoreSetting::get('midtrans_client_key') ?? '');

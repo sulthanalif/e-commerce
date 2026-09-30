@@ -59,6 +59,13 @@ it('membaca notifikasi dalam format XML', function () use ($notify) {
     expect($this->order->fresh()->status)->toBe('paid');
 });
 
+it('membaca notifikasi JSON tanpa header application/json', function () use ($notify) {
+    $this->call('POST', route('webhooks.faspay'), [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], json_encode($notify('ORD-FASPAY-1', '2')))
+        ->assertOk()->assertJsonPath('response_code', '00');
+
+    expect($this->order->fresh()->status)->toBe('paid');
+});
+
 it('menolak notifikasi dengan signature salah', function () use ($notify) {
     $this->postJson(route('webhooks.faspay'), $notify('ORD-FASPAY-1', '2', 'palsu'))->assertForbidden();
 

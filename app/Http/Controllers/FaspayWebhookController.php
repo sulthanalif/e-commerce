@@ -59,6 +59,19 @@ class FaspayWebhookController extends Controller
             $xml = @simplexml_load_string($raw, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
             return $xml ? array_map('strval', (array) $xml) : [];
         }
+        // Faspay bisa mengirim JSON tanpa header application/json, jadi $request->all() kosong.
+        if (str_starts_with($raw, '{')) {
+            $json = json_decode($raw, true);
+            if (is_array($json)) {
+                return $json;
+            }
+        }
+        if (! $request->filled('bill_no')) {
+            Log::warning('Faspay notification tidak terbaca', [
+                'content_type' => $request->header('Content-Type'),
+                'body'         => mb_substr($raw, 0, 1000),
+            ]);
+        }
         return $request->all();
     }
 

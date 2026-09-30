@@ -60,7 +60,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `faspay_password` | string | null | Password API Faspay. Tidak pernah dikirim ke halaman; kosong saat simpan = tidak diubah |
 | `faspay_xpress_url` | string | sandbox | URL buat transaksi Xpress (`FaspayService::SANDBOX_XPRESS_URL`) |
 | `faspay_debit_url` | string | sandbox | Base URL inquiry & cancel (`FaspayService::SANDBOX_DEBIT_URL`) |
-| `faspay_enabled_channels` | JSON array | `[]` | Kode channel yang tampil di halaman Faspay. Kosong = semua channel di `FaspayService::CHANNELS` |
+| `faspay_enabled_channels` | JSON array | `[]` | Kode channel yang tampil di halaman Faspay. Kosong = semua channel di `FaspayService::CHANNELS`. Selalu string (`"702"`): key numerik `CHANNELS` jadi integer di PHP, jadi `enabledChannels()` meng-`strval` hasilnya; tanpa itu validasi `string` menolak semua channel dan setting tidak tersimpan |
 | `tax_enabled` | bool | false | Aktifkan pajak |
 | `tax_percentage` | decimal | 11 | Persentase pajak (%) |
 | `service_fee` | decimal | 0 | Biaya layanan tetap |

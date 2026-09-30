@@ -165,3 +165,9 @@ it('menyimpan Faspay dengan channel bawaan dari halaman pengaturan', function ()
 
     expect(StoreSetting::get('payment_gateway'))->toBe('faspay');
 });
+
+it('tes koneksi membaca error Faspay yang dibungkus response_error', function () {
+    Http::fake(['*' => Http::response(['response_error' => ['response_code' => '55', 'response_desc' => 'Otentifikasi tidak benar (SIGNATURE)']])]);
+
+    expect(app(FaspayService::class)->testConnection()['success'])->toBeFalse();
+});

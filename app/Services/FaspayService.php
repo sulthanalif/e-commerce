@@ -319,6 +319,7 @@ class FaspayService
             '55'    => ['success' => false, 'message' => "User ID atau Password Faspay salah ({$desc})."],
             '03'    => ['success' => false, 'message' => "Merchant ID tidak dikenali Faspay ({$desc})."],
             '56'    => ['success' => false, 'message' => "IP server belum di-whitelist Faspay ({$desc})."],
+            ''      => ['success' => false, 'message' => 'Respons Faspay tidak dikenali.'],
             default => ['success' => true, 'message' => "Terhubung ke Faspay. Respons: {$code} {$desc}."],
         };
     }
@@ -332,7 +333,8 @@ class FaspayService
                 Log::warning('Faspay response bukan JSON', ['path' => $path, 'status' => $response->status(), 'body' => $response->body()]);
                 return null;
             }
-            return $data;
+            // Error dibungkus: {"response_error":{"response_code":"55",...}}
+            return $data['response_error'] ?? $data;
         } catch (\Exception $e) {
             Log::error('Faspay request exception', ['path' => $path, 'error' => $e->getMessage()]);
             return null;

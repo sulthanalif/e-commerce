@@ -73,7 +73,7 @@ POST /checkout (payment_method = faspay)
 → FaspayService::createTransaction (bill_no = order_number) → simpan faspay_* → redirect ke Faspay
   (gagal: order tetap dibuat, pembeli klik "Bayar Sekarang" → POST /order/{orderNumber}/faspay-pay)
 → Pembeli pilih channel dan bayar di halaman Faspay
-→ Faspay kirim notifikasi ke POST /webhooks/faspay (JSON atau XML)
+→ Faspay kirim notifikasi ke POST /webhooks/faspay (JSON atau XML; JSON bisa datang dengan Content-Type form, jadi body mentah yang diawali `{` di-decode langsung)
 → FaspayWebhookController@handle:
   - Verifikasi signature sha1(md5(user_id + password + bill_no + payment_status_code))
   - FaspayService::applyPaymentStatus: 2 → paid, 7/8 → cancelled, lainnya tidak mengubah status

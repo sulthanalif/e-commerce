@@ -648,6 +648,11 @@ const submit = () => {
                                 >
                             </label>
                         </div>
+                        <p class="text-xs text-gray-500">
+                            Kosongkan untuk menampilkan semua metode yang aktif
+                            di akun Faspay. Metode yang dicentang tapi belum
+                            aktif di Faspay membuat pembayaran gagal dibuat.
+                        </p>
                         <p
                             v-if="faspayChannelError"
                             class="text-xs text-red-500"

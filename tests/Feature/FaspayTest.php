@@ -97,8 +97,7 @@ it('membuat transaksi Xpress dan menyimpan trx_id dari redirect_url', function (
     expect($result['success'])->toBeTrue()->and($result['trx_id'])->toBe('1112223334445556');
     Http::assertSent(fn ($r) => $r['bill_total'] === '510000'
         && $r['signature'] === sha1(md5('bot98765rahasiaORD-FASPAY-1510000'))
-        && $r['msisdn'] === '6281234567890'
-        && count($r['payment_channel']) === count(FaspayService::CHANNELS));
+        && $r['msisdn'] === '6281234567890');
 });
 
 it('menolak checkout dengan gateway yang dimatikan', function () {
@@ -150,7 +149,7 @@ it('menolak memilih Faspay tanpa kredensial lengkap', function () {
     expect(StoreSetting::get('payment_gateway'))->toBe('midtrans');
 });
 
-it('menyimpan Faspay dengan channel bawaan dari halaman pengaturan', function () {
+it('menyimpan Faspay tanpa memilih channel', function () {
     Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
     Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
     $admin = User::factory()->create();
@@ -160,7 +159,7 @@ it('menyimpan Faspay dengan channel bawaan dari halaman pengaturan', function ()
 
     $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
         'payment_gateway' => 'faspay', 'faspay_merchant_id' => '98765', 'faspay_user_id' => 'bot98765',
-        'faspay_enabled_channels' => app(FaspayService::class)->enabledChannels(),
+        'faspay_enabled_channels' => [],
     ])->assertSessionHasNoErrors();
 
     expect(StoreSetting::get('payment_gateway'))->toBe('faspay');
@@ -170,4 +169,39 @@ it('tes koneksi membaca error Faspay yang dibungkus response_error', function ()
     Http::fake(['*' => Http::response(['response_error' => ['response_code' => '55', 'response_desc' => 'Otentifikasi tidak benar (SIGNATURE)']])]);
 
     expect(app(FaspayService::class)->testConnection()['success'])->toBeFalse();
+});
+
+it('tidak mengirim payment_channel kalau tidak ada channel yang dipilih', function () {
+    Http::fake(['*/v4/post' => Http::response(['response_code' => '00', 'redirect_url' => 'https://x.test/?trx_id=1'])]);
+
+    app(FaspayService::class)->createTransaction($this->order, 'ORD-FASPAY-1');
+    Http::assertSent(fn ($r) => ! isset($r['payment_channel']));
+
+    StoreSetting::set('faspay_enabled_channels', json_encode(['402']));
+    app(FaspayService::class)->createTransaction($this->order, 'ORD-FASPAY-1');
+    Http::assertSent(fn ($r) => ($r['payment_channel'] ?? null) === ['402']);
+});
+
+it('channel yang dicentang tersimpan dan tampil lagi di halaman pengaturan', function () {
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+    $admin->assignRole('superadmin');
+
+    // Nilai checkbox dari v-for object Vue selalu string.
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
+        'payment_gateway' => 'faspay', 'faspay_merchant_id' => '98765', 'faspay_user_id' => 'bot98765',
+        'faspay_enabled_channels' => ['402', '800'],
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($admin)->get(route('admin-settings.payment.index'))
+        ->assertInertia(fn ($page) => $page->where('settings.faspay_enabled_channels', ['402', '800']));
+
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
+        'payment_gateway' => 'faspay', 'faspay_merchant_id' => '98765', 'faspay_user_id' => 'bot98765',
+        'faspay_enabled_channels' => [],
+    ])->assertSessionHasNoErrors();
+
+    expect(app(FaspayService::class)->enabledChannels())->toBe([]);
 });

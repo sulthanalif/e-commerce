@@ -61,12 +61,15 @@ class FaspayService
         return StoreSetting::get('payment_gateway', 'midtrans') === 'faspay';
     }
 
-    /** Kosong di pengaturan = semua channel aktif. */
+    /**
+     * Kosong = payment_channel tidak dikirim, Faspay menampilkan channel yang terdaftar di merchant.
+     * Mengirim channel yang belum terdaftar membuat Faspay menolak transaksi ("702 not registered to merchant").
+     */
     public function enabledChannels(): array
     {
         $saved = json_decode(StoreSetting::get('faspay_enabled_channels', '[]') ?: '[]', true);
         // Key numerik di CHANNELS jadi integer di PHP; Faspay & validasi butuh string.
-        return array_map('strval', is_array($saved) && $saved !== [] ? array_values($saved) : array_keys(self::CHANNELS));
+        return is_array($saved) ? array_map('strval', array_values($saved)) : [];
     }
 
     public function merchantId(): string
@@ -141,7 +144,6 @@ class FaspayService
             'bill_total'       => (string) $total,
             'cust_no'          => mb_substr((string) ($order->user_id ?? 'guest'), 0, 32),
             'cust_name'        => mb_substr($order->receiver_name ?? $order->user?->name ?? 'Customer', 0, 32),
-            'payment_channel'  => $this->enabledChannels(),
             'return_url'       => route('faspay.return'),
             'msisdn'           => $this->normalizePhone($order->receiver_phone),
             'email'            => $order->user?->email ?? $order->guest_email ?? '',
@@ -151,6 +153,9 @@ class FaspayService
             'merchant_logo'    => $this->logoUrl(),
             'signature'        => $this->signature($billNo, (string) $total),
         ];
+        if ($channels = $this->enabledChannels()) {
+            $payload['payment_channel'] = $channels;
+        }
 
         try {
             $response = Http::timeout(30)->acceptJson()->post($this->xpressUrl(), $payload);

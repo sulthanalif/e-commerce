@@ -110,9 +110,6 @@ class PaymentController extends Controller implements HasMiddleware
         if (($validated['faspay_password'] ?? '') === '') {
             unset($validated['faspay_password']);
         }
-        if (($validated['payment_gateway'] ?? null) === 'faspay' && empty($validated['faspay_enabled_channels'] ?? null) && array_key_exists('faspay_enabled_channels', $validated)) {
-            return back()->withErrors(['faspay_enabled_channels' => 'Pilih minimal satu metode pembayaran Faspay.']);
-        }
         // Faspay tanpa kredensial membuat setiap checkout gagal membuat transaksi.
         if (($validated['payment_gateway'] ?? null) === 'faspay'
             && (empty($validated['faspay_merchant_id']) || empty($validated['faspay_user_id'])

@@ -72,6 +72,9 @@ Frontend load Midtrans Snap popup dengan snap_token
 POST /checkout (payment_method = faspay)
 → FaspayService::createTransaction (bill_no = order_number) → simpan faspay_* → redirect ke Faspay
   (gagal: order tetap dibuat, pembeli klik "Bayar Sekarang" → POST /order/{orderNumber}/faspay-pay)
+  (field teks — cust_name, receiver_name_for_shipping, shipping_address, bill_desc, item.product —
+   lewat FaspayService::text(): Faspay hanya menerima huruf, angka, spasi, dan . - / & # : + _ @;
+   koma/kutip/kurung ditolak "<field> must be alphanumeric". Alasan gagal ada di log "Faspay createTransaction failed")
 → Pembeli pilih channel dan bayar di halaman Faspay
 → Faspay kirim notifikasi ke POST /webhooks/faspay (JSON atau XML; JSON bisa datang dengan Content-Type form, jadi body mentah yang diawali `{` di-decode langsung)
 → FaspayWebhookController@handle:

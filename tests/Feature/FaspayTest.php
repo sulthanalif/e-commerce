@@ -205,3 +205,10 @@ it('channel yang dicentang tersimpan dan tampil lagi di halaman pengaturan', fun
 
     expect(app(FaspayService::class)->enabledChannels())->toBe([]);
 });
+
+it('membersihkan teks dari karakter yang ditolak Faspay', function () {
+    expect(FaspayService::text("Jl. Merdeka No. 5, RT 01/02\nKel. Café (dekat masjid)", 200))
+        ->toBe('Jl. Merdeka No. 5 RT 01/02 Kel. Cafe dekat masjid')
+        ->and(FaspayService::text("Laptop 14\" (i5/8GB) - Hitam", 50))->toBe('Laptop 14 i5/8GB - Hitam')
+        ->and(FaspayService::text(null, 10))->toBe('');
+});

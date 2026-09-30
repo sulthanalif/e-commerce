@@ -138,17 +138,17 @@ class FaspayService
             'bill_no'          => $billNo,
             'bill_date'        => $billed->format('Y-m-d H:i:s'),
             'bill_expired'     => $expired->format('Y-m-d H:i:s'),
-            'bill_desc'        => mb_substr("Pembayaran pesanan {$order->order_number}", 0, 128),
+            'bill_desc'        => self::text("Pembayaran pesanan {$order->order_number}", 128),
             'bill_gross'       => (string) $total,
             'bill_miscfee'     => '0',
             'bill_total'       => (string) $total,
             'cust_no'          => mb_substr((string) ($order->user_id ?? 'guest'), 0, 32),
-            'cust_name'        => mb_substr($order->receiver_name ?? $order->user?->name ?? 'Customer', 0, 32),
+            'cust_name'        => self::text($order->receiver_name ?? $order->user?->name ?? 'Customer', 32),
             'return_url'       => route('faspay.return'),
             'msisdn'           => $this->normalizePhone($order->receiver_phone),
             'email'            => $order->user?->email ?? $order->guest_email ?? '',
-            'receiver_name_for_shipping' => mb_substr($order->receiver_name ?? '', 0, 100),
-            'shipping_address' => mb_substr($order->shipping_address ?? '', 0, 200),
+            'receiver_name_for_shipping' => self::text($order->receiver_name, 100),
+            'shipping_address' => self::text($order->shipping_address, 200),
             'item'             => $this->items($order),
             'merchant_logo'    => $this->logoUrl(),
             'signature'        => $this->signature($billNo, (string) $total),
@@ -355,7 +355,7 @@ class FaspayService
         $items = [];
         foreach ($order->items as $item) {
             $items[] = [
-                'product' => mb_substr($item->product_name, 0, 50),
+                'product' => self::text($item->product_name, 50),
                 'qty'     => (string) $item->quantity,
                 'amount'  => (string) (int) round($item->price_at_purchase),
             ];
@@ -372,10 +372,20 @@ class FaspayService
         // ponytail: kalau ada diskon, ringkas jadi satu baris agar jumlah item = bill_total.
         // Ganti ke baris diskon terpisah kalau Faspay mengonfirmasi item bernilai negatif didukung.
         if ($listed !== $total) {
-            return [['product' => mb_substr("Pesanan {$order->order_number}", 0, 50), 'qty' => '1', 'amount' => (string) $total]];
+            return [['product' => self::text("Pesanan {$order->order_number}", 50), 'qty' => '1', 'amount' => (string) $total]];
         }
 
         return $items;
+    }
+
+    /**
+     * Field teks Xpress hanya menerima huruf, angka, spasi, dan . - / & # : + _ @ (dicek ke sandbox);
+     * koma, kutip, kurung, dll. ditolak "<field> must be alphanumeric". Aksen diubah ke ASCII.
+     */
+    public static function text(?string $value, int $max): string
+    {
+        $clean = preg_replace('/[^A-Za-z0-9 .\/&#:+_@-]+/', ' ', \Illuminate\Support\Str::ascii($value ?? ''));
+        return mb_substr(trim(preg_replace('/\s+/', ' ', $clean)), 0, $max);
     }
 
     private function logoUrl(): string

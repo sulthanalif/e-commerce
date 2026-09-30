@@ -16,6 +16,10 @@ beforeEach(function () {
     StoreSetting::set('faspay_merchant_name', 'Jaya PC');
     StoreSetting::set('faspay_user_id', 'bot98765');
     StoreSetting::set('faspay_password', 'rahasia');
+    // Payment Channel Inquiry: 409 sengaja kode di luar FaspayService::CHANNELS.
+    Http::fake(['*/cvr/100001/10' => Http::response(['response_code' => '00', 'payment_channel' => [
+        ['pg_code' => '402', 'pg_name' => 'Permata'], ['pg_code' => '800', 'pg_name' => 'BRI'], ['pg_code' => '409', 'pg_name' => 'ATMB'],
+    ]])]);
 
     $this->order = Order::create([
         'order_number' => 'ORD-FASPAY-1', 'total_product_price' => 500000, 'shipping_cost' => 10000,
@@ -211,4 +215,33 @@ it('membersihkan teks dari karakter yang ditolak Faspay', function () {
         ->toBe('Jl. Merdeka No. 5 RT 01/02 Kel. Cafe dekat masjid')
         ->and(FaspayService::text("Laptop 14\" (i5/8GB) - Hitam", 50))->toBe('Laptop 14 i5/8GB - Hitam')
         ->and(FaspayService::text(null, 10))->toBe('');
+});
+
+it('halaman pengaturan hanya menampilkan channel yang terdaftar di merchant', function () {
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+    $admin->assignRole('superadmin');
+    StoreSetting::set('faspay_enabled_channels', json_encode(['402', '702']));
+
+    $this->actingAs($admin)->get(route('admin-settings.payment.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('faspayChannels', ['402' => 'Permata Virtual Account', '800' => 'BRI Virtual Account', '409' => 'ATMB'])
+            ->where('faspayChannelsRegistered', true)
+            // 702 tersimpan tapi tidak terdaftar, jadi tidak ikut tercentang.
+            ->where('settings.faspay_enabled_channels', ['402']));
+
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
+        'payment_gateway' => 'faspay', 'faspay_merchant_id' => '98765', 'faspay_user_id' => 'bot98765',
+        'faspay_enabled_channels' => ['409'],
+    ])->assertSessionHasNoErrors();
+});
+
+it('kembali ke daftar lengkap kalau daftar channel gagal diambil', function () {
+    // Stub beforeEach menang kalau polanya sama, jadi reset dulu.
+    Http::swap(new \Illuminate\Http\Client\Factory);
+    Http::fake(['*/cvr/100001/10' => Http::response(['response_error' => ['response_code' => '55']])]);
+
+    expect(app(FaspayService::class)->registeredChannels())->toBeNull();
 });

@@ -53,6 +53,7 @@ class PaymentController extends Controller implements HasMiddleware
         ];
 
         $isSuperadmin = auth()->user()->hasRole('superadmin');
+        $registered   = $isSuperadmin ? $this->faspay->registeredChannels() : null;
         if ($isSuperadmin) {
             $settings += [
                 'faspay_merchant_id'      => $raw['faspay_merchant_id'] ?? '',
@@ -61,14 +62,19 @@ class PaymentController extends Controller implements HasMiddleware
                 'faspay_password_set'     => ! empty($raw['faspay_password']),
                 'faspay_xpress_url'       => $raw['faspay_xpress_url'] ?? FaspayService::SANDBOX_XPRESS_URL,
                 'faspay_debit_url'        => $raw['faspay_debit_url'] ?? FaspayService::SANDBOX_DEBIT_URL,
-                'faspay_enabled_channels' => $this->faspay->enabledChannels(),
+                // Channel tersimpan yang sudah tidak terdaftar di merchant dibuang saat simpan berikutnya.
+                'faspay_enabled_channels' => $registered !== null
+                    ? array_values(array_intersect($this->faspay->enabledChannels(), array_map('strval', array_keys($registered))))
+                    : $this->faspay->enabledChannels(),
             ];
         }
 
         return Inertia::render('settings/Payment', [
             'settings'       => $settings,
             'isSuperadmin'   => $isSuperadmin,
-            'faspayChannels' => $isSuperadmin ? FaspayService::CHANNELS : [],
+            // Daftar dari Faspay kalau bisa diambil; kalau tidak, semua kode yang dikenal.
+            'faspayChannels'           => $isSuperadmin ? ($registered ?? FaspayService::CHANNELS) : [],
+            'faspayChannelsRegistered' => $registered !== null,
             'faspayUrls'     => $isSuperadmin ? [
                 'notification' => route('webhooks.faspay'),
                 'return'       => route('faspay.return'),
@@ -100,7 +106,7 @@ class PaymentController extends Controller implements HasMiddleware
             'faspay_xpress_url'              => ['nullable', 'url', 'max:255'],
             'faspay_debit_url'               => ['nullable', 'url', 'max:255'],
             'faspay_enabled_channels'        => ['nullable', 'array'],
-            'faspay_enabled_channels.*'      => ['string', \Illuminate\Validation\Rule::in(array_keys(FaspayService::CHANNELS))],
+            'faspay_enabled_channels.*'      => ['string', \Illuminate\Validation\Rule::in(array_merge(array_keys(FaspayService::CHANNELS), array_keys($this->faspay->registeredChannels() ?? [])))],
         ]);
 
         if (! $request->user()->hasRole('superadmin')) {

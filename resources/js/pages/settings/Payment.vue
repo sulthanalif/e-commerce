@@ -90,6 +90,7 @@ const props = defineProps<{
     settings: Settings;
     isSuperadmin: boolean;
     faspayChannels: Record<string, string>;
+    faspayChannelsRegistered?: boolean;
     faspayUrls: { notification: string; return: string } | null;
 }>();
 
@@ -648,10 +649,21 @@ const submit = () => {
                                 >
                             </label>
                         </div>
-                        <p class="text-xs text-gray-500">
-                            Kosongkan untuk menampilkan semua metode yang aktif
-                            di akun Faspay. Metode yang dicentang tapi belum
-                            aktif di Faspay membuat pembayaran gagal dibuat.
+                        <p
+                            v-if="faspayChannelsRegistered"
+                            class="text-xs text-gray-500"
+                        >
+                            Daftar ini diambil dari akun Faspay, jadi hanya
+                            berisi metode yang sudah aktif. Kosongkan untuk
+                            menampilkan semuanya.
+                        </p>
+                        <p v-else class="text-xs text-amber-700">
+                            Daftar metode yang aktif belum bisa diambil dari
+                            Faspay. Simpan kredensial dulu, lalu muat ulang
+                            halaman ini. Sementara itu, kosongkan pilihan agar
+                            Faspay menampilkan metode yang aktif; metode yang
+                            dicentang tapi belum aktif membuat pembayaran gagal
+                            dibuat.
                         </p>
                         <p
                             v-if="faspayChannelError"

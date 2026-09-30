@@ -72,6 +72,40 @@ class FaspayService
         return is_array($saved) ? array_map('strval', array_values($saved)) : [];
     }
 
+    /**
+     * Channel yang terdaftar di merchant (Payment Channel Inquiry), [kode => nama].
+     * Null kalau belum dikonfigurasi atau Faspay tidak bisa dihubungi; null tidak di-cache.
+     */
+    public function registeredChannels(): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $key = 'faspay_channels:' . md5($this->debitUrl() . $this->merchantId() . $this->userId() . $this->password());
+
+        return \Illuminate\Support\Facades\Cache::remember($key, now()->addMinutes(10), function () {
+            $data = $this->postDebit('/cvr/100001/10', [
+                'request'     => 'Request List of Payment Gateway',
+                'merchant_id' => $this->merchantId(),
+                'merchant'    => $this->merchantName(),
+                'signature'   => sha1(md5($this->userId() . $this->password())),
+            ]);
+            if (($data['response_code'] ?? null) !== '00' || ! is_array($data['payment_channel'] ?? null)) {
+                return null;
+            }
+
+            $channels = [];
+            foreach ($data['payment_channel'] as $pg) {
+                $code = (string) ($pg['pg_code'] ?? '');
+                if ($code !== '') {
+                    $channels[$code] = self::CHANNELS[$code] ?? ($pg['pg_name'] ?? $code);
+                }
+            }
+            return $channels;
+        });
+    }
+
     public function merchantId(): string
     {
         return (string) (StoreSetting::get('faspay_merchant_id') ?: env('FASPAY_MERCHANT_ID', ''));

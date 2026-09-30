@@ -245,3 +245,47 @@ it('kembali ke daftar lengkap kalau daftar channel gagal diambil', function () {
 
     expect(app(FaspayService::class)->registeredChannels())->toBeNull();
 });
+
+it('membuat transaksi VA lewat Debit API dan menampilkan nomornya di halaman pesanan', function () {
+    Http::fake(['*/cvr/300011/10' => Http::response([
+        'response' => 'Transmission Detail Info', 'trx_id' => '8985001234567890', 'merchant_id' => '98765',
+        'bill_no' => 'ORD-FASPAY-1', 'response_code' => '00', 'response_desc' => 'Success',
+        'redirect_url' => 'https://debit-sandbox.faspay.co.id/pws/100003/x?trx_id=8985001234567890',
+    ])]);
+    $this->order->update(['faspay_bill_no' => null, 'faspay_trx_id' => null, 'access_token' => 'tok']);
+
+    $this->postJson(route('orders.change-payment', 'ORD-FASPAY-1') . '?token=tok', [
+        'payment_type' => 'faspay', 'faspay_channel' => '402',
+    ])->assertOk()->assertJsonPath('success', true)->assertJsonPath('redirect', null);
+
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/cvr/300011/10')
+        && $r['payment_channel'] === '402' && $r['bill_currency'] === 'IDR' && $r['terminal'] === '10'
+        && $r['signature'] === sha1(md5('bot98765rahasiaORD-FASPAY-1')));
+
+    $order = $this->order->fresh();
+    expect($order->faspay_channel)->toBe('402')->and($order->faspay_trx_id)->toBe('8985001234567890');
+
+    $this->get(route('orders.show-user', 'ORD-FASPAY-1') . '?token=tok')
+        ->assertInertia(fn ($page) => $page
+            ->where('order.faspay_payment_details', ['type' => 'bank_transfer', 'bank' => 'Permata', 'va_number' => '8985001234567890'])
+            ->where('faspayMethods.0', ['code' => '402', 'label' => 'Permata Virtual Account', 'group' => 'va']));
+});
+
+it('metode Faspay di luar minimarket dan VA diarahkan ke halaman Faspay', function () {
+    Http::fake(['*/cvr/300011/10' => Http::response([
+        'trx_id' => '1', 'response_code' => '00', 'redirect_url' => 'https://debit-sandbox.faspay.co.id/pws/x',
+    ])]);
+    $this->order->update(['faspay_bill_no' => null, 'faspay_trx_id' => null, 'access_token' => 'tok']);
+
+    $this->postJson(route('orders.change-payment', 'ORD-FASPAY-1') . '?token=tok', [
+        'payment_type' => 'faspay', 'faspay_channel' => '409',
+    ])->assertOk()->assertJsonPath('redirect', 'https://debit-sandbox.faspay.co.id/pws/x');
+});
+
+it('menolak metode Faspay yang tidak terdaftar di merchant', function () {
+    $this->order->update(['access_token' => 'tok']);
+
+    $this->postJson(route('orders.change-payment', 'ORD-FASPAY-1') . '?token=tok', [
+        'payment_type' => 'faspay', 'faspay_channel' => '702',
+    ])->assertStatus(422);
+});

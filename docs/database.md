@@ -151,6 +151,7 @@ Untuk variasi produk (warna, ukuran, dll).
 | faspay_trx_id | string(32) nullable | trx_id dari redirect_url Faspay |
 | faspay_redirect_url | text nullable | Halaman bayar Faspay |
 | faspay_payment_channel | string(64) nullable | Channel yang dipakai pembeli (dari notifikasi/inquiry) |
+| faspay_channel | string(8) nullable | Kode channel yang dipilih pembeli di website (mis. 402). Null = Xpress |
 | faspay_expired_at | timestamp nullable | Kedaluwarsa transaksi Faspay |
 | shipper_order_id | string nullable | |
 | awb_number | string nullable | |

@@ -25,7 +25,7 @@ class Order extends Model
         'payment_proof', 'notes',
         'midtrans_snap_token', 'midtrans_order_id', 'midtrans_transaction_id', 'midtrans_payment_type',
         'midtrans_payment_details', 'selected_midtrans_method',
-        'faspay_bill_no', 'faspay_trx_id', 'faspay_redirect_url', 'faspay_payment_channel', 'faspay_expired_at',
+        'faspay_bill_no', 'faspay_trx_id', 'faspay_redirect_url', 'faspay_payment_channel', 'faspay_channel', 'faspay_expired_at',
         'receiver_name', 'receiver_phone', 'shipping_address',
         'paid_at', 'processed_at', 'shipped_at', 'completed_at', 'cancelled_at',
     ];

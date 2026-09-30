@@ -56,6 +56,8 @@ interface Order {
     selected_midtrans_method: string | null;
     is_faspay?: boolean;
     faspay_payment_channel?: string | null;
+    faspay_channel?: string | null;
+    faspay_payment_details?: Record<string, any> | null;
     faspay_expired_at?: string | null;
     courier: string | null;
     courier_service: string | null;
@@ -107,6 +109,7 @@ const props = defineProps<{
     midtransClientKey?: string;
     midtransIsProduction?: boolean;
     midtransEnabledMethods: string[];
+    faspayMethods: { code: string; label: string; group: string }[];
     paymentGateways: { midtrans: boolean; faspay: boolean };
 }>();
 
@@ -203,8 +206,35 @@ const modalEnabledSet = computed(
         ),
 );
 
-const modalShowCreditCard = computed(() =>
-    modalEnabledSet.value.has('credit_card'),
+const modalShowCreditCard = computed(
+    () => !isModalFaspay.value && modalEnabledSet.value.has('credit_card'),
+);
+
+// Faspay memakai pemilih metode yang sama; kodenya kode channel Faspay (mis. 402).
+const FASPAY_GROUPS = [
+    { key: 'va', label: 'Virtual Account', icon: 'fa-solid fa-building-columns' },
+    { key: 'ewallet', label: 'E-Wallet & QRIS', icon: 'fa-solid fa-qrcode' },
+    { key: 'retail', label: 'Minimarket', icon: 'fa-solid fa-store' },
+    { key: 'paylater', label: 'Paylater', icon: 'fa-solid fa-clock' },
+    { key: 'other', label: 'Kartu & Internet Banking', icon: 'fa-solid fa-credit-card' },
+];
+const isModalFaspay = computed(() => modalPaymentType.value === 'faspay');
+const faspayLabels = computed<Record<string, { label: string; icon: string }>>(
+    () =>
+        Object.fromEntries(
+            (props.faspayMethods ?? []).map((m) => [
+                m.code,
+                {
+                    label: m.label,
+                    icon:
+                        FASPAY_GROUPS.find((g) => g.key === m.group)?.icon ??
+                        'fa-solid fa-wallet',
+                },
+            ]),
+        ),
+);
+const modalMethodLabels = computed(() =>
+    isModalFaspay.value ? faspayLabels.value : MIDTRANS_METHOD_LABELS,
 );
 
 // True jika grand_total order melebihi batas QRIS
@@ -213,10 +243,17 @@ const qrisDisabledByLimit = computed(
 );
 
 const filteredModalMidtransGroups = computed(() =>
-    MIDTRANS_GROUPS.map((g) => ({
-        ...g,
-        methods: g.methods.filter((c) => modalEnabledSet.value.has(c)),
-    })).filter((g) => g.methods.length > 0),
+    isModalFaspay.value
+        ? FASPAY_GROUPS.map((g) => ({
+              ...g,
+              methods: (props.faspayMethods ?? [])
+                  .filter((m) => m.group === g.key)
+                  .map((m) => m.code),
+          })).filter((g) => g.methods.length > 0)
+        : MIDTRANS_GROUPS.map((g) => ({
+              ...g,
+              methods: g.methods.filter((c) => modalEnabledSet.value.has(c)),
+          })).filter((g) => g.methods.length > 0),
 );
 
 const page = usePage();
@@ -363,6 +400,14 @@ const isMidtransOrder = computed(() =>
     (props.order.payment_method ?? '').toLowerCase().startsWith('midtrans'),
 );
 const isFaspayOrder = computed(() => !!props.order.is_faspay);
+// Faspay VA/minimarket: nomor ditampilkan di bagian pembayaran yang sama dengan Midtrans.
+const isFaspayInPage = computed(
+    () => isFaspayOrder.value && !!props.order.faspay_payment_details,
+);
+const faspayChannelLabel = computed(
+    () =>
+        faspayLabels.value[props.order.faspay_channel ?? '']?.label ?? null,
+);
 
 // Faspay Xpress: backend memakai transaksi yang masih berlaku atau membuat yang baru,
 // lalu pembeli diarahkan ke halaman Faspay untuk memilih metode.
@@ -390,12 +435,17 @@ const payWithFaspay = async () => {
 const isCoreApiPayment = computed(() => {
     const method = props.order.selected_midtrans_method;
     return (
-        isMidtransOrder.value && !!method && !SNAP_ONLY_METHODS.includes(method)
+        isFaspayInPage.value ||
+        (isMidtransOrder.value &&
+            !!method &&
+            !SNAP_ONLY_METHODS.includes(method))
     );
 });
 
 const paymentDetails = ref<Record<string, any> | null>(
-    props.order.midtrans_payment_details ?? null,
+    props.order.midtrans_payment_details ??
+        props.order.faspay_payment_details ??
+        null,
 );
 
 const snapLoading = ref(false);
@@ -453,13 +503,17 @@ const closeChangeMethodModal = () => {
 };
 
 const goToModalStep2 = () => {
-    // Faspay tidak punya langkah 2: metode dipilih di halaman Faspay.
-    if (modalPaymentType.value === 'faspay') {
+    // Faspay tanpa daftar metode: pembeli memilih di halaman Faspay (Xpress).
+    if (
+        modalPaymentType.value === 'faspay' &&
+        (props.faspayMethods ?? []).length === 0
+    ) {
         confirmChangeMethod();
         return;
     }
+    modalMidtransMethod.value = '';
     modalStep.value = 2;
-    if (modalPaymentType.value === 'midtrans') {
+    if (modalPaymentType.value !== 'bank_transfer') {
         openModalGroup.value =
             filteredModalMidtransGroups.value[0]?.key ?? null;
     }
@@ -476,6 +530,8 @@ const confirmChangeMethod = async () => {
             payload.bank_name = modalSelectedBank.value?.bank ?? '';
         } else if (modalPaymentType.value === 'midtrans') {
             payload.midtrans_method = modalMidtransMethod.value || null;
+        } else {
+            payload.faspay_channel = modalMidtransMethod.value || null;
         }
 
         const res = await axios.post(
@@ -484,8 +540,10 @@ const confirmChangeMethod = async () => {
         );
         if (res.data.success) {
             closeChangeMethodModal();
-            if (res.data.payment_type === 'faspay' && res.data.redirect) {
-                window.location.href = res.data.redirect;
+            if (res.data.payment_type === 'faspay') {
+                // VA/minimarket: muat ulang untuk menampilkan nomornya.
+                if (res.data.redirect) window.location.href = res.data.redirect;
+                else window.location.reload();
             } else if (res.data.payment_type === 'bank_transfer') {
                 window.location.reload();
             } else if (res.data.snap_token) {
@@ -2007,7 +2065,11 @@ const submitReview = async (itemId: string) => {
 
                     <!-- Faspay Payment Section -->
                     <div
-                        v-if="isFaspayOrder && order.status === 'pending'"
+                        v-if="
+                            isFaspayOrder &&
+                            !isFaspayInPage &&
+                            order.status === 'pending'
+                        "
                         style="
                             background: var(--jp-white);
                             border: 1px solid var(--jp-gray-200);
@@ -2033,8 +2095,14 @@ const submitReview = async (itemId: string) => {
                                 margin: 0 0 var(--jp-space-4);
                             "
                         >
-                            Pilih Virtual Account, e-wallet, QRIS, atau
-                            minimarket di halaman pembayaran Faspay.
+                            <template v-if="faspayChannelLabel">
+                                Lanjutkan pembayaran
+                                {{ faspayChannelLabel }} di halaman Faspay.
+                            </template>
+                            <template v-else>
+                                Pilih Virtual Account, e-wallet, QRIS, atau
+                                minimarket di halaman pembayaran Faspay.
+                            </template>
                             <template v-if="countdown">
                                 Sisa waktu:
                                 <strong>{{ countdown }}</strong>
@@ -2119,7 +2187,10 @@ const submitReview = async (itemId: string) => {
 
                     <!-- Midtrans Payment Section -->
                     <div
-                        v-if="isMidtransOrder && order.status === 'pending'"
+                        v-if="
+                            (isMidtransOrder || isFaspayInPage) &&
+                            order.status === 'pending'
+                        "
                         style="
                             background: #fff;
                             border: 1px solid #bbf7d0;
@@ -2727,7 +2798,8 @@ const submitReview = async (itemId: string) => {
                                     class="fa-solid fa-shield-halved"
                                     style="margin-right: 3px"
                                 ></i>
-                                Pembayaran aman & terenkripsi via Midtrans
+                                Pembayaran aman & terenkripsi via
+                                {{ isFaspayInPage ? 'Faspay' : 'Midtrans' }}
                             </p>
                         </div>
                     </div>
@@ -3914,8 +3986,7 @@ const submitReview = async (itemId: string) => {
                                             "
                                         >
                                             Virtual Account, e-wallet, QRIS,
-                                            minimarket. Metode dipilih di
-                                            halaman pembayaran Faspay
+                                            minimarket
                                         </div>
                                     </div>
                                 </label>
@@ -4064,7 +4135,7 @@ const submitReview = async (itemId: string) => {
                         <template
                             v-else-if="
                                 modalStep === 2 &&
-                                modalPaymentType === 'midtrans'
+                                modalPaymentType !== 'bank_transfer'
                             "
                         >
                             <p
@@ -4075,7 +4146,7 @@ const submitReview = async (itemId: string) => {
                                     margin-bottom: var(--jp-space-3);
                                 "
                             >
-                                Pilih metode Midtrans
+                                Pilih metode pembayaran
                             </p>
                             <div
                                 style="
@@ -4211,7 +4282,7 @@ const submitReview = async (itemId: string) => {
                                                 "
                                             >
                                                 {{
-                                                    MIDTRANS_METHOD_LABELS[
+                                                    modalMethodLabels[
                                                         modalMidtransMethod
                                                     ]?.label
                                                 }}
@@ -4364,7 +4435,7 @@ const submitReview = async (itemId: string) => {
                                                 />
                                                 <i
                                                     :class="
-                                                        MIDTRANS_METHOD_LABELS[
+                                                        modalMethodLabels[
                                                             code
                                                         ]?.icon
                                                     "
@@ -4386,7 +4457,7 @@ const submitReview = async (itemId: string) => {
                                                         );
                                                     "
                                                     >{{
-                                                        MIDTRANS_METHOD_LABELS[
+                                                        modalMethodLabels[
                                                             code
                                                         ]?.label ?? code
                                                     }}</span

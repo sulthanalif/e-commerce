@@ -42,6 +42,7 @@ class StoreOrderRequest extends FormRequest
                 }
             }],
             'midtrans_method'     => ['nullable', 'string', 'max:50'],
+            'faspay_channel'      => ['nullable', 'string', 'max:8'],
             'voucher_code'                => ['nullable', 'string', 'max:50'],
             'shipping_voucher_code'       => ['nullable', 'string', 'max:50'],
             'notes'                       => ['nullable', 'string', 'max:500'],

@@ -66,11 +66,23 @@ Frontend load Midtrans Snap popup dengan snap_token
 
 ---
 
-## Flow: Pembayaran Faspay Xpress
+## Flow: Pembayaran Faspay
+
+Pembeli memilih metode di website dengan pemilih yang sama seperti Midtrans (Checkout.vue dan modal
+Ganti Metode di OrderDetail.vue). Daftarnya dari `FaspayService::checkoutChannels()` (channel terdaftar
+di merchant ∩ pilihan admin), dikirim sebagai prop `faspayMethods` dan dikelompokkan per
+`FaspayService::channelGroup()`.
+
+- Channel dipilih (`faspay_channel`) → Debit Post Data Transaction (`/cvr/300011/10`, signature
+  sha1(md5(user_id + password + bill_no))). VA dan minimarket (`IN_PAGE_GROUPS`): `trx_id` = nomor VA /
+  kode bayar, ditampilkan di halaman pesanan lewat `FaspayService::paymentDetails()` dengan bentuk yang
+  sama seperti detail Core API Midtrans (`bank_transfer` / `cstore`). Channel lain → redirect_url Faspay.
+- Tidak ada channel (daftar kosong / tidak bisa diambil) → Xpress, pembeli memilih di halaman Faspay.
 
 ```
-POST /checkout (payment_method = faspay)
-→ FaspayService::createTransaction (bill_no = order_number) → simpan faspay_* → redirect ke Faspay
+POST /checkout (payment_method = faspay, faspay_channel opsional)
+→ FaspayService::createTransaction (bill_no = order_number, channel = orders.faspay_channel) → simpan faspay_*
+  → VA/minimarket: ke halaman pesanan; lainnya: redirect ke Faspay
   (gagal: order tetap dibuat, pembeli klik "Bayar Sekarang" → POST /order/{orderNumber}/faspay-pay)
   (field teks — cust_name, receiver_name_for_shipping, shipping_address, bill_desc, item.product —
    lewat FaspayService::text(): Faspay hanya menerima huruf, angka, spasi, dan . - / & # : + _ @;

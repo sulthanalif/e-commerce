@@ -48,6 +48,7 @@ class CheckoutController extends Controller
             'addresses'              => $addresses,
             'bankAccounts'           => $this->bankAccounts(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
+            'faspayMethods'          => $this->faspay->isEnabled() ? $this->faspay->checkoutChannels() : [],
             'paymentGateways'        => [
                 'midtrans' => $this->midtrans->isEnabled(),
                 'faspay'   => $this->faspay->isEnabled(),
@@ -313,11 +314,13 @@ class CheckoutController extends Controller
                 }
             }
 
-            // Faspay Xpress: pembeli langsung ke halaman Faspay. Kalau gagal, order tetap dibuat
-            // dan pembeli bisa klik "Bayar Sekarang" di halaman pesanan.
+            // Faspay: VA/minimarket ditampilkan di halaman pesanan, metode lain ke halaman Faspay.
+            // Kalau gagal, order tetap dibuat dan pembeli bisa coba lagi di halaman pesanan.
             if ($order->payment_method === 'faspay') {
+                $channel = $request->validated()['faspay_channel'] ?? null;
+                $order->update(['faspay_channel' => $this->faspay->isAvailableChannel($channel) ? $channel : null]);
                 $faspayRedirect = $this->startFaspayTransaction($order);
-                if ($faspayRedirect) {
+                if ($faspayRedirect && ! FaspayService::paymentDetails($order)) {
                     return response()->json([
                         'success'      => true,
                         'order_number' => $order->order_number,
@@ -423,6 +426,7 @@ class CheckoutController extends Controller
             'midtransClientKey'      => $this->midtrans->clientKey(),
             'midtransIsProduction'   => $this->midtrans->isProduction(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
+            'faspayMethods'          => $this->faspay->isEnabled() ? $this->faspay->checkoutChannels() : [],
             'paymentGateways'        => [
                 'midtrans' => $this->midtrans->isEnabled(),
                 'faspay'   => $this->faspay->isEnabled(),
@@ -630,6 +634,7 @@ class CheckoutController extends Controller
         $request->validate([
             'payment_type'    => ['required', 'string', 'in:bank_transfer,midtrans,faspay'],
             'midtrans_method' => ['nullable', 'string', 'max:50'],
+            'faspay_channel'  => ['nullable', 'string', 'max:8'],
             'bank_name'       => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -650,8 +655,13 @@ class CheckoutController extends Controller
         $this->cancelActiveFaspayTransaction($order, 'Metode pembayaran diganti pelanggan');
 
         if ($request->payment_type === 'faspay') {
+            $channel = $request->faspay_channel;
+            if ($channel && ! $this->faspay->isAvailableChannel($channel)) {
+                return response()->json(['success' => false, 'message' => 'Metode pembayaran ini sedang tidak tersedia.'], 422);
+            }
             $order->update([
                 'payment_method'           => 'faspay',
+                'faspay_channel'           => $channel,
                 'midtrans_snap_token'      => null,
                 'midtrans_order_id'        => null,
                 'midtrans_payment_details' => null,
@@ -666,7 +676,12 @@ class CheckoutController extends Controller
                 'status'   => $order->status,
                 'note'     => 'Metode pembayaran diubah ke Faspay oleh pelanggan.',
             ]);
-            return response()->json(['success' => true, 'payment_type' => 'faspay', 'redirect' => $redirect]);
+            // VA/minimarket: cukup muat ulang halaman pesanan untuk menampilkan nomornya.
+            return response()->json([
+                'success'      => true,
+                'payment_type' => 'faspay',
+                'redirect'     => FaspayService::paymentDetails($order->fresh()) ? null : $redirect,
+            ]);
         }
 
         // Expire/cancel transaksi Midtrans lama jika ada.
@@ -972,7 +987,7 @@ class CheckoutController extends Controller
     {
         // bill_no pertama = order_number; berikutnya diberi suffix waktu (maks. 32 karakter).
         $billNo = $order->faspay_bill_no ? $order->order_number . '-' . time() : $order->order_number;
-        $result = $this->faspay->createTransaction($order, $billNo);
+        $result = $this->faspay->createTransaction($order, $billNo, $order->faspay_channel);
 
         if (! $result['success']) {
             return null;
@@ -986,7 +1001,8 @@ class CheckoutController extends Controller
             'faspay_payment_channel' => null,
         ]);
 
-        return $result['redirect_url'];
+        // VA/minimarket tidak selalu punya redirect_url; nilai non-null = transaksi berhasil dibuat.
+        return $result['redirect_url'] ?? route('orders.show-user', $order->order_number);
     }
 
     private function cancelActiveFaspayTransaction(Order $order, string $reason): void
@@ -1040,6 +1056,8 @@ class CheckoutController extends Controller
             'selected_midtrans_method'  => $order->selected_midtrans_method,
             'is_faspay'                 => FaspayService::isFaspayOrder($order),
             'faspay_payment_channel'    => $order->faspay_payment_channel,
+            'faspay_channel'            => $order->faspay_channel,
+            'faspay_payment_details'    => $order->status === 'pending' ? FaspayService::paymentDetails($order) : null,
             'faspay_expired_at'         => $order->status === 'pending' ? $order->faspay_expired_at?->toIso8601String() : null,
             'courier'          => $order->courier,
             'courier_service'  => $order->courier_service,

@@ -55,6 +55,67 @@ class FaspayService
         '410' => 'UNIcount',
     ];
 
+    /** Channel yang nomor VA / kode bayarnya ditampilkan di website; sisanya diarahkan ke halaman Faspay. */
+    public const IN_PAGE_GROUPS = ['va', 'retail'];
+
+    /** Kelompok channel untuk pemilih metode di checkout (sama dengan grup Midtrans). */
+    public static function channelGroup(string $code): string
+    {
+        return match (true) {
+            in_array($code, ['702', '800', '801', '802', '402', '408', '818', '825', '723', '837'], true) => 'va',
+            in_array($code, ['711', '713', '812', '819', '302', '716', '704'], true)                     => 'ewallet',
+            in_array($code, ['706', '707'], true)                                                       => 'retail',
+            in_array($code, ['709', '807', '820'], true)                                                => 'paylater',
+            default                                                                                     => 'other',
+        };
+    }
+
+    /**
+     * Metode yang bisa dipilih pembeli: terdaftar di merchant, dibatasi pilihan admin kalau ada.
+     * Kosong kalau daftar tidak bisa diambil dan admin tidak memilih — checkout kembali ke Xpress.
+     *
+     * @return list<array{code: string, label: string, group: string}>
+     */
+    public function checkoutChannels(): array
+    {
+        $registered = $this->registeredChannels();
+        $enabled    = $this->enabledChannels();
+
+        if ($registered === null) {
+            $channels = array_intersect_key(self::CHANNELS, array_flip($enabled));
+        } else {
+            $channels = $enabled ? array_intersect_key($registered, array_flip($enabled)) : $registered;
+        }
+
+        $list = [];
+        foreach ($channels as $code => $label) {
+            $list[] = ['code' => (string) $code, 'label' => $label, 'group' => self::channelGroup((string) $code)];
+        }
+        return $list;
+    }
+
+    public function isAvailableChannel(?string $code): bool
+    {
+        return $code !== null && in_array($code, array_column($this->checkoutChannels(), 'code'), true);
+    }
+
+    /**
+     * Detail bayar untuk ditampilkan di halaman pesanan, bentuknya sama dengan detail Core API Midtrans
+     * supaya tampilannya bisa dipakai bersama. Null untuk channel yang dibayar di halaman Faspay.
+     */
+    public static function paymentDetails(Order $order): ?array
+    {
+        $code = $order->faspay_channel;
+        if (! $code || ! $order->faspay_trx_id || ! in_array(self::channelGroup($code), self::IN_PAGE_GROUPS, true)) {
+            return null;
+        }
+
+        $label = self::CHANNELS[$code] ?? $code;
+        return self::channelGroup($code) === 'va'
+            ? ['type' => 'bank_transfer', 'bank' => trim(str_replace('Virtual Account', '', $label)), 'va_number' => $order->faspay_trx_id]
+            : ['type' => 'cstore', 'store' => $label, 'payment_code' => $order->faspay_trx_id];
+    }
+
     /** Satu setting payment_gateway, jadi Midtrans dan Faspay tidak mungkin aktif bersamaan. */
     public function isEnabled(): bool
     {
@@ -148,12 +209,16 @@ class FaspayService
     }
 
     /**
-     * Buat transaksi Xpress. $billNo harus unik per transaksi; untuk memperbarui transaksi
+     * Buat transaksi. $billNo harus unik per transaksi; untuk memperbarui transaksi
      * yang kedaluwarsa pakai order_number-<timestamp> (maks. 32 karakter).
+     *
+     * Tanpa $channel: Xpress, pembeli memilih metode di halaman Faspay.
+     * Dengan $channel: Debit Post Data Transaction untuk satu metode; trx_id = nomor VA / kode bayar
+     * (lihat paymentDetails()), metode lain tetap memakai redirect_url.
      *
      * @return array{success: bool, redirect_url?: string, trx_id?: string|null, message?: string}
      */
-    public function createTransaction(Order $order, string $billNo): array
+    public function createTransaction(Order $order, string $billNo, ?string $channel = null): array
     {
         if (! $this->isConfigured()) {
             return ['success' => false, 'message' => 'Faspay belum dikonfigurasi.'];
@@ -187,25 +252,42 @@ class FaspayService
             'merchant_logo'    => $this->logoUrl(),
             'signature'        => $this->signature($billNo, (string) $total),
         ];
-        if ($channels = $this->enabledChannels()) {
-            $payload['payment_channel'] = $channels;
+        if ($channel) {
+            unset($payload['return_url'], $payload['merchant_logo']);
+            $payload = [
+                'request'         => 'Post Data Transaction',
+                'merchant'        => self::text($this->merchantName(), 32),
+                'bill_currency'   => 'IDR',
+                'payment_channel' => $channel,
+                'pay_type'        => '1',
+                'terminal'        => '10',
+                'item'            => array_map(fn ($i) => $i + ['payment_plan' => '1', 'tenor' => '00', 'merchant_id' => $this->merchantId()], $payload['item']),
+                'signature'       => $this->signature($billNo),
+            ] + $payload;
+            $url = $this->debitUrl() . '/cvr/300011/10';
+        } else {
+            if ($channels = $this->enabledChannels()) {
+                $payload['payment_channel'] = $channels;
+            }
+            $url = $this->xpressUrl();
         }
 
         try {
-            $response = Http::timeout(30)->acceptJson()->post($this->xpressUrl(), $payload);
+            $response = Http::timeout(30)->acceptJson()->post($url, $payload);
             $data     = $response->json() ?? [];
+            $data     = $data['response_error'] ?? $data;
 
-            if (($data['response_code'] ?? null) === '00' && ! empty($data['redirect_url'])) {
-                parse_str((string) parse_url($data['redirect_url'], PHP_URL_QUERY), $query);
+            if (($data['response_code'] ?? null) === '00' && (! empty($data['redirect_url']) || ! empty($data['trx_id']))) {
+                parse_str((string) parse_url($data['redirect_url'] ?? '', PHP_URL_QUERY), $query);
                 return [
                     'success'      => true,
-                    'redirect_url' => $data['redirect_url'],
-                    'trx_id'       => $query['trx_id'] ?? null,
+                    'redirect_url' => $data['redirect_url'] ?? null,
+                    'trx_id'       => $data['trx_id'] ?? $query['trx_id'] ?? null,
                     'expired_at'   => $expired,
                 ];
             }
 
-            Log::warning('Faspay createTransaction failed', ['bill_no' => $billNo, 'status' => $response->status(), 'body' => $response->body()]);
+            Log::warning('Faspay createTransaction failed', ['bill_no' => $billNo, 'channel' => $channel, 'status' => $response->status(), 'body' => $response->body()]);
             return ['success' => false, 'message' => $data['response_desc'] ?? 'Gagal membuat transaksi Faspay.'];
         } catch (\Exception $e) {
             Log::error('Faspay createTransaction exception', ['bill_no' => $billNo, 'error' => $e->getMessage()]);

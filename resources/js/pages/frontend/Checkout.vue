@@ -52,6 +52,7 @@ const props = defineProps<{
     addresses: Address[];
     bankAccounts: BankAccount[];
     midtransEnabledMethods: string[];
+    faspayMethods: { code: string; label: string; group: string }[];
     paymentGateways: { midtrans: boolean; faspay: boolean };
     serviceFee: number;
 }>();
@@ -144,13 +145,49 @@ const enabledSet = computed(
 // True jika total order melebihi batas QRIS Bank Indonesia
 const qrisDisabledByLimit = computed(() => grandTotal.value > QRIS_MAX_AMOUNT);
 
-const showCreditCard = computed(() => enabledSet.value.has('credit_card'));
+// Faspay memakai pemilih metode yang sama; kodenya kode channel Faspay (mis. 402).
+const FASPAY_GROUPS = [
+    { key: 'va', label: 'Virtual Account', icon: 'fa-solid fa-building-columns' },
+    { key: 'ewallet', label: 'E-Wallet & QRIS', icon: 'fa-solid fa-qrcode' },
+    { key: 'retail', label: 'Minimarket', icon: 'fa-solid fa-store' },
+    { key: 'paylater', label: 'Paylater', icon: 'fa-solid fa-clock' },
+    { key: 'other', label: 'Kartu & Internet Banking', icon: 'fa-solid fa-credit-card' },
+];
+const isFaspayPicker = computed(() => paymentType.value === 'faspay');
+
+const methodLabels = computed<Record<string, { label: string; icon: string }>>(
+    () =>
+        isFaspayPicker.value
+            ? Object.fromEntries(
+                  props.faspayMethods.map((m) => [
+                      m.code,
+                      {
+                          label: m.label,
+                          icon:
+                              FASPAY_GROUPS.find((g) => g.key === m.group)
+                                  ?.icon ?? 'fa-solid fa-wallet',
+                      },
+                  ]),
+              )
+            : MIDTRANS_METHOD_LABELS,
+);
+
+const showCreditCard = computed(
+    () => !isFaspayPicker.value && enabledSet.value.has('credit_card'),
+);
 
 const filteredMidtransGroups = computed(() =>
-    MIDTRANS_GROUPS.map((g) => ({
-        ...g,
-        methods: g.methods.filter((c) => enabledSet.value.has(c)),
-    })).filter((g) => g.methods.length > 0),
+    isFaspayPicker.value
+        ? FASPAY_GROUPS.map((g) => ({
+              ...g,
+              methods: props.faspayMethods
+                  .filter((m) => m.group === g.key)
+                  .map((m) => m.code),
+          })).filter((g) => g.methods.length > 0)
+        : MIDTRANS_GROUPS.map((g) => ({
+              ...g,
+              methods: g.methods.filter((c) => enabledSet.value.has(c)),
+          })).filter((g) => g.methods.length > 0),
 );
 
 const openMidtransGroup = ref<string | null>(null);
@@ -461,7 +498,9 @@ const paymentMethod = computed(() => {
 });
 
 watch(paymentType, (val) => {
-    if (val === 'midtrans' && openMidtransGroup.value === null) {
+    // Kode Midtrans dan Faspay berbeda, jadi pilihan direset saat ganti gateway.
+    selectedMidtransMethod.value = '';
+    if (val === 'midtrans' || val === 'faspay') {
         openMidtransGroup.value = filteredMidtransGroups.value[0]?.key ?? null;
     }
 });
@@ -541,6 +580,10 @@ const submitOrder = async () => {
         payment_method: paymentMethod.value,
         midtrans_method:
             paymentType.value === 'midtrans'
+                ? selectedMidtransMethod.value || null
+                : null,
+        faspay_channel:
+            paymentType.value === 'faspay'
                 ? selectedMidtransMethod.value || null
                 : null,
         notes: orderNote.value,
@@ -1913,9 +1956,7 @@ const submitOrder = async () => {
                                                         >
                                                             Virtual Account,
                                                             e-wallet, QRIS,
-                                                            minimarket. Metode
-                                                            dipilih di halaman
-                                                            pembayaran Faspay
+                                                            minimarket
                                                         </div>
                                                     </div>
                                                 </label>
@@ -2157,7 +2198,11 @@ const submitOrder = async () => {
 
                                         <!-- Midtrans section: grouped accordion -->
                                         <template
-                                            v-if="paymentType === 'midtrans'"
+                                            v-if="
+                                                paymentType === 'midtrans' ||
+                                                (paymentType === 'faspay' &&
+                                                    faspayMethods.length > 0)
+                                            "
                                         >
                                             <div>
                                                 <p
@@ -2169,7 +2214,6 @@ const submitOrder = async () => {
                                                     "
                                                 >
                                                     Pilih Metode Pembayaran
-                                                    Midtrans
                                                 </p>
                                                 <div
                                                     style="
@@ -2343,7 +2387,7 @@ const submitOrder = async () => {
                                                                     "
                                                                 >
                                                                     {{
-                                                                        MIDTRANS_METHOD_LABELS[
+                                                                        methodLabels[
                                                                             selectedMidtransMethod
                                                                         ]?.label
                                                                     }}
@@ -2538,7 +2582,7 @@ const submitOrder = async () => {
                                                                     />
                                                                     <i
                                                                         :class="
-                                                                            MIDTRANS_METHOD_LABELS[
+                                                                            methodLabels[
                                                                                 code
                                                                             ]
                                                                                 ?.icon
@@ -2561,7 +2605,7 @@ const submitOrder = async () => {
                                                                             );
                                                                         "
                                                                         >{{
-                                                                            MIDTRANS_METHOD_LABELS[
+                                                                            methodLabels[
                                                                                 code
                                                                             ]
                                                                                 ?.label ??
@@ -2607,9 +2651,14 @@ const submitOrder = async () => {
                                                         color: #15803d;
                                                     "
                                                     >Pembayaran aman &
-                                                    terenkripsi via Midtrans.
-                                                    Konfirmasi otomatis tanpa
-                                                    perlu upload bukti.</span
+                                                    terenkripsi via
+                                                    {{
+                                                        isFaspayPicker
+                                                            ? 'Faspay'
+                                                            : 'Midtrans'
+                                                    }}. Konfirmasi otomatis
+                                                    tanpa perlu upload
+                                                    bukti.</span
                                                 >
                                             </div>
                                         </template>

@@ -65,7 +65,8 @@ class FaspayService
     public function enabledChannels(): array
     {
         $saved = json_decode(StoreSetting::get('faspay_enabled_channels', '[]') ?: '[]', true);
-        return is_array($saved) && $saved !== [] ? array_values($saved) : array_keys(self::CHANNELS);
+        // Key numerik di CHANNELS jadi integer di PHP; Faspay & validasi butuh string.
+        return array_map('strval', is_array($saved) && $saved !== [] ? array_values($saved) : array_keys(self::CHANNELS));
     }
 
     public function merchantId(): string

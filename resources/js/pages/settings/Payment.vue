@@ -201,6 +201,14 @@ const activeGateway = computed(() =>
         : props.settings.payment_gateway,
 );
 
+// Error per item (faspay_enabled_channels.0) juga ditampilkan, bukan cuma error array-nya.
+const faspayChannelError = computed(
+    () =>
+        Object.entries(form.errors as Record<string, string>).find(([key]) =>
+            key.startsWith('faspay_enabled_channels'),
+        )?.[1],
+);
+
 const allFaspayChannels = computed(() => Object.keys(props.faspayChannels));
 const setAllFaspayChannels = (on: boolean) => {
     (form as any).faspay_enabled_channels = on
@@ -641,10 +649,10 @@ const submit = () => {
                             </label>
                         </div>
                         <p
-                            v-if="(form.errors as any).faspay_enabled_channels"
+                            v-if="faspayChannelError"
                             class="text-xs text-red-500"
                         >
-                            {{ (form.errors as any).faspay_enabled_channels }}
+                            {{ faspayChannelError }}
                         </p>
                     </div>
                 </div>

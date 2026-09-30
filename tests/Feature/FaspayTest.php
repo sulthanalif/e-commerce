@@ -142,3 +142,19 @@ it('menolak memilih Faspay tanpa kredensial lengkap', function () {
 
     expect(StoreSetting::get('payment_gateway'))->toBe('midtrans');
 });
+
+it('menyimpan Faspay dengan channel bawaan dari halaman pengaturan', function () {
+    Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+    $admin->assignRole('superadmin');
+    StoreSetting::set('payment_gateway', 'midtrans');
+
+    $this->actingAs($admin)->put(route('admin-settings.payment.update'), [
+        'payment_gateway' => 'faspay', 'faspay_merchant_id' => '98765', 'faspay_user_id' => 'bot98765',
+        'faspay_enabled_channels' => app(FaspayService::class)->enabledChannels(),
+    ])->assertSessionHasNoErrors();
+
+    expect(StoreSetting::get('payment_gateway'))->toBe('faspay');
+});

@@ -44,4 +44,31 @@ return Application::configure(basePath: dirname(__DIR__))
             }
             return redirect()->route('home')->with('error', 'Kamu tidak memiliki akses ke halaman tersebut.');
         });
+
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->is('api/*') || $request->is('webhooks/*')) {
+                return $response;
+            }
+
+            $statusCode = $response->getStatusCode();
+
+            // Intercept status error 404, 403, 500, 503 untuk SPA Vue rendering
+            // Jangan intercept status 500 jika di local environment agar stack trace debugging tetap dapat diakses
+            $isDev500 = app()->environment('local') && $statusCode === 500;
+            if (! $isDev500 && in_array($statusCode, [403, 404, 500, 503])) {
+                $categories = \App\Models\Category::where('is_active', true)
+                    ->whereIn('slug', ['gpu', 'cpu', 'ram', 'storage', 'pre-built'])
+                    ->get(['id', 'name', 'slug', 'icon']);
+
+                return \Inertia\Inertia::render('errors/Error', [
+                    'status' => $statusCode,
+                    'message' => $statusCode === 404
+                        ? 'Halaman yang kamu cari mungkin sudah dihapus, dipindahkan, atau link yang kamu tuju salah.'
+                        : ($statusCode === 403 ? 'Akses ke halaman ini dibatasi.' : 'Terjadi kesalahan sistem, silakan coba beberapa saat lagi.'),
+                    'categories' => $categories,
+                ])->toResponse($request)->setStatusCode($statusCode);
+            }
+
+            return $response;
+        });
     })->create();

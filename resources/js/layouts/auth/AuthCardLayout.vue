@@ -15,7 +15,7 @@ const appName = computed(
 const logoSrc = computed(
     () =>
         (page.props.logo as string | null) ??
-        'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png',
+        '/images/logo.png',
 );
 </script>
 

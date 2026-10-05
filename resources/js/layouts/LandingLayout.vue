@@ -689,7 +689,7 @@ onUnmounted(() => {
                     <img
                         :src="
                             siteLogo ??
-                            'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                            '/images/logo.png'
                         "
                         alt="Jaya PC Logo"
                         width="120"
@@ -1003,7 +1003,7 @@ onUnmounted(() => {
                 <img
                     :src="
                         siteLogo ??
-                        'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                        '/images/logo.png'
                     "
                     alt="Jaya PC"
                     height="32"
@@ -2879,7 +2879,7 @@ onUnmounted(() => {
                                 v-else
                                 :src="
                                     siteLogo ??
-                                    'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png'
+                                    '/images/logo.png'
                                 "
                                 alt="Jaya PC"
                                 class="jp-footer-logo"

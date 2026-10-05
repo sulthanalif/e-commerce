@@ -10,7 +10,7 @@ const siteLogo = computed(() => (page.props as any).logo as string | null);
 const logoSrc = computed(
     () =>
         siteLogo.value ??
-        'https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png',
+        '/images/logo.png',
 );
 
 const form = useForm({

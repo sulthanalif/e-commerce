@@ -1,3 +1,11 @@
+@php
+    $appearance = \App\Models\Appearance::first();
+    $footer     = \App\Models\Footer::first();
+    $siteName   = $appearance?->name_app ?: 'Jaya PC Jakarta';
+    $logoUrl    = $appearance?->logo_app
+        ? \Illuminate\Support\Facades\Storage::url($appearance->logo_app)
+        : ($footer?->logo ? \Illuminate\Support\Facades\Storage::url($footer->logo) : '/images/logo.png');
+@endphp
 <!DOCTYPE html>
 <html lang="id" dir="ltr">
 <head>
@@ -235,9 +243,11 @@
   <nav class="jp-navbar" role="navigation" aria-label="Navigasi" id="jpNavbar">
     <div class="jp-container">
       <div class="jp-navbar-inner">
-        <a href="/" class="jp-navbar-brand" aria-label="Jaya PC Jakarta">
-          <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
-               alt="Jaya PC Jakarta" width="120" height="36" loading="eager">
+        <a href="/" class="jp-navbar-brand" aria-label="{{ $siteName }}">
+          <img src="{{ $logoUrl }}"
+               onerror="this.onerror=null; this.src='/images/logo.png';"
+               alt="{{ $siteName }}" width="120" height="36"
+               style="max-height:36px;width:auto;object-fit:contain;" loading="eager">
         </a>
         <div class="jp-navbar-actions">
           <a href="/cart" class="jp-nav-icon-btn" aria-label="Keranjang">
@@ -344,10 +354,11 @@
   <footer style="background:var(--jp-bg-footer);padding:var(--jp-space-6) 0;" role="contentinfo">
     <div class="jp-container">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
-        <a href="/" aria-label="Jaya PC Jakarta">
-          <img src="https://jayapc.com/wp-content/uploads/2024/12/logo-color-1.png"
-               alt="Jaya PC Jakarta"
-               style="height:28px;width:auto;filter:brightness(0) invert(1);">
+        <a href="/" aria-label="{{ $siteName }}">
+          <img src="{{ $logoUrl }}"
+               onerror="this.onerror=null; this.src='/images/logo.png';"
+               alt="{{ $siteName }}"
+               style="height:28px;width:auto;object-fit:contain;filter:brightness(0) invert(1);">
         </a>
         <p style="font-size:var(--jp-text-xs);color:rgba(255,255,255,0.4);margin:0;">
           &copy; {{ date('Y') }} Jaya PC Jakarta. Mohon maaf atas ketidaknyamanannya.

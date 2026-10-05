@@ -56,6 +56,7 @@
             $frontendAuthPages = ['auth/ForgotPassword', 'auth/ResetPassword', 'auth/VerifyEmail'];
             $isFrontend = isset($page['component']) && (
                 str_starts_with($page['component'], 'frontend/') ||
+                str_starts_with($page['component'], 'errors/') ||
                 in_array($page['component'], $frontendAuthPages)
             );
         @endphp

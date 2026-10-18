@@ -427,23 +427,31 @@ const pickDistrict = async (d: Region) => {
     selectedRate.value = null;
     loadingVillages.value = true;
     try {
-        const [vRes, sRes] = await Promise.allSettled([
-            axios.get(`/api/region/villages/${d.code}`),
-            axios.get('/checkout/shipper-area', { params: { q: d.name } }),
-        ]);
-        if (vRes.status === 'fulfilled') villages.value = vRes.value.data;
-        if (sRes.status === 'fulfilled')
-            destAreaId.value = sRes.value.data.area_id ?? '';
+        villages.value = (
+            await axios.get(`/api/region/villages/${d.code}`)
+        ).data;
     } finally {
         loadingVillages.value = false;
     }
-    fetchRates();
 };
 
-const pickVillage = (v: Region) => {
+// Area Shipper harus level kelurahan (lihat ShipperService::resolveAreaId).
+const pickVillage = async (v: Region) => {
     selVillage.value = v;
     qVillage.value = v.name;
     openVillage.value = false;
+    destAreaId.value = '';
+    try {
+        const res = await axios.get('/checkout/shipper-area', {
+            params: {
+                village: v.name,
+                district: selDistrict.value?.name ?? '',
+                city: selCity.value?.name ?? '',
+            },
+        });
+        destAreaId.value = res.data.area_id ?? '';
+    } catch {}
+    fetchRates();
 };
 
 axios

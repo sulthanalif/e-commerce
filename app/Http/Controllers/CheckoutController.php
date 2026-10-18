@@ -130,14 +130,26 @@ class CheckoutController extends Controller
         $raw               = \App\Models\StoreSetting::allAsArray();
         $insuranceEnabled  = filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        $rates = (! $originAreaId || ! $destinationAreaId)
-            ? $this->shipperService->fallbackRates()
-            : $this->shipperService->getRates([
+        // Tarif cadangan (harga tetap) hanya kalau Shipper belum dikonfigurasi. Alamat tanpa area
+        // Shipper (mis. disimpan sebelum area dicocokkan per kelurahan) harus diperbaiki pembeli,
+        // bukan diberi ongkir karangan.
+        $message = null;
+        if (! $originAreaId) {
+            $rates = $this->shipperService->fallbackRates();
+        } elseif (! $destinationAreaId) {
+            $rates   = [];
+            $message = 'Alamat ini belum lengkap untuk pengiriman. Silakan edit alamat dan pilih ulang kecamatan serta kelurahan.';
+        } else {
+            $rates = $this->shipperService->getRates([
                 'origin_area_id'      => $originAreaId,
                 'destination_area_id' => $destinationAreaId,
                 'weight'              => $request->weight,
                 'item_value'          => $request->item_value,
             ]);
+            if (empty($rates)) {
+                $message = 'Belum ada kurir yang tersedia untuk alamat ini.';
+            }
+        }
 
         if (filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $area = $raw['internal_delivery_area'] ?? 'all';
@@ -175,6 +187,7 @@ class CheckoutController extends Controller
         return response()->json([
             'rates'     => $rates,
             'insurance' => $insuranceEnabled,
+            'message'   => $message,
         ]);
     }
 
@@ -425,14 +438,15 @@ class CheckoutController extends Controller
 
     public function searchShipperArea(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['required', 'string', 'min:3', 'max:100']]);
-        $results = $this->shipperService->searchArea($request->q);
-        $areaId  = '';
-        if (! empty($results)) {
-            $first  = $results[0];
-            $areaId = (string) ($first['adm_level_cur']['id'] ?? $first['id'] ?? '');
-        }
-        return response()->json(['area_id' => $areaId]);
+        $request->validate([
+            'village'  => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'city'     => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $areaId = $this->shipperService->resolveAreaId($request->village, $request->district, $request->city ?? '');
+
+        return response()->json(['area_id' => $areaId ?? '']);
     }
 
     public function resolveSkus(Request $request): JsonResponse

@@ -30,7 +30,8 @@ class CreateShipperShipment implements ShouldQueue
     {
         $order = Order::find($this->orderId);
 
-        if (!$order || $order->shipper_order_id) {
+        // Dibatalkan saat job masih antre → jangan buat shipment untuk order yang sudah batal.
+        if (!$order || $order->shipper_order_id || $order->status === 'cancelled') {
             return;
         }
 

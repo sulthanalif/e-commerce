@@ -986,8 +986,6 @@ const whatsappUrl = computed(() => {
                                 </div>
 
                                 <div class="jp-order-summary-footer">
-                                    <!-- Checkout button is hidden temporarily (order via WhatsApp is preferred for now) -->
-                                    <!--
                                     <Link
                                         v-if="items.length > 0"
                                         href="/checkout"
@@ -1017,11 +1015,11 @@ const whatsappUrl = computed(() => {
                                         ></i>
                                         Lanjut ke Checkout
                                     </button>
-                                    -->
                                     <a
                                         v-if="items.length > 0"
                                         :href="whatsappUrl"
                                         class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                        style="margin-top: var(--jp-space-3)"
                                         target="_blank"
                                         rel="noopener"
                                         aria-label="Order via WhatsApp"
@@ -1041,6 +1039,7 @@ const whatsappUrl = computed(() => {
                                         style="
                                             opacity: 0.45;
                                             cursor: not-allowed;
+                                            margin-top: var(--jp-space-3);
                                         "
                                     >
                                         <i

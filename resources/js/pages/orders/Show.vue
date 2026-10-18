@@ -209,6 +209,8 @@ const NEXT_STATUSES: Record<
             variant: 'cyan',
             manualOnly: true,
         },
+        // Order Shipper dibuat di tahap ini; backend ikut membatalkannya di Shipper.
+        { value: 'cancelled', label: 'Batalkan Pesanan', variant: 'red' },
     ],
     shipping: [
         {

@@ -20,7 +20,8 @@ Integrasi dengan **Shipper API v3** untuk kalkulasi ongkir, pembuatan order peng
 
 | Key | Deskripsi |
 |-----|-----------|
-| `shipper_api_key` | API key Shipper merchant |
+| `shipper_api_key` | API key Shipper merchant (key sandbox hanya berlaku di URL sandbox) |
+| `shipper_base_url` | Sandbox `https://merchant-api-sandbox.shipper.id/v3`, production `https://merchant-api.shipper.id/v3`. `/v3` ditambahkan otomatis bila lupa — tanpa itu Shipper membalas 403 "Unauthorized Access" seolah API key salah |
 | `shipper_origin_area_id` | ID area asal pengiriman (dari Shipper area database) |
 | `active_couriers` | Array kurir yang aktif (JNE, SICEPAT, dll) |
 | `shipping_insurance` | Bebankan biaya asuransi ke pembeli (lihat [Asuransi](#asuransi)) |
@@ -32,8 +33,11 @@ Integrasi dengan **Shipper API v3** untuk kalkulasi ongkir, pembuatan order peng
 ## Flow: Kalkulasi Ongkir (Checkout)
 
 ```
-Buyer input alamat pengiriman
-→ POST /checkout/shipping-rates
+Buyer pilih provinsi → kota → kecamatan → kelurahan (WilayahSelector)
+→ Saat kelurahan dipilih: GET /checkout/shipper-area?village=&district=&city=
+→ ShipperService::resolveAreaId() → area_id Shipper level kelurahan (lihat Shipper Area)
+→ area_id kosong: tampilkan pesan "Kelurahan ini belum dikenali...", tarif tidak diambil
+→ POST /checkout/shipping-rates (destination_area_id = area_id kelurahan)
 → CheckoutController@getShippingRates
 → ShipperService::getRates(origin, destination, weight, dimensions)
 → Hit Shipper API /v3/pricing/domestic
@@ -94,6 +98,30 @@ Admin lihat timeslot: GET /transactions/orders/{id}/pickup-timeslots
 
 ---
 
+## Flow: Batalkan Order
+
+```
+Admin klik "Batalkan Pesanan" (status pending/reviewing/paid/processing, atau bulk status)
+→ OrderController::processStatusUpdate()
+→ Jika order punya shipper_order_id (bukan internal):
+    ShipperService::cancelOrder(id, catatan admin | "Dibatalkan oleh admin")
+    → DELETE /v3/order/{id} body {"reason": ...}
+    → Sukses bila data.cancel_order.cancel = true (dicatat Log::info "Shipper cancelOrder success")
+    → Ditolak (25002 "Order Cannot Be Canceled"): cek tracking; kalau sudah 999 tetap dianggap sukses
+    → Ditolak karena alasan lain: status lokal TIDAK berubah, admin melihat flash error dari Shipper
+→ Status lokal → cancelled (stok, voucher, komisi affiliate di-rollback seperti biasa)
+```
+
+- Shipper order dibuat saat status `processing`, jadi tombol batal juga tersedia di status itu.
+- `CreateShipperShipment` melewati order yang sudah `cancelled` (kalau dibatalkan saat job masih antre).
+- Order yang sudah dibatalkan tidak bisa di-pickup lagi; Shipper mewajibkan order baru.
+- Detail order Shipper menampilkan pembatalan di `shipment_status` ("Order Dibatalkan", `reason`, `updated_by` = akun pemilik API key).
+  Field `is_active` tetap `true` setelah batal, jadi jangan dipakai sebagai penanda.
+
+Referensi: [Cancel Order](https://logistics-docs.shipper.id/docs/cancel-order-1), [Order Cancellation](https://logistics-docs.shipper.id/docs/cancelled-order).
+
+---
+
 ## Flow: Sync Tracking
 
 ```
@@ -118,9 +146,32 @@ Opsi pengiriman sendiri (tanpa Shipper) untuk area tertentu:
 ## Shipper Area
 
 Untuk cari area origin/destination:
-- `GET /checkout/shipper-area` — dipakai checkout frontend
+- `GET /checkout/shipper-area?village=&district=&city=` → `{"area_id": "..."}` (kosong kalau tidak cocok).
+  Dipakai `WilayahSelector` (Akun & Checkout) dan form order manual admin (`orders/Create.vue`),
+  dipanggil saat **kelurahan** dipilih.
 - `GET /settings/shipping/search-area` — dipakai admin setelan
-- `ShipperService::searchArea(query)` → Hit Shipper API area endpoint
+- `ShipperService::searchArea(query)` → `GET /v3/location?keyword=` (maks. 10 hasil)
+
+**Area ID wajib level kelurahan (`adm_level_5`).** Diuji di sandbox:
+
+| Dikirim ke pricing | Hasil |
+|---|---|
+| `area_id` kelurahan | Tarif untuk tujuan yang benar |
+| `suburb_id` kecamatan saja | Ditolak (31012) |
+| ID kecamatan sebagai `area_id` | **Diterima** tapi dianggap kelurahan lain (491 Kebayoran Baru → Serahi, Kintamani) |
+
+`ShipperService::resolveAreaId(village, district, city)`:
+- Kata kunci `"<kelurahan> <kecamatan> <kota>"`, lalu `"<kelurahan> <kecamatan>"`. Kecamatan saja
+  tidak cukup: 10 hasil teratas "Gambir" semuanya di Sumatera Utara.
+- Hanya menerima hasil yang nama kelurahan, kecamatan, dan kota **sama persis** setelah dinormalisasi
+  (huruf kecil, buang "Kota/Kabupaten/Kab/Administrasi/Adm", tanda baca, dan spasi). Nama dari API wilayah
+  ("Kota Administrasi Jakarta Selatan", "Gegerkalong") dan Shipper ("Bogor, Kab.", "Geger Kalong") berbeda format.
+- Tidak ada yang cocok → `null`. Jangan pakai hasil pertama; sebelum 29 Sep 2026 checkout memakai
+  hasil pertama pencarian nama kecamatan, sehingga ongkir dan order Shipper bisa ke tujuan yang salah.
+
+Alamat tersimpan (`addresses`) menyimpan `village` dan `shipper_area_id`. Alamat yang dibuat sebelum
+29 Sep 2026 tidak punya `village` dan `shipper_area_id`-nya bisa salah; perbaiki dengan edit alamat
+dan pilih ulang kecamatan → kelurahan.
 
 ---
 
@@ -132,9 +183,9 @@ Shipper mengirim update status ke `POST /webhooks/shipper`
 
 | Kondisi | Response |
 |---|---|
-| Tanpa `order_id` | `400` |
-| `order_id` tidak ada di DB | `404 {"message":"Order not found"}` |
-| Order ditemukan | `200 {"message":"OK"}` + dispatch `SyncShipperOrderStatus` |
+| Tanpa `tracking_id`/`order_id` dan `external_id` (ping registrasi) | `200 {"message":"OK"}` |
+| Order tidak ada di DB | `200` + `Log::warning` |
+| Order ditemukan & belum final | `200` + dispatch `SyncShipperOrderStatus` (butuh queue worker) |
 
 URL didaftarkan manual di Shipper Dashboard (tidak ada endpoint API-nya):
 `https://jayapc.com/webhooks/shipper`.
@@ -150,6 +201,11 @@ Karena itu handler **selalu** membalas 200 — membalas 4xx membuat registrasi d
 pesan "endpoint tidak mendukung".
 
 Event yang di-subscribe: **Shipping Status Changed** (opsional: AWB Created, AWB Failed).
+
+Demo/uji di laptop: Shipper tidak bisa menjangkau `localhost`. Jalankan `composer dev`
+(server + queue worker) lalu `cloudflared tunnel --url http://localhost:8000`, dan daftarkan
+`https://<acak>.trycloudflare.com/webhooks/shipper` di dashboard sandbox. URL berubah tiap tunnel
+dijalankan ulang.
 
 Kalau webhook mati, status tetap ter-update lewat `shipper:sync` yang jalan tiap jam
 (`routes/console.php`) — hanya tidak realtime.

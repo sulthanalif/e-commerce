@@ -228,7 +228,7 @@ class OrderService
                     $receiverName  = $receiverName  ?? $address->receiver_name;
                     $receiverPhone = $receiverPhone ?? $address->phone_number;
                     $shippingAddr  = $shippingAddr  ?? implode(', ', array_filter([
-                        $address->full_address, $address->district,
+                        $address->full_address, $address->village, $address->district,
                         $address->city, $address->province, $address->postal_code,
                     ]));
                 }

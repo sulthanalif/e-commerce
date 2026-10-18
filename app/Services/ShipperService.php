@@ -11,10 +11,10 @@ class ShipperService
 {
     private function baseUrl(): string
     {
-        $fromDb = StoreSetting::get('shipper_base_url', '');
-        if ($fromDb) return rtrim($fromDb, '/');
+        $url = rtrim(StoreSetting::get('shipper_base_url', '') ?: config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
 
-        return rtrim(config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3'), '/');
+        // Tanpa /v3 Shipper menjawab 403 "Unauthorized Access", seolah API key salah.
+        return str_ends_with($url, '/v3') ? $url : $url . '/v3';
     }
 
     private function apiKey(): string
@@ -110,8 +110,10 @@ class ShipperService
 
             return $this->fallbackRates();
         } catch (\Exception $e) {
+            // Jangan tampilkan tarif cadangan saat Shipper error: harganya karangan dan
+            // order Shipper-nya tidak punya rate_id yang valid.
             Log::error('Shipper getRates exception', ['error' => $e->getMessage()]);
-            return $this->fallbackRates();
+            return [];
         }
     }
 
@@ -185,6 +187,39 @@ class ShipperService
             Log::error('Shipper searchArea exception', ['error' => $e->getMessage()]);
             return [];
         }
+    }
+
+    /**
+     * Area ID Shipper (level kelurahan) untuk alamat dari WilayahSelector, atau null kalau tidak ada yang cocok.
+     *
+     * Jangan pakai hasil pertama pencarian: kata kunci kecamatan saja bisa jatuh ke kota lain
+     * ("Gambir" → Tebing Tinggi, Sumut), dan ID kecamatan yang dikirim sebagai area_id diterima
+     * Shipper sebagai kelurahan lain. Nama kota dari API wilayah ("Kota Administrasi Jakarta
+     * Selatan") dan Shipper ("Bogor, Kab.") berbeda format, spasinya pun bisa beda
+     * ("Gegerkalong" vs "Geger Kalong"), jadi dibandingkan tanpa kata administratif dan tanpa spasi.
+     */
+    public function resolveAreaId(string $village, string $district, string $city = ''): ?string
+    {
+        $words = fn (?string $s) => trim(preg_replace(
+            ['/\b(kota|kabupaten|kab|administrasi|adm)\b/u', '/[^a-z0-9]+/u'],
+            ['', ' '],
+            mb_strtolower($s ?? ''),
+        ));
+        $key = fn (?string $s) => str_replace(' ', '', $words($s));
+        [$v, $d, $c] = [$key($village), $key($district), $key($city)];
+        if ($v === '' || $d === '') return null;
+
+        foreach (array_unique(array_filter([trim("$village $district {$words($city)}"), "$village $district"])) as $keyword) {
+            foreach ($this->searchArea($keyword) as $a) {
+                if ($key($a['adm_level_5']['name'] ?? '') === $v
+                    && $key($a['adm_level_4']['name'] ?? '') === $d
+                    && ($c === '' || $key($a['adm_level_3']['name'] ?? '') === $c)) {
+                    return (string) $a['adm_level_5']['id'];
+                }
+            }
+        }
+
+        return null;
     }
 
     public function getLogistics(): array
@@ -535,6 +570,33 @@ class ShipperService
         if ($code >= 1010 && $code <= 1420) return 'shipping';
 
         return null;
+    }
+
+    /**
+     * Batalkan order di Shipper. Order yang sudah berstatus batal di Shipper (999) dianggap sukses,
+     * karena Shipper menolak cancel ulang dengan 25002 "Order Cannot Be Canceled".
+     */
+    public function cancelOrder(string $shipperOrderId, string $reason): array
+    {
+        try {
+            $response = $this->http()->delete("{$this->baseUrl()}/order/{$shipperOrderId}", ['reason' => $reason]);
+
+            // Dokumentasi Shipper: sukses hanya kalau data.cancel_order.cancel = true.
+            if ($response->successful() && $response->json('data.cancel_order.cancel') === true) {
+                Log::info('Shipper cancelOrder success', ['order_id' => $shipperOrderId, 'body' => $response->json()]);
+                return ['success' => true];
+            }
+
+            if ($this->resolveStatusFromTracking($this->getOrderDetail($shipperOrderId)) === 'cancelled') {
+                return ['success' => true];
+            }
+
+            Log::warning('Shipper cancelOrder failed', ['order_id' => $shipperOrderId, 'status' => $response->status(), 'body' => $response->body()]);
+            return ['success' => false, 'message' => $response->json('metadata.errors.0.message', 'Gagal membatalkan order di Shipper.')];
+        } catch (\Exception $e) {
+            Log::error('Shipper cancelOrder exception', ['error' => $e->getMessage()]);
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
     }
 
     /**

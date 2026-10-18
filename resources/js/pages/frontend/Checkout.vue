@@ -23,6 +23,7 @@ interface Address {
     province: string;
     city: string;
     district: string;
+    village: string | null;
     postal_code: string;
     is_default: boolean;
     shipper_area_id: string | null;
@@ -276,7 +277,7 @@ watch(phone.value, (v) => {
 });
 
 const onWilayahChange = (sel: WilayahSelection) => {
-    const prevDistrict = manualAddress.value.district;
+    const prevAreaId = manualAreaId.value;
     manualAddress.value.province = sel.province;
     manualAddress.value.city = sel.city;
     manualAddress.value.district = sel.district;
@@ -284,9 +285,15 @@ const onWilayahChange = (sel: WilayahSelection) => {
     manualAddress.value.postal_code = sel.postalCode;
     manualAreaId.value = sel.shipperAreaId;
 
-    // Fetch rates whenever district changes — regardless of whether Shipper returned an area ID
-    if (sel.district && sel.district !== prevDistrict) {
+    // Tarif hanya dari area Shipper level kelurahan; tanpa itu ongkir bisa dihitung ke tujuan lain.
+    if (sel.shipperAreaId && sel.shipperAreaId !== prevAreaId) {
         fetchRates();
+    } else if (!sel.shipperAreaId) {
+        shippingRates.value = [];
+        selectedRate.value = null;
+        rateError.value = sel.village
+            ? 'Kelurahan ini belum dikenali oleh layanan pengiriman. Periksa kembali kecamatan dan kelurahan.'
+            : null;
     }
 };
 
@@ -376,6 +383,7 @@ const fetchRates = async () => {
         const data = res.data;
         shippingRates.value = Array.isArray(data.rates) ? data.rates : [];
         insuranceActive.value = !!data.insurance;
+        if (data.message) rateError.value = data.message;
 
         // Auto-select: prefer Cargo if heavy (>= 10kg), otherwise Regular. Pick cheapest in that category.
         if (shippingRates.value.length > 0) {
@@ -1075,6 +1083,14 @@ const submitOrder = async () => {
                                                             {{
                                                                 addr.full_address
                                                             }},
+                                                            <template
+                                                                v-if="
+                                                                    addr.village
+                                                                "
+                                                                >{{
+                                                                    addr.village
+                                                                }},</template
+                                                            >
                                                             {{ addr.district }},
                                                             {{ addr.city }},
                                                             {{ addr.province }}
@@ -1598,7 +1614,7 @@ const submitOrder = async () => {
                                                     {{
                                                         hasAddresses
                                                             ? 'Pilih alamat untuk melihat pilihan kurir.'
-                                                            : 'Pilih kecamatan di atas untuk melihat pilihan kurir.'
+                                                            : 'Pilih kelurahan di atas untuk melihat pilihan kurir.'
                                                     }}
                                                 </span>
                                             </div>

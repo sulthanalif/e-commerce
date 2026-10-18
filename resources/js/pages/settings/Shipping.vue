@@ -352,7 +352,7 @@ const closeCityDrop = () => {
                             <Input
                                 id="shipper_base_url"
                                 v-model="form.shipper_base_url"
-                                placeholder="https://merchant-api.sandbox.shipper.id/v3"
+                                placeholder="https://merchant-api-sandbox.shipper.id/v3"
                             />
                             <p class="text-xs text-gray-400">
                                 Sandbox:

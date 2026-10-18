@@ -129,6 +129,7 @@ Route::get('/track-order', [OrderTrackingController::class, 'index'])->name('tra
 Route::get('/event/{slug}', [\App\Http\Controllers\EventPageController::class, 'show'])->name('event.show');
 Route::get('/portfolio', [\App\Http\Controllers\PortfolioController::class, 'index'])->name('portfolio');
 Route::get('/portfolio/{package}', [\App\Http\Controllers\PortfolioController::class, 'show'])->name('portfolio.build');
+Route::post('/analytics/track-product-event', [\App\Http\Controllers\ProductAnalyticsTrackController::class, 'track'])->name('analytics.track-product-event')->middleware('throttle:120,1');
 
 // Karir (publik) — route exact & POST sebelum wildcard
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
@@ -185,6 +186,10 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::middleware('can:login-schedule-page')->group(function () {
                 Route::get('login-schedule', [LoginScheduleController::class, 'index'])->name('login-schedule.index');
                 Route::put('login-schedule', [LoginScheduleController::class, 'update'])->name('login-schedule.update');
+            });
+            Route::middleware('role:superadmin')->group(function () {
+                Route::get('authentication', [\App\Http\Controllers\AuthenticationSettingController::class, 'index'])->name('authentication.index');
+                Route::put('authentication', [\App\Http\Controllers\AuthenticationSettingController::class, 'update'])->name('authentication.update');
             });
         });
 
@@ -293,8 +298,10 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::get('/orders/export', [ReportController::class, 'exportOrders'])->name('orders.export');
             });
             Route::middleware('can:laporan-products')->group(function () {
-                Route::get('/products',        [ReportController::class, 'products'])->name('products');
-                Route::get('/products/export', [ReportController::class, 'exportProducts'])->name('products.export');
+                Route::get('/products',                 [ReportController::class, 'products'])->name('products');
+                Route::get('/products/export',          [ReportController::class, 'exportProducts'])->name('products.export');
+                Route::get('/product-analytics',        [ReportController::class, 'productAnalytics'])->name('product-analytics');
+                Route::get('/product-analytics/export', [ReportController::class, 'exportProductAnalytics'])->name('product-analytics.export');
             });
             Route::middleware('can:laporan-vouchers')->group(function () {
                 Route::get('/vouchers',        [ReportController::class, 'vouchers'])->name('vouchers');

@@ -26,7 +26,7 @@ class ReportController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:laporan-orders',       only: ['orders', 'exportOrders']),
-            new Middleware('can:laporan-products',     only: ['products', 'exportProducts']),
+            new Middleware('can:laporan-products',     only: ['products', 'exportProducts', 'productAnalytics', 'exportProductAnalytics']),
             new Middleware('can:laporan-vouchers',     only: ['vouchers', 'exportVouchers']),
             new Middleware('can:laporan-points',       only: ['points', 'exportPoints']),
             new Middleware('can:laporan-sales',        only: ['sales', 'exportSales']),
@@ -632,6 +632,33 @@ class ReportController extends Controller implements HasMiddleware
         $data     = $rows->map(fn ($r) => [$r->product_name, $r->reviewer, $r->email, $r->rating, $r->body, $r->is_approved ? 'Ya' : 'Tidak', $r->created_at])->toArray();
 
         return $this->download('laporan-ulasan-produk', $headings, $data, $format);
+    }
+
+    // ── 9. Laporan Analisis Produk ─────────────────────────────────────
+
+    public function productAnalytics(Request $request, \App\Services\ProductAnalyticsService $service): Response
+    {
+        $filters = $request->only(['preset', 'date_from', 'date_to', 'category_id', 'brand_id', 'search', 'sort_by', 'sort_dir', 'page']);
+        $result  = $service->getAnalytics($filters);
+
+        return Inertia::render('reports/ProductAnalytics', [
+            'products'   => $result['paginator'],
+            'summary'    => $result['summary'],
+            'highlights' => $result['highlights'],
+            'filters'    => $result['filters'],
+            'categories' => $result['categories'],
+            'brands'     => $result['brands'],
+        ]);
+    }
+
+    public function exportProductAnalytics(Request $request, \App\Services\ProductAnalyticsService $service)
+    {
+        $filters = $request->only(['preset', 'date_from', 'date_to', 'category_id', 'brand_id', 'search', 'sort_by', 'sort_dir']);
+        $format  = $request->query('format', 'csv');
+
+        [$headings, $rows] = $service->getExportData($filters);
+
+        return $this->download('laporan-analisis-produk', $headings, $rows, $format);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────

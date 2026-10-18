@@ -644,6 +644,36 @@ const s = {
                     </div>
                 </form>
 
+                <!-- 2FA: halaman setelan bawaan Fortify (layout admin) — <a> biasa, bukan Link,
+                     supaya CSS Bootstrap frontend ikut dibuang. -->
+                <div
+                    v-if="activeTab === 'profil' && page.props.twoFactorFeature"
+                    :style="
+                        s.card +
+                        'display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:1rem;'
+                    "
+                >
+                    <div>
+                        <h2
+                            style="
+                                font-size: 1rem;
+                                font-weight: 700;
+                                color: #111827;
+                                margin: 0 0 0.2rem;
+                            "
+                        >
+                            Autentikasi 2 Langkah (2FA)
+                        </h2>
+                        <p style="font-size: 0.8rem; color: #6b7280; margin: 0">
+                            Lindungi akun dengan kode dari Google Authenticator
+                            saat login.
+                        </p>
+                    </div>
+                    <a :href="route('two-factor.show')" :style="s.btnOutline">
+                        <i class="fa-solid fa-shield-halved"></i> Atur 2FA
+                    </a>
+                </div>
+
                 <!-- ─── Tab: Alamat Pengiriman ──────────────────────────────────── -->
                 <div v-if="activeTab === 'alamat'">
                     <!-- Address List -->

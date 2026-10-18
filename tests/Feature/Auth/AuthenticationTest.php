@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\StoreSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
@@ -26,6 +27,8 @@ test('users with two factor enabled are redirected to two factor challenge', fun
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     Features::twoFactorAuthentication([
         'confirm' => true,
@@ -81,4 +84,18 @@ test('users are rate limited', function () {
     ]);
 
     $response->assertTooManyRequests();
+});
+test('two factor challenge is skipped when disabled globally by superadmin', function () {
+    StoreSetting::set('two_factor_enabled', '0');
+
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code1', 'code2'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->post(route('login'), ['email' => $user->email, 'password' => 'password']);
+
+    $this->assertAuthenticatedAs($user);
 });

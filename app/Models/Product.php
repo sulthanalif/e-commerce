@@ -87,6 +87,21 @@ class Product extends Model
         return $this->hasManyThrough(OrderItem::class, ProductSku::class, 'product_id', 'product_sku_id');
     }
 
+    public function events()
+    {
+        return $this->hasMany(ProductEvent::class);
+    }
+
+    public function viewEvents()
+    {
+        return $this->hasMany(ProductEvent::class)->where('event_type', 'view');
+    }
+
+    public function cartAddEvents()
+    {
+        return $this->hasMany(ProductEvent::class)->where('event_type', 'cart_add');
+    }
+
     /**
      * Pencarian produk per kata, bukan per frasa.
      *

@@ -425,6 +425,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'laporan-products',
             },
             {
+                title: 'Analisis Produk',
+                href: route('reports.product-analytics'),
+                isActive: route().current('reports.product-analytics'),
+                permission: 'laporan-products',
+            },
+            {
                 title: 'Voucher',
                 href: route('reports.vouchers'),
                 isActive: route().current('reports.vouchers'),
@@ -509,7 +515,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
             route().current('activity-logs.*') ||
             route().current('ip-blacklists.*') ||
             route().current('error-logs.*') ||
-            route().current('login-schedule.*'),
+            route().current('login-schedule.*') ||
+            route().current('authentication.*'),
         permission: [
             'user-page',
             'role-page',
@@ -564,6 +571,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 title: 'Log Error',
                 href: route('error-logs.index'),
                 isActive: route().current('error-logs.*'),
+                superadminOnly: true,
+            },
+            {
+                title: 'Autentikasi',
+                href: route('authentication.index'),
+                isActive: route().current('authentication.*'),
                 superadminOnly: true,
             },
         ],

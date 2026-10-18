@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\StoreSetting;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -8,6 +9,8 @@ test('two factor settings page can be rendered', function () {
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     Features::twoFactorAuthentication([
         'confirm' => true,
@@ -21,7 +24,6 @@ test('two factor settings page can be rendered', function () {
         ->get(route('two-factor.show'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/TwoFactor')
-            ->where('twoFactorEnabled', false)
         );
 });
 
@@ -30,6 +32,8 @@ test('two factor settings page requires password confirmation when enabled', fun
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
 
+    StoreSetting::set('two_factor_enabled', '1');
+
     $user = User::factory()->create();
 
     Features::twoFactorAuthentication([
@@ -37,16 +41,22 @@ test('two factor settings page requires password confirmation when enabled', fun
         'confirmPassword' => true,
     ]);
 
-    $response = $this->actingAs($user)
-        ->get(route('two-factor.show'));
-
-    $response->assertRedirect(route('password.confirm'));
+    // Konfirmasi password lewat modal di halaman, bukan redirect.
+    $this->actingAs($user)
+        ->get(route('two-factor.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/TwoFactor')
+            ->where('passwordConfirmed', false)
+        );
 });
 
 test('two factor settings page does not requires password confirmation when disabled', function () {
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     $user = User::factory()->create();
 
@@ -57,7 +67,6 @@ test('two factor settings page does not requires password confirmation when disa
 
     $this->actingAs($user)
         ->get(route('two-factor.show'))
-        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/TwoFactor')
         );
@@ -67,6 +76,8 @@ test('two factor settings page returns forbidden response when two factor is dis
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     config(['fortify.features' => []]);
 

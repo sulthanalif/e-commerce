@@ -53,6 +53,27 @@ export function useCart() {
         items.value.reduce((sum, item) => sum + item.price * item.qty, 0),
     );
 
+    const trackCartAdd = (productId: string) => {
+        if (!productId) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+                const blob = new Blob(
+                    [JSON.stringify({ product_id: productId, event_type: 'cart_add' })],
+                    { type: 'application/json' },
+                );
+                navigator.sendBeacon('/analytics/track-product-event', blob);
+            } else if (typeof fetch !== 'undefined') {
+                fetch('/analytics/track-product-event', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ product_id: productId, event_type: 'cart_add' }),
+                }).catch(() => {});
+            }
+        } catch (_) {
+            // Abaikan kesalahan agar alur keranjang belanja tidak terganggu
+        }
+    };
+
     const addItem = (item: Omit<CartItem, 'qty'>) => {
         const existing = items.value.find(
             (i) => i.id === item.id && i.sku_id === item.sku_id,
@@ -63,6 +84,7 @@ export function useCart() {
             items.value.push({ ...item, qty: 1 });
         }
         save();
+        trackCartAdd(item.id);
     };
 
     const removeItem = (id: string, skuId?: string) => {

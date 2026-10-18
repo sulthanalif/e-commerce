@@ -4,34 +4,30 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
-use Illuminate\Routing\Controllers\HasMiddleware;
-use Illuminate\Routing\Controllers\Middleware;
+use App\Models\StoreSetting;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
 
-class TwoFactorAuthenticationController extends Controller implements HasMiddleware
+class TwoFactorAuthenticationController extends Controller
 {
-    /**
-     * Get the middleware that should be assigned to the controller.
-     */
-    public static function middleware(): array
-    {
-        return Features::optionEnabled(Features::twoFactorAuthentication(), 'confirmPassword')
-            ? [new Middleware('password.confirm', only: ['show'])]
-            : [];
-    }
 
     /**
      * Show the user's two-factor authentication settings page.
      */
     public function show(TwoFactorAuthenticationRequest $request): Response
     {
+        abort_unless(filter_var(StoreSetting::get('two_factor_enabled', '0'), FILTER_VALIDATE_BOOLEAN), 404);
+
         $request->ensureStateIsValid();
 
         return Inertia::render('settings/TwoFactor', [
             'twoFactorEnabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
             'requiresConfirmation' => Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm'),
+            // Konfirmasi password lewat modal di halaman (bukan redirect password.confirm).
+            // Endpoint enable/disable/QR Fortify tetap dijaga password.confirm di sisi server.
+            'passwordConfirmed' => ! Features::optionEnabled(Features::twoFactorAuthentication(), 'confirmPassword')
+                || time() - $request->session()->get('auth.password_confirmed_at', 0) < config('auth.password_timeout', 10800),
         ]);
     }
 }

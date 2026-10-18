@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\StoreSetting;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -8,6 +9,8 @@ test('two factor challenge redirects to login when not authenticated', function 
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     $response = $this->get(route('two-factor.login'));
 
@@ -18,6 +21,8 @@ test('two factor challenge can be rendered', function () {
     if (! Features::canManageTwoFactorAuthentication()) {
         $this->markTestSkipped('Two-factor authentication is not enabled.');
     }
+
+    StoreSetting::set('two_factor_enabled', '1');
 
     Features::twoFactorAuthentication([
         'confirm' => true,

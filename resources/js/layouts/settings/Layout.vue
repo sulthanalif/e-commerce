@@ -6,7 +6,8 @@ import { toUrl, urlIsActive } from '@/lib/utils';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editPassword } from '@/routes/user-password';
 import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/vue3';
+import { show as showTwoFactor } from '@/routes/two-factor';
+import { Link, usePage } from '@inertiajs/vue3';
 
 const sidebarNavItems: NavItem[] = [
     {
@@ -17,6 +18,10 @@ const sidebarNavItems: NavItem[] = [
         title: 'Password',
         href: editPassword().url,
     },
+    // 2FA bisa dimatikan global oleh super admin (Manajemen Akses → Autentikasi)
+    ...(usePage().props.twoFactorFeature
+        ? [{ title: 'Two-Factor (2FA)', href: showTwoFactor().url }]
+        : []),
 ];
 
 const currentPath = typeof window !== undefined ? window.location.pathname : '';

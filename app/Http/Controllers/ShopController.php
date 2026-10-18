@@ -283,6 +283,8 @@ class ShopController extends Controller
             ], 'quantity')
             ->findOrFail($id);
 
+        app(\App\Services\ProductAnalyticsService::class)->recordEvent($p->id, 'view', request());
+
         $minPrice = (float) $p->skus->min('price');
         [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
 

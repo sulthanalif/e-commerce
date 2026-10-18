@@ -202,6 +202,7 @@ class HandleInertiaRequests extends Middleware
                 'percentage' => (float) ($this->settings()['tax_percentage'] ?? 11),
             ],
             'aiChatEnabled' => fn () => $this->isAiChatEnabledForUser($request),
+            'twoFactorFeature' => fn () => filter_var($this->settings()['two_factor_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
         ];
     }
 

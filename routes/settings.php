@@ -20,6 +20,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::get('profile-user/two-factor', [TwoFactorAuthenticationController::class, 'show'])
+    Route::get('profile-user/2fa', [TwoFactorAuthenticationController::class, 'show'])
         ->name('two-factor.show');
 });

@@ -2,7 +2,7 @@
 
 ## Deskripsi
 
-8 jenis laporan dengan filter dan export ke Excel/CSV.
+8 jenis laporan dengan filter dan export ke Excel/CSV. Ditambahkan laporan Analisis Produk untuk melihat performa detail dilihat, klik keranjang, rating, dan konversi.
 
 ---
 
@@ -11,6 +11,7 @@
 | Komponen | Path |
 |----------|------|
 | Controller | `app/Http/Controllers/ReportController.php` |
+| Service | `app/Services/ProductAnalyticsService.php` |
 | Vue (admin) | `resources/js/pages/reports/` |
 
 ---
@@ -21,6 +22,7 @@
 |---------|-----------|-----------|
 | Order | `reports.orders` | `laporan-orders` |
 | Produk | `reports.products` | `laporan-products` |
+| Analisis Produk | `reports.product-analytics` | `laporan-products` |
 | Voucher | `reports.vouchers` | `laporan-vouchers` |
 | Poin | `reports.points` | `laporan-points` |
 | Sales | `reports.sales` | `laporan-sales` |

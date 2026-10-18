@@ -35,8 +35,12 @@ class CheckoutController extends Controller
         private MidtransService $midtrans,
     ) {}
 
-    public function index(): Response
+    public function index(): Response|RedirectResponse
     {
+        if (! filter_var(\App\Models\StoreSetting::get('checkout_enabled', '0'), FILTER_VALIDATE_BOOLEAN)) {
+            return redirect()->route('cart')->with('error', 'Fitur checkout online saat ini belum dibuka. Silakan lakukan pemesanan melalui WhatsApp.');
+        }
+
         $user      = auth()->user();
         $addresses = $user
             ? Address::where('user_id', $user->id)->orderByDesc('is_default')->get()
@@ -245,6 +249,15 @@ class CheckoutController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse|RedirectResponse
     {
+        if (! filter_var(\App\Models\StoreSetting::get('checkout_enabled', '0'), FILTER_VALIDATE_BOOLEAN)) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Fitur checkout online saat ini belum dibuka. Silakan lakukan pemesanan melalui WhatsApp.',
+                ], 403);
+            }
+            return redirect()->route('cart')->with('error', 'Fitur checkout online saat ini belum dibuka. Silakan lakukan pemesanan melalui WhatsApp.');
+        }
+
         try {
             $order = $this->orderService->createFromCheckout(
                 $request->validated(),

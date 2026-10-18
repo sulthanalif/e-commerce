@@ -203,6 +203,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'aiChatEnabled' => fn () => $this->isAiChatEnabledForUser($request),
             'twoFactorFeature' => fn () => filter_var($this->settings()['two_factor_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+            'checkoutEnabled' => fn () => filter_var($this->settings()['checkout_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
         ];
     }
 

@@ -217,6 +217,9 @@ const storeTax = computed(
             percentage: number;
         },
 );
+const checkoutEnabled = computed(
+    () => Boolean((page.props as any).checkoutEnabled),
+);
 
 // ─── Totals ───────────────────────────────────────────────────
 const grandTotal = computed(() =>
@@ -986,68 +989,103 @@ const whatsappUrl = computed(() => {
                                 </div>
 
                                 <div class="jp-order-summary-footer">
-                                    <Link
-                                        v-if="items.length > 0"
-                                        href="/checkout"
-                                        class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
-                                        aria-label="Lanjut ke checkout"
-                                    >
-                                        <i
-                                            class="fa-solid fa-lock"
-                                            aria-hidden="true"
-                                        ></i>
-                                        Lanjut ke Checkout
-                                    </Link>
-                                    <button
-                                        v-else
-                                        type="button"
-                                        class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
-                                        disabled
-                                        aria-label="Keranjang kosong"
-                                        style="
-                                            opacity: 0.45;
-                                            cursor: not-allowed;
-                                        "
-                                    >
-                                        <i
-                                            class="fa-solid fa-lock"
-                                            aria-hidden="true"
-                                        ></i>
-                                        Lanjut ke Checkout
-                                    </button>
-                                    <a
-                                        v-if="items.length > 0"
-                                        :href="whatsappUrl"
-                                        class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
-                                        style="margin-top: var(--jp-space-3)"
-                                        target="_blank"
-                                        rel="noopener"
-                                        aria-label="Order via WhatsApp"
-                                    >
-                                        <i
-                                            class="fa-brands fa-whatsapp"
-                                            aria-hidden="true"
-                                        ></i>
-                                        Order via WhatsApp
-                                    </a>
-                                    <button
-                                        v-else
-                                        type="button"
-                                        class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
-                                        disabled
-                                        aria-label="Keranjang kosong"
-                                        style="
-                                            opacity: 0.45;
-                                            cursor: not-allowed;
-                                            margin-top: var(--jp-space-3);
-                                        "
-                                    >
-                                        <i
-                                            class="fa-brands fa-whatsapp"
-                                            aria-hidden="true"
-                                        ></i>
-                                        Order via WhatsApp
-                                    </button>
+                                    <template v-if="checkoutEnabled">
+                                        <Link
+                                            v-if="items.length > 0"
+                                            href="/checkout"
+                                            class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
+                                            aria-label="Lanjut ke checkout"
+                                        >
+                                            <i
+                                                class="fa-solid fa-lock"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Lanjut ke Checkout
+                                        </Link>
+                                        <button
+                                            v-else
+                                            type="button"
+                                            class="jp-btn jp-btn-accent jp-btn-block jp-btn-lg"
+                                            disabled
+                                            aria-label="Keranjang kosong"
+                                            style="
+                                                opacity: 0.45;
+                                                cursor: not-allowed;
+                                            "
+                                        >
+                                            <i
+                                                class="fa-solid fa-lock"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Lanjut ke Checkout
+                                        </button>
+                                        <a
+                                            v-if="items.length > 0"
+                                            :href="whatsappUrl"
+                                            class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                            style="margin-top: var(--jp-space-3)"
+                                            target="_blank"
+                                            rel="noopener"
+                                            aria-label="Order via WhatsApp"
+                                        >
+                                            <i
+                                                class="fa-brands fa-whatsapp"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Order via WhatsApp
+                                        </a>
+                                        <button
+                                            v-else
+                                            type="button"
+                                            class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                            disabled
+                                            aria-label="Keranjang kosong"
+                                            style="
+                                                opacity: 0.45;
+                                                cursor: not-allowed;
+                                                margin-top: var(--jp-space-3);
+                                            "
+                                        >
+                                            <i
+                                                class="fa-brands fa-whatsapp"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Order via WhatsApp
+                                        </button>
+                                    </template>
+                                    <template v-else>
+                                        <a
+                                            v-if="items.length > 0"
+                                            :href="whatsappUrl"
+                                            class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                            target="_blank"
+                                            rel="noopener"
+                                            aria-label="Order via WhatsApp"
+                                        >
+                                            <i
+                                                class="fa-brands fa-whatsapp"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Order via WhatsApp
+                                        </a>
+                                        <button
+                                            v-else
+                                            type="button"
+                                            class="jp-btn jp-btn-wa jp-btn-block jp-btn-lg"
+                                            disabled
+                                            aria-label="Keranjang kosong"
+                                            style="
+                                                opacity: 0.45;
+                                                cursor: not-allowed;
+                                            "
+                                        >
+                                            <i
+                                                class="fa-brands fa-whatsapp"
+                                                aria-hidden="true"
+                                            ></i>
+                                            Order via WhatsApp
+                                        </button>
+                                    </template>
                                     <div style="margin-top: var(--jp-space-4)">
                                         <p
                                             style="

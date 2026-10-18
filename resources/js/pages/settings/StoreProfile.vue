@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
@@ -10,6 +11,7 @@ import {
     Image as ImageIcon,
     MessageCircle,
     Monitor,
+    ShoppingCart,
     Store,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -20,6 +22,7 @@ interface Settings {
     store_phone: string;
     store_email: string;
     whatsapp_number: string;
+    checkout_enabled: boolean;
     app_name: string;
     app_icon: string | null;
     app_logo: string | null;
@@ -54,6 +57,7 @@ const form = useForm({
     store_phone: props.settings.store_phone ?? '',
     store_email: props.settings.store_email ?? '',
     whatsapp_number: props.settings.whatsapp_number ?? '',
+    checkout_enabled: Boolean(props.settings.checkout_enabled),
     app_name: props.settings.app_name ?? '',
     app_icon: null as File | null,
     app_logo: null as File | null,
@@ -207,6 +211,48 @@ const submit = () => {
                         </div>
                     </div>
 
+                </div>
+
+                <!-- Fitur Checkout Online -->
+                <div
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                    data-tour="setelan-checkout-online"
+                >
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="space-y-1">
+                            <h2
+                                class="flex items-center gap-2 font-bold text-gray-800"
+                            >
+                                <ShoppingCart class="h-4 w-4" /> Fitur Checkout Online
+                            </h2>
+                            <p class="text-xs text-gray-500 leading-relaxed">
+                                Ketika aktif, pembeli dapat melakukan checkout mandiri di website.
+                                Ketika nonaktif, pembeli di keranjang belanja diarahkan untuk memesan via WhatsApp.
+                            </p>
+                            <div class="pt-1.5">
+                                <span
+                                    class="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium"
+                                    :class="
+                                        form.checkout_enabled
+                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                            : 'bg-muted text-muted-foreground border border-border'
+                                    "
+                                >
+                                    {{
+                                        form.checkout_enabled
+                                            ? 'Checkout Online Aktif'
+                                            : 'Nonaktif (Order via WhatsApp)'
+                                    }}
+                                </span>
+                            </div>
+                        </div>
+                        <Switch
+                            :checked="form.checkout_enabled"
+                            @update:checked="
+                                (v: boolean) => (form.checkout_enabled = v)
+                            "
+                        />
+                    </div>
                 </div>
 
                 <!-- WhatsApp: nomor tujuan + template pesan tiap tombol -->

@@ -33,8 +33,9 @@ class StoreProfileController extends Controller implements HasMiddleware
             'store_address'   => $raw['store_address'] ?? '',
             'store_phone'     => $raw['store_phone'] ?? '',
             'store_email'     => $raw['store_email'] ?? '',
-            'whatsapp_number' => $raw['whatsapp_number'] ?: config('whatsapp.number'),
-            'app_name'        => $appearance?->name_app ?? config('app.name'),
+            'whatsapp_number'  => $raw['whatsapp_number'] ?: config('whatsapp.number'),
+            'checkout_enabled' => filter_var($raw['checkout_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+            'app_name'         => $appearance?->name_app ?? config('app.name'),
             'app_icon'        => $appearance?->icon_app ? \Illuminate\Support\Facades\Storage::url($appearance->icon_app) : null,
             'app_logo'        => $appearance?->logo_app ? \Illuminate\Support\Facades\Storage::url($appearance->logo_app) : null,
         ];
@@ -70,8 +71,9 @@ class StoreProfileController extends Controller implements HasMiddleware
             'store_phone'     => ['nullable', 'string', 'max:20'],
             'store_email'     => ['nullable', 'email', 'max:100'],
             'store_address'   => ['nullable', 'string', 'max:500'],
-            'whatsapp_number' => ['nullable', 'string', 'max:20'],
-            'app_name'        => ['nullable', 'string', 'max:255'],
+            'whatsapp_number'  => ['nullable', 'string', 'max:20'],
+            'checkout_enabled' => ['nullable', 'boolean'],
+            'app_name'         => ['nullable', 'string', 'max:255'],
             'app_icon'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,ico', 'max:2048'],
             'app_logo'        => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ] + array_fill_keys(
@@ -87,6 +89,8 @@ class StoreProfileController extends Controller implements HasMiddleware
         foreach ($storeKeys as $key) {
             StoreSetting::set($key, $request->input($key) ?? '');
         }
+
+        StoreSetting::set('checkout_enabled', $request->boolean('checkout_enabled') ? '1' : '0');
 
         // 2. Save Appearance
         $lastAppearance = Appearance::latest()->first();

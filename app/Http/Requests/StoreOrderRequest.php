@@ -8,7 +8,10 @@ use Illuminate\Validation\Rule;
 
 class StoreOrderRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return (bool) filter_var(\App\Models\StoreSetting::get('checkout_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
+    }
 
     public function rules(): array
     {

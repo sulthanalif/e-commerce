@@ -2,7 +2,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
@@ -226,32 +225,100 @@ const submit = () => {
                                 <ShoppingCart class="h-4 w-4" /> Fitur Checkout Online
                             </h2>
                             <p class="text-xs text-gray-500 leading-relaxed">
-                                Ketika aktif, pembeli dapat melakukan checkout mandiri di website.
-                                Ketika nonaktif, pembeli di keranjang belanja diarahkan untuk memesan via WhatsApp.
+                                Tentukan alur pembelian pelanggan di keranjang belanja.
                             </p>
-                            <div class="pt-1.5">
-                                <span
-                                    class="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium"
+                        </div>
+
+                        <!-- Native Switch Toggle -->
+                        <label
+                            for="checkout_enabled"
+                            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center"
+                        >
+                            <input
+                                id="checkout_enabled"
+                                type="checkbox"
+                                v-model="form.checkout_enabled"
+                                class="peer sr-only"
+                            />
+                            <div
+                                class="h-6 w-11 rounded-full bg-gray-200 transition-colors duration-200 ease-in-out peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                            ></div>
+                            <div
+                                class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out peer-checked:translate-x-5"
+                            ></div>
+                        </label>
+                    </div>
+
+                    <!-- Mode Info & Fast Toggle Box -->
+                    <div
+                        class="flex items-center justify-between rounded-lg border p-3.5 transition-colors"
+                        :class="
+                            form.checkout_enabled
+                                ? 'border-emerald-200 bg-emerald-50/60'
+                                : 'border-amber-200 bg-amber-50/60'
+                        "
+                    >
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-full text-sm"
+                                :class="
+                                    form.checkout_enabled
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : 'bg-amber-100 text-amber-700'
+                                "
+                            >
+                                <i
                                     :class="
                                         form.checkout_enabled
-                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                            : 'bg-muted text-muted-foreground border border-border'
+                                            ? 'fa-solid fa-cart-shopping'
+                                            : 'fa-brands fa-whatsapp'
+                                    "
+                                ></i>
+                            </div>
+                            <div>
+                                <p
+                                    class="text-xs font-semibold"
+                                    :class="
+                                        form.checkout_enabled
+                                            ? 'text-emerald-900'
+                                            : 'text-amber-900'
                                     "
                                 >
                                     {{
                                         form.checkout_enabled
-                                            ? 'Checkout Online Aktif'
-                                            : 'Nonaktif (Order via WhatsApp)'
+                                            ? 'Mode Checkout Online Aktif'
+                                            : 'Mode WhatsApp Order (Default Production)'
                                     }}
-                                </span>
+                                </p>
+                                <p
+                                    class="text-[11px] mt-0.5"
+                                    :class="
+                                        form.checkout_enabled
+                                            ? 'text-emerald-700'
+                                            : 'text-amber-700'
+                                    "
+                                >
+                                    {{
+                                        form.checkout_enabled
+                                            ? 'Tombol Lanjut ke Checkout tampil di keranjang. Pelanggan dapat menyelesaikan transaksi langsung.'
+                                            : 'Tombol checkout di keranjang disembunyikan. Pelanggan diarahkan melakukan order via WhatsApp.'
+                                    }}
+                                </p>
                             </div>
                         </div>
-                        <Switch
-                            :checked="form.checkout_enabled"
-                            @update:checked="
-                                (v: boolean) => (form.checkout_enabled = v)
+
+                        <button
+                            type="button"
+                            @click="form.checkout_enabled = !form.checkout_enabled"
+                            class="inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                            :class="
+                                form.checkout_enabled
+                                    ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                                    : 'border-amber-300 bg-white text-amber-800 hover:bg-amber-50'
                             "
-                        />
+                        >
+                            {{ form.checkout_enabled ? 'Ubah ke WhatsApp' : 'Aktifkan Checkout' }}
+                        </button>
                     </div>
                 </div>
 

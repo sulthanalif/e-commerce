@@ -56,4 +56,15 @@ class CheckoutEnabledSettingTest extends TestCase
         $response = $this->get(route('checkout'));
         $response->assertOk();
     }
+
+    public function test_admin_can_view_store_profile_page_even_when_settings_are_empty(): void
+    {
+        StoreSetting::query()->delete();
+
+        $admin = User::factory()->create();
+        $admin->assignRole('superadmin');
+
+        $response = $this->actingAs($admin)->get(route('admin-settings.profile.index'));
+        $response->assertOk();
+    }
 }

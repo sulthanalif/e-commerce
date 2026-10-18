@@ -31,9 +31,9 @@ class StoreProfileController extends Controller implements HasMiddleware
         $settings = [
             'store_name'      => $raw['store_name'] ?? '',
             'store_address'   => $raw['store_address'] ?? '',
-            'store_phone'     => $raw['store_phone'] ?? '',
-            'store_email'     => $raw['store_email'] ?? '',
-            'whatsapp_number'  => $raw['whatsapp_number'] ?: config('whatsapp.number'),
+            'store_phone'      => $raw['store_phone'] ?? '',
+            'store_email'      => $raw['store_email'] ?? '',
+            'whatsapp_number'  => ($raw['whatsapp_number'] ?? null) ?: config('whatsapp.number'),
             'checkout_enabled' => filter_var($raw['checkout_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
             'app_name'         => $appearance?->name_app ?? config('app.name'),
             'app_icon'        => $appearance?->icon_app ? \Illuminate\Support\Facades\Storage::url($appearance->icon_app) : null,

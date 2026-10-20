@@ -238,6 +238,7 @@ const submit = () => {
                                 id="checkout_enabled"
                                 type="checkbox"
                                 v-model="form.checkout_enabled"
+                                aria-label="Fitur Checkout Online"
                                 class="peer sr-only"
                             />
                             <div
@@ -249,76 +250,58 @@ const submit = () => {
                         </label>
                     </div>
 
-                    <!-- Mode Info & Fast Toggle Box -->
                     <div
-                        class="flex items-center justify-between rounded-lg border p-3.5 transition-colors"
+                        class="flex items-center gap-3 rounded-lg border p-3.5 transition-colors"
                         :class="
                             form.checkout_enabled
                                 ? 'border-emerald-200 bg-emerald-50/60'
                                 : 'border-amber-200 bg-amber-50/60'
                         "
                     >
-                        <div class="flex items-center gap-3">
-                            <div
-                                class="flex h-8 w-8 items-center justify-center rounded-full text-sm"
-                                :class="
-                                    form.checkout_enabled
-                                        ? 'bg-emerald-100 text-emerald-700'
-                                        : 'bg-amber-100 text-amber-700'
-                                "
-                            >
-                                <i
-                                    :class="
-                                        form.checkout_enabled
-                                            ? 'fa-solid fa-cart-shopping'
-                                            : 'fa-brands fa-whatsapp'
-                                    "
-                                ></i>
-                            </div>
-                            <div>
-                                <p
-                                    class="text-xs font-semibold"
-                                    :class="
-                                        form.checkout_enabled
-                                            ? 'text-emerald-900'
-                                            : 'text-amber-900'
-                                    "
-                                >
-                                    {{
-                                        form.checkout_enabled
-                                            ? 'Mode Checkout Online Aktif'
-                                            : 'Mode WhatsApp Order (Default Production)'
-                                    }}
-                                </p>
-                                <p
-                                    class="text-[11px] mt-0.5"
-                                    :class="
-                                        form.checkout_enabled
-                                            ? 'text-emerald-700'
-                                            : 'text-amber-700'
-                                    "
-                                >
-                                    {{
-                                        form.checkout_enabled
-                                            ? 'Tombol Lanjut ke Checkout tampil di keranjang. Pelanggan dapat menyelesaikan transaksi langsung.'
-                                            : 'Tombol checkout di keranjang disembunyikan. Pelanggan diarahkan melakukan order via WhatsApp.'
-                                    }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <button
-                            type="button"
-                            @click="form.checkout_enabled = !form.checkout_enabled"
-                            class="inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                        <div
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                             :class="
                                 form.checkout_enabled
-                                    ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
-                                    : 'border-amber-300 bg-white text-amber-800 hover:bg-amber-50'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-amber-100 text-amber-700'
                             "
                         >
-                            {{ form.checkout_enabled ? 'Ubah ke WhatsApp' : 'Aktifkan Checkout' }}
-                        </button>
+                            <ShoppingCart
+                                v-if="form.checkout_enabled"
+                                class="h-4 w-4"
+                            />
+                            <MessageCircle v-else class="h-4 w-4" />
+                        </div>
+                        <div>
+                            <p
+                                class="text-xs font-semibold"
+                                :class="
+                                    form.checkout_enabled
+                                        ? 'text-emerald-900'
+                                        : 'text-amber-900'
+                                "
+                            >
+                                {{
+                                    form.checkout_enabled
+                                        ? 'Mode Checkout Online'
+                                        : 'Mode Order via WhatsApp'
+                                }}
+                            </p>
+                            <p
+                                class="mt-0.5 text-[11px]"
+                                :class="
+                                    form.checkout_enabled
+                                        ? 'text-emerald-700'
+                                        : 'text-amber-700'
+                                "
+                            >
+                                {{
+                                    form.checkout_enabled
+                                        ? 'Tombol Lanjut ke Checkout tampil di keranjang. Pelanggan dapat menyelesaikan transaksi langsung.'
+                                        : 'Tombol checkout di keranjang disembunyikan. Pelanggan diarahkan melakukan order via WhatsApp.'
+                                }}
+                            </p>
+                        </div>
                     </div>
                 </div>
 

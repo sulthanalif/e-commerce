@@ -25,8 +25,17 @@ class RedirectIfTwoFactorEnabled extends RedirectIfTwoFactorAuthenticatable
     {
         $response = parent::twoFactorChallengeResponse($request, $user);
 
-        // Hard redirect: login dari drawer frontend, CSS Bootstrap harus dibuang dulu
-        // sebelum halaman challenge (layout admin) dirender. Sama alasan dengan LoginResponse.
-        return $request->wantsJson() ? $response : Inertia::location(route('two-factor.login'));
+        if ($request->wantsJson()) {
+            return $response;
+        }
+
+        // Customer: kode diminta langsung di drawer login frontend (LandingLayout).
+        if ($user->hasRole('user')) {
+            return back()->with('two_factor', true);
+        }
+
+        // Hard redirect: CSS Bootstrap frontend harus dibuang dulu sebelum halaman
+        // challenge (layout admin) dirender. Sama alasan dengan LoginResponse.
+        return Inertia::location(route('two-factor.login'));
     }
 }

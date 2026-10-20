@@ -16,9 +16,11 @@ use Laravel\Fortify\Actions\AttemptToAuthenticate;
 use Laravel\Fortify\Actions\CanonicalizeUsername;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\VerifyEmailResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -31,7 +33,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LoginResponse::class, function () {
-            return new class implements LoginResponse {
+            return new class implements LoginResponse, TwoFactorLoginResponse {
                 public function toResponse($request)
                 {
                     $user = auth()->user();
@@ -51,6 +53,28 @@ class FortifyServiceProvider extends ServiceProvider
                     session()->flash('success', 'Selamat datang, ' . $user?->name . '!');
 
                     return Inertia::location(session()->pull('url.intended', $home));
+                }
+            };
+        });
+
+        // Login lewat challenge 2FA pakai redirect per role yang sama, bukan fortify.home.
+        $this->app->singleton(TwoFactorLoginResponse::class, fn ($app) => $app->make(LoginResponse::class));
+
+        // Kode 2FA salah: kembali ke asal (drawer login frontend atau halaman challenge),
+        // bukan selalu ke two-factor.login seperti bawaan Fortify.
+        $this->app->singleton(FailedTwoFactorLoginResponse::class, function () {
+            return new class implements FailedTwoFactorLoginResponse {
+                public function toResponse($request)
+                {
+                    [$key, $message] = $request->filled('recovery_code')
+                        ? ['recovery_code', 'Kode pemulihan tidak valid.']
+                        : ['code', 'Kode autentikasi tidak valid.'];
+
+                    if ($request->wantsJson()) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([$key => [$message]]);
+                    }
+
+                    return back()->withErrors([$key => $message]);
                 }
             };
         });

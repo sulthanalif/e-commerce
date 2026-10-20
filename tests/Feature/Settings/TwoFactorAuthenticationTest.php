@@ -88,3 +88,15 @@ test('two factor settings page returns forbidden response when two factor is dis
         ->get(route('two-factor.show'))
         ->assertForbidden();
 });
+
+test('customer gets the frontend two factor page', function () {
+    StoreSetting::set('two_factor_enabled', '1');
+    \Spatie\Permission\Models\Role::findOrCreate('user', 'web');
+
+    $user = User::factory()->withoutTwoFactor()->create();
+    $user->assignRole('user');
+
+    $this->actingAs($user)
+        ->get(route('two-factor.show'))
+        ->assertInertia(fn (Assert $page) => $page->component('frontend/TwoFactor'));
+});

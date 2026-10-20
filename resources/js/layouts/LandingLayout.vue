@@ -394,10 +394,43 @@ const closeDrawerSmooth = (drawerId: string) => {
 
 const loggingOut = ref(false);
 
+// Akun customer dengan 2FA: server balas flash two_factor, kode diminta di drawer ini.
+const twoFactorStep = ref(false);
+const useRecoveryCode = ref(false);
+const twoFactorForm = useForm({ code: '', recovery_code: '' });
+
 const submitLogin = () => {
     loginForm.post('/login', {
-        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+        preserveState: true,
+        onSuccess: (p) => {
+            if ((p.props as any).flash?.two_factor) {
+                twoFactorStep.value = true;
+                return;
+            }
+            closeDrawerSmooth('jpLoginDrawer');
+        },
     });
+};
+
+const submitTwoFactor = () => {
+    twoFactorForm
+        .transform((d) =>
+            useRecoveryCode.value
+                ? { recovery_code: d.recovery_code }
+                : { code: d.code },
+        )
+        .post('/two-factor-challenge', {
+            preserveState: true,
+            onError: () => twoFactorForm.reset(),
+        });
+};
+
+const cancelTwoFactor = () => {
+    twoFactorStep.value = false;
+    useRecoveryCode.value = false;
+    twoFactorForm.reset();
+    twoFactorForm.clearErrors();
+    loginForm.reset('password');
 };
 
 const submitRegister = () => {
@@ -1708,9 +1741,184 @@ onUnmounted(() => {
                     </button>
                 </div>
 
+                <!-- Langkah 2FA (customer) -->
+                <form
+                    v-if="loginTab === 'masuk' && twoFactorStep"
+                    @submit.prevent="submitTwoFactor"
+                    style="
+                        padding: 1.25rem;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1rem;
+                    "
+                >
+                    <div>
+                        <p
+                            style="
+                                font-size: 0.95rem;
+                                font-weight: 700;
+                                color: #111827;
+                                margin: 0 0 0.25rem;
+                            "
+                        >
+                            Verifikasi 2 langkah
+                        </p>
+                        <p style="font-size: 0.8rem; color: #6b7280; margin: 0">
+                            {{
+                                useRecoveryCode
+                                    ? 'Masukkan salah satu kode pemulihan yang kamu simpan.'
+                                    : 'Masukkan kode 6 digit dari aplikasi authenticator di HP kamu.'
+                            }}
+                        </p>
+                    </div>
+                    <div>
+                        <label
+                            for="jp-2fa-code"
+                            style="
+                                display: block;
+                                font-size: 0.8rem;
+                                font-weight: 600;
+                                color: #374151;
+                                margin-bottom: 0.375rem;
+                            "
+                            >{{
+                                useRecoveryCode ? 'Kode pemulihan' : 'Kode autentikasi'
+                            }}</label
+                        >
+                        <input
+                            v-if="!useRecoveryCode"
+                            id="jp-2fa-code"
+                            v-model="twoFactorForm.code"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            maxlength="6"
+                            placeholder="123456"
+                            autofocus
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 1.1rem;
+                                letter-spacing: 0.3em;
+                                text-align: center;
+                                color: #111827;
+                                background: #fff;
+                            "
+                        />
+                        <input
+                            v-else
+                            id="jp-2fa-code"
+                            v-model="twoFactorForm.recovery_code"
+                            autocomplete="off"
+                            autofocus
+                            style="
+                                width: 100%;
+                                border: 1px solid #d1d5db;
+                                border-radius: 0.5rem;
+                                padding: 0.625rem 0.875rem;
+                                font-size: 0.875rem;
+                                color: #111827;
+                                background: #fff;
+                            "
+                        />
+                        <p
+                            v-if="twoFactorForm.errors.code || twoFactorForm.errors.recovery_code"
+                            role="alert"
+                            style="
+                                margin-top: 0.25rem;
+                                font-size: 0.75rem;
+                                color: #b91c1c;
+                            "
+                        >
+                            {{ twoFactorForm.errors.code || twoFactorForm.errors.recovery_code }}
+                        </p>
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="
+                            twoFactorForm.processing ||
+                            (useRecoveryCode
+                                ? !twoFactorForm.recovery_code
+                                : twoFactorForm.code.length < 6)
+                        "
+                        style="
+                            width: 100%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 0.5rem;
+                            background: var(--jp-accent, #0ea5e9);
+                            color: #fff;
+                            border: none;
+                            border-radius: 0.5rem;
+                            padding: 0.75rem;
+                            font-size: 0.875rem;
+                            font-weight: 700;
+                            cursor: pointer;
+                        "
+                        :style="{
+                            opacity: twoFactorForm.processing ? '0.75' : '1',
+                        }"
+                    >
+                        <i
+                            :class="
+                                twoFactorForm.processing
+                                    ? 'fa-solid fa-spinner fa-spin'
+                                    : 'fa-solid fa-shield-halved'
+                            "
+                        ></i>
+                        {{ twoFactorForm.processing ? 'Memverifikasi...' : 'Verifikasi' }}
+                    </button>
+                    <div
+                        style="
+                            display: flex;
+                            justify-content: space-between;
+                            gap: 0.5rem;
+                            flex-wrap: wrap;
+                            font-size: 0.8rem;
+                        "
+                    >
+                        <button
+                            type="button"
+                            style="
+                                background: none;
+                                border: none;
+                                color: #6b7280;
+                                cursor: pointer;
+                                padding: 0.5rem 0;
+                            "
+                            @click="cancelTwoFactor"
+                        >
+                            <i class="fa-solid fa-arrow-left"></i> Kembali
+                        </button>
+                        <button
+                            type="button"
+                            style="
+                                background: none;
+                                border: none;
+                                color: var(--jp-accent, #0ea5e9);
+                                font-weight: 600;
+                                cursor: pointer;
+                                padding: 0.5rem 0;
+                            "
+                            @click="
+                                useRecoveryCode = !useRecoveryCode;
+                                twoFactorForm.clearErrors();
+                            "
+                        >
+                            {{
+                                useRecoveryCode
+                                    ? 'Pakai kode authenticator'
+                                    : 'Pakai kode pemulihan'
+                            }}
+                        </button>
+                    </div>
+                </form>
+
                 <!-- Masuk Form -->
                 <form
-                    v-if="loginTab === 'masuk'"
+                    v-if="loginTab === 'masuk' && !twoFactorStep"
                     @submit.prevent="submitLogin"
                     style="
                         padding: 1.25rem;

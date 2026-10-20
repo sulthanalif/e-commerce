@@ -48,3 +48,31 @@ test('two factor challenge can be rendered', function () {
             ->component('auth/TwoFactorChallenge')
         );
 });
+test('customer with 2fa gets the code step in the login drawer', function () {
+    StoreSetting::set('two_factor_enabled', '1');
+    \Spatie\Permission\Models\Role::findOrCreate('user', 'web');
+
+    $user = User::factory()->create();
+    $user->assignRole('user');
+    $user->forceFill([
+        'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code1', 'code2'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->from('/')->post(route('login'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertRedirect('/')->assertSessionHas('two_factor', true);
+
+    $this->assertGuest();
+
+    // Kode salah: kembali ke halaman asal, bukan ke halaman challenge admin.
+    $this->from('/')->post(route('two-factor.login.store'), ['code' => '000000'])
+        ->assertRedirect('/')
+        ->assertSessionHasErrors('code');
+
+    // Kode pemulihan benar: login, diarahkan ke home.
+    $this->from('/')->post(route('two-factor.login.store'), ['recovery_code' => 'code1']);
+    $this->assertAuthenticatedAs($user);
+});

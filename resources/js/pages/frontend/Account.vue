@@ -648,8 +648,7 @@ const s = {
                     </div>
                 </form>
 
-                <!-- 2FA: halaman setelan bawaan Fortify (layout admin) — <a> biasa, bukan Link,
-                     supaya CSS Bootstrap frontend ikut dibuang. -->
+                <!-- 2FA: halaman frontend/TwoFactor (layout frontend). -->
                 <div
                     v-if="activeTab === 'profil' && page.props.twoFactorFeature"
                     :style="
@@ -673,9 +672,9 @@ const s = {
                             saat login.
                         </p>
                     </div>
-                    <a :href="route('two-factor.show')" :style="s.btnOutline">
+                    <Link :href="route('two-factor.show')" :style="s.btnOutline">
                         <i class="fa-solid fa-shield-halved"></i> Atur 2FA
-                    </a>
+                    </Link>
                 </div>
 
                 <!-- ─── Tab: Alamat Pengiriman ──────────────────────────────────── -->

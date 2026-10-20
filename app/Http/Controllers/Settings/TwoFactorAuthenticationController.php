@@ -21,7 +21,10 @@ class TwoFactorAuthenticationController extends Controller
 
         $request->ensureStateIsValid();
 
-        return Inertia::render('settings/TwoFactor', [
+        // Customer pakai halaman frontend, admin/staf pakai layout dashboard.
+        $page = $request->user()->hasRole('user') ? 'frontend/TwoFactor' : 'settings/TwoFactor';
+
+        return Inertia::render($page, [
             'twoFactorEnabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
             'requiresConfirmation' => Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm'),
             // Konfirmasi password lewat modal di halaman (bukan redirect password.confirm).

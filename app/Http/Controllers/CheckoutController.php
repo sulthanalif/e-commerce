@@ -156,37 +156,23 @@ class CheckoutController extends Controller
             }
         }
 
-        if (filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $area = $raw['internal_delivery_area'] ?? 'all';
-            $minOrder = (float) ($raw['internal_delivery_min_order'] ?? 0);
-            $showInternal = $minOrder <= 0 || $request->item_value >= $minOrder;
-
-            if ($showInternal && $area === 'jabodetabek' && $request->destination_city) {
-                $showInternal = $this->isJabodetabek($request->destination_city);
-            } elseif ($showInternal && $area === 'manual' && $request->destination_city) {
-                $cities = json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [];
-                $showInternal = $this->matchesCity($request->destination_city, $cities);
-            }
-
-            if ($showInternal) {
-                $areaLabel = match ($area) {
+        if ($this->orderService->internalDeliveryAvailable((float) $request->item_value, $request->destination_city)) {
+            $rates[] = [
+                'courier'      => 'INTERNAL',
+                'courier_code' => 'internal',
+                'service'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
+                'service_code' => 'internal',
+                'rate_type'    => 'Internal',
+                'price'        => $this->orderService->internalDeliveryCost((float) $request->item_value),
+                'etd'          => $raw['internal_delivery_etd'] ?? '',
+                'logo_url'     => null,
+                'rate_id'      => 'internal',
+                'area_label'   => match ($raw['internal_delivery_area'] ?? 'all') {
                     'jabodetabek' => 'Jabodetabek',
                     'manual'      => 'Kota Tertentu',
                     default       => 'Seluruh Indonesia',
-                };
-                $rates[] = [
-                    'courier'      => 'INTERNAL',
-                    'courier_code' => 'internal',
-                    'service'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
-                    'service_code' => 'internal',
-                    'rate_type'    => 'Internal',
-                    'price'        => $this->orderService->internalDeliveryCost((float) $request->item_value),
-                    'etd'          => $raw['internal_delivery_etd'] ?? '',
-                    'logo_url'     => null,
-                    'rate_id'      => 'internal',
-                    'area_label'   => $areaLabel,
-                ];
-            }
+                },
+            ];
         }
 
         return response()->json([
@@ -971,24 +957,7 @@ class CheckoutController extends Controller
         ];
     }
 
-    private function isJabodetabek(string $city): bool
-    {
-        $keywords = ['jakarta', 'bogor', 'depok', 'tangerang', 'bekasi'];
-        $lower = strtolower($city);
-        foreach ($keywords as $kw) {
-            if (str_contains($lower, $kw)) return true;
-        }
-        return false;
-    }
 
-    private function matchesCity(string $city, array $cities): bool
-    {
-        $lower = strtolower($city);
-        foreach ($cities as $c) {
-            if (str_contains($lower, strtolower(trim($c)))) return true;
-        }
-        return false;
-    }
 
     private function bankAccounts(): array
     {

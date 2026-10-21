@@ -564,6 +564,7 @@ const submitOrder = async () => {
     } else {
         payload.receiver_name = manualAddress.value.receiver_name;
         payload.receiver_phone = manualAddress.value.phone_number;
+        payload.destination_city = manualAddress.value.city;
         payload.shipping_address = [
             manualAddress.value.full_address,
             manualAddress.value.village,

@@ -129,6 +129,13 @@ class OrderService
             $isInternalDelivery = ($payload['shipper_rate_id'] ?? null) === 'internal';
 
             if ($isInternalDelivery) {
+                // Daftar tarif hanya menyaring tampilan; request bisa dibuat manual, jadi cek ulang di sini.
+                $city = ! empty($payload['address_id'])
+                    ? \App\Models\Address::find($payload['address_id'])?->city
+                    : ($payload['destination_city'] ?? null);
+                if (! $this->internalDeliveryAvailable($subtotal, $city)) {
+                    throw new \Exception('Pengiriman oleh toko tidak tersedia untuk alamat atau total belanja ini. Silakan pilih kurir lain.');
+                }
                 $shippingCost = $this->internalDeliveryCost($subtotal);
             } elseif ($payload['courier'] && $payload['shipper_rate_id'] && $payload['destination_area_id']) {
                 $totalWeight = 0;
@@ -685,6 +692,43 @@ class OrderService
         }
 
         return (float) StoreSetting::get('service_fee', 0);
+    }
+
+    /**
+     * Kurir toko boleh dipakai untuk subtotal & kota ini? Satu aturan untuk daftar tarif dan pembuatan order.
+     * Kota kosong hanya lolos kalau area kurir toko "Seluruh Indonesia".
+     */
+    public function internalDeliveryAvailable(float $subtotal, ?string $city): bool
+    {
+        $raw = StoreSetting::allAsArray();
+
+        if (! filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return false;
+        }
+
+        $minOrder = (float) ($raw['internal_delivery_min_order'] ?? 0);
+        if ($minOrder > 0 && $subtotal < $minOrder) {
+            return false;
+        }
+
+        $area = $raw['internal_delivery_area'] ?? 'all';
+        if ($area === 'all') {
+            return true;
+        }
+
+        $keywords = $area === 'jabodetabek'
+            ? ['jakarta', 'bogor', 'depok', 'tangerang', 'bekasi']
+            : (json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? []);
+        $city = strtolower(trim((string) $city));
+
+        foreach ($keywords as $keyword) {
+            $keyword = strtolower(trim((string) $keyword));
+            if ($city !== '' && $keyword !== '' && str_contains($city, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Ongkir kurir toko: gratis kalau subtotal mencapai batas gratis ongkir (0 = tidak ada gratis ongkir). */

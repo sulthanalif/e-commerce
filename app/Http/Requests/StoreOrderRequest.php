@@ -42,6 +42,7 @@ class StoreOrderRequest extends FormRequest
             'shipping_voucher_code'       => ['nullable', 'string', 'max:50'],
             'notes'                       => ['nullable', 'string', 'max:500'],
             'destination_area_id'         => ['nullable', 'string', 'max:50'],
+            'destination_city'            => ['nullable', 'string', 'max:100'],
             'shipper_rate_id'             => ['nullable', 'string', 'max:50'],
         ];
     }

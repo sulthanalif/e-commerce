@@ -25,6 +25,7 @@ interface Settings {
     tax_enabled: boolean;
     tax_percentage: number;
     service_fee: number;
+    service_fee_gateway_only: boolean;
     midtrans_server_key: string;
     midtrans_client_key: string;
     midtrans_environment: string;
@@ -120,6 +121,7 @@ const form = useForm({
     tax_enabled: props.settings.tax_enabled ?? false,
     tax_percentage: props.settings.tax_percentage ?? 11,
     service_fee: props.settings.service_fee ?? 0,
+    service_fee_gateway_only: props.settings.service_fee_gateway_only ?? true,
     midtrans_merchant_id: props.settings.midtrans_merchant_id ?? '',
     midtrans_server_key: props.settings.midtrans_server_key ?? '',
     midtrans_client_key: props.settings.midtrans_client_key ?? '',
@@ -303,8 +305,8 @@ const submit = () => {
                 >
                     <h2 class="font-semibold text-gray-800">Biaya Layanan</h2>
                     <p class="text-sm text-gray-500">
-                        Biaya layanan yang dikenakan pada setiap transaksi (akan
-                        ditambahkan ke total belanja).
+                        Ditambahkan ke total belanja sebagai baris terpisah di
+                        checkout.
                     </p>
 
                     <div class="space-y-1.5">
@@ -324,9 +326,25 @@ const submit = () => {
                                 placeholder="0"
                             />
                         </div>
-                        <p class="text-xs text-gray-400">
+                        <p class="text-xs text-gray-500">
                             Set ke 0 untuk tidak mengenakan biaya layanan.
                         </p>
+                        <label
+                            class="flex cursor-pointer items-start gap-2.5 pt-1 text-sm"
+                        >
+                            <input
+                                v-model="form.service_fee_gateway_only"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 accent-primary"
+                            />
+                            <span>
+                                Hanya untuk pembayaran lewat Midtrans
+                                <span class="block text-xs text-gray-500"
+                                    >Transfer bank manual tidak dikenai biaya
+                                    layanan.</span
+                                >
+                            </span>
+                        </label>
                         <p
                             v-if="form.errors.service_fee"
                             class="text-xs text-red-500"

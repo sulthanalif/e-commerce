@@ -33,7 +33,7 @@ export const setelanPembayaranTour: TourDefinition = {
             popover: {
                 title: 'Biaya Layanan',
                 description:
-                    'Nominal dalam Rupiah yang ditambahkan ke total belanja di setiap transaksi sebagai biaya layanan platform. Isi <b>0</b> untuk tidak mengenakan biaya layanan. Biaya ini muncul sebagai baris terpisah di rincian harga halaman checkout.',
+                    'Nominal dalam Rupiah yang ditambahkan ke total belanja di setiap transaksi sebagai biaya layanan platform. Isi <b>0</b> untuk tidak mengenakan biaya layanan. Centang <b>Hanya untuk pembayaran lewat Midtrans</b> supaya transfer bank manual tidak dikenai biaya. Biaya ini muncul sebagai baris terpisah di rincian harga halaman checkout.',
                 side: 'right',
             },
         },

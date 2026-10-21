@@ -53,6 +53,7 @@ const props = defineProps<{
     bankAccounts: BankAccount[];
     midtransEnabledMethods: string[];
     serviceFee: number;
+    serviceFeeGatewayOnly: boolean;
 }>();
 
 const MIDTRANS_METHOD_LABELS: Record<string, { label: string; icon: string }> =
@@ -441,12 +442,19 @@ const grandTotal = computed(() =>
         totalPrice.value -
             productDiscount.value +
             shippingCost.value +
-            (props.serviceFee ?? 0),
+            appliedServiceFee.value,
     ),
 );
 
 // --- Payment ---
 const paymentType = ref<'bank_transfer' | 'midtrans'>('bank_transfer');
+
+// Cermin OrderService::serviceFeeFor; nilai akhir tetap dihitung server.
+const appliedServiceFee = computed(() =>
+    props.serviceFeeGatewayOnly && paymentType.value !== 'midtrans'
+        ? 0
+        : (props.serviceFee ?? 0),
+);
 const selectedBank = ref<BankAccount | null>(props.bankAccounts[0] ?? null);
 const selectedMidtransMethod = ref<string>('');
 const paymentMethod = computed(() => {
@@ -1392,13 +1400,11 @@ const submitOrder = async () => {
                                                                 margin-top: 1px;
                                                             "
                                                         >
-                                                            mulai
                                                             {{
-                                                                fmt(
-                                                                    groupedRates[
-                                                                        cat
-                                                                    ][0].price,
-                                                                )
+                                                                groupedRates[cat][0]
+                                                                    .price === 0
+                                                                    ? 'Gratis'
+                                                                    : `mulai ${fmt(groupedRates[cat][0].price)}`
                                                             }}
                                                         </span>
                                                     </button>
@@ -1574,9 +1580,16 @@ const submitOrder = async () => {
                                                                 );
                                                                 white-space: nowrap;
                                                             "
+                                                            :style="
+                                                                rate.price === 0
+                                                                    ? 'color: var(--jp-success-dark);'
+                                                                    : ''
+                                                            "
                                                         >
                                                             {{
-                                                                fmt(rate.price)
+                                                                rate.price === 0
+                                                                    ? 'GRATIS'
+                                                                    : fmt(rate.price)
                                                             }}
                                                         </span>
                                                     </label>
@@ -3347,13 +3360,24 @@ const submitOrder = async () => {
                                                 <span
                                                     style="
                                                         color: var(
-                                                            --jp-success
+                                                            --jp-success-dark
                                                         );
                                                         font-weight: 700;
                                                     "
                                                     >GRATIS</span
                                                 >
                                             </template>
+                                            <span
+                                                v-else-if="
+                                                    selectedRate &&
+                                                    shippingCost === 0
+                                                "
+                                                style="
+                                                    color: var(--jp-success-dark);
+                                                    font-weight: 700;
+                                                "
+                                                >GRATIS</span
+                                            >
                                             <template v-else>
                                                 {{
                                                     selectedRate
@@ -3367,7 +3391,7 @@ const submitOrder = async () => {
                                     <div
                                         v-if="
                                             currentPanel === 3 &&
-                                            (serviceFee ?? 0) > 0
+                                            appliedServiceFee > 0
                                         "
                                         class="jp-summary-row"
                                     >
@@ -3375,7 +3399,7 @@ const submitOrder = async () => {
                                             >Biaya Layanan</span
                                         >
                                         <span class="jp-summary-value">{{
-                                            fmt(serviceFee)
+                                            fmt(appliedServiceFee)
                                         }}</span>
                                     </div>
 

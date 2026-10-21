@@ -51,6 +51,7 @@ class CheckoutController extends Controller
             'bankAccounts'           => $this->bankAccounts(),
             'midtransEnabledMethods' => $this->midtrans->enabledPayments(),
             'serviceFee'             => (float) \App\Models\StoreSetting::get('service_fee', 0),
+            'serviceFeeGatewayOnly'  => filter_var(\App\Models\StoreSetting::get('service_fee_gateway_only', '1'), FILTER_VALIDATE_BOOLEAN),
         ]);
     }
 
@@ -179,7 +180,7 @@ class CheckoutController extends Controller
                     'service'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
                     'service_code' => 'internal',
                     'rate_type'    => 'Internal',
-                    'price'        => (float) ($raw['internal_delivery_cost'] ?? 0),
+                    'price'        => $this->orderService->internalDeliveryCost((float) $request->item_value),
                     'etd'          => $raw['internal_delivery_etd'] ?? '',
                     'logo_url'     => null,
                     'rate_id'      => 'internal',
@@ -648,6 +649,13 @@ class CheckoutController extends Controller
             }
         }
 
+        // Biaya layanan bisa beda per metode (setelan "hanya payment gateway"). Diset di memori saja:
+        // transaksi Midtrans baru dibuat dari grand_total ini, lalu tersimpan bersama update() di bawah.
+        // Kalau pembuatan transaksi gagal, order di DB tidak berubah.
+        $newFee = $this->orderService->serviceFeeFor($request->payment_type);
+        $order->grand_total = max(0, (float) $order->grand_total - (float) $order->service_fee + $newFee);
+        $order->service_fee = $newFee;
+
         if ($request->payment_type === 'bank_transfer') {
             $bankName = $request->bank_name ?? 'Bank';
             $order->update([
@@ -665,7 +673,12 @@ class CheckoutController extends Controller
                 'note'     => 'Metode pembayaran diubah ke Transfer Bank Manual oleh pelanggan.',
             ]);
 
-            return response()->json(['success' => true, 'payment_type' => 'bank_transfer']);
+            return response()->json([
+                'success'      => true,
+                'payment_type' => 'bank_transfer',
+                'service_fee'  => (float) $order->service_fee,
+                'grand_total'  => (float) $order->grand_total,
+            ]);
         }
 
         // Midtrans
@@ -721,6 +734,8 @@ class CheckoutController extends Controller
             'snap_token'      => $snapToken,
             'payment_details' => $paymentDetails,
             'midtrans_method' => $midtransMethod,
+            'service_fee'     => (float) $order->service_fee,
+            'grand_total'     => (float) $order->grand_total,
         ]);
     }
 

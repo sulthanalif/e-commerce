@@ -614,6 +614,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 permission: 'setting-payment',
             },
             {
+                title: 'Promo & Poin',
+                href: route('admin-settings.promo.index'),
+                isActive: route().current('admin-settings.promo.*'),
+                permission: 'setting-payment',
+            },
+            {
                 title: 'Setelan Karir',
                 href: route('admin-settings.career.index'),
                 isActive: route().current('admin-settings.career.*'),

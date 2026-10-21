@@ -52,7 +52,7 @@ export const setelanTour: TourDefinition = {
             popover: {
                 title: 'Biaya Layanan',
                 description:
-                    'Isi nominal <b>Biaya Layanan</b> dalam Rupiah yang akan ditambahkan ke total belanja setiap transaksi. Set ke <b>0</b> untuk tidak mengenakan biaya layanan.',
+                    'Isi nominal <b>Biaya Layanan</b> dalam Rupiah yang ditambahkan ke total belanja. Bisa dibatasi hanya untuk pembayaran lewat Midtrans. Set ke <b>0</b> untuk tidak mengenakan biaya layanan.',
                 side: 'right',
             },
         },

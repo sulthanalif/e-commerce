@@ -358,6 +358,8 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::get('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'index'])->name('payment.index');
                 Route::put('/payment', [\App\Http\Controllers\Settings\PaymentController::class, 'update'])->name('payment.update');
                 Route::get('/payment/test-midtrans', [\App\Http\Controllers\Settings\PaymentController::class, 'testMidtrans'])->name('payment.test-midtrans');
+                Route::get('/promo', [\App\Http\Controllers\Settings\PromoController::class, 'index'])->name('promo.index');
+                Route::put('/promo', [\App\Http\Controllers\Settings\PromoController::class, 'update'])->name('promo.update');
             });
 
             Route::middleware('can:career-setting-page')->group(function () {

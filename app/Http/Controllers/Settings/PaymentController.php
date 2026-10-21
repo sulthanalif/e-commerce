@@ -33,6 +33,7 @@ class PaymentController extends Controller implements HasMiddleware
             'tax_enabled'    => filter_var($raw['tax_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'tax_percentage' => (float) ($raw['tax_percentage'] ?? 11),
             'service_fee'    => (float) ($raw['service_fee'] ?? 0),
+            'service_fee_gateway_only' => filter_var($raw['service_fee_gateway_only'] ?? '1', FILTER_VALIDATE_BOOLEAN),
             'midtrans_server_key'       => $raw['midtrans_server_key'] ?? '',
             'midtrans_client_key'       => $raw['midtrans_client_key'] ?? '',
             'midtrans_environment'      => $raw['midtrans_environment'] ?? 'sandbox',
@@ -55,6 +56,7 @@ class PaymentController extends Controller implements HasMiddleware
             'tax_enabled'                    => ['boolean'],
             'tax_percentage'                 => ['nullable', 'numeric', 'min:0', 'max:100'],
             'service_fee'                    => ['nullable', 'numeric', 'min:0'],
+            'service_fee_gateway_only'       => ['boolean'],
             'midtrans_server_key'            => ['nullable', 'string', 'max:200'],
             'midtrans_client_key'            => ['nullable', 'string', 'max:200'],
             'midtrans_environment'           => ['nullable', 'string', 'in:sandbox,production'],
@@ -66,7 +68,7 @@ class PaymentController extends Controller implements HasMiddleware
         foreach ($validated as $key => $value) {
             if (in_array($key, ['bank_accounts', 'midtrans_enabled_payments'])) {
                 StoreSetting::set($key, json_encode($value ?? []));
-            } elseif ($key === 'tax_enabled') {
+            } elseif (in_array($key, ['tax_enabled', 'service_fee_gateway_only'])) {
                 StoreSetting::set($key, $value ? '1' : '0');
             } else {
                 StoreSetting::set($key, $value ?? '');

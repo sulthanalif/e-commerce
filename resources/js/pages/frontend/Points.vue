@@ -26,13 +26,27 @@ interface Paginated {
     links: { url: string | null; label: string; active: boolean }[];
 }
 
-defineProps<{
+const props = defineProps<{
     balance: number;
     totalEarned: number;
     history: Paginated;
+    rules: {
+        rupiah_per_point: number;
+        multiplier: number;
+        twin_date: boolean;
+        payday: boolean;
+        payday_from: number;
+    };
 }>();
 
 const fmtPoints = (n: number) => new Intl.NumberFormat('id-ID').format(n);
+
+const promoDays = [
+    props.rules.twin_date && 'tanggal kembar (1/1, 2/2, … 12/12)',
+    props.rules.payday && `tanggal ${props.rules.payday_from} sampai akhir bulan`,
+]
+    .filter(Boolean)
+    .join(' dan ');
 </script>
 
 <template>
@@ -185,9 +199,16 @@ const fmtPoints = (n: number) => new Intl.NumberFormat('id-ID').format(n);
                             color: #1d4ed8;
                         "
                     >
-                        💡 Setiap pembelian senilai
-                        <strong>Rp 10.000</strong> yang selesai akan mendapatkan
+                        💡 Setiap belanja
+                        <strong
+                            >Rp {{ fmtPoints(rules.rupiah_per_point) }}</strong
+                        >
+                        pada pesanan yang selesai mendapat
                         <strong>1 poin</strong>.
+                        <template v-if="promoDays && rules.multiplier > 1">
+                            Belanja di {{ promoDays }} dapat
+                            <strong>{{ rules.multiplier }}x poin</strong>.
+                        </template>
                     </div>
 
                     <!-- History -->

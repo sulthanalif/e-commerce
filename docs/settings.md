@@ -30,7 +30,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `shipper_origin_area_id` | string | null | ID area asal pengiriman (Shipper area ID) |
 | `active_couriers` | JSON array | `[]` | Kurir yang aktif (JNE, SICEPAT, dll) |
 | `shipping_insurance` | bool | false | Bebankan biaya asuransi ke pembeli (order selalu diasuransikan — lihat `docs/features/shipping.md`) |
-| `handling_fee` | decimal | 0 | Biaya handling (ditambahkan ke ongkir) |
+| `handling_fee` | decimal | 0 | Tambahan ke setiap tarif kurir Shipper (bukan kurir toko) |
 | `internal_delivery_enabled` | bool | false | Aktifkan antar toko |
 | `internal_delivery_name` | string | `Antar Toko` | Nama opsi antar toko |
 | `internal_delivery_cost` | decimal | 0 | Biaya antar toko |
@@ -39,6 +39,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `internal_delivery_area` | string | `all` | `all` atau `specific` |
 | `internal_delivery_cities` | JSON array | `[]` | Kota yang dilayani (jika specific) |
 | `internal_delivery_min_order` | decimal | 0 | Minimum order untuk antar toko |
+| `internal_delivery_free_min_order` | decimal | 0 | Antar toko gratis mulai subtotal ini (0 = selalu pakai `internal_delivery_cost`) |
 
 **Halaman setelan:** `admin-settings.shipping.*` → `Settings/ShippingController`
 
@@ -55,9 +56,27 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `midtrans_merchant_id` | string | null | Merchant ID Midtrans |
 | `tax_enabled` | bool | false | Aktifkan pajak |
 | `tax_percentage` | decimal | 11 | Persentase pajak (%) |
-| `service_fee` | decimal | 0 | Biaya layanan tetap |
+| `service_fee` | decimal | 0 | Biaya layanan |
+| `service_fee_gateway_only` | bool | true | Biaya layanan hanya untuk `payment_method = midtrans`; dihitung ulang saat pembeli ganti metode bayar |
 
 **Halaman setelan:** `admin-settings.payment.*` → `Settings/PaymentController`
+
+---
+
+## Promo & Poin
+
+| Key | Tipe | Default | Deskripsi |
+|-----|------|---------|-----------|
+| `point_rupiah_per_point` | integer | 1000 | Belanja (Rp) per 1 poin |
+| `point_base` | string | `subtotal` | `subtotal` (harga produk - voucher) atau `grand_total` |
+| `point_promo_multiplier` | integer | 10 | Pengali poin di hari promo (tidak ditumpuk) |
+| `point_promo_twin_date` | bool | true | Promo tanggal kembar (1/1 sampai 12/12) |
+| `point_promo_payday` | bool | true | Promo gajian |
+| `point_promo_payday_from` | integer | 25 | Promo gajian berlaku dari tanggal ini sampai akhir bulan |
+
+Tanggal promo poin memakai `orders.created_at`, poin diberikan saat order selesai (`PointService`).
+
+**Halaman setelan:** `admin-settings.promo.*` → `Settings/PromoController` (permission `setting-payment`)
 
 ---
 

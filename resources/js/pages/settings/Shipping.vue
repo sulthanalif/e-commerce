@@ -14,7 +14,6 @@ interface Settings {
     shipper_origin_area_id: string;
     active_couriers: string[];
     shipping_insurance: boolean;
-    handling_fee: number;
     internal_delivery_enabled: boolean;
     internal_delivery_name: string;
     internal_delivery_cost: number;
@@ -23,6 +22,8 @@ interface Settings {
     internal_delivery_area: string;
     internal_delivery_cities: string[];
     internal_delivery_min_order: number;
+    internal_delivery_free_min_order: number;
+    handling_fee: number;
 }
 
 interface ServiceEntry {
@@ -56,7 +57,6 @@ const form = useForm({
     shipper_origin_area_id: props.settings.shipper_origin_area_id ?? '',
     active_couriers: props.settings.active_couriers ?? [],
     shipping_insurance: props.settings.shipping_insurance ?? false,
-    handling_fee: props.settings.handling_fee ?? 0,
     internal_delivery_enabled:
         props.settings.internal_delivery_enabled ?? false,
     internal_delivery_name:
@@ -69,7 +69,12 @@ const form = useForm({
     internal_delivery_cities: props.settings.internal_delivery_cities ?? [],
     internal_delivery_min_order:
         props.settings.internal_delivery_min_order ?? 0,
+    internal_delivery_free_min_order:
+        props.settings.internal_delivery_free_min_order ?? 0,
+    handling_fee: props.settings.handling_fee ?? 0,
 });
+
+const rp = (n: number) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID');
 
 const submit = () => {
     form.put(route('admin-settings.shipping.update'));
@@ -582,7 +587,7 @@ const closeCityDrop = () => {
                             <Label
                                 for="handling_fee"
                                 class="text-sm font-semibold"
-                                >Biaya Penanganan (Handling Fee)</Label
+                                >Tambahan Ongkir Kurir Shipper</Label
                             >
                             <div class="flex max-w-[200px] items-center gap-2">
                                 <span class="text-sm text-gray-500">Rp</span>
@@ -594,9 +599,16 @@ const closeCityDrop = () => {
                                     placeholder="0"
                                 />
                             </div>
-                            <p class="text-xs text-gray-400">
-                                Ditambahkan ke total ongkir sebagai biaya
-                                packing/admin.
+                            <p class="text-xs text-gray-500">
+                                Ditambahkan ke setiap tarif kurir Shipper (JNE,
+                                SiCepat, dan lainnya) dan tampil sebagai bagian
+                                dari ongkir. Tidak berlaku untuk kurir toko.
+                            </p>
+                            <p
+                                v-if="form.errors.handling_fee"
+                                class="text-xs text-red-500"
+                            >
+                                {{ form.errors.handling_fee }}
                             </p>
                         </div>
                     </div>
@@ -868,6 +880,41 @@ const closeCityDrop = () => {
                                 class="text-xs text-red-500"
                             >
                                 {{ form.errors.internal_delivery_min_order }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <Label for="internal_delivery_free_min_order"
+                                >Gratis Ongkir Mulai Belanja
+                                <span class="font-normal text-gray-500"
+                                    >(opsional)</span
+                                ></Label
+                            >
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-gray-500">Rp</span>
+                                <Input
+                                    id="internal_delivery_free_min_order"
+                                    v-model.number="
+                                        form.internal_delivery_free_min_order
+                                    "
+                                    type="number"
+                                    min="0"
+                                    placeholder="0"
+                                    :disabled="!form.internal_delivery_enabled"
+                                />
+                            </div>
+                            <p class="text-xs text-gray-500">
+                                {{
+                                    form.internal_delivery_free_min_order > 0
+                                        ? `Belanja ${rp(form.internal_delivery_free_min_order)} ke atas tidak dikenai ongkos kirim kurir toko.`
+                                        : 'Isi 0 kalau kurir toko selalu memakai ongkos kirim di atas.'
+                                }}
+                            </p>
+                            <p
+                                v-if="form.errors.internal_delivery_free_min_order"
+                                class="text-xs text-red-500"
+                            >
+                                {{ form.errors.internal_delivery_free_min_order }}
                             </p>
                         </div>
 

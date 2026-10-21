@@ -34,7 +34,6 @@ class ShippingController extends Controller implements HasMiddleware
             'shipper_origin_area_id'      => $raw['shipper_origin_area_id'] ?? '',
             'active_couriers'             => json_decode($raw['active_couriers'] ?? '[]', true) ?? [],
             'shipping_insurance'          => filter_var($raw['shipping_insurance'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'handling_fee'                => (float) ($raw['handling_fee'] ?? 0),
             'internal_delivery_enabled'   => filter_var($raw['internal_delivery_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'internal_delivery_name'      => $raw['internal_delivery_name'] ?? 'Antar Toko',
             'internal_delivery_cost'      => (float) ($raw['internal_delivery_cost'] ?? 0),
@@ -43,6 +42,8 @@ class ShippingController extends Controller implements HasMiddleware
             'internal_delivery_area'      => $raw['internal_delivery_area'] ?? 'all',
             'internal_delivery_cities'    => json_decode($raw['internal_delivery_cities'] ?? '[]', true) ?? [],
             'internal_delivery_min_order' => (float) ($raw['internal_delivery_min_order'] ?? 0),
+            'internal_delivery_free_min_order' => (float) ($raw['internal_delivery_free_min_order'] ?? 0),
+            'handling_fee'                => (float) ($raw['handling_fee'] ?? 0),
         ];
 
         $shipperBaseUrl = $raw['shipper_base_url'] ?? config('services.shipper.base_url', 'https://merchant-api.shipper.id/v3');
@@ -69,7 +70,6 @@ class ShippingController extends Controller implements HasMiddleware
             'shipper_origin_area_id'        => ['nullable', 'string', 'max:50'],
             'active_couriers'               => ['nullable', 'array'],
             'shipping_insurance'            => ['nullable', 'boolean'],
-            'handling_fee'                  => ['nullable', 'numeric', 'min:0'],
             'internal_delivery_enabled'     => ['nullable', 'boolean'],
             'internal_delivery_name'        => ['nullable', 'string', 'max:100'],
             'internal_delivery_cost'        => ['nullable', 'numeric', 'min:0'],
@@ -79,6 +79,8 @@ class ShippingController extends Controller implements HasMiddleware
             'internal_delivery_cities'      => ['nullable', 'array'],
             'internal_delivery_cities.*'    => ['string', 'max:100'],
             'internal_delivery_min_order'   => ['nullable', 'numeric', 'min:0'],
+            'internal_delivery_free_min_order' => ['nullable', 'numeric', 'min:0'],
+            'handling_fee'                  => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $booleanKeys = ['shipping_insurance', 'internal_delivery_enabled'];

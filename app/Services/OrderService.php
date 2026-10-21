@@ -129,7 +129,7 @@ class OrderService
             $isInternalDelivery = ($payload['shipper_rate_id'] ?? null) === 'internal';
 
             if ($isInternalDelivery) {
-                $shippingCost = (float) StoreSetting::get('internal_delivery_cost', 0);
+                $shippingCost = $this->internalDeliveryCost($subtotal);
             } elseif ($payload['courier'] && $payload['shipper_rate_id'] && $payload['destination_area_id']) {
                 $totalWeight = 0;
                 foreach ($validated['items'] as $item) {
@@ -202,7 +202,7 @@ class OrderService
                 }
             }
 
-            $serviceFee = (float) \App\Models\StoreSetting::get('service_fee', 0);
+            $serviceFee = $this->serviceFeeFor($payload['payment_method'] ?? 'bank_transfer');
             $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost + $serviceFee);
 
             // ─── Tax Calculation (Inclusive) ───────────────────────────────────
@@ -311,7 +311,7 @@ class OrderService
                 }
             }
 
-            $serviceFee = (float) \App\Models\StoreSetting::get('service_fee', 0);
+            $serviceFee = $this->serviceFeeFor($payload['payment_method'] ?? 'bank_transfer');
             $grandTotal = max(0, $subtotal - $voucherDiscount + $shippingCost + $serviceFee);
 
             // ─── Tax Calculation (Inclusive) ───────────────────────────────────
@@ -673,6 +673,30 @@ class OrderService
         ]);
 
         return $order->fresh(['items']);
+    }
+
+    /** Biaya layanan per metode bayar. Setelan Promo & Poin: bisa dibatasi ke payment gateway saja. */
+    public function serviceFeeFor(string $paymentMethod): float
+    {
+        $gatewayOnly = filter_var(StoreSetting::get('service_fee_gateway_only', '1'), FILTER_VALIDATE_BOOLEAN);
+
+        if ($gatewayOnly && $paymentMethod !== 'midtrans') {
+            return 0;
+        }
+
+        return (float) StoreSetting::get('service_fee', 0);
+    }
+
+    /** Ongkir kurir toko: gratis kalau subtotal mencapai batas gratis ongkir (0 = tidak ada gratis ongkir). */
+    public function internalDeliveryCost(float $subtotal): float
+    {
+        $freeMin = (float) StoreSetting::get('internal_delivery_free_min_order', 0);
+
+        if ($freeMin > 0 && $subtotal >= $freeMin) {
+            return 0;
+        }
+
+        return (float) StoreSetting::get('internal_delivery_cost', 0);
     }
 
     private function generateOrderNumber(): string

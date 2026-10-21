@@ -306,6 +306,9 @@ watch(
 
 const loginTab = ref<'masuk' | 'daftar'>('masuk');
 
+/** Indeks menu di drawer mobile yang submenu-nya sedang terbuka (akordeon, satu per waktu). */
+const openMobileNav = ref<number | null>(null);
+
 const loginForm = useForm({ email: '', password: '' });
 const registerForm = useForm({
     name: '',
@@ -1001,7 +1004,7 @@ onUnmounted(() => {
                         Rakit PC
                     </Link>
                     <button
-                        class="jp-nav-icon-btn d-lg-none"
+                        class="jp-nav-icon-btn d-xl-none"
                         type="button"
                         data-bs-toggle="offcanvas"
                         data-bs-target="#jpMobileMenu"
@@ -1077,11 +1080,79 @@ onUnmounted(() => {
             <ul class="jp-mobile-nav list-unstyled mb-0">
                 <template v-if="siteHeader?.navbar?.length">
                     <li
-                        v-for="nav in siteHeader.navbar"
+                        v-for="(nav, nIdx) in siteHeader.navbar"
                         :key="nav.title"
                         class="jp-mobile-nav-item"
                     >
+                        <!-- Desktop membuka submenu lewat hover; di layar sentuh pakai akordeon. -->
+                        <template v-if="nav.sections?.length">
+                            <button
+                                type="button"
+                                class="jp-mobile-nav-link jp-mobile-nav-toggle"
+                                :class="{ open: openMobileNav === nIdx }"
+                                :aria-expanded="openMobileNav === nIdx"
+                                :aria-controls="`jp-mobile-sub-${nIdx}`"
+                                @click="
+                                    openMobileNav =
+                                        openMobileNav === nIdx ? null : nIdx
+                                "
+                            >
+                                {{ nav.title }}
+                                <i
+                                    class="fa-solid fa-chevron-down"
+                                    aria-hidden="true"
+                                ></i>
+                            </button>
+                            <ul
+                                :id="`jp-mobile-sub-${nIdx}`"
+                                class="jp-mobile-submenu list-unstyled mb-0"
+                                :style="{
+                                    display:
+                                        openMobileNav === nIdx
+                                            ? 'block'
+                                            : 'none',
+                                }"
+                            >
+                                <li>
+                                    <Link
+                                        :href="nav.link"
+                                        class="jp-mobile-nav-link jp-mobile-subnav-link jp-mobile-subnav-all"
+                                    >
+                                        Lihat semua {{ nav.title }}
+                                    </Link>
+                                </li>
+                                <template
+                                    v-for="(section, sIdx) in nav.sections"
+                                    :key="sIdx"
+                                >
+                                    <li
+                                        v-if="section.label"
+                                        class="jp-mobile-sub-label"
+                                    >
+                                        {{ section.label }}
+                                    </li>
+                                    <li
+                                        v-for="item in section.items"
+                                        :key="item.title"
+                                    >
+                                        <Link
+                                            :href="item.link"
+                                            class="jp-mobile-nav-link jp-mobile-subnav-link"
+                                        >
+                                            <i
+                                                v-if="item.icon"
+                                                :class="item.icon"
+                                                class="jp-mobile-sub-icon"
+                                                aria-hidden="true"
+                                            ></i>
+                                            {{ item.title }}
+                                        </Link>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
                         <Link
+                            v-else
                             :href="nav.link"
                             :class="[
                                 'jp-mobile-nav-link',
@@ -3441,44 +3512,26 @@ onUnmounted(() => {
                             flex-wrap: wrap;
                         "
                     >
-                        <template v-if="siteFooter?.policy_links?.length">
-                            <a
-                                v-for="pl in siteFooter.policy_links"
-                                :key="pl.label"
-                                :href="pl.url"
-                                style="
-                                    font-size: var(--jp-text-xs);
-                                    color: rgba(255, 255, 255, 0.45);
-                                    transition: color 0.2s;
-                                "
-                                onmouseover="
-                                    this.style.color = 'rgba(255,255,255,0.8)'
-                                "
-                                onmouseout="
-                                    this.style.color = 'rgba(255,255,255,0.45)'
-                                "
-                            >
-                                {{ pl.label }}
-                            </a>
-                        </template>
-                        <template v-else>
-                            <a
-                                href="#"
-                                style="
-                                    font-size: var(--jp-text-xs);
-                                    color: rgba(255, 255, 255, 0.45);
-                                "
-                                >Kebijakan Privasi</a
-                            >
-                            <a
-                                href="#"
-                                style="
-                                    font-size: var(--jp-text-xs);
-                                    color: rgba(255, 255, 255, 0.45);
-                                "
-                                >Syarat &amp; Ketentuan</a
-                            >
-                        </template>
+                        <!-- Hanya tampil kalau admin sudah mengisi tautannya; tanpa tautan cadangan ke "#". -->
+                        <a
+                            v-for="pl in siteFooter?.policy_links ?? []"
+                            :key="pl.label"
+                            :href="pl.url"
+                            class="jp-footer-policy-link"
+                            style="
+                                font-size: var(--jp-text-xs);
+                                color: rgba(255, 255, 255, 0.6);
+                                transition: color 0.2s;
+                            "
+                            onmouseover="
+                                this.style.color = 'rgba(255,255,255,0.85)'
+                            "
+                            onmouseout="
+                                this.style.color = 'rgba(255,255,255,0.6)'
+                            "
+                        >
+                            {{ pl.label }}
+                        </a>
                     </div>
                 </div>
                 <!-- Baris 2: payment badges tengah -->
@@ -3581,6 +3634,31 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* ── Drawer mobile: submenu akordeon ─────────────── */
+.jp-mobile-nav-link:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: -2px;
+}
+
+.jp-mobile-subnav-all {
+    font-weight: var(--jp-fw-semibold);
+    color: var(--jp-primary);
+}
+
+.jp-mobile-sub-label {
+    padding: var(--jp-space-3) var(--jp-space-5) var(--jp-space-1)
+        var(--jp-space-8);
+    font-size: var(--jp-text-xs);
+    font-weight: var(--jp-fw-semibold);
+    color: var(--jp-gray-600);
+}
+
+.jp-mobile-sub-icon {
+    width: 1rem;
+    text-align: center;
+    color: var(--jp-gray-500);
+}
+
 /* ── Brand marquee ─────────────────────────────── */
 .jp-brand-marquee {
     overflow: hidden;

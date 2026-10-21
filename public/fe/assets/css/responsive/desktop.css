@@ -39,20 +39,11 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
-  /* Search sudah berupa tombol ikon (44px) yang membuka overlay, jadi menu
-   * tidak perlu lagi dipadatkan mati-matian demi memberi ruang kolom search. */
-  .jp-nav-link {
-    padding   : var(--jp-space-2) var(--jp-space-2);
-    font-size : var(--jp-text-xs);
-  }
-
-  .jp-navbar-actions {
-    gap : var(--jp-space-1);
-  }
-
-  /* Mega dropdown sedikit lebih kecil */
-  .jp-mega-dropdown {
-    min-width : 480px;
+  /* Menu inline baru muat mulai ~1070px (mouse) dan lebih lebar lagi di layar sentuh
+   * (ikon 44px). Di rentang ini baris navbar meluber 70-90px dan tombol akun/Rakit PC
+   * terpotong keluar layar, jadi pakai hamburger (.d-xl-none) seperti tablet. */
+  .jp-nav-menu {
+    display : none;
   }
 
 
@@ -174,6 +165,12 @@
    * 🧭 NAVBAR
    * ────────────────────────────────────────── */
 
+  /* Di 1200px baris navbar kurang ~4px (mouse) dan ~40px (layar sentuh, ikon 44px).
+   * Padding samping tautan menu 12px -> 8px menghemat ~56px. */
+  .jp-nav-link {
+    padding-left  : var(--jp-space-2);
+    padding-right : var(--jp-space-2);
+  }
 
 
   /* ──────────────────────────────────────────

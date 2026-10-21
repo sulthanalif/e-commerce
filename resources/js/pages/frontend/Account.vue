@@ -412,11 +412,12 @@ const s = {
                                     display: inline-flex;
                                     align-items: center;
                                     gap: 0.375rem;
-                                    background: #f59e0b;
+                                    background: #b45309;
                                     color: #fff;
                                     border: none;
                                     border-radius: 0.4rem;
                                     padding: 0.4rem 0.875rem;
+                                    min-height: 44px;
                                     font-size: 0.75rem;
                                     font-weight: 700;
                                     cursor: pointer;

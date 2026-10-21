@@ -299,9 +299,15 @@
 
 .jp-article-layout {
   display               : grid;
-  grid-template-columns : 1fr 280px;
+  grid-template-columns : minmax(0, 1fr) 280px;
   gap                   : var(--jp-space-10);
   align-items           : start;
+}
+
+/* Kolom artikel boleh menyempit di bawah lebar isi terpanjang (URL, tabel lebar);
+ * isi yang lebar lalu dibungkus/digulir di dalamnya, bukan mendorong halaman. */
+.jp-article-layout > * {
+  min-width : 0;
 }
 
 /* Article header */
@@ -388,7 +394,14 @@
 }
 
 .jp-article-body {
-  overflow-wrap : anywhere;
+  /* break-word, bukan anywhere: anywhere juga memperkecil lebar minimum konten, sehingga sel
+   * tabel boleh menyusut di bawah satu kata dan kata terpotong di tengah ("Motherbo-ard").
+   * break-word tetap memotong URL panjang di paragraf. */
+  overflow-wrap : break-word;
+}
+
+.jp-article-body pre {
+  overflow-x : auto;
 }
 
 .jp-article-body h2 {
@@ -512,7 +525,9 @@
   border-collapse : separate;
   border-spacing  : 0;
   border-radius   : var(--jp-radius-xl);
-  overflow        : hidden;
+  /* auto, bukan hidden: hidden menimpa overflow-x: auto di atas sehingga tabel lebar terpotong.
+   * auto tetap memangkas sudut sesuai border-radius. */
+  overflow-x      : auto;
   border          : var(--jp-border-width) solid var(--jp-border-color);
   margin          : var(--jp-space-6) 0;
   font-size       : var(--jp-text-sm);
@@ -530,6 +545,35 @@
   padding     : var(--jp-space-3) var(--jp-space-4);
   border-bottom: var(--jp-border-width) solid var(--jp-border-color);
   color       : var(--jp-gray-700);
+}
+
+/* Isi sel dari editor berupa blok (judul, paragraf, daftar, gambar). Perataan mengikuti jenis tabel:
+ * - tabel data (lebih dari satu baris): rata atas, supaya isi kolom sejajar;
+ * - tabel tata letak satu baris (gambar di samping teks): rata tengah;
+ * - deretan kartu gambar + judul tanpa teks: rata bawah, supaya judul sebaris. */
+.jp-article-body :is(td, th) {
+  vertical-align : top;
+}
+
+.jp-article-body table:has(> tbody > tr:only-child) :is(td, th) {
+  vertical-align : middle;
+}
+
+.jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
+  vertical-align : bottom;
+}
+
+.jp-article-body :is(td, th) :is(h2, h3, h4) {
+  font-size : var(--jp-text-lg);
+}
+
+.jp-article-body :is(td, th) > :first-child {
+  margin-top : 0;
+}
+
+.jp-article-body :is(td, th) img {
+  margin : 0 auto var(--jp-space-3);
+  border-radius : var(--jp-radius-md);
 }
 
 .jp-article-body tr:last-child td {
@@ -685,7 +729,7 @@
 @media (max-width: 991px) {
   .jp-blog-layout,
   .jp-article-layout {
-    grid-template-columns : 1fr;
+    grid-template-columns : minmax(0, 1fr);
   }
 
   .jp-blog-sidebar {
@@ -729,6 +773,55 @@
 
   .jp-blog-featured-title {
     font-size : var(--jp-text-xl);
+  }
+}
+
+/* Tabel di artikel pada layar sempit (≤640px).
+ * - Satu baris = tabel tata letak (gambar di samping teks, deretan kartu dari situs lain):
+ *   sel disusun ulang. Sel berteks ditumpuk; baris yang isinya hanya gambar + judul jadi grid 2 kolom.
+ * - Lebih dari satu baris = tabel data: kolom dipertahankan (menumpuk akan memisahkan judul
+ *   kolom dari isinya), tiap sel diberi lebar terbaca, dan tabel bisa digeser ke samping. */
+@media (max-width: 640px) {
+  .jp-article-body table:has(> tbody > tr:only-child) {
+    border : none;
+  }
+
+  .jp-article-body table:has(> tbody > tr:only-child) :is(tbody, tr, td, th) {
+    display : block;
+    width   : 100%;
+  }
+
+  .jp-article-body table:has(> tbody > tr:only-child) :is(td, th) {
+    padding       : 0 0 var(--jp-space-5);
+    border-bottom : none;
+    background    : none;
+  }
+
+  .jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) {
+    display               : grid;
+    grid-template-columns : repeat(2, minmax(0, 1fr));
+    gap                   : var(--jp-space-4);
+    align-items           : end;
+  }
+
+  .jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
+    padding : 0;
+  }
+
+  .jp-article-body table:has(> tbody > tr:only-child) img {
+    width      : auto;
+    max-width  : min(100%, 280px);
+    max-height : 220px;
+    display    : block;
+  }
+
+  /* Judul tepat di bawah gambar (kartu komponen): jaraknya mengikuti gambar, bukan margin judul. */
+  .jp-article-body table:has(> tbody > tr:only-child) img + :is(h2, h3, h4) {
+    margin-top : var(--jp-space-2);
+  }
+
+  .jp-article-body table:not(:has(> tbody > tr:only-child)) :is(td, th) {
+    min-width : 10rem;
   }
 }
 

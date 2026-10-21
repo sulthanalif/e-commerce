@@ -1191,3 +1191,111 @@ body {
   .jp-summary-total-price { font-size: var(--jp-text-lg); }
 
 }
+
+
+/* ──────────────────────────────────────────
+ * 👆 PERANGKAT SENTUH — target sentuh minimal 44×44px
+ * Hanya untuk pointer kasar (jari), jadi tampilan desktop dengan mouse tidak berubah.
+ * Audit 360px/768px: banyak kontrol 26–42px, ikon 24–36px.
+ * ────────────────────────────────────────── */
+@media (pointer: coarse) {
+
+  /* Tombol, chip, dan tautan berbentuk tombol: tinggi minimal 44px.
+   * Yang bukan flex semuanya <button>, isinya tetap rata tengah vertikal. */
+  .jp-btn,
+  .jp-btn-sm,
+  .jp-btn-cart,
+  .jp-btn-rakit,
+  .jp-config-option,
+  .jp-variant-btn,
+  .jp-variant-trigger,
+  .jp-blog-cat-chip,
+  .jp-shop-cat-chip,
+  .jp-contact-topic-btn,
+  .jp-share-btn,
+  .jp-mobile-filter-btn,
+  .jp-tag,
+  .jp-see-all,
+  .jp-blog-read-more,
+  .jp-article-cat,
+  .jp-product-review-count,
+  .jp-blog-cat,
+  .jp-qty-value,
+  .jp-price-range-input,
+  .jp-sidebar-reset,
+  .skip-to-content {
+    min-height : 44px;
+  }
+
+  /* Logo & ikon header (cari, lacak, bantuan, menu): 44×44. */
+  .jp-navbar-brand,
+  .jp-nav-icon-btn {
+    min-width  : 44px;
+    min-height : 44px;
+  }
+
+  /* Tautan teks berdiri sendiri (kontak footer, kebijakan, breadcrumb, nama produk di keranjang). */
+  .jp-footer-contact-item a,
+  .jp-footer-policy-link,
+  .jp-breadcrumb-item a,
+  .jp-cart-item-name {
+    display     : inline-flex;
+    align-items : center;
+    min-height  : 44px;
+  }
+  .jp-footer-contact-item {
+    align-items   : center;
+    margin-bottom : 0;
+  }
+  /* Tinggi breadcrumb sudah diambil oleh tautannya; padding bar dikurangi supaya tidak membengkak. */
+  .jp-breadcrumb-wrap { padding-block: 0; }
+
+  /* Tombol ikon yang berdampingan: diperbesar langsung, bukan lewat area tak terlihat,
+   * supaya area sentuhnya tidak saling tumpang tindih. */
+  .jp-view-btn,
+  .jp-page-link,
+  .jp-qty-btn,
+  .jp-cart-item-remove {
+    min-width  : 44px;
+    min-height : 44px;
+  }
+
+  /* Ikon kecil yang berdiri sendiri: ukuran visual tetap, area sentuh diperluas
+   * dengan lapisan transparan di sekelilingnya. Wishlist & tombol WA sudah absolute/fixed. */
+  .jp-footer-social-link {
+    position : relative;
+  }
+
+  .jp-product-card-wishlist::after,
+  .jp-gallery-wishlist::after,
+  .jp-footer-social-link::after,
+  .jp-wa-float::after {
+    content  : '';
+    position : absolute;
+    inset    : -7px;
+  }
+  /* Ikon sosial berjarak 12px: perluasan 4px per sisi menjadi 44px tanpa bertumpuk. */
+  .jp-footer-social-link::after { inset: -4px; }
+
+  /* Titik indikator slider: 44×44 dengan titik visual tetap 8px (aktif 24px). */
+  .jp-hero-indicators { gap: 0; }
+  .jp-hero-dot {
+    width           : 44px;
+    height          : 44px;
+    border          : 18px solid transparent;
+    background-clip : content-box;
+  }
+  .jp-hero-dot.active {
+    width             : 44px;
+    border-left-width : 10px;
+    border-right-width: 10px;
+  }
+
+  /* Tautan footer: satu baris = satu target 44px; jarak antarbaris diambil dari tinggi itu. */
+  .jp-footer-links { gap: 0; }
+  .jp-footer-links a {
+    display     : inline-flex;
+    align-items : center;
+    min-height  : 44px;
+  }
+}

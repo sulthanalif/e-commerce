@@ -525,18 +525,24 @@ const formatDate = (dateStr: string | null) => {
                                             class="jp-form-control"
                                             placeholder="Cari artikel..."
                                             aria-label="Cari artikel blog"
-                                            style="padding-right: 40px"
+                                            style="padding-right: 48px"
                                         />
+                                        <!-- Tombol selebar 44px setinggi kolom: area sentuh cukup untuk jempol. -->
                                         <button
                                             type="submit"
                                             style="
                                                 position: absolute;
-                                                right: 8px;
-                                                top: 50%;
-                                                transform: translateY(-50%);
+                                                right: 0;
+                                                top: 0;
+                                                bottom: 0;
+                                                width: 44px;
+                                                min-height: 44px;
+                                                display: flex;
+                                                align-items: center;
+                                                justify-content: center;
                                                 background: none;
                                                 border: none;
-                                                color: var(--jp-gray-400);
+                                                color: var(--jp-gray-500);
                                                 cursor: pointer;
                                                 font-size: var(--jp-text-sm);
                                             "

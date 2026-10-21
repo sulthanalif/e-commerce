@@ -30,7 +30,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `shipper_origin_area_id` | string | null | ID area asal pengiriman (Shipper area ID) |
 | `active_couriers` | JSON array | `[]` | Kurir yang aktif (JNE, SICEPAT, dll) |
 | `shipping_insurance` | bool | false | Bebankan biaya asuransi ke pembeli (order selalu diasuransikan — lihat `docs/features/shipping.md`) |
-| `handling_fee` | decimal | 0 | Tambahan ke setiap tarif kurir Shipper (bukan kurir toko) |
+| `handling_fee` | decimal | 2000 | Tambahan ke setiap tarif kurir Shipper (bukan kurir toko) |
 | `internal_delivery_enabled` | bool | false | Aktifkan antar toko |
 | `internal_delivery_name` | string | `Antar Toko` | Nama opsi antar toko |
 | `internal_delivery_cost` | decimal | 0 | Biaya antar toko |
@@ -39,7 +39,7 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `internal_delivery_area` | string | `all` | `all` atau `specific` |
 | `internal_delivery_cities` | JSON array | `[]` | Kota yang dilayani (jika specific) |
 | `internal_delivery_min_order` | decimal | 0 | Minimum order untuk antar toko |
-| `internal_delivery_free_min_order` | decimal | 0 | Antar toko gratis mulai subtotal ini (0 = selalu pakai `internal_delivery_cost`) |
+| `internal_delivery_free_min_order` | decimal | 5000000 | Antar toko gratis mulai subtotal ini (0 = selalu pakai `internal_delivery_cost`) |
 
 **Halaman setelan:** `admin-settings.shipping.*` → `Settings/ShippingController`
 
@@ -56,10 +56,15 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `midtrans_merchant_id` | string | null | Merchant ID Midtrans |
 | `tax_enabled` | bool | false | Aktifkan pajak |
 | `tax_percentage` | decimal | 11 | Persentase pajak (%) |
-| `service_fee` | decimal | 0 | Biaya layanan |
+| `service_fee` | decimal | 5000 | Biaya layanan |
 | `service_fee_gateway_only` | bool | true | Biaya layanan hanya untuk `payment_method = midtrans`; dihitung ulang saat pembeli ganti metode bayar |
 
 **Halaman setelan:** `admin-settings.payment.*` → `Settings/PaymentController`
+
+---
+
+Nilai awal `service_fee`, `handling_fee`, `internal_delivery_free_min_order`, dan area kurir toko Jakarta diisi migration
+`2026_10_21_184052_set_default_promo_fee_settings` (hanya kalau belum ada atau masih 0).
 
 ---
 

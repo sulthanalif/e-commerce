@@ -189,12 +189,50 @@ class BlogPostService
             'total_published' => $totalPublished,
             'total_views'     => $totalViews,
             'views_today'     => $viewsToday,
+            'trend'           => $this->viewsTrend(),
             'top_post'        => $topPost ? [
                 'title' => $topPost->title,
                 'views' => (int) $topPost->views_count,
                 'slug'  => $topPost->slug,
             ] : null,
         ];
+    }
+
+    /**
+     * Pembaca unik semua artikel: 30 hari terakhir (per hari) dan 12 minggu terakhir (Senin-Minggu).
+     * Satu query, dikelompokkan per tanggal. Label tanggal diformat di frontend (locale id-ID).
+     */
+    public function viewsTrend(): array
+    {
+        $weekStart = today()->startOfWeek()->subWeeks(11);
+
+        $counts = BlogPostView::where('viewed_date', '>=', $weekStart->toDateString())
+            ->selectRaw('viewed_date, count(*) as cnt')
+            ->groupBy('viewed_date')
+            ->pluck('cnt', 'viewed_date')
+            ->mapWithKeys(fn ($cnt, $date) => [substr((string) $date, 0, 10) => (int) $cnt]);
+
+        $daily = [];
+        for ($i = 29; $i >= 0; $i--) {
+            $d = today()->subDays($i)->toDateString();
+            $daily[] = ['start' => $d, 'end' => $d, 'views' => $counts[$d] ?? 0];
+        }
+
+        $weekly = [];
+        for ($w = 0; $w < 12; $w++) {
+            $start = $weekStart->copy()->addWeeks($w);
+            $views = 0;
+            for ($d = 0; $d < 7; $d++) {
+                $views += $counts[$start->copy()->addDays($d)->toDateString()] ?? 0;
+            }
+            $weekly[] = [
+                'start' => $start->toDateString(),
+                'end'   => $start->copy()->addDays(6)->toDateString(),
+                'views' => $views,
+            ];
+        }
+
+        return ['daily' => $daily, 'weekly' => $weekly];
     }
 
     public function getPostAnalytics(BlogPost $post): array

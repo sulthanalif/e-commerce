@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/components/AlertDialog.vue';
+import BlogViewsTrend, { type TrendPoint } from '@/components/BlogViewsTrend.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,6 +68,7 @@ interface BlogAnalytics {
         views: number;
         slug: string;
     } | null;
+    trend: { daily: TrendPoint[]; weekly: TrendPoint[] };
 }
 
 const page = usePage();
@@ -440,6 +442,8 @@ const breadcrumbs = [
                     </CardContent>
                 </Card>
             </div>
+
+            <BlogViewsTrend v-if="props.analytics" :trend="props.analytics.trend" />
 
             <div
                 class="overflow-hidden rounded-xl border bg-card shadow-sm"

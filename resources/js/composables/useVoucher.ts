@@ -222,38 +222,49 @@ export function useVoucher() {
                 persist(vouchers.value);
             };
 
-            if (needProduct) {
-                const best = list
-                    .filter((v) => v.type === 'product_discount')
-                    .sort(
-                        (a, b) =>
-                            estimateValue(b, subtotal) -
-                            estimateValue(a, subtotal),
-                    )[0];
-                if (best && estimateValue(best, subtotal) > 0) {
+            // Estimasi di sini tidak tahu syarat produk/kategori voucher, jadi kandidat teratas bisa
+            // ditolak server (422). Coba berurutan dari estimasi tertinggi sampai ada yang diterima.
+            const applyFirstAccepted = async (candidates: AvailableVoucher[]) => {
+                for (const v of candidates) {
                     try {
-                        await silentApply(best);
+                        await silentApply(v);
+                        return;
                     } catch {
-                        /* ignore */
+                        /* ditolak server: coba kandidat berikutnya */
                     }
                 }
+            };
+
+            if (needProduct) {
+                await applyFirstAccepted(
+                    list
+                        .filter(
+                            (v) =>
+                                v.type === 'product_discount' &&
+                                estimateValue(v, subtotal) > 0,
+                        )
+                        .sort(
+                            (a, b) =>
+                                estimateValue(b, subtotal) -
+                                estimateValue(a, subtotal),
+                        ),
+                );
             }
 
             if (needShipping) {
-                const best = list
-                    .filter((v) => v.type === 'shipping_discount')
-                    .sort(
-                        (a, b) =>
-                            estimateValue(b, subtotal, shippingCost) -
-                            estimateValue(a, subtotal, shippingCost),
-                    )[0];
-                if (best && estimateValue(best, subtotal, shippingCost!) > 0) {
-                    try {
-                        await silentApply(best);
-                    } catch {
-                        /* ignore */
-                    }
-                }
+                await applyFirstAccepted(
+                    list
+                        .filter(
+                            (v) =>
+                                v.type === 'shipping_discount' &&
+                                estimateValue(v, subtotal, shippingCost) > 0,
+                        )
+                        .sort(
+                            (a, b) =>
+                                estimateValue(b, subtotal, shippingCost) -
+                                estimateValue(a, subtotal, shippingCost),
+                        ),
+                );
             }
         } catch {
             // silently fail — guest / network error

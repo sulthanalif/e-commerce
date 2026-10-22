@@ -21,6 +21,7 @@ class WarmCatalogThumbs implements ShouldQueue
 
     public function handle(): void
     {
+        set_time_limit(0); // bisa jalan setelah response (dispatchAfterResponse), ribuan foto butuh beberapa menit
         Product::with('images')->chunkById(100, function ($products) {
             foreach ($products as $p) {
                 $path = ImageHandler::firstImagePath($p->images);

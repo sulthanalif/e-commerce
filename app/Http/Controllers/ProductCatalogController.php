@@ -7,6 +7,7 @@ use App\Jobs\WarmCatalogThumbs;
 use App\Models\Appearance;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Discount;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,6 +27,10 @@ class ProductCatalogController extends Controller implements HasMiddleware
     // Preview hanya merender produk secukupnya untuk ±2 halaman supaya cepat.
     private const PREVIEW_ROWS = 4;
 
+    // Batas produk per file. Terukur lokal: 426 produk bergambar = ±145 MB memori dan ±26 detik.
+    // Ribuan produk sekaligus melewati batas memori/waktu hosting (demo: 2.991 produk -> error 500).
+    private const MAX_PRODUCTS = ['grid' => 400, 'table' => 600];
+
     public static function middleware(): array
     {
         return [new Middleware('can:product-page')];
@@ -33,14 +38,16 @@ class ProductCatalogController extends Controller implements HasMiddleware
 
     public function index()
     {
-        // Satu job per 30 menit cukup; thumbnail yang sudah ada dilewati.
+        // Satu kali per 30 menit cukup; thumbnail yang sudah ada dilewati.
+        // Jalan di proses yang sama setelah halaman terkirim, jadi tidak butuh queue worker.
         if (Cache::add('catalog-thumbs-warming', true, now()->addMinutes(30))) {
-            WarmCatalogThumbs::dispatch();
+            WarmCatalogThumbs::dispatchAfterResponse();
         }
 
         return Inertia::render('master/product/Catalog', [
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands'     => Brand::orderBy('name')->get(['id', 'name']),
+            'discounts'  => Discount::orderByDesc('start_date')->get(['id', 'title', 'start_date', 'end_date', 'is_active']),
             'storeName'  => StoreSetting::get('store_name', config('app.name')),
         ]);
     }
@@ -54,7 +61,8 @@ class ProductCatalogController extends Controller implements HasMiddleware
         return $this->pdf($o, $products, $limit)
             ->stream('preview.pdf')
             ->header('X-Catalog-Total', (string) $products->count())
-            ->header('X-Catalog-Shown', (string) min($limit, $products->count()));
+            ->header('X-Catalog-Shown', (string) min($limit, $products->count()))
+            ->header('X-Catalog-Max', (string) $this->maxProducts($o));
     }
 
     public function download(Request $request)
@@ -62,10 +70,24 @@ class ProductCatalogController extends Controller implements HasMiddleware
         // ponytail: render sinkron. Pindahkan ke queue job kalau katalog ribuan produk mulai timeout.
         set_time_limit(300);
 
-        $o    = $this->options($request);
+        $o        = $this->options($request);
+        $products = $this->products($o);
+        $max      = $this->maxProducts($o);
+
+        if ($products->count() > $max) {
+            return response()->json([
+                'message' => "Katalog berisi {$products->count()} produk, maksimal {$max} per file. Persempit dengan filter kategori, brand, atau diskon.",
+            ], 422);
+        }
+
         $name = 'Katalog-' . str($o['title'])->slug() . '-' . now()->format('Y-m-d') . '.pdf';
 
-        return $this->pdf($o, $this->products($o))->download($name);
+        return $this->pdf($o, $products)->download($name);
+    }
+
+    private function maxProducts(array $o): int
+    {
+        return self::MAX_PRODUCTS[$o['layout'] === 'table' ? 'table' : 'grid'];
     }
 
     private function options(Request $request): array
@@ -75,6 +97,8 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'category_ids.*' => ['string'],
             'brand_ids'      => ['nullable', 'array'],
             'brand_ids.*'    => ['string'],
+            'discount_ids'   => ['nullable', 'array'],
+            'discount_ids.*' => ['string'],
             'stock'          => ['nullable', 'in:hide,label,show'],
             'paper'          => ['nullable', 'in:a4,folio,letter,a5'],
             'orientation'    => ['nullable', 'in:portrait,landscape'],
@@ -87,6 +111,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
         return [
             'category_ids'     => $v['category_ids'] ?? [],
             'brand_ids'        => $v['brand_ids'] ?? [],
+            'discount_ids'     => $v['discount_ids'] ?? [],
             'stock'            => $v['stock'] ?? 'hide',
             'paper'            => $v['paper'] ?? 'a4',
             'orientation'      => $v['orientation'] ?? 'portrait',
@@ -97,6 +122,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'include_inactive' => $request->boolean('include_inactive'),
             'group_category'   => $request->boolean('group_category', true),
             'show_price'       => $request->boolean('show_price', true),
+            'show_discount'    => $request->boolean('show_discount', true),
             'show_variants'    => $request->boolean('show_variants', true),
             'show_desc'        => $request->boolean('show_desc'),
             'show_code'        => $request->boolean('show_code'),
@@ -107,22 +133,28 @@ class ProductCatalogController extends Controller implements HasMiddleware
     private function products(array $o): Collection
     {
         $hideEmpty = $o['stock'] === 'hide';
+        $promoIds  = $o['discount_ids'];
+        // Diskon dipilih: hanya produk/varian yang ikut diskon itu, dan harganya memakai diskon itu
+        // walau event belum mulai (katalog bisa disiapkan sebelum promo jalan). Tanpa pilihan: diskon aktif hari ini.
+        $inPromo   = fn ($q) => $q->whereIn('discount_id', $promoIds);
 
         $products = Product::query()
             ->when(! $o['include_inactive'], fn ($q) => $q->where('is_active', true))
             ->when($o['category_ids'], fn ($q, $ids) => $q->whereIn('category_id', $ids))
             ->when($o['brand_ids'], fn ($q, $ids) => $q->whereIn('brand_id', $ids))
             ->when($hideEmpty, fn ($q) => $q->whereHas('skus', fn ($s) => $s->where('stock', '>', 0)))
+            ->when($promoIds, fn ($q) => $q->whereHas('skus.discountItems', $inPromo))
             ->with([
                 'category:id,name',
                 'brand:id,name',
                 'images',
                 'skus' => fn ($q) => $q
                     ->when($hideEmpty, fn ($s) => $s->where('stock', '>', 0))
-                    ->with(['attributeValues.attribute', 'discountItems' => fn ($d) => $d->active()]),
+                    ->when($promoIds, fn ($s) => $s->whereHas('discountItems', $inPromo))
+                    ->with(['attributeValues.attribute', 'discountItems' => $promoIds ? $inPromo : fn ($d) => $d->active()]),
             ])
             ->get()
-            ->map(fn (Product $p) => $this->row($p))
+            ->map(fn (Product $p) => $this->row($p, $o['show_discount']))
             ->filter(fn ($r) => $r['variants']->isNotEmpty());
 
         $sorted = match ($o['sort']) {
@@ -135,17 +167,18 @@ class ProductCatalogController extends Controller implements HasMiddleware
         return ($o['group_category'] ? $sorted->sortBy('category', SORT_NATURAL | SORT_FLAG_CASE) : $sorted)->values();
     }
 
-    private function row(Product $p): array
+    private function row(Product $p, bool $showDiscount): array
     {
-        $variants = $p->skus->map(function ($sku) {
+        $variants = $p->skus->map(function ($sku) use ($showDiscount) {
             $raw   = (float) $sku->price;
-            $di    = $sku->discountItems->first();
+            // SKU bisa ikut lebih dari satu diskon terpilih: pakai harga termurah.
+            $final = $showDiscount ? $sku->discountItems->map(fn ($di) => $di->applyTo($raw))->min() : null;
             $label = $sku->attributeValues->map(fn ($av) => $av->value)->filter()->implode(' / ');
 
             return [
-                'label'    => $label ?: $sku->sku_code,
-                'price'    => $di ? $di->applyTo($raw) : $raw,
-                'original' => $di ? $raw : null,
+                'label'    => $label ?: null, // tanpa atribut: jangan tampilkan kode SKU sebagai nama varian
+                'price'    => $final !== null && $final < $raw ? $final : $raw,
+                'original' => $final !== null && $final < $raw ? $raw : null,
                 'stock'    => (int) $sku->stock,
             ];
         })->sortBy('price')->values();
@@ -200,7 +233,9 @@ class ProductCatalogController extends Controller implements HasMiddleware
         $pageH = $o['orientation'] === 'landscape' ? $w : $h;
 
         $appearance = Appearance::latest()->first();
-        $logo       = $appearance?->logo_app ? storage_path('app/public/' . $appearance->logo_app) : null;
+        // Logo aplikasi, kalau belum diisi pakai ikon aplikasi (yang juga dipakai sidebar admin).
+        $logoPath   = $appearance?->logo_app ?: $appearance?->icon_app;
+        $logo       = $logoPath ? storage_path('app/public/' . $logoPath) : null;
 
         $storeName  = StoreSetting::get('store_name', config('app.name'));
         $storePhone = StoreSetting::get('store_phone') ?: (StoreSetting::get('whatsapp_number') ?: '');
@@ -217,6 +252,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'discounted' => $all->whereNotNull('original')->count(),
             'categories' => $all->countBy('category'),
             'hero'     => $products->whereNotNull('image')->take(3)->values(),
+            'promos'   => $o['discount_ids'] ? Discount::whereIn('id', $o['discount_ids'])->orderBy('start_date')->get(['title', 'start_date', 'end_date']) : collect(),
             'store'    => [
                 'name'    => $storeName,
                 'address' => StoreSetting::get('store_address'),

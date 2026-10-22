@@ -18,6 +18,11 @@
     $H      = $pageH;   // koordinat elemen sampul dihitung dari tinggi kertas penuh
     $site   = preg_replace('#^https?://#', '', rtrim(config('app.url'), '/'));
     $catNo  = 0;
+    // Periode promo dari diskon yang dipilih (gabungan: mulai paling awal s.d. selesai paling akhir)
+    $period = $promos->isNotEmpty()
+        ? $promos->min('start_date')->locale('id')->translatedFormat('j M') . ' – ' . $promos->max('end_date')->locale('id')->translatedFormat('j M Y')
+        : null;
+    $validity = $period ? 'promo ' . $promos->pluck('title')->implode(', ') . ' · ' . $period : 'berlaku per ' . $date;
 @endphp
 <style>
     @font-face { font-family: 'Inter'; font-weight: normal; src: url("{{ $font('Inter-Regular.ttf') }}") format('truetype'); }
@@ -157,7 +162,7 @@
         <div class="abs" style="top: {{ round($H * 0.27) }}pt;">
             <div class="cover-bar"></div>
             <h1 class="cover-title heavy">{{ $o['title'] }}</h1>
-            <div class="soft" style="font-size: 10pt; margin-top: 8pt;">{{ $store['name'] }} · berlaku per {{ $date }}</div>
+            <div class="soft" style="font-size: 10pt; margin-top: 8pt;">{{ $store['name'] }} · {{ $validity }}</div>
             <div class="soft" style="font-size: 9pt; margin-top: 3pt;">{{ $total }} produk{{ $categories->count() > 1 ? ' dalam ' . $categories->count() . ' kategori' : '' }}</div>
         </div>
         @if ($hero->isNotEmpty())
@@ -188,17 +193,19 @@
         <div class="abs top" style="top: {{ round($H * 0.20) }}pt;">
             <div class="cover-bar"></div>
             <h1 class="cover-title heavy">{{ $o['title'] }}</h1>
-            <div style="font-size: 10pt; margin-top: 8pt; color: #334155;">{{ $store['name'] }} · berlaku per {{ $date }}</div>
+            <div style="font-size: 10pt; margin-top: 8pt; color: #334155;">{{ $store['name'] }} · {{ $validity }}</div>
         </div>
         <div class="fill orange" style="top: {{ round($H * 0.42) }}pt; height: {{ round($H * 0.58) - 46 }}pt;">
             <div style="padding: 30pt 40pt 0;">
                 <div class="heavy" style="font-size: 24pt; line-height: 1.1; margin-bottom: 18pt;">
-                    @if ($discounted > 0){{ $discounted }} produk sedang diskon @else{{ $total }} produk pilihan @endif
+                    @if ($discounted > 0){{ $discounted }} produk {{ $period ? 'promo' : 'sedang diskon' }} @else{{ $total }} produk pilihan @endif
                 </div>
                 @if ($hero->isNotEmpty())
                     <table class="hero" width="100%"><tr>
                         @foreach ($hero as $h)
-                            <td class="tile"><table width="100%"><tr><td class="ph"><img src="{{ $h['image'] }}"></td></tr></table></td>
+                            <td class="tile">
+                                <table width="100%"><tr><td class="ph" style="height: {{ round($H * 0.22) }}pt;"><img src="{{ $h['image'] }}" style="max-height: {{ round($H * 0.22) - 14 }}pt;"></td></tr></table>
+                            </td>
                         @endforeach
                     </tr></table>
                 @endif
@@ -218,7 +225,7 @@
         </div>
         <div class="abs" style="top: {{ round($H * 0.22) }}pt;">
             <h1 class="cover-title heavy" style="color: #1E3A8A;">{{ $o['title'] }}</h1>
-            <div class="soft" style="font-size: 10pt; margin: 8pt 0 18pt;">{{ $store['name'] }} · berlaku per {{ $date }}</div>
+            <div class="soft" style="font-size: 10pt; margin: 8pt 0 18pt;">{{ $store['name'] }} · {{ $validity }}</div>
             <div class="cover-bar"></div>
             @if ($categories->count() > 1)
                 <div style="font-size: 8pt; font-weight: bold; color: #1E3A8A; margin: 14pt 0 4pt;">Isi katalog</div>
@@ -252,15 +259,15 @@
             @if ($theme === 'klasik')
                 <table class="cat-band"><tr><td>
                     <span class="cat-name heavy">{{ $category }}</span>
-                    &nbsp; <span class="chip">{{ $items->count() }} produk</span>
+                    &nbsp; <span class="chip">{{ $categories[$category] ?? $items->count() }} produk</span>
                 </td></tr></table>
             @elseif ($theme === 'promo')
                 <table width="100%" class="cat-rule"><tr>
                     <td style="width: 1%; white-space: nowrap; vertical-align: bottom;" class="cat-no heavy">{{ str_pad($catNo, 2, '0', STR_PAD_LEFT) }}</td>
-                    <td style="vertical-align: bottom; padding-bottom: 4pt;"><span class="cat-name heavy">{{ $category }}</span> &nbsp;<span class="chip">{{ $items->count() }} produk</span></td>
+                    <td style="vertical-align: bottom; padding-bottom: 4pt;"><span class="cat-name heavy">{{ $category }}</span> &nbsp;<span class="chip">{{ $categories[$category] ?? $items->count() }} produk</span></td>
                 </tr></table>
             @else
-                <div class="cat-rule"><span class="cat-name heavy">{{ $category }}</span> &nbsp;<span class="chip">{{ $items->count() }} produk</span></div>
+                <div class="cat-rule"><span class="cat-name heavy">{{ $category }}</span> &nbsp;<span class="chip">{{ $categories[$category] ?? $items->count() }} produk</span></div>
             @endif
         </div>
     @endif
@@ -294,7 +301,7 @@
                                 <table class="vars">
                                     @foreach ($p['variants']->take($maxVar) as $v)
                                         <tr>
-                                            <td>{{ $v['label'] }}@if ($o['stock'] === 'label' && $v['stock'] <= 0) <span class="muted">(habis)</span>@endif</td>
+                                            <td>{{ $v['label'] ?? 'Varian ' . ($loop->iteration) }}@if ($o['stock'] === 'label' && $v['stock'] <= 0) <span class="muted">(habis)</span>@endif</td>
                                             @if ($o['show_price'])<td class="r">{{ $rp($v['price']) }}</td>@endif
                                         </tr>
                                     @endforeach
@@ -334,7 +341,7 @@
                             </td>
                             @if ($o['show_code'])<td class="muted">{{ $i === 0 ? $p['code'] : '' }}</td>@endif
                             @if ($o['show_variants'])
-                                <td>{{ $v['label'] }}@if ($o['stock'] === 'label' && $v['stock'] <= 0) <span class="muted">(habis)</span>@endif</td>
+                                <td>{{ $v['label'] ?? ($p['variants']->count() > 1 ? 'Varian ' . ($i + 1) : '') }}@if ($o['stock'] === 'label' && $v['stock'] <= 0) <span class="muted">(habis)</span>@endif</td>
                             @endif
                             @if ($o['show_price'])
                                 <td class="r">
@@ -373,7 +380,7 @@
                 @if ($store['address'])<div class="line"><div class="soft" style="font-size: 7pt;">ALAMAT</div><div style="font-size: 9pt;">{{ $store['address'] }}</div></div>@endif
             </div>
             @if ($o['show_price'])
-                <div class="soft" style="font-size: 7pt; margin-top: 18pt;">Harga berlaku per {{ $date }} dan dapat berubah sewaktu-waktu.</div>
+                <div class="soft" style="font-size: 7pt; margin-top: 18pt;">{{ $period && $o['show_discount'] ? 'Harga promo berlaku ' . $period : 'Harga berlaku per ' . $date }} dan dapat berubah sewaktu-waktu.</div>
             @endif
         </td></tr></table>
     </div>

@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Discount;
+use App\Models\DiscountItem;
 use App\Models\Product;
 use App\Models\ProductSku;
 use App\Jobs\WarmCatalogThumbs;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -76,9 +80,59 @@ class ProductCatalogTest extends TestCase
             ->assertUnprocessable();
     }
 
+    private function admin(): User
+    {
+        Permission::firstOrCreate(['name' => 'product-page', 'guard_name' => 'web']);
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('product-page');
+
+        return $admin;
+    }
+
+    public function test_catalog_can_be_limited_to_one_or_more_discounts(): void
+    {
+        $category = Category::create(['name' => 'CPU', 'slug' => 'cpu', 'is_active' => true]);
+        $brand    = Brand::create(['name' => 'Merek', 'slug' => 'merek', 'is_active' => true]);
+        $a = $this->product('Produk A', 5, $category, $brand);
+        $b = $this->product('Produk B', 5, $category, $brand);
+        $this->product('Produk C', 5, $category, $brand);
+
+        // Diskon kedua belum mulai: tetap bisa dipilih untuk menyiapkan katalog promo.
+        $d1 = Discount::create(['title' => 'Promo 1', 'start_date' => today()->subDay(), 'end_date' => today()->addDay(), 'is_active' => true]);
+        $d2 = Discount::create(['title' => 'Promo 2', 'start_date' => today()->addWeek(), 'end_date' => today()->addWeeks(2), 'is_active' => true]);
+        DiscountItem::create(['discount_id' => $d1->id, 'product_sku_id' => $a->skus()->first()->id, 'type' => 'percentage', 'value' => 10]);
+        DiscountItem::create(['discount_id' => $d2->id, 'product_sku_id' => $b->skus()->first()->id, 'type' => 'percentage', 'value' => 20]);
+
+        $admin = $this->admin();
+        $total = fn (array $q) => $this->actingAs($admin)->get(route('master.products.catalog.preview', $q))->headers->get('X-Catalog-Total');
+
+        $this->assertSame('3', $total([]));
+        $this->assertSame('1', $total(['discount_ids' => [$d1->id]]));
+        $this->assertSame('2', $total(['discount_ids' => [$d1->id, $d2->id], 'show_discount' => 0]));
+    }
+
+    public function test_download_refuses_catalogs_above_the_per_file_limit(): void
+    {
+        $category = Category::create(['name' => 'RAM', 'slug' => 'ram', 'is_active' => true]);
+        $now = now();
+        $products = $skus = [];
+        for ($i = 0; $i < 401; $i++) {
+            $id = (string) Str::ulid();
+            $products[] = ['id' => $id, 'name' => "RAM $i", 'slug' => "ram-$i", 'description' => 'x', 'category_id' => $category->id, 'online_code' => "RAM-$i", 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now];
+            $skus[]     = ['id' => (string) Str::ulid(), 'product_id' => $id, 'sku_code' => "RAM-SKU-$i", 'price' => 100000, 'stock' => 1, 'weight' => 1, 'created_at' => $now, 'updated_at' => $now];
+        }
+        DB::table('products')->insert($products);
+        DB::table('product_skus')->insert($skus);
+
+        $this->actingAs($this->admin())
+            ->getJson(route('master.products.catalog.download', ['layout' => 'grid3']))
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Katalog berisi 401 produk, maksimal 400 per file. Persempit dengan filter kategori, brand, atau diskon.');
+    }
+
     public function test_opening_catalog_page_warms_thumbnails_once(): void
     {
-        Queue::fake();
+        Bus::fake();
         Permission::firstOrCreate(['name' => 'product-page', 'guard_name' => 'web']);
         $admin = User::factory()->create();
         $admin->givePermissionTo('product-page');
@@ -86,6 +140,6 @@ class ProductCatalogTest extends TestCase
         $this->actingAs($admin)->get(route('master.products.catalog'))->assertOk();
         $this->actingAs($admin)->get(route('master.products.catalog'))->assertOk();
 
-        Queue::assertPushed(WarmCatalogThumbs::class, 1);
+        Bus::assertDispatchedAfterResponse(WarmCatalogThumbs::class, 1);
     }
 }

@@ -22,6 +22,7 @@ import { route } from 'ziggy-js';
 const props = defineProps<{
     categories: { id: string; name: string }[];
     brands: { id: string; name: string }[];
+    discounts: { id: string; title: string; start_date: string; end_date: string; is_active: boolean }[];
     storeName: string;
 }>();
 
@@ -30,6 +31,7 @@ const form = reactive({
     title: 'Katalog Produk',
     category_ids: [] as string[],
     brand_ids: [] as string[],
+    discount_ids: [] as string[],
     include_inactive: false,
     stock: 'hide' as 'hide' | 'label' | 'show',
     paper: 'a4',
@@ -38,6 +40,7 @@ const form = reactive({
     sort: 'name',
     group_category: true,
     show_price: true,
+    show_discount: true,
     show_variants: true,
     show_desc: false,
     show_code: false,
@@ -68,6 +71,7 @@ const orientationOptions = [
 ];
 const contentToggles = [
     { key: 'show_price', label: 'Harga' },
+    { key: 'show_discount', label: 'Harga diskon (harga coret dan persen)' },
     { key: 'show_variants', label: 'Daftar varian' },
     { key: 'show_desc', label: 'Deskripsi singkat' },
     { key: 'show_code', label: 'Kode produk' },
@@ -78,6 +82,21 @@ const contentToggles = [
 
 const categoryOptions = computed(() =>
     props.categories.map((c) => ({ value: String(c.id), label: c.name })),
+);
+const fmtDate = (d: string) =>
+    new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const discountStatus = (d: (typeof props.discounts)[number]) => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!d.is_active) return 'nonaktif';
+    if (d.start_date.slice(0, 10) > today) return 'belum mulai';
+    if (d.end_date.slice(0, 10) < today) return 'selesai';
+    return 'aktif';
+};
+const discountOptions = computed(() =>
+    props.discounts.map((d) => ({
+        value: String(d.id),
+        label: `${d.title} (${fmtDate(d.start_date)} - ${fmtDate(d.end_date)}, ${discountStatus(d)})`,
+    })),
 );
 const brandOptions = computed(() =>
     props.brands.map((b) => ({ value: String(b.id), label: b.name })),
@@ -99,6 +118,8 @@ const previewState = ref<'loading' | 'ready' | 'error'>('loading');
 const previewError = ref('');
 const total = ref<number | null>(null); // null = belum diketahui
 const shown = ref(0);
+const maxProducts = ref(0); // batas produk per file dari server
+const tooMany = computed(() => total.value !== null && maxProducts.value > 0 && total.value > maxProducts.value);
 let controller: AbortController | null = null;
 
 const loadPreview = async () => {
@@ -114,31 +135,35 @@ const loadPreview = async () => {
         });
         total.value = Number(res.headers['x-catalog-total'] ?? 0);
         shown.value = Number(res.headers['x-catalog-shown'] ?? 0);
+        maxProducts.value = Number(res.headers['x-catalog-max'] ?? 0);
         if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
         previewUrl.value = URL.createObjectURL(res.data);
         previewState.value = 'ready';
     } catch (e) {
         if (axios.isCancel(e)) return;
-        previewError.value = await errorMessage(e);
+        previewError.value = await errorMessage(e, 'Preview');
         previewState.value = 'error';
     }
 };
 
 // Respons error berupa blob karena responseType 'blob'; ambil pesan validasinya.
-const errorMessage = async (e: unknown) => {
+const errorMessage = async (e: unknown, what: 'Preview' | 'PDF') => {
     const data = axios.isAxiosError(e) ? e.response?.data : null;
     if (data instanceof Blob) {
         try {
             const json = JSON.parse(await data.text());
-            return json.message ?? 'Preview gagal dibuat.';
+            return json.message ?? `${what} gagal dibuat.`;
         } catch {
             /* bukan JSON */
         }
     }
     if (axios.isAxiosError(e) && e.code === 'ECONNABORTED') {
-        return 'Preview terlalu lama dibuat. Persempit filter kategori/brand atau coba lagi.';
+        return `${what} terlalu lama dibuat. Persempit filter kategori, brand, atau diskon lalu coba lagi.`;
     }
-    return 'Preview gagal dibuat. Periksa koneksi lalu coba lagi.';
+    if (axios.isAxiosError(e) && (e.response?.status ?? 0) >= 500) {
+        return `${what} gagal dibuat di server. Coba persempit filter, lalu ulangi.`;
+    }
+    return `${what} gagal dibuat. Periksa koneksi lalu coba lagi.`;
 };
 
 let timer: ReturnType<typeof setTimeout>;
@@ -178,7 +203,7 @@ const download = async () => {
         a.click();
         URL.revokeObjectURL(url);
     } catch (e) {
-        downloadError.value = await errorMessage(e);
+        downloadError.value = await errorMessage(e, 'PDF');
     } finally {
         downloading.value = false;
     }
@@ -203,7 +228,7 @@ const breadcrumbs = [
                 </div>
                 <Button
                     class="min-h-11 gap-2"
-                    :disabled="downloading || !total"
+                    :disabled="downloading || !total || tooMany"
                     @click="download"
                 >
                     <Loader2 v-if="downloading" class="h-4 w-4 animate-spin" />
@@ -211,6 +236,11 @@ const breadcrumbs = [
                     {{ downloading ? 'Membuat PDF...' : total === null ? 'Download PDF' : `Download PDF (${total} produk)` }}
                 </Button>
             </div>
+            <p v-if="tooMany" role="status" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Katalog ini berisi {{ total }} produk, maksimal {{ maxProducts }} produk per file
+                {{ form.layout === 'table' ? 'untuk tabel harga' : 'untuk tata letak bergambar' }}.
+                Persempit dengan filter kategori, brand, atau diskon{{ form.layout === 'table' ? '' : ', atau pakai tata letak Tabel harga' }}.
+            </p>
             <p v-if="downloadError" role="alert" class="text-sm text-destructive">
                 {{ downloadError }}
             </p>
@@ -267,6 +297,19 @@ const breadcrumbs = [
                                     placeholder="Semua brand"
                                     empty-text="Brand tidak ditemukan."
                                 />
+                            </div>
+                            <div class="space-y-1.5">
+                                <Label>Diskon</Label>
+                                <SelectTags
+                                    v-model="form.discount_ids"
+                                    :options="discountOptions"
+                                    placeholder="Semua produk, tanpa filter diskon"
+                                    empty-text="Belum ada diskon."
+                                />
+                                <p class="text-xs text-muted-foreground">
+                                    Isi untuk katalog promo: hanya produk dan varian yang ikut diskon terpilih, dengan harga dari diskon itu
+                                    (juga untuk diskon yang belum mulai).
+                                </p>
                             </div>
                             <fieldset class="space-y-2">
                                 <legend class="mb-1.5 text-sm font-medium">Produk dengan stok kosong</legend>
@@ -360,7 +403,10 @@ const breadcrumbs = [
                                 :key="t.key"
                                 class="flex min-h-11 cursor-pointer items-center gap-3 font-normal"
                             >
-                                <Checkbox v-model="form[t.key]" />
+                                <Checkbox
+                                    v-model="form[t.key]"
+                                    :disabled="t.key === 'show_discount' && !form.show_price"
+                                />
                                 {{ t.label }}
                             </Label>
                         </CardContent>

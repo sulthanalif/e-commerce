@@ -309,12 +309,16 @@ Opsi (query string, sama untuk `preview` dan `download`):
 | `layout` | `grid2` / `grid3` / `grid4` / `table` | `grid3` |
 | `sort` | `name` / `price_asc` / `price_desc` | `name` |
 | `title` | maks 80 karakter | `Katalog Produk` |
+| `theme` | `klasik` (sampul navy, perkenalan toko) / `promo` (aksen oranye, badge diskon menonjol) / `minimal` (Hemat Tinta, untuk printer kantor) | `klasik` |
 | `show_price`, `show_variants`, `group_category`, `cover` | `1`/`0` | `1` |
 | `show_desc`, `show_code`, `include_inactive` | `1`/`0` | `0` |
 
 Catatan teknis:
 - **Harga** memakai `DiscountItem::active()` + `DiscountItem::applyTo()`, rumus yang sama dengan `ShopController`, jadi harga katalog = harga di website.
 - **Preview** hanya merender produk untuk ±2 halaman (grid: kolom × 4, tabel: 30 baris). Jumlah total dan yang tampil dikirim lewat header `X-Catalog-Total` / `X-Catalog-Shown`.
-- **Foto** diperkecil jadi JPEG 360px dan di-cache di `storage/app/catalog-thumbs/` (key: path + waktu ubah file). Tanpa ini, 26 produk = 7,8 MB; dengan cache ±1,3 MB.
+- **Foto** diperkecil jadi JPEG 360px dan di-cache di `storage/app/catalog-thumbs/` (key: path + waktu ubah file). Tanpa ini, 26 produk = 7,8 MB; dengan cache ±1,3 MB. Thumbnail hanya dibuat untuk produk yang benar-benar dirender (preview tidak ikut membuat thumbnail semua produk: 426 produk dari 54 detik jadi ±3 detik).
+- **`WarmCatalogThumbs`** (job) dikirim saat halaman katalog dibuka, maksimal sekali per 30 menit (`Cache::add`). Ia menyiapkan thumbnail semua produk di background supaya download pertama tidak habis waktu (426 produk: 92 detik tanpa cache, ±25 detik setelah warm). Butuh queue worker jalan.
+- **Font**: Inter (Regular/SemiBold/ExtraBold, lisensi OFL) di `resources/fonts/inter/`, dipakai lewat `@font-face`. dompdf menulis metrik font ke `storage/fonts/` (di-gitignore, dibuat otomatis oleh controller).
+- **Sampul full-bleed**: `@page :first { margin: 0 }`, isi sampul diposisikan absolut dari tinggi kertas. Blok sampul sengaja 24pt lebih pendek dari kertas (dompdf meluber ke halaman 2 kalau penuh); warna latarnya dari `.cover-bg` absolut setinggi kertas. Halaman penutup (kontak pemesanan) ikut muncul kalau sampul aktif; header/footer tidak digambar di sampul dan penutup.
 - **Header/footer halaman** digambar lewat `page_script` dompdf di `drawHeaderFooter()`, bukan `position: fixed`, supaya tidak muncul di sampul. Margin `@page` di template ditulis dalam pt agar sejajar dengan koordinat itu.
 - Download dirender sinkron (`set_time_limit(300)`). Kalau katalog ribuan produk mulai timeout, pindahkan ke queue job seperti import produk.

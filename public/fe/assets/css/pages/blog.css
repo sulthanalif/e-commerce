@@ -515,8 +515,12 @@
 .jp-article-body img {
   border-radius: var(--jp-radius-xl);
   margin       : var(--jp-space-6) 0;
-  width        : 100%;
   height       : auto;
+}
+
+/* Gambar tanpa ukuran dari editor tetap selebar kolom */
+.jp-article-body img:not([width]) {
+  width: 100%;
 }
 
 /* Tabel perbandingan dalam artikel (spec comparison) */

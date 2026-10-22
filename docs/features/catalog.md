@@ -284,3 +284,37 @@ Gambar di editor deskripsi (Form + Bulk Edit) dan gambar `performance_data` di-u
 Jangan simpan gambar sebagai base64: kolom `description` bertipe `text` (maks 64KB), satu foto base64 sudah cukup membuat save gagal. `TiptapEditor` menyembunyikan tombol upload kalau prop `upload-url` tidak diisi, jadi editor baru wajib diberi `upload-url`.
 
 Ukuran gambar diatur dengan menarik pegangan di sudut bawah gambar (fitur `resize` bawaan Tiptap). Lebar dan tinggi tersimpan sebagai atribut `width`/`height` di `<img>`. Di frontend, CSS `.jp-article-body img` / `.jp-prose img` membatasi `max-width: 100%; height: auto` supaya tidak melebar di layar kecil.
+
+---
+
+## Generate Katalog PDF
+
+Tombol **Generate Katalog** di Master Produk membuka `/master/products/catalog` (`ProductCatalogController`, izin `product-page`). Admin mengatur filter dan tampilan, preview PDF diperbarui otomatis, lalu **Download PDF** membuat file lengkap.
+
+| Komponen | Path |
+|----------|------|
+| Controller | `app/Http/Controllers/ProductCatalogController.php` |
+| Template PDF (dompdf) | `resources/views/product-catalog.blade.php` |
+| Halaman form + preview | `resources/js/pages/master/product/Catalog.vue` |
+| Test | `tests/Feature/ProductCatalogTest.php` |
+
+Opsi (query string, sama untuk `preview` dan `download`):
+
+| Param | Nilai | Default |
+|-------|-------|---------|
+| `category_ids[]`, `brand_ids[]` | ID | semua |
+| `stock` | `hide` / `label` / `show` (stok kosong disembunyikan / diberi label "Stok Habis" / tampil biasa) | `hide` |
+| `paper` | `a4` / `folio` (F4) / `letter` / `a5` | `a4` |
+| `orientation` | `portrait` / `landscape` | `portrait` |
+| `layout` | `grid2` / `grid3` / `grid4` / `table` | `grid3` |
+| `sort` | `name` / `price_asc` / `price_desc` | `name` |
+| `title` | maks 80 karakter | `Katalog Produk` |
+| `show_price`, `show_variants`, `group_category`, `cover` | `1`/`0` | `1` |
+| `show_desc`, `show_code`, `include_inactive` | `1`/`0` | `0` |
+
+Catatan teknis:
+- **Harga** memakai `DiscountItem::active()` + `DiscountItem::applyTo()`, rumus yang sama dengan `ShopController`, jadi harga katalog = harga di website.
+- **Preview** hanya merender produk untuk ±2 halaman (grid: kolom × 4, tabel: 30 baris). Jumlah total dan yang tampil dikirim lewat header `X-Catalog-Total` / `X-Catalog-Shown`.
+- **Foto** diperkecil jadi JPEG 360px dan di-cache di `storage/app/catalog-thumbs/` (key: path + waktu ubah file). Tanpa ini, 26 produk = 7,8 MB; dengan cache ±1,3 MB.
+- **Header/footer halaman** digambar lewat `page_script` dompdf di `drawHeaderFooter()`, bukan `position: fixed`, supaya tidak muncul di sampul. Margin `@page` di template ditulis dalam pt agar sejajar dengan koordinat itu.
+- Download dirender sinkron (`set_time_limit(300)`). Kalau katalog ribuan produk mulai timeout, pindahkan ke queue job seperti import produk.

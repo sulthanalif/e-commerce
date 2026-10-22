@@ -35,6 +35,7 @@ use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
@@ -215,6 +216,9 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::delete('images/{image}',       [ProductController::class, 'deleteProductImage'])->name('images.delete');
                 Route::post('{product}/images',       [ProductController::class, 'addProductImage'])->name('images.add');
                 Route::post('description-image',      [ProductController::class, 'uploadDescriptionImage'])->name('description-image');
+                Route::get('catalog',                 [ProductCatalogController::class, 'index'])->name('catalog');
+                Route::get('catalog/preview',         [ProductCatalogController::class, 'preview'])->name('catalog.preview');
+                Route::get('catalog/download',        [ProductCatalogController::class, 'download'])->name('catalog.download');
                 Route::patch('{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('toggle-status');
                 Route::post('{product}/preview-code-change', [ProductController::class, 'previewCodeChange'])->name('preview-code-change');
             });

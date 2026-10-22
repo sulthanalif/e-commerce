@@ -49,6 +49,7 @@ import {
     Trash,
     Trash2,
     Upload,
+    FileText,
     X,
 } from 'lucide-vue-next';
 import { computed, h, ref, watch } from 'vue';
@@ -951,6 +952,13 @@ const breadcrumbs = [{ title: 'Produk', href: route('master.products.index') }];
                         @click="isImportOpen = true"
                     >
                         <Upload class="h-4 w-4" /> Import
+                    </Button>
+                    <Button
+                        variant="outline"
+                        class="gap-2"
+                        @click="router.get(route('master.products.catalog'))"
+                    >
+                        <FileText class="h-4 w-4" /> Generate Katalog
                     </Button>
                     <Button
                         v-if="canCreate"

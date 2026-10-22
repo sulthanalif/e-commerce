@@ -100,6 +100,9 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | PATCH | `/master/products/{product}/toggle-status` | `master.products.toggle-status` | `ProductController@toggleStatus` [can:product-edit] |
 | POST | `/master/products/{product}/preview-code-change` | `master.products.preview-code-change` | `ProductController@previewCodeChange` [can:product-edit] |
 | POST | `/master/products/description-image` | `master.products.description-image` | `ProductController@uploadDescriptionImage` [product-create/product-edit] |
+| GET | `/master/products/catalog` | `master.products.catalog` | `ProductCatalogController@index` [can:product-page] |
+| GET | `/master/products/catalog/preview` | `master.products.catalog.preview` | `ProductCatalogController@preview` [can:product-page] |
+| GET | `/master/products/catalog/download` | `master.products.catalog.download` | `ProductCatalogController@download` [can:product-page] |
 | GET/POST/PUT/DELETE | `/master/brands/*` | `master.brands.*` | `BrandController` |
 | GET | `/master/reviews` | `master.reviews.index` | `ReviewAdminController@index` [can:review-page] |
 | PATCH | `/master/reviews/settings/auto-approve` | `master.reviews.toggle-auto-approve` | `ReviewAdminController@toggleAutoApprove` |

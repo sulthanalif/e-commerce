@@ -99,6 +99,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | PATCH | `/master/products/bulk-set-uniform` | `master.products.bulk-set-uniform` | `ProductController@bulkSetUniform` [can:product-edit] |
 | PATCH | `/master/products/{product}/toggle-status` | `master.products.toggle-status` | `ProductController@toggleStatus` [can:product-edit] |
 | POST | `/master/products/{product}/preview-code-change` | `master.products.preview-code-change` | `ProductController@previewCodeChange` [can:product-edit] |
+| POST | `/master/products/description-image` | `master.products.description-image` | `ProductController@uploadDescriptionImage` [product-create/product-edit] |
 | GET/POST/PUT/DELETE | `/master/brands/*` | `master.brands.*` | `BrandController` |
 | GET | `/master/reviews` | `master.reviews.index` | `ReviewAdminController@index` [can:review-page] |
 | PATCH | `/master/reviews/settings/auto-approve` | `master.reviews.toggle-auto-approve` | `ReviewAdminController@toggleAutoApprove` |
@@ -194,6 +195,7 @@ Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
 | `/blogs/tags` | `blogs.tags.*` | `BlogTagController` |
 | `/careers/job-categories` | `careers.job-categories.*` | `JobCategoryController` |
 | `/careers/job-postings` | `careers.job-postings.*` | `JobPostingController` |
+| `/careers/job-postings/upload-image` (POST) | `careers.job-postings.upload-image` | `JobPostingController@uploadImage` [job-posting-create/job-posting-edit] |
 | `/careers/job-applications` | `careers.job-applications.*` | `JobApplicationController` |
 | `/users` | `users.*` | `UserController` |
 | `/roles` | `roles.*` | `RoleController` |

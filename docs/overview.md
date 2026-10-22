@@ -29,7 +29,7 @@
 | UI Components | Reka UI + shadcn-vue (New York v4) | - |
 | Data Tables | TanStack Vue Table | - |
 | Icons | Lucide Vue | - |
-| Rich Text | Tiptap (blog editor) | - |
+| Rich Text | Tiptap (blog, deskripsi produk, lowongan kerja) | - |
 | Payment | Midtrans (midtrans/midtrans-php 2.6+) | - |
 | Logistik | Shipper API v3 | - |
 | Excel Export | Maatwebsite/Excel 3.1 | - |

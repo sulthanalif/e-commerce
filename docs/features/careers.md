@@ -92,3 +92,9 @@ Admin bisa update status banyak lamaran sekaligus:
 | Key (StoreSetting) | Deskripsi |
 |-----------|-----------|
 | `career_hrd_email` | Email HRD penerima notifikasi lamaran |
+
+---
+
+## Gambar di Editor Lowongan
+
+Editor deskripsi, persyaratan, dan benefit meng-upload gambar ke `POST /careers/job-postings/upload-image` (`careers.job-postings.upload-image`, butuh `job-posting-create` atau `job-posting-edit`). File disimpan sebagai WebP di `storage/careers/content/`, HTML hanya menyimpan URL relatif `/storage/...`.

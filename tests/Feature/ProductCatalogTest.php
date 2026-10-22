@@ -6,8 +6,10 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductSku;
+use App\Jobs\WarmCatalogThumbs;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -63,5 +65,27 @@ class ProductCatalogTest extends TestCase
             ->get(route('master.products.catalog.download', ['paper' => 'folio', 'layout' => 'table']))
             ->assertOk()
             ->assertDownload();
+
+        foreach (['klasik', 'promo', 'minimal'] as $theme) {
+            $this->actingAs($admin)
+                ->get(route('master.products.catalog.preview', ['theme' => $theme]))
+                ->assertOk();
+        }
+        $this->actingAs($admin)
+            ->getJson(route('master.products.catalog.preview', ['theme' => 'neon']))
+            ->assertUnprocessable();
+    }
+
+    public function test_opening_catalog_page_warms_thumbnails_once(): void
+    {
+        Queue::fake();
+        Permission::firstOrCreate(['name' => 'product-page', 'guard_name' => 'web']);
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('product-page');
+
+        $this->actingAs($admin)->get(route('master.products.catalog'))->assertOk();
+        $this->actingAs($admin)->get(route('master.products.catalog'))->assertOk();
+
+        Queue::assertPushed(WarmCatalogThumbs::class, 1);
     }
 }

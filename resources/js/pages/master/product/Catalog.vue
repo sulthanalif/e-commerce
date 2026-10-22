@@ -26,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const form = reactive({
+    theme: 'klasik' as 'klasik' | 'promo' | 'minimal',
     title: 'Katalog Produk',
     category_ids: [] as string[],
     brand_ids: [] as string[],
@@ -42,6 +43,13 @@ const form = reactive({
     show_code: false,
     cover: true,
 });
+
+// Miniatur sampul tiap tema: warna sama dengan resources/views/product-catalog.blade.php
+const themeOptions = [
+    { value: 'klasik', label: 'Klasik Navy', hint: 'Untuk perkenalan toko', top: '#1E3A8A', bottom: '#1E3A8A', bar: '#F97316' },
+    { value: 'promo', label: 'Promo Oranye', hint: 'Untuk event diskon', top: '#FFFFFF', bottom: '#EA6C0A', bar: '#EA6C0A' },
+    { value: 'minimal', label: 'Hemat Tinta', hint: 'Untuk cetak di kantor', top: '#FFFFFF', bottom: '#FFFFFF', bar: '#1E3A8A' },
+] as const;
 
 const stockOptions = [
     { value: 'hide', label: 'Sembunyikan' },
@@ -89,7 +97,7 @@ const params = () => {
 const previewUrl = ref<string | null>(null);
 const previewState = ref<'loading' | 'ready' | 'error'>('loading');
 const previewError = ref('');
-const total = ref(0);
+const total = ref<number | null>(null); // null = belum diketahui
 const shown = ref(0);
 let controller: AbortController | null = null;
 
@@ -102,6 +110,7 @@ const loadPreview = async () => {
             params: params(),
             responseType: 'blob',
             signal: controller.signal,
+            timeout: 90_000,
         });
         total.value = Number(res.headers['x-catalog-total'] ?? 0);
         shown.value = Number(res.headers['x-catalog-shown'] ?? 0);
@@ -125,6 +134,9 @@ const errorMessage = async (e: unknown) => {
         } catch {
             /* bukan JSON */
         }
+    }
+    if (axios.isAxiosError(e) && e.code === 'ECONNABORTED') {
+        return 'Preview terlalu lama dibuat. Persempit filter kategori/brand atau coba lagi.';
     }
     return 'Preview gagal dibuat. Periksa koneksi lalu coba lagi.';
 };
@@ -191,12 +203,12 @@ const breadcrumbs = [
                 </div>
                 <Button
                     class="min-h-11 gap-2"
-                    :disabled="downloading || total === 0"
+                    :disabled="downloading || !total"
                     @click="download"
                 >
                     <Loader2 v-if="downloading" class="h-4 w-4 animate-spin" />
                     <Download v-else class="h-4 w-4" />
-                    {{ downloading ? 'Membuat PDF...' : `Download PDF (${total} produk)` }}
+                    {{ downloading ? 'Membuat PDF...' : total === null ? 'Download PDF' : `Download PDF (${total} produk)` }}
                 </Button>
             </div>
             <p v-if="downloadError" role="alert" class="text-sm text-destructive">
@@ -206,6 +218,35 @@ const breadcrumbs = [
             <div class="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
                 <!-- Pengaturan -->
                 <div class="space-y-4">
+                    <Card>
+                        <CardHeader class="pb-3"><CardTitle class="text-base">Tema</CardTitle></CardHeader>
+                        <CardContent>
+                            <fieldset class="grid grid-cols-3 gap-2">
+                                <legend class="sr-only">Tema katalog</legend>
+                                <label
+                                    v-for="t in themeOptions"
+                                    :key="t.value"
+                                    class="flex min-w-0 cursor-pointer flex-col gap-2 rounded-md border p-2 text-xs [overflow-wrap:anywhere] has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                                >
+                                    <input v-model="form.theme" type="radio" name="theme" :value="t.value" class="sr-only" />
+                                    <span
+                                        aria-hidden="true"
+                                        class="relative block aspect-[3/4] overflow-hidden rounded border"
+                                        :style="{ background: `linear-gradient(${t.top} 50%, ${t.bottom} 50%)` }"
+                                    >
+                                        <span class="absolute left-[14%] top-[30%] h-[4%] w-[30%] rounded-full" :style="{ background: t.bar }" />
+                                        <span
+                                            class="absolute left-[14%] top-[38%] h-[7%] w-[60%] rounded-sm"
+                                            :style="{ background: t.value === 'klasik' ? '#FFFFFF' : '#1E3A8A' }"
+                                        />
+                                    </span>
+                                    <span class="font-medium leading-tight">{{ t.label }}</span>
+                                    <span class="leading-tight text-muted-foreground">{{ t.hint }}</span>
+                                </label>
+                            </fieldset>
+                        </CardContent>
+                    </Card>
+
                     <Card>
                         <CardHeader class="pb-3"><CardTitle class="text-base">Produk</CardTitle></CardHeader>
                         <CardContent class="space-y-4">
@@ -329,7 +370,7 @@ const breadcrumbs = [
                 <!-- Preview -->
                 <Card class="flex min-h-[70vh] flex-col overflow-hidden lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-sm">
-                        <span v-if="previewState === 'ready' && total > 0" class="text-muted-foreground">
+                        <span v-if="previewState === 'ready' && total" class="text-muted-foreground">
                             Preview {{ shown }} dari {{ total }} produk. File download berisi semua produk.
                         </span>
                         <span v-else-if="previewState === 'loading'" class="text-muted-foreground">Memuat preview...</span>

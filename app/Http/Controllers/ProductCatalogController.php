@@ -3,16 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ImageHandler;
+use App\Jobs\WarmCatalogThumbs;
 use App\Models\Appearance;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Adapter\CPDF;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Intervention\Image\Laravel\Facades\Image;
@@ -30,6 +33,11 @@ class ProductCatalogController extends Controller implements HasMiddleware
 
     public function index()
     {
+        // Satu job per 30 menit cukup; thumbnail yang sudah ada dilewati.
+        if (Cache::add('catalog-thumbs-warming', true, now()->addMinutes(30))) {
+            WarmCatalogThumbs::dispatch();
+        }
+
         return Inertia::render('master/product/Catalog', [
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands'     => Brand::orderBy('name')->get(['id', 'name']),
@@ -43,7 +51,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
         $products = $this->products($o);
         $limit    = $o['layout'] === 'table' ? 30 : $this->columns($o['layout']) * self::PREVIEW_ROWS;
 
-        return $this->pdf($o, $products->take($limit))
+        return $this->pdf($o, $products, $limit)
             ->stream('preview.pdf')
             ->header('X-Catalog-Total', (string) $products->count())
             ->header('X-Catalog-Shown', (string) min($limit, $products->count()));
@@ -73,6 +81,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'layout'         => ['nullable', 'in:grid2,grid3,grid4,table'],
             'sort'           => ['nullable', 'in:name,price_asc,price_desc'],
             'title'          => ['nullable', 'string', 'max:80'],
+            'theme'          => ['nullable', 'in:klasik,promo,minimal'],
         ]);
 
         return [
@@ -84,6 +93,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'layout'           => $v['layout'] ?? 'grid3',
             'sort'             => $v['sort'] ?? 'name',
             'title'            => trim($v['title'] ?? '') ?: 'Katalog Produk',
+            'theme'            => $v['theme'] ?? 'klasik',
             'include_inactive' => $request->boolean('include_inactive'),
             'group_category'   => $request->boolean('group_category', true),
             'show_price'       => $request->boolean('show_price', true),
@@ -149,7 +159,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'category' => $p->category?->name ?? 'Lainnya',
             'brand'    => $p->brand?->name,
             'desc'     => $p->short_description,
-            'image'    => $imagePath ? $this->thumb($imagePath) : null,
+            'image'    => $imagePath, // diubah jadi thumbnail di pdf(), hanya untuk produk yang dirender
             'price'    => $cheapest['price'] ?? 0,
             'original' => $cheapest['original'] ?? null,
             'stock'    => $variants->sum('stock'),
@@ -161,7 +171,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
      * Foto asli (WebP 800px) membuat PDF besar dan lambat. Pakai JPEG kecil yang di-cache,
      * di-key dari path + waktu ubah file supaya foto yang diganti ikut diperbarui.
      */
-    private function thumb(string $path): ?string
+    public static function thumb(string $path): ?string
     {
         $src = storage_path('app/public/' . $path);
         if (! is_file($src)) return null;
@@ -180,18 +190,33 @@ class ProductCatalogController extends Controller implements HasMiddleware
         return $dest;
     }
 
-    private function pdf(array $o, Collection $products)
+    /** @param int|null $limit preview: render sebagian produk, tapi sampul tetap memakai angka total. */
+    private function pdf(array $o, Collection $all, ?int $limit = null)
     {
+        $products = ($limit ? $all->take($limit) : $all)
+            ->map(fn ($p) => ['image' => $p['image'] ? self::thumb($p['image']) : null] + $p);
+
+        [, , $w, $h] = CPDF::$PAPER_SIZES[$o['paper']];
+        $pageH = $o['orientation'] === 'landscape' ? $w : $h;
+
         $appearance = Appearance::latest()->first();
         $logo       = $appearance?->logo_app ? storage_path('app/public/' . $appearance->logo_app) : null;
 
         $storeName  = StoreSetting::get('store_name', config('app.name'));
         $storePhone = StoreSetting::get('store_phone') ?: (StoreSetting::get('whatsapp_number') ?: '');
 
+        // dompdf menyimpan metrik font Inter di sini; folder ini tidak ikut di repo.
+        File::ensureDirectoryExists(storage_path('fonts'));
+
         $pdf = Pdf::loadView('product-catalog', [
             'o'        => $o,
             'groups'   => $o['group_category'] ? $products->groupBy('category') : collect(['' => $products]),
             'columns'  => $this->columns($o['layout']),
+            'pageH'    => $pageH,
+            'total'    => $all->count(),
+            'discounted' => $all->whereNotNull('original')->count(),
+            'categories' => $all->countBy('category'),
+            'hero'     => $products->whereNotNull('image')->take(3)->values(),
             'store'    => [
                 'name'    => $storeName,
                 'address' => StoreSetting::get('store_address'),
@@ -203,35 +228,53 @@ class ProductCatalogController extends Controller implements HasMiddleware
         ])->setPaper($o['paper'], $o['orientation']);
 
         $pdf->render();
-        $this->drawHeaderFooter($pdf->getDomPDF()->getCanvas(), $o, $storeName, $storePhone);
+        $this->drawHeaderFooter($pdf->getDomPDF()->getCanvas(), $o, $storeName, $storePhone, $logo && is_file($logo) ? $logo : null, $products->isNotEmpty());
 
         return $pdf;
     }
 
-    private function drawHeaderFooter($canvas, array $o, string $storeName, string $footNote): void
+    private function drawHeaderFooter($canvas, array $o, string $storeName, string $footNote, ?string $logo, bool $hasBack): void
     {
         $title = $o['title'] . ' · ' . now()->locale('id')->translatedFormat('j M Y');
-        $skip  = $o['cover'] ? 1 : 0;
+        // Sampul (halaman pertama) dan penutup (halaman terakhir) tidak diberi header/footer.
+        $skipFirst = $o['cover'] ? 1 : 0;
+        $skipLast  = $o['cover'] && $hasBack ? 1 : 0;
+        $theme     = $o['theme'];
+        [$lw, $lh] = $logo ? getimagesize($logo) : [0, 0];
 
-        $canvas->page_script(function ($page, $count, $c, $fm) use ($title, $skip, $storeName, $footNote) {
-            if ($page <= $skip) return;
+        $rgb   = fn (string $hex) => array_map(fn ($c) => hexdec($c) / 255, str_split(ltrim($hex, '#'), 2));
+        $navy  = $rgb('#1E3A8A');
+        $line  = ['klasik' => $navy, 'promo' => $rgb('#F97316'), 'minimal' => $rgb('#CBD5E1')][$theme];
+        $width = ['klasik' => 1.5, 'promo' => 2, 'minimal' => 0.6][$theme];
+        $gray  = $rgb('#64748B');
 
-            $w = $c->get_width();
-            $h = $c->get_height();
-            $x = 28;
-            $bold = $fm->getFont('DejaVu Sans', 'bold');
-            $reg  = $fm->getFont('DejaVu Sans');
-            $blue = [0.118, 0.227, 0.541];   // #1E3A8A
-            $gray = [0.278, 0.333, 0.412];   // #475569
+        $canvas->page_script(function ($page, $count, $c, $fm) use ($title, $skipFirst, $skipLast, $storeName, $footNote, $logo, $lw, $lh, $theme, $navy, $line, $width, $gray, $rgb) {
+            if ($page <= $skipFirst || $page > $count - $skipLast) return;
 
-            $c->text($x, 26, $storeName, $bold, 9.5, $blue);
-            $c->text($w - $x - $fm->getTextWidth($title, $reg, 7.5), 28, $title, $reg, 7.5, $gray);
-            $c->line($x, 42, $w - $x, 42, $blue, 1.5);
+            $w    = $c->get_width();
+            $h    = $c->get_height();
+            $x    = 28;
+            $bold = $fm->getFont('Inter', 'bold') ?? $fm->getFont('DejaVu Sans', 'bold');
+            $reg  = $fm->getFont('Inter') ?? $fm->getFont('DejaVu Sans');
 
-            $num = 'Halaman ' . ($page - $skip) . ' dari ' . ($count - $skip);
-            $c->line($x, $h - 34, $w - $x, $h - 34, [0.886, 0.91, 0.941], 0.75);
-            $c->text($x, $h - 27, $footNote, $reg, 7, $gray);
-            $c->text($w - $x - $fm->getTextWidth($num, $reg, 7), $h - 27, $num, $reg, 7, $gray);
+            $tx = $x;
+            if ($logo && $lh > 0) {
+                $logoH = 16;
+                $logoW = $logoH * $lw / $lh;
+                $c->image($logo, $x, 18, $logoW, $logoH);
+                $tx = $x + $logoW + 7;
+            }
+            $c->text($tx, 21, $storeName, $bold, 9, $navy);
+            $c->text($w - $x - $fm->getTextWidth($title, $reg, 7), 23, $title, $reg, 7, $gray);
+            $c->line($x, 41, $w - $x, 41, $line, $width);
+            if ($theme === 'klasik') {
+                $c->line($x, 41, $x + 40, 41, $rgb('#F97316'), 3);
+            }
+
+            $num = 'Halaman ' . ($page - $skipFirst) . ' dari ' . ($count - $skipFirst - $skipLast);
+            $c->line($x, $h - 34, $w - $x, $h - 34, $rgb('#E2E8F0'), 0.6);
+            $c->text($x, $h - 27, $footNote, $reg, 6.8, $gray);
+            $c->text($w - $x - $fm->getTextWidth($num, $reg, 6.8), $h - 27, $num, $reg, 6.8, $gray);
         });
     }
 

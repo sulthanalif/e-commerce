@@ -260,6 +260,13 @@
 }
 
 /* ── Rich Text & Article Body Content Tables ── */
+.jp-article-body img,
+.jp-prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+}
+
 .jp-article-body table,
 .jp-prose table {
     width: 100%;

@@ -74,7 +74,11 @@ const editor = useEditor({
         }),
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         Placeholder.configure({ placeholder: props.placeholder ?? 'Tulis konten di sini...' }),
-        Image.configure({ inline: false, allowBase64: false }),
+        Image.configure({
+            inline: false,
+            allowBase64: false,
+            resize: { enabled: true, directions: ['bottom-left', 'bottom-right'], minWidth: 80, alwaysPreserveAspectRatio: true },
+        }),
         Youtube.configure({ width: 640, height: 360, nocookie: true }),
         TableKit.configure({ table: { resizable: true } }),
     ],
@@ -546,6 +550,19 @@ const handleImageFile = async (e: Event) => {
 
 /* ProseMirror content styles */
 :deep(.ProseMirror) { outline: none; min-height: 200px; }
+:deep(.ProseMirror img) { max-width: 100%; height: auto; border-radius: 4px; }
+:deep([data-resize-container][data-node='image']) { margin: 0.5rem 0; }
+:deep([data-resize-handle]) {
+    width: 14px; height: 14px; margin: -7px; border-radius: 50%;
+    background: #2563eb; border: 2px solid #fff; box-shadow: 0 0 0 1px #2563eb;
+    opacity: 0; transition: opacity 0.15s;
+}
+:deep([data-resize-handle='bottom-right']) { cursor: nwse-resize; }
+:deep([data-resize-handle='bottom-left']) { cursor: nesw-resize; }
+:deep([data-resize-wrapper]:hover [data-resize-handle]),
+:deep(.ProseMirror-selectednode [data-resize-handle]),
+:deep([data-resize-state='true'] [data-resize-handle]) { opacity: 1; }
+@media (hover: none) { :deep([data-resize-handle]) { opacity: 1; width: 20px; height: 20px; margin: -10px; } }
 :deep(.ProseMirror p.is-editor-empty:first-child::before) {
     content: attr(data-placeholder);
     color: #9ca3af;

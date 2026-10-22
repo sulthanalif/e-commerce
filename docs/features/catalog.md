@@ -282,3 +282,5 @@ Tidak ada status enum — stok > 0 berarti tersedia, stok = 0 berarti habis.
 Gambar di editor deskripsi (Form + Bulk Edit) dan gambar `performance_data` di-upload ke `POST /master/products/description-image` (`master.products.description-image`). File dikonversi ke WebP (lebar maks 1200px, nama acak) di `storage/products/content/`, lalu yang disimpan hanya URL relatif `/storage/...`.
 
 Jangan simpan gambar sebagai base64: kolom `description` bertipe `text` (maks 64KB), satu foto base64 sudah cukup membuat save gagal. `TiptapEditor` menyembunyikan tombol upload kalau prop `upload-url` tidak diisi, jadi editor baru wajib diberi `upload-url`.
+
+Ukuran gambar diatur dengan menarik pegangan di sudut bawah gambar (fitur `resize` bawaan Tiptap). Lebar dan tinggi tersimpan sebagai atribut `width`/`height` di `<img>`. Di frontend, CSS `.jp-article-body img` / `.jp-prose img` membatasi `max-width: 100%; height: auto` supaya tidak melebar di layar kecil.

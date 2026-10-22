@@ -127,15 +127,7 @@ const handleImageFile = async (e: Event) => {
     if (!file || !editor.value) return
 
     const url = props.uploadUrl
-    if (!url) {
-        const reader = new FileReader()
-        reader.onload = (ev) => {
-            editor.value!.chain().focus().setImage({ src: ev.target?.result as string }).run()
-        }
-        reader.readAsDataURL(file)
-        ;(e.target as HTMLInputElement).value = ''
-        return
-    }
+    if (!url) return
 
     uploading.value = true
     try {
@@ -196,7 +188,7 @@ const handleImageFile = async (e: Event) => {
             <span class="tiptap-divider"></span>
 
             <!-- Media buttons -->
-            <button type="button" title="Upload Gambar" :disabled="uploading" @click="triggerImageUpload"
+            <button v-if="uploadUrl" type="button" title="Upload Gambar" :disabled="uploading" @click="triggerImageUpload"
                 class="media-btn" :class="{ loading: uploading }">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor" stroke-width="2.2">

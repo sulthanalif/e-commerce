@@ -265,15 +265,17 @@ const handlePerformanceImageUpload = (
     type: 'gaming' | 'office' | 'editing',
     index: number,
 ) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-        const base64 = event.target?.result as string;
-        form.performance_data[type][index].image = base64;
-    };
-    reader.readAsDataURL(file);
+    const fd = new FormData();
+    fd.append('image', file);
+    axios
+        .post(route('master.products.description-image'), fd)
+        .then((res) => (form.performance_data[type][index].image = res.data.url))
+        .catch(() => alert('Upload gambar gagal. Coba lagi.'))
+        .finally(() => (input.value = ''));
 };
 
 const loadFromDraft = () => {
@@ -1041,6 +1043,7 @@ const breadcrumbs = [
                                 >
                                 <TiptapEditor
                                     v-model="form.description"
+                                    :upload-url="route('master.products.description-image')"
                                     placeholder="Tuliskan deskripsi lengkap produk..."
                                 />
                                 <InputError

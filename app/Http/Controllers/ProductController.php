@@ -333,6 +333,14 @@ class ProductController extends Controller implements HasMiddleware
         ]);
     }
 
+    public function uploadDescriptionImage(Request $request)
+    {
+        abort_unless($request->user()->canAny(['product-create', 'product-edit']), 403);
+        $request->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp,gif|max:4096']);
+        $path = ImageHandler::upload($request->file('image'), 'products/content', null, 1200, 85);
+        return response()->json(['url' => '/storage/' . $path]);
+    }
+
     public function previewCodeChange(Request $request, string $id)
     {
         $data = $request->validate([

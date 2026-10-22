@@ -275,6 +275,7 @@ const breadcrumbs = [
                         >
                         <TiptapEditor
                             v-model="form.description"
+                            :upload-url="route('careers.job-postings.upload-image')"
                             placeholder="Jelaskan gambaran umum posisi ini..."
                         />
                         <p
@@ -292,6 +293,7 @@ const breadcrumbs = [
                         >
                         <TiptapEditor
                             v-model="form.requirements"
+                            :upload-url="route('careers.job-postings.upload-image')"
                             placeholder="Tuliskan kualifikasi dan persyaratan pelamar..."
                         />
                         <p
@@ -306,6 +308,7 @@ const breadcrumbs = [
                         <Label>Benefit / Keuntungan</Label>
                         <TiptapEditor
                             v-model="form.benefits"
+                            :upload-url="route('careers.job-postings.upload-image')"
                             placeholder="Tuliskan benefit yang ditawarkan..."
                         />
                     </div>

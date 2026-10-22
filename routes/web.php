@@ -214,6 +214,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::get('bulk-edit',               [ProductController::class, 'bulkEditPage'])->name('bulk-edit');
                 Route::delete('images/{image}',       [ProductController::class, 'deleteProductImage'])->name('images.delete');
                 Route::post('{product}/images',       [ProductController::class, 'addProductImage'])->name('images.add');
+                Route::post('description-image',      [ProductController::class, 'uploadDescriptionImage'])->name('description-image');
                 Route::patch('{product}/toggle-status', [ProductController::class, 'toggleStatus'])->name('toggle-status');
                 Route::post('{product}/preview-code-change', [ProductController::class, 'previewCodeChange'])->name('preview-code-change');
             });
@@ -398,6 +399,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
         Route::prefix('careers')->name('careers.')->middleware('throttle:60,1')->group(function () {
             // JobCategoryController, JobPostingController, JobApplicationController have HasMiddleware
             Route::resource('job-categories', JobCategoryController::class)->except(['show', 'create', 'edit']);
+            Route::post('job-postings/upload-image', [JobPostingController::class, 'uploadImage'])->name('job-postings.upload-image');
             Route::resource('job-postings', JobPostingController::class)->except(['show']);
             Route::post('job-applications/bulk-status', [JobApplicationController::class, 'bulkStatus'])->name('job-applications.bulk-status');
             Route::resource('job-applications', JobApplicationController::class)->only(['index', 'show', 'update', 'destroy']);

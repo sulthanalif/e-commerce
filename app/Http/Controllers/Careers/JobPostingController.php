@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Careers;
 
+use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobPosting\StoreJobPostingRequest;
 use App\Http\Requests\JobPosting\UpdateJobPostingRequest;
@@ -98,5 +99,13 @@ class JobPostingController extends Controller implements HasMiddleware
             Log::error('JobPosting destroy error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus lowongan.');
         }
+    }
+
+    public function uploadImage(Request $request)
+    {
+        abort_unless($request->user()->canAny(['job-posting-create', 'job-posting-edit']), 403);
+        $request->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp,gif|max:4096']);
+        $path = ImageHandler::upload($request->file('image'), 'careers/content', null, 1200, 85);
+        return response()->json(['url' => '/storage/' . $path]);
     }
 }

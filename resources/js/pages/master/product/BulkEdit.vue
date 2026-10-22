@@ -578,6 +578,7 @@ const breadcrumbs = [
                             >
                             <TiptapEditor
                                 v-model="row.description"
+                                :upload-url="route('master.products.description-image')"
                                 placeholder="Deskripsi lengkap produk..."
                             />
                         </div>

@@ -135,6 +135,14 @@ const isEdit = computed(() => !!props.product);
 const STORAGE_KEY = 'product_draft_ecommerce';
 
 // --- FORM STATE ---
+// Data seeder lama menyimpan spesifikasi sebagai { label: value }; ubah ke format section agar lolos validasi.
+const toSpecSections = (specs: unknown): SpecSection[] => {
+    if (Array.isArray(specs)) return specs as SpecSection[];
+    if (!specs || typeof specs !== 'object') return [];
+    const rows = Object.entries(specs as Record<string, unknown>).map(([label, value]) => ({ label, value: String(value ?? '') }));
+    return rows.length ? [{ section: 'Spesifikasi', rows }] : [];
+};
+
 const form = useForm<ProductForm>({
     _method: isEdit.value ? 'PUT' : 'POST',
     id: props.product?.id ?? '',
@@ -143,7 +151,7 @@ const form = useForm<ProductForm>({
     brand_id: props.product?.brand_id?.toString() ?? '',
     category_id: props.product?.category_id?.toString() ?? '',
     description: props.product?.description ?? '',
-    specifications: (props.product?.specifications ?? []) as SpecSection[],
+    specifications: toSpecSections(props.product?.specifications),
     performance_data: (props.product?.performance_data ?? {
         gaming: [],
         office: [],

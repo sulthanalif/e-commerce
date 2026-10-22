@@ -19,6 +19,7 @@ import {
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { route } from 'ziggy-js';
+import DOMPurify from 'dompurify';
 
 interface Sku {
     id: string;
@@ -412,7 +413,7 @@ const breadcrumbs = [
                             </p>
                             <div
                                 class="text-sm leading-relaxed text-muted-foreground [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:italic [&_h2]:text-base [&_h2]:font-bold [&_h3]:font-semibold [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-1 [&_ul]:ml-5 [&_ul]:list-disc"
-                                v-html="product.description"
+                                v-html="DOMPurify.sanitize(product.description)"
                             />
                         </CardContent>
                     </Card>

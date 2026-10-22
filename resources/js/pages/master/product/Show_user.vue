@@ -13,6 +13,7 @@ import {
     Truck,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import DOMPurify from 'dompurify';
 
 // --- INTERFACES ---
 interface AttributeValue {
@@ -329,7 +330,7 @@ const breadcrumbs = [
                 <h2 class="mb-6 text-2xl font-black">Deskripsi Produk</h2>
                 <div
                     class="leading-relaxed text-muted-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-foreground [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-foreground [&_ol]:mb-2 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_strong]:font-semibold [&_ul]:mb-2 [&_ul]:ml-5 [&_ul]:list-disc"
-                    v-html="product.description"
+                    v-html="DOMPurify.sanitize(product.description)"
                 />
             </div>
         </div>

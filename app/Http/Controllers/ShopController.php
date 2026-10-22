@@ -25,11 +25,7 @@ class ShopController extends Controller
 
     private function activeDiscountConstraint(): \Closure
     {
-        return fn ($q) => $q->whereHas('discount', fn ($dq) => $dq
-            ->where('is_active', true)
-            ->whereDate('start_date', '<=', today())
-            ->whereDate('end_date', '>=', today())
-        );
+        return fn ($q) => $q->active();
     }
 
     private function skuFinalPrice($sku): array
@@ -38,9 +34,7 @@ class ShopController extends Controller
         $di  = $sku->discountItems->first();
         if (! $di) return ['price' => $raw, 'original' => null, 'discItem' => null, 'label' => null];
 
-        $final = $di->type === 'percentage'
-            ? round($raw * (1 - $di->value / 100))
-            : max(0, $raw - (float) $di->value);
+        $final = $di->applyTo($raw);
 
         $label = $this->eventNameByDiscountId[$di->discount_id] ?? null;
 

@@ -23,6 +23,24 @@ class DiscountItem extends Model
         'max_qty' => 'integer',
     ];
 
+    /** Diskon yang event-nya aktif hari ini. */
+    public function scopeActive($query)
+    {
+        return $query->whereHas('discount', fn ($q) => $q
+            ->where('is_active', true)
+            ->whereDate('start_date', '<=', today())
+            ->whereDate('end_date', '>=', today())
+        );
+    }
+
+    /** Harga akhir setelah diskon ini diterapkan. */
+    public function applyTo(float $price): float
+    {
+        return $this->type === 'percentage'
+            ? round($price * (1 - $this->value / 100))
+            : max(0, $price - (float) $this->value);
+    }
+
     public function discount(): BelongsTo
     {
         return $this->belongsTo(Discount::class);

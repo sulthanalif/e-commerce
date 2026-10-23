@@ -44,11 +44,34 @@ class ProductCatalogController extends Controller implements HasMiddleware
             WarmCatalogThumbs::dispatchAfterResponse();
         }
 
+        // Jumlah produk per kategori/brand untuk modal pilih filter
+        $count = fn (string $col) => Product::query()->selectRaw("$col, count(*) as total")->groupBy($col)->pluck('total', $col);
+        $byCategory = $count('category_id');
+        $byBrand    = $count('brand_id');
+
         return Inertia::render('master/product/Catalog', [
-            'categories' => Category::orderBy('name')->get(['id', 'name']),
-            'brands'     => Brand::orderBy('name')->get(['id', 'name']),
-            'discounts'  => Discount::orderByDesc('start_date')->get(['id', 'title', 'start_date', 'end_date', 'is_active']),
+            'categories' => Category::orderBy('name')->get(['id', 'name'])
+                ->each(fn ($c) => $c->products_count = $byCategory[$c->id] ?? 0),
+            'brands'     => Brand::orderBy('name')->get(['id', 'name'])
+                ->each(fn ($b) => $b->products_count = $byBrand[$b->id] ?? 0),
+            'discounts'  => Discount::withCount('items')->orderByDesc('start_date')->get(['id', 'title', 'start_date', 'end_date', 'is_active']),
             'storeName'  => StoreSetting::get('store_name', config('app.name')),
+            // Baru dikirim saat modal pilih produk pertama kali dibuka
+            'products'   => Inertia::optional(fn () => Product::query()
+                ->with(['category:id,name', 'brand:id,name', 'images' => fn ($q) => $q->orderBy('order')])
+                ->orderBy('name')
+                ->get(['id', 'name', 'product_code', 'category_id', 'brand_id', 'is_active'])
+                ->map(fn (Product $p) => [
+                    'id'            => $p->id,
+                    'name'          => $p->name,
+                    'product_code'  => $p->product_code,
+                    'category_id'   => $p->category_id,
+                    'brand_id'      => $p->brand_id,
+                    'is_active'     => $p->is_active,
+                    'category_name' => $p->category?->name ?? '-',
+                    'brand_name'    => $p->brand?->name,
+                    'image'         => ImageHandler::firstImagePath($p->images) ?: null,
+                ])),
         ]);
     }
 
@@ -76,7 +99,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
 
         if ($products->count() > $max) {
             return response()->json([
-                'message' => "Katalog berisi {$products->count()} produk, maksimal {$max} per file. Persempit dengan filter kategori, brand, atau diskon.",
+                'message' => "Katalog berisi {$products->count()} produk, maksimal {$max} per file. Persempit dengan filter kategori, brand, diskon, atau pilih produk tertentu.",
             ], 422);
         }
 
@@ -99,6 +122,8 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'brand_ids.*'    => ['string'],
             'discount_ids'   => ['nullable', 'array'],
             'discount_ids.*' => ['string'],
+            'product_ids'    => ['nullable', 'array'],
+            'product_ids.*'  => ['string'],
             'stock'          => ['nullable', 'in:hide,label,show'],
             'paper'          => ['nullable', 'in:a4,folio,letter,a5'],
             'orientation'    => ['nullable', 'in:portrait,landscape'],
@@ -112,6 +137,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'category_ids'     => $v['category_ids'] ?? [],
             'brand_ids'        => $v['brand_ids'] ?? [],
             'discount_ids'     => $v['discount_ids'] ?? [],
+            'product_ids'      => $v['product_ids'] ?? [],
             'stock'            => $v['stock'] ?? 'hide',
             'paper'            => $v['paper'] ?? 'a4',
             'orientation'      => $v['orientation'] ?? 'portrait',
@@ -142,6 +168,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             ->when(! $o['include_inactive'], fn ($q) => $q->where('is_active', true))
             ->when($o['category_ids'], fn ($q, $ids) => $q->whereIn('category_id', $ids))
             ->when($o['brand_ids'], fn ($q, $ids) => $q->whereIn('brand_id', $ids))
+            ->when($o['product_ids'], fn ($q, $ids) => $q->whereIn('id', $ids))
             ->when($hideEmpty, fn ($q) => $q->whereHas('skus', fn ($s) => $s->where('stock', '>', 0)))
             ->when($promoIds, fn ($q) => $q->whereHas('skus.discountItems', $inPromo))
             ->with([

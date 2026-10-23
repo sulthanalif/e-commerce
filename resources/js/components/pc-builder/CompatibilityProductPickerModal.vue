@@ -185,7 +185,7 @@ const close = () => {
                     <!-- Header -->
                     <div class="modal-header">
                         <div class="header-slot-info">
-                            <span class="slot-icon">{{ slotIcon }}</span>
+                            <span v-if="slotIcon" class="slot-icon">{{ slotIcon }}</span>
                             <div>
                                 <p class="modal-title-label">
                                     {{
@@ -337,6 +337,7 @@ const close = () => {
                                         :src="imgSrc(sku.image)"
                                         @error="onImgError"
                                         :alt="sku.name"
+                                        loading="lazy"
                                         class="card-img"
                                     />
                                     <div

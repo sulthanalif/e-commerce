@@ -303,6 +303,7 @@ Opsi (query string, sama untuk `preview` dan `download`):
 | Param | Nilai | Default |
 |-------|-------|---------|
 | `category_ids[]`, `brand_ids[]` | ID | semua |
+| `product_ids[]` | ID produk tertentu, diterapkan bersama filter lain (AND) | semua yang lolos filter |
 | `discount_ids[]` | ID diskon (boleh lebih dari satu). Hanya produk/varian yang ikut diskon itu; harga memakai diskon itu walau event belum mulai; SKU di beberapa diskon pakai harga termurah. Sampul menampilkan nama + periode promo | tanpa filter (harga pakai diskon aktif hari ini) |
 | `stock` | `hide` / `label` / `show` (stok kosong disembunyikan / diberi label "Stok Habis" / tampil biasa) | `hide` |
 | `paper` | `a4` / `folio` (F4) / `letter` / `a5` | `a4` |
@@ -313,6 +314,11 @@ Opsi (query string, sama untuk `preview` dan `download`):
 | `theme` | `klasik` (sampul navy, perkenalan toko) / `promo` (aksen oranye, badge diskon menonjol) / `minimal` (Hemat Tinta, untuk printer kantor) | `klasik` |
 | `show_price`, `show_discount`, `show_variants`, `group_category`, `cover` | `1`/`0` (`show_discount=0`: harga normal saja, tanpa harga coret/badge) | `1` |
 | `show_desc`, `show_code`, `include_inactive` | `1`/`0` | `0` |
+
+Pemilihan filter di form:
+- **Kategori, Brand, Diskon** dipilih lewat satu modal yang sama (`pickers` di `Catalog.vue`), alurnya meniru picker produk di kompatibilitas: kartu dicentang, tiap klik langsung tersimpan ke form (modal tertutup tidak menghapus pilihan), ada Pilih semua / Hapus semua untuk hasil pencarian. Pilihan tampil sebagai chip dengan tombol ×. Kartu kategori/brand menampilkan jumlah produk, kartu diskon menampilkan periode, status, dan jumlah item.
+- **Produk terpilih** (di bawah "Produk dengan stok kosong") memakai `CompatibilityProductPickerModal`. Daftar produk adalah prop `products` yang dikirim dengan `Inertia::optional()`: baru diambil (`router.reload({ only: ['products'] })`) saat modal pertama kali dibuka, supaya halaman awal tidak memuat ribuan produk. Isi modal disaring sesuai kategori, brand, dan `include_inactive`; kalau filter itu berubah, produk terpilih yang tidak lagi masuk cakupan dilepas. Filter diskon tidak ikut menyaring isi modal, jadi produk di luar diskon terpilih tidak akan muncul di PDF.
+- **Lazy render**: modal kategori/brand/diskon dan daftar produk terpilih merender 30 item lalu menambah 30 saat di-scroll mendekati bawah. Modal produk menambah 16 per scroll dan fotonya `loading="lazy"`.
 
 Catatan teknis:
 - **Harga** memakai `DiscountItem::active()` + `DiscountItem::applyTo()`, rumus yang sama dengan `ShopController`, jadi harga katalog = harga di website.

@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -11,19 +12,32 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import SelectTags from '@/components/ui/select-tags/SelectTags.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue';
+import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
-import { Download, ExternalLink, Loader2, RefreshCw } from 'lucide-vue-next';
+import { Check, Download, ExternalLink, FolderOpen, Loader2, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { route } from 'ziggy-js';
 
+type CatalogProduct = {
+    id: string;
+    name: string;
+    product_code: string | null;
+    category_id: string;
+    brand_id: string | null;
+    is_active: boolean;
+    category_name: string;
+    brand_name: string | null;
+    image: string | null;
+};
+
 const props = defineProps<{
-    categories: { id: string; name: string }[];
-    brands: { id: string; name: string }[];
-    discounts: { id: string; title: string; start_date: string; end_date: string; is_active: boolean }[];
+    categories: { id: string; name: string; products_count: number }[];
+    brands: { id: string; name: string; products_count: number }[];
+    discounts: { id: string; title: string; start_date: string; end_date: string; is_active: boolean; items_count: number }[];
     storeName: string;
+    products?: CatalogProduct[];
 }>();
 
 const form = reactive({
@@ -32,6 +46,7 @@ const form = reactive({
     category_ids: [] as string[],
     brand_ids: [] as string[],
     discount_ids: [] as string[],
+    product_ids: [] as string[],
     include_inactive: false,
     stock: 'hide' as 'hide' | 'label' | 'show',
     paper: 'a4',
@@ -80,9 +95,6 @@ const contentToggles = [
     { key: 'include_inactive', label: 'Ikutkan produk nonaktif' },
 ] as const;
 
-const categoryOptions = computed(() =>
-    props.categories.map((c) => ({ value: String(c.id), label: c.name })),
-);
 const fmtDate = (d: string) =>
     new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 const discountStatus = (d: (typeof props.discounts)[number]) => {
@@ -92,15 +104,115 @@ const discountStatus = (d: (typeof props.discounts)[number]) => {
     if (d.end_date.slice(0, 10) < today) return 'selesai';
     return 'aktif';
 };
-const discountOptions = computed(() =>
-    props.discounts.map((d) => ({
-        value: String(d.id),
-        label: `${d.title} (${fmtDate(d.start_date)} - ${fmtDate(d.end_date)}, ${discountStatus(d)})`,
-    })),
+
+// Filter kategori/brand/diskon dipilih lewat modal, alurnya sama dengan picker produk
+// di kompatibilitas: tiap klik langsung tersimpan, jadi menutup modal tidak menghilangkan pilihan.
+type PickerKey = 'category_ids' | 'brand_ids' | 'discount_ids';
+type PickerItem = { id: string; name: string; meta: string };
+const pickers = computed(() => [
+    {
+        key: 'category_ids' as PickerKey,
+        label: 'Kategori',
+        noun: 'kategori',
+        desc: 'Hanya produk dari kategori terpilih yang masuk katalog.',
+        empty: 'Semua kategori ikut.',
+        items: props.categories.map((c) => ({ id: String(c.id), name: c.name, meta: `${c.products_count} produk` })),
+    },
+    {
+        key: 'brand_ids' as PickerKey,
+        label: 'Brand',
+        noun: 'brand',
+        desc: 'Hanya produk dari brand terpilih yang masuk katalog.',
+        empty: 'Semua brand ikut.',
+        items: props.brands.map((b) => ({ id: String(b.id), name: b.name, meta: `${b.products_count} produk` })),
+    },
+    {
+        key: 'discount_ids' as PickerKey,
+        label: 'Diskon',
+        noun: 'diskon',
+        desc: 'Hanya produk dan varian yang ikut diskon terpilih, dengan harga dari diskon itu (juga untuk diskon yang belum mulai).',
+        empty: 'Semua produk, tanpa filter diskon.',
+        items: props.discounts.map((d) => ({
+            id: String(d.id),
+            name: d.title,
+            meta: `${fmtDate(d.start_date)} - ${fmtDate(d.end_date)} · ${discountStatus(d)} · ${d.items_count} item`,
+        })),
+    },
+]);
+const pickerKey = ref<PickerKey | null>(null);
+const picker = computed(() => pickers.value.find((p) => p.key === pickerKey.value));
+const pickerQuery = ref('');
+const itemName = (key: PickerKey, id: string) => pickers.value.find((p) => p.key === key)?.items.find((i) => i.id === id)?.name ?? id;
+const filteredItems = computed<PickerItem[]>(() => {
+    const q = pickerQuery.value.toLowerCase().trim();
+    return (picker.value?.items ?? []).filter((i) => !q || i.name.toLowerCase().includes(q));
+});
+
+// Lazy render: modal dan daftar terpilih hanya merender sebagian, bertambah saat di-scroll ke bawah
+const PAGE = 30;
+const pickerVisible = ref(PAGE);
+watch([pickerKey, pickerQuery], () => (pickerVisible.value = PAGE));
+const onPickerScroll = (e: Event) => {
+    const el = e.target as HTMLElement;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) pickerVisible.value += PAGE;
+};
+
+// Pilih produk tertentu. Daftar produk baru diambil saat modal pertama kali dibuka.
+const productModal = ref(false);
+const productsLoading = ref(false);
+const productById = computed(() => new Map((props.products ?? []).map((p) => [String(p.id), p])));
+// Hanya produk yang lolos filter kategori/brand/status, supaya pilihan tidak bentrok dengan filter itu
+const productOptions = computed(() =>
+    (props.products ?? [])
+        .filter(
+            (p) =>
+                (form.include_inactive || p.is_active) &&
+                (!form.category_ids.length || form.category_ids.includes(String(p.category_id))) &&
+                (!form.brand_ids.length || form.brand_ids.includes(String(p.brand_id))),
+        )
+        .map((p) => ({ ...p, id: String(p.id) })),
 );
-const brandOptions = computed(() =>
-    props.brands.map((b) => ({ value: String(b.id), label: b.name })),
-);
+const openProductPicker = () => {
+    if (props.products) return (productModal.value = true);
+    productsLoading.value = true;
+    router.reload({
+        only: ['products'],
+        onSuccess: () => (productModal.value = true),
+        onFinish: () => (productsLoading.value = false),
+    });
+};
+// Filter berubah: buang produk terpilih yang sudah tidak masuk cakupan
+watch(productOptions, (opts) => {
+    if (!props.products || !form.product_ids.length) return;
+    const ok = new Set(opts.map((p) => p.id));
+    if (form.product_ids.some((id) => !ok.has(id))) form.product_ids = form.product_ids.filter((id) => ok.has(id));
+});
+const selectedVisible = ref(PAGE);
+const onSelectedScroll = (e: Event) => {
+    const el = e.target as HTMLElement;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) selectedVisible.value += PAGE;
+};
+const toggleItem = (key: PickerKey, id: string) => {
+    const i = form[key].indexOf(id);
+    if (i > -1) form[key].splice(i, 1);
+    else form[key].push(id);
+};
+const selectAllFiltered = () => {
+    if (pickerKey.value) form[pickerKey.value] = [...new Set([...form[pickerKey.value], ...filteredItems.value.map((i) => i.id)])];
+};
+const clearFiltered = () => {
+    if (!pickerKey.value) return;
+    const ids = new Set(filteredItems.value.map((i) => i.id));
+    form[pickerKey.value] = form[pickerKey.value].filter((id) => !ids.has(id));
+};
+const pickerOpen = computed({
+    get: () => pickerKey.value !== null,
+    set: (v) => !v && (pickerKey.value = null),
+});
+const openPicker = (key: PickerKey) => {
+    pickerQuery.value = '';
+    pickerKey.value = key;
+};
 
 // Laravel membaca boolean dari '1'/'0'; array dikirim sebagai key[]=...
 const params = () => {
@@ -158,7 +270,7 @@ const errorMessage = async (e: unknown, what: 'Preview' | 'PDF') => {
         }
     }
     if (axios.isAxiosError(e) && e.code === 'ECONNABORTED') {
-        return `${what} terlalu lama dibuat. Persempit filter kategori, brand, atau diskon lalu coba lagi.`;
+        return `${what} terlalu lama dibuat. Persempit filter atau pilih produk tertentu lalu coba lagi.`;
     }
     if (axios.isAxiosError(e) && (e.response?.status ?? 0) >= 500) {
         return `${what} gagal dibuat di server. Coba persempit filter, lalu ulangi.`;
@@ -239,7 +351,7 @@ const breadcrumbs = [
             <p v-if="tooMany" role="status" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 Katalog ini berisi {{ total }} produk, maksimal {{ maxProducts }} produk per file
                 {{ form.layout === 'table' ? 'untuk tabel harga' : 'untuk tata letak bergambar' }}.
-                Persempit dengan filter kategori, brand, atau diskon{{ form.layout === 'table' ? '' : ', atau pakai tata letak Tabel harga' }}.
+                Persempit dengan filter kategori, brand, diskon, atau pilih produk tertentu{{ form.layout === 'table' ? '' : ', atau pakai tata letak Tabel harga' }}.
             </p>
             <p v-if="downloadError" role="alert" class="text-sm text-destructive">
                 {{ downloadError }}
@@ -280,36 +392,36 @@ const breadcrumbs = [
                     <Card>
                         <CardHeader class="pb-3"><CardTitle class="text-base">Produk</CardTitle></CardHeader>
                         <CardContent class="space-y-4">
-                            <div class="space-y-1.5">
-                                <Label>Kategori</Label>
-                                <SelectTags
-                                    v-model="form.category_ids"
-                                    :options="categoryOptions"
-                                    placeholder="Semua kategori"
-                                    empty-text="Kategori tidak ditemukan."
-                                />
-                            </div>
-                            <div class="space-y-1.5">
-                                <Label>Brand</Label>
-                                <SelectTags
-                                    v-model="form.brand_ids"
-                                    :options="brandOptions"
-                                    placeholder="Semua brand"
-                                    empty-text="Brand tidak ditemukan."
-                                />
-                            </div>
-                            <div class="space-y-1.5">
-                                <Label>Diskon</Label>
-                                <SelectTags
-                                    v-model="form.discount_ids"
-                                    :options="discountOptions"
-                                    placeholder="Semua produk, tanpa filter diskon"
-                                    empty-text="Belum ada diskon."
-                                />
-                                <p class="text-xs text-muted-foreground">
-                                    Isi untuk katalog promo: hanya produk dan varian yang ikut diskon terpilih, dengan harga dari diskon itu
-                                    (juga untuk diskon yang belum mulai).
-                                </p>
+                            <div v-for="p in pickers" :key="p.key" class="space-y-1.5">
+                                <Label>{{ p.label }}</Label>
+                                <div v-if="form[p.key].length" class="flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="id in form[p.key]"
+                                        :key="id"
+                                        class="inline-flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 pr-0.5 pl-2 text-xs"
+                                    >
+                                        {{ itemName(p.key, id) }}
+                                        <button
+                                            type="button"
+                                            class="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                            :aria-label="`Hapus ${itemName(p.key, id)}`"
+                                            @click="toggleItem(p.key, id)"
+                                        >
+                                            <X class="h-3.5 w-3.5" />
+                                        </button>
+                                    </span>
+                                </div>
+                                <p v-else class="text-xs text-muted-foreground">{{ p.empty }}</p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 w-full gap-2 border-dashed"
+                                    :disabled="!p.items.length"
+                                    @click="openPicker(p.key)"
+                                >
+                                    <Plus class="h-4 w-4" />
+                                    {{ !p.items.length ? `Belum ada ${p.noun}` : form[p.key].length ? `Ubah ${p.noun}` : `Pilih ${p.noun}` }}
+                                </Button>
                             </div>
                             <fieldset class="space-y-2">
                                 <legend class="mb-1.5 text-sm font-medium">Produk dengan stok kosong</legend>
@@ -328,6 +440,51 @@ const breadcrumbs = [
                                     {{ o.label }}
                                 </label>
                             </fieldset>
+                            <div class="space-y-1.5">
+                                <Label>Produk terpilih</Label>
+                                <template v-if="form.product_ids.length">
+                                    <ul
+                                        class="max-h-64 divide-y overflow-y-auto rounded-md border"
+                                        @scroll="onSelectedScroll"
+                                    >
+                                        <li
+                                            v-for="id in form.product_ids.slice(0, selectedVisible)"
+                                            :key="id"
+                                            class="flex items-center gap-2 py-1 pr-1 pl-3 text-sm"
+                                        >
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate">{{ productById.get(id)?.name ?? id }}</span>
+                                                <span class="block truncate text-xs text-muted-foreground">
+                                                    {{ productById.get(id)?.product_code || '-' }} · {{ productById.get(id)?.category_name }}
+                                                </span>
+                                            </span>
+                                            <button
+                                                type="button"
+                                                class="inline-flex size-9 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                :aria-label="`Hapus ${productById.get(id)?.name ?? 'produk'}`"
+                                                @click="form.product_ids.splice(form.product_ids.indexOf(id), 1)"
+                                            >
+                                                <X class="h-4 w-4" />
+                                            </button>
+                                        </li>
+                                    </ul>
+                                    <p class="text-xs text-muted-foreground">{{ form.product_ids.length }} produk dipilih.</p>
+                                </template>
+                                <p v-else class="text-xs text-muted-foreground">
+                                    Semua produk yang cocok dengan filter di atas ikut. Pilih produk untuk membuat katalog khusus.
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 w-full gap-2 border-dashed"
+                                    :disabled="productsLoading"
+                                    @click="openProductPicker"
+                                >
+                                    <Loader2 v-if="productsLoading" class="h-4 w-4 animate-spin" />
+                                    <Plus v-else class="h-4 w-4" />
+                                    {{ form.product_ids.length ? 'Ubah produk' : 'Pilih produk' }}
+                                </Button>
+                            </div>
                         </CardContent>
                     </Card>
 
@@ -468,5 +625,72 @@ const breadcrumbs = [
                 </Card>
             </div>
         </div>
+
+        <Dialog v-model:open="pickerOpen">
+            <DialogContent v-if="picker" class="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-3xl">
+                <DialogHeader class="border-b px-5 py-4 pr-12 text-left">
+                    <DialogTitle>Pilih {{ picker.noun }}</DialogTitle>
+                    <DialogDescription>{{ picker.desc }}</DialogDescription>
+                </DialogHeader>
+                <div class="border-b px-5 py-3">
+                    <div class="relative">
+                        <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input v-model="pickerQuery" :placeholder="`Cari ${picker.noun}...`" class="min-h-11 pl-9" :aria-label="`Cari ${picker.noun}`" />
+                    </div>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto p-4" @scroll="onPickerScroll">
+                    <div v-if="!filteredItems.length" class="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
+                        <FolderOpen class="h-8 w-8 opacity-50" />
+                        Tidak ada {{ picker.noun }} yang cocok.
+                    </div>
+                    <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                        <button
+                            v-for="item in filteredItems.slice(0, pickerVisible)"
+                            :key="item.id"
+                            type="button"
+                            :aria-pressed="form[picker.key].includes(item.id)"
+                            class="flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="form[picker.key].includes(item.id) ? 'border-primary bg-primary/5' : 'bg-background'"
+                            @click="toggleItem(picker.key, item.id)"
+                        >
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded border"
+                                :class="form[picker.key].includes(item.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-input'"
+                            >
+                                <Check v-if="form[picker.key].includes(item.id)" class="h-3.5 w-3.5" />
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block truncate text-sm font-medium">{{ item.name }}</span>
+                                <span class="block text-xs text-muted-foreground">{{ item.meta }}</span>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+                <DialogFooter class="flex-row flex-wrap items-center justify-between gap-2 border-t px-5 py-3 sm:justify-between">
+                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="text-muted-foreground"><b class="text-foreground">{{ form[picker.key].length }}</b> dipilih</span>
+                        <Button type="button" variant="ghost" size="sm" class="min-h-11" @click="selectAllFiltered">
+                            Pilih semua ({{ filteredItems.length }})
+                        </Button>
+                        <Button type="button" variant="ghost" size="sm" class="min-h-11 text-destructive" @click="clearFiltered">
+                            Hapus semua
+                        </Button>
+                    </div>
+                    <Button type="button" class="min-h-11" @click="pickerOpen = false">Selesai</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <CompatibilityProductPickerModal
+            :open="productModal"
+            title-label="Katalog"
+            slot-label="Pilih produk"
+            slot-icon=""
+            :options="productOptions"
+            multiple
+            :model-value="form.product_ids"
+            @select="(ids) => (form.product_ids = Array.isArray(ids) ? ids : [ids])"
+            @close="productModal = false"
+        />
     </AppLayout>
 </template>

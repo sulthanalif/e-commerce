@@ -73,6 +73,9 @@
     .brand { font-size: 6.2pt; color: #64748B; text-transform: uppercase; letter-spacing: 0.4pt; }
     .name { font-weight: bold; font-size: {{ $small ? 7.6 : 8.6 }}pt; line-height: 1.25; margin: 1pt 0 3pt; }
     .code { font-size: 6.2pt; color: #64748B; }
+    table.qr { margin-top: 5pt; }
+    table.qr td { vertical-align: middle; font-size: 6pt; color: #64748B; line-height: 1.3; }
+    table.qr img { width: {{ $small ? 34 : 42 }}pt; height: {{ $small ? 34 : 42 }}pt; }
     .desc { color: #334155; margin: 2pt 0 3pt; font-size: {{ $small ? 6.4 : 7 }}pt; }
     .price { font-size: {{ $small ? 9.5 : 11.5 }}pt; }
     .from { font-size: 6.2pt; color: #64748B; }
@@ -310,6 +313,12 @@
                                     @endif
                                 </table>
                             @endif
+                            @if ($p['qr'])
+                                <table class="qr"><tr>
+                                    <td><img src="{{ $p['qr'] }}"></td>
+                                    <td style="padding-left: 4pt;">Pindai untuk lihat detail &amp; pesan</td>
+                                </tr></table>
+                            @endif
                         </td>
                     @endforeach
                     @for ($i = $row->count(); $i < $columns; $i++)
@@ -325,6 +334,7 @@
                 @if ($o['show_code'])<th>Kode</th>@endif
                 @if ($o['show_variants'])<th>Varian</th>@endif
                 @if ($o['show_price'])<th class="r">Harga</th>@endif
+                @if ($o['show_qr'])<th style="width: 36pt; text-align: center;">Detail</th>@endif
             </tr></thead>
             <tbody>
                 @foreach ($items as $p)
@@ -348,6 +358,9 @@
                                     <span class="{{ $pr['original'] ? 'price sale' : '' }}" style="font-size: inherit; font-weight: bold;">{{ $rp($pr['price']) }}</span>
                                     @if ($pr['original'])<br><span class="strike">{{ $rp($pr['original']) }}</span>@endif
                                 </td>
+                            @endif
+                            @if ($o['show_qr'])
+                                <td style="text-align: center; padding: 2pt;">@if ($i === 0 && $p['qr'])<img src="{{ $p['qr'] }}" style="width: 30pt; height: 30pt;">@endif</td>
                             @endif
                         </tr>
                     @endforeach

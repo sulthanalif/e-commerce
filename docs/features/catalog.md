@@ -314,6 +314,7 @@ Opsi (query string, sama untuk `preview` dan `download`):
 | `theme` | `klasik` (sampul navy, perkenalan toko) / `promo` (aksen oranye, badge diskon menonjol) / `minimal` (Hemat Tinta, untuk printer kantor) | `klasik` |
 | `show_price`, `show_discount`, `show_variants`, `group_category`, `cover` | `1`/`0` (`show_discount=0`: harga normal saja, tanpa harga coret/badge) | `1` |
 | `show_desc`, `show_code`, `include_inactive` | `1`/`0` | `0` |
+| `show_qr` | `1`/`0`: QR code ke halaman detail produk (`product.detail`) di tiap kartu grid, atau kolom "Detail" di tabel harga. Produk nonaktif tidak diberi QR (halamannya 404) | `1` |
 
 Pemilihan filter di form:
 - **Kategori, Brand, Diskon** dipilih lewat satu modal yang sama (`pickers` di `Catalog.vue`), alurnya meniru picker produk di kompatibilitas: kartu dicentang, tiap klik langsung tersimpan ke form (modal tertutup tidak menghapus pilihan), ada Pilih semua / Hapus semua untuk hasil pencarian. Pilihan tampil sebagai chip dengan tombol ×. Kartu kategori/brand menampilkan jumlah produk, kartu diskon menampilkan periode, status, dan jumlah item.
@@ -326,6 +327,7 @@ Catatan teknis:
 - **Foto** diperkecil jadi JPEG 360px dan di-cache di `storage/app/catalog-thumbs/` (key: path + waktu ubah file). Tanpa ini, 26 produk = 7,8 MB; dengan cache ±1,3 MB. Thumbnail hanya dibuat untuk produk yang benar-benar dirender (preview tidak ikut membuat thumbnail semua produk: 426 produk dari 54 detik jadi ±3 detik).
 - **`WarmCatalogThumbs`** dijalankan dengan `dispatchAfterResponse()` saat halaman katalog dibuka, maksimal sekali per 30 menit (`Cache::add`). Jalan di proses PHP yang sama setelah halaman terkirim, jadi tidak butuh queue worker. Ia menyiapkan thumbnail semua produk supaya download pertama tidak habis waktu (426 produk: 92 detik tanpa cache, ±25 detik setelah warm).
 - **Batas per file** (`MAX_PRODUCTS`): 400 produk untuk grid, 600 untuk tabel. Di atas itu download ditolak (422) dan form menampilkan peringatan. Terukur: 426 produk bergambar = ±145 MB memori, ±26 detik; demo dengan 2.991 produk sekaligus error 500.
+- **QR code** dibuat `ProductCatalogController::qr()` dengan `bacon/bacon-qr-code` (sudah terpasang lewat Fortify) sebagai PNG 180px, di-cache di `storage/app/catalog-thumbs/qr-{md5(url)}.png`. URL memakai domain dari request saat download, jadi unduh katalog dari domain produksi, bukan dari `localhost`/IP lokal.
 - **Logo** diambil dari Appearance `logo_app`, kalau kosong pakai `icon_app`.
 - **Font**: Inter (Regular/SemiBold/ExtraBold, lisensi OFL) di `resources/fonts/inter/`, dipakai lewat `@font-face`. dompdf menulis metrik font ke `storage/fonts/` (di-gitignore, dibuat otomatis oleh controller).
 - **Sampul full-bleed**: `@page :first { margin: 0 }`, isi sampul diposisikan absolut dari tinggi kertas. Blok sampul sengaja 24pt lebih pendek dari kertas (dompdf meluber ke halaman 2 kalau penuh); warna latarnya dari `.cover-bg` absolut setinggi kertas. Halaman penutup (kontak pemesanan) ikut muncul kalau sampul aktif; header/footer tidak digambar di sampul dan penutup.

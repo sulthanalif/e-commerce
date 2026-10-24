@@ -127,7 +127,15 @@ class ProductCatalogTest extends TestCase
         $this->actingAs($this->admin())
             ->getJson(route('master.products.catalog.download', ['layout' => 'grid3']))
             ->assertUnprocessable()
-            ->assertJsonPath('message', 'Katalog berisi 401 produk, maksimal 400 per file. Persempit dengan filter kategori, brand, atau diskon.');
+            ->assertJsonPath('message', 'Katalog berisi 401 produk, maksimal 400 per file. Persempit dengan filter kategori, brand, diskon, atau pilih produk tertentu.');
+    }
+
+    public function test_qr_code_png_is_generated_for_product_url(): void
+    {
+        $path = \App\Http\Controllers\ProductCatalogController::qr('https://example.test/product/abc');
+
+        $this->assertFileExists($path);
+        $this->assertSame(IMAGETYPE_PNG, getimagesize($path)[2]);
     }
 
     public function test_opening_catalog_page_warms_thumbnails_once(): void

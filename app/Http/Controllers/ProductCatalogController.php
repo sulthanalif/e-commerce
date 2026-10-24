@@ -10,6 +10,8 @@ use App\Models\Category;
 use App\Models\Discount;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Adapter\CPDF;
 use Illuminate\Http\Request;
@@ -152,6 +154,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'show_variants'    => $request->boolean('show_variants', true),
             'show_desc'        => $request->boolean('show_desc'),
             'show_code'        => $request->boolean('show_code'),
+            'show_qr'          => $request->boolean('show_qr', true),
             'cover'            => $request->boolean('cover', true),
         ];
     }
@@ -214,6 +217,8 @@ class ProductCatalogController extends Controller implements HasMiddleware
         $imagePath = ImageHandler::firstImagePath($p->images);
 
         return [
+            'id'       => $p->id,
+            'active'   => (bool) $p->is_active, // halaman detail hanya untuk produk aktif
             'name'     => $p->name,
             'code'     => $p->product_code,
             'category' => $p->category?->name ?? 'Lainnya',
@@ -225,6 +230,23 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'stock'    => $variants->sum('stock'),
             'variants' => $variants,
         ];
+    }
+
+    /** QR PNG ke halaman detail produk, di-cache per URL. */
+    public static function qr(string $url): ?string
+    {
+        $dest = storage_path('app/catalog-thumbs/qr-' . md5($url) . '.png');
+        if (! is_file($dest)) {
+            try {
+                File::ensureDirectoryExists(dirname($dest));
+                (new Writer(new GDLibRenderer(180, 1)))->writeFile($url, $dest);
+            } catch (\Throwable $e) {
+                Log::warning('Catalog QR gagal: ' . $url . ' ' . $e->getMessage());
+                return null;
+            }
+        }
+
+        return $dest;
     }
 
     /**
@@ -254,7 +276,10 @@ class ProductCatalogController extends Controller implements HasMiddleware
     private function pdf(array $o, Collection $all, ?int $limit = null)
     {
         $products = ($limit ? $all->take($limit) : $all)
-            ->map(fn ($p) => ['image' => $p['image'] ? self::thumb($p['image']) : null] + $p);
+            ->map(fn ($p) => [
+                'image' => $p['image'] ? self::thumb($p['image']) : null,
+                'qr'    => $o['show_qr'] && $p['active'] ? self::qr(route('product.detail', $p['id'])) : null,
+            ] + $p);
 
         [, , $w, $h] = CPDF::$PAPER_SIZES[$o['paper']];
         $pageH = $o['orientation'] === 'landscape' ? $w : $h;

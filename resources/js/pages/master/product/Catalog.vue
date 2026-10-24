@@ -59,6 +59,7 @@ const form = reactive({
     show_variants: true,
     show_desc: false,
     show_code: false,
+    show_qr: true,
     cover: true,
 });
 
@@ -90,6 +91,7 @@ const contentToggles = [
     { key: 'show_variants', label: 'Daftar varian' },
     { key: 'show_desc', label: 'Deskripsi singkat' },
     { key: 'show_code', label: 'Kode produk' },
+    { key: 'show_qr', label: 'QR code ke halaman produk' },
     { key: 'group_category', label: 'Kelompokkan per kategori' },
     { key: 'cover', label: 'Halaman sampul' },
     { key: 'include_inactive', label: 'Ikutkan produk nonaktif' },

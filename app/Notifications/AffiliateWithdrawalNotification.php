@@ -21,13 +21,13 @@ class AffiliateWithdrawalNotification extends Notification
     public function toMail($notifiable): MailMessage
     {
         $subjects = [
-            'approved' => 'Penarikan Dana Kamu Disetujui — Jaya PC Jakarta',
-            'rejected' => 'Penarikan Dana Kamu Ditolak — Jaya PC Jakarta',
-            'paid'     => 'Dana Penarikan Sudah Ditransfer — Jaya PC Jakarta',
+            'approved' => 'Penarikan Dana Kamu Disetujui',
+            'rejected' => 'Penarikan Dana Kamu Ditolak',
+            'paid'     => 'Dana Penarikan Sudah Ditransfer',
         ];
 
         return (new MailMessage)
-            ->subject($subjects[$this->withdrawal->status] ?? 'Update Penarikan Dana — Jaya PC Jakarta')
+            ->subject($subjects[$this->withdrawal->status] ?? 'Update Penarikan Dana')
             ->view('emails.affiliate-withdrawal-status', [
                 'user'       => $notifiable,
                 'withdrawal' => $this->withdrawal,

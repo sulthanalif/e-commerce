@@ -21,8 +21,8 @@ class AffiliateStatusNotification extends Notification
     {
         return (new MailMessage)
             ->subject($this->status === 'active'
-                ? 'Selamat! Pendaftaran Affiliate Kamu Disetujui — Jaya PC Jakarta'
-                : 'Update Status Affiliate Kamu — Jaya PC Jakarta')
+                ? 'Akun Affiliate Kamu Sudah Aktif'
+                : 'Akun Affiliate Kamu Ditangguhkan')
             ->view('emails.affiliate-status', [
                 'user'   => $notifiable,
                 'status' => $this->status,

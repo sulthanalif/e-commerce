@@ -17,7 +17,7 @@ class OrderCompletedMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Pesanan #' . $this->order->order_number . ' Selesai — Terima Kasih!');
+        return new Envelope(subject: 'Pesanan #' . $this->order->order_number . ' Selesai');
     }
 
     public function content(): Content

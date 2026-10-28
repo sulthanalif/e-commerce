@@ -15,7 +15,7 @@ class VerifyEmailNotification extends VerifyEmail
         $verificationUrl = $this->verificationUrl($notifiable);
 
         return (new MailMessage)
-            ->subject('Verifikasi Alamat Email — Jaya PC Jakarta')
+            ->subject('Verifikasi Alamat Email')
             ->view('emails.verify-email', [
                 'user'            => $notifiable,
                 'verificationUrl' => $verificationUrl,

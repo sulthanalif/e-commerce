@@ -18,7 +18,7 @@ declare global {
 axios.defaults.withXSRFToken = true;
 axios.defaults.withCredentials = true;
 
-const appName = window.APP_NAME || import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = window.APP_NAME || import.meta.env.VITE_APP_NAME || 'Jaya PC Jakarta';
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

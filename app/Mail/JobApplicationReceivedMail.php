@@ -18,7 +18,7 @@ class JobApplicationReceivedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Lamaran Baru: ' . $this->application->posting->title . ' — ' . $this->application->name
+            subject: 'Lamaran Baru: ' . $this->application->posting->title . ' dari ' . $this->application->name
         );
     }
 

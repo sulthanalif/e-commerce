@@ -25,7 +25,7 @@ class JobApplicationStatusUpdatedMail extends Mailable
         };
 
         return new Envelope(
-            subject: '[Update Lamaran] ' . $this->application->posting->title . ' — ' . $statusLabel
+            subject: '[Update Lamaran] ' . $this->application->posting->title . ': ' . $statusLabel
         );
     }
 

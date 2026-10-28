@@ -31,7 +31,7 @@ class ClipperStatusMail extends Mailable
         };
 
         return new Envelope(
-            subject: '[Clipper] ' . $this->submission->title . ' — ' . $label
+            subject: '[Clipper] ' . $this->submission->title . ': ' . $label
         );
     }
 

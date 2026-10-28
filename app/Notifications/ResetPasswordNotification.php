@@ -19,7 +19,7 @@ class ResetPasswordNotification extends ResetPassword
         ], false));
 
         return (new MailMessage)
-            ->subject('Reset Password — Jaya PC Jakarta')
+            ->subject('Atur Ulang Password')
             ->view('emails.reset-password', [
                 'user'     => $notifiable,
                 'resetUrl' => $resetUrl,

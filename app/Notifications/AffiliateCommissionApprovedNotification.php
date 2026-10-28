@@ -21,7 +21,7 @@ class AffiliateCommissionApprovedNotification extends Notification
     public function toMail($notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Komisi Kamu Disetujui — Jaya PC Jakarta')
+            ->subject('Komisi Kamu Disetujui')
             ->view('emails.affiliate-commission-approved', [
                 'user'       => $notifiable,
                 'commission' => $this->commission,

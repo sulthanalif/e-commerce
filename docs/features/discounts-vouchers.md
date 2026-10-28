@@ -101,10 +101,23 @@ Admin bisa buat banyak voucher sekaligus via `POST /transactions/vouchers/bulk` 
 ## Poin Loyalitas
 
 - User mendapat poin dari setiap order selesai
-- Poin bisa ditukar di checkout
+- Saldo = `SUM(user_points.points)`. Semua perubahan saldo (tukar, pengembalian, reset) dicatat sebagai baris baru, tidak pernah menghapus baris lama.
 - Model: `UserPoint` (history transaksi poin)
 - Controller: `app/Http/Controllers/PointController.php`
 - Service: `app/Services/PointService.php`
+
+### Tukar poin
+
+- Admin mengisi hadiah di **Poin Member > Hadiah Poin** (`/point-rewards`, model `PointReward`): nama, gambar, harga poin, stok (kosong = tanpa batas), tampil/sembunyi.
+- Member menukar di `/my-points/rewards`. `PointService::redeem` mengunci baris user dan hadiah, mengecek saldo dan stok, memotong poin (`type=redeem`), mengurangi stok, lalu membuat `PointRedemption` berstatus `pending`.
+- Admin memproses di **Poin Member > Penukaran Poin** (`/point-rewards/redemptions`): Menunggu, Diproses, Selesai, Ditolak. Ditolak wajib diberi alasan, poin dan stok dikembalikan sekali, dan statusnya terkunci.
+- Permission: `point-reward-page` (superadmin & admin), ditambahkan oleh migration `2026_10_28_000001_create_point_rewards_tables`.
+
+### Reset poin berkala
+
+- Diatur di **Setelan > Promo & Poin**: `point_reset_enabled`, `point_reset_date` (tanggal reset berikutnya), `point_reset_interval_months` (1/3/6/12/24).
+- Command `points:reset` dijadwalkan setiap hari 00:05 (`routes/console.php`). Kalau tanggal reset sudah tiba, setiap saldo positif dinolkan dengan baris `adjustment` "Poin direset ...", lalu `point_reset_date` digeser satu periode.
+- Tanggal reset ditampilkan ke member di halaman Poin Saya dan Tukar Poin.
 
 ---
 

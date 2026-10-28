@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PointRedemption;
+use App\Models\PointReward;
 use App\Models\StoreSetting;
 use App\Models\UserPoint;
 use App\Services\PointService;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +27,7 @@ class PointController extends Controller
                 'type'         => $p->type,
                 'note'         => $p->note,
                 'order_number' => $p->order?->order_number,
-                'created_at'   => $p->created_at->translatedFormat('d M Y, H:i'),
+                'created_at'   => $p->created_at->locale('id')->translatedFormat('d M Y, H:i'),
             ]);
 
         $balance     = (int) UserPoint::where('user_id', $userId)->sum('points');
@@ -41,6 +44,48 @@ class PointController extends Controller
                 'payday'           => filter_var(StoreSetting::get('point_promo_payday', '1'), FILTER_VALIDATE_BOOLEAN),
                 'payday_from'      => (int) StoreSetting::get('point_promo_payday_from', PointService::DEFAULT_PAYDAY_FROM),
             ],
+            'nextReset' => $this->nextReset(),
         ]);
+    }
+
+    public function rewards(PointService $points): Response
+    {
+        $userId = auth()->id();
+
+        return Inertia::render('frontend/PointRewards', [
+            'balance' => $points->balance($userId),
+            'rewards' => PointReward::where('is_active', true)
+                ->orderBy('order')->orderBy('points_cost')
+                ->get(['id', 'name', 'description', 'image', 'points_cost', 'stock']),
+            'redemptions' => PointRedemption::where('user_id', $userId)
+                ->latest()->limit(20)->get()
+                ->map(fn (PointRedemption $r) => [
+                    'id'           => $r->id,
+                    'reward_name'  => $r->reward_name,
+                    'points'       => $r->points,
+                    'status'       => $r->status,
+                    'status_label' => PointRedemption::STATUS_LABELS[$r->status] ?? $r->status,
+                    'admin_note'   => $r->admin_note,
+                    'created_at'   => $r->created_at->locale('id')->translatedFormat('d M Y'),
+                ]),
+            'nextReset' => $this->nextReset(),
+        ]);
+    }
+
+    public function redeem(PointReward $reward, PointService $points): RedirectResponse
+    {
+        $points->redeem(auth()->user(), $reward);
+
+        return back()->with('success', "Penukaran {$reward->name} terkirim. Kami kabari lewat halaman ini setelah diproses.");
+    }
+
+    /** Tanggal reset berikutnya untuk ditampilkan ke member, atau null kalau reset tidak aktif. */
+    private function nextReset(): ?string
+    {
+        $date = StoreSetting::get('point_reset_date');
+
+        return filter_var(StoreSetting::get('point_reset_enabled', '0'), FILTER_VALIDATE_BOOLEAN) && $date
+            ? \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d F Y')
+            : null;
     }
 }

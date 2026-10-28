@@ -80,6 +80,7 @@ class RolePermissionSeeder extends Seeder
             // Transaksi
             'order-page', 'order-create', 'order-update-status', 'order-update-shipping', 'order-shipper', 'order-export',
             'voucher-page', 'voucher-create', 'voucher-edit', 'voucher-delete',
+            'point-reward-page',
 
             // Laporan
             'laporan-page',
@@ -143,6 +144,7 @@ class RolePermissionSeeder extends Seeder
             // Transaksi
             'order-page', 'order-create', 'order-update-status', 'order-update-shipping',
             'voucher-page', 'voucher-create', 'voucher-edit',
+            'point-reward-page',
 
             // Laporan
             'laporan-orders', 'laporan-products', 'laporan-vouchers', 'laporan-points',

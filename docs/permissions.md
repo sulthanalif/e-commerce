@@ -94,6 +94,7 @@
 | `laporan-products` | ✓ | ✓ | — | — | — |
 | `laporan-vouchers` | ✓ | ✓ | — | — | — |
 | `laporan-points` | ✓ | ✓ | — | — | — |
+| `point-reward-page` | ✓ | ✓ | — | — | — |
 | `laporan-sales` | ✓ | ✓ | — | — | — |
 | `laporan-stock` | ✓ | ✓ | — | — | — |
 | `laporan-applications` | ✓ | ✓ | — | — | — |

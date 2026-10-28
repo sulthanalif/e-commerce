@@ -152,6 +152,7 @@ class HandleInertiaRequests extends Middleware
                         'order-page','order-create','order-update-status',
                         'order-update-shipping','order-shipper','order-export',
                         'voucher-page','voucher-create','voucher-edit','voucher-delete',
+                        'point-reward-page',
                         'laporan-page','laporan-orders','laporan-products','laporan-vouchers',
                         'laporan-points','laporan-sales','laporan-stock',
                         'laporan-applications','laporan-reviews',

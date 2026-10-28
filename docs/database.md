@@ -429,10 +429,30 @@ Pivot: `blog_post_category`, `blog_post_tag`
 |-------|------|
 | id | ULID PK |
 | user_id | ULID FK → users |
-| type | enum: earn\|redeem |
-| amount | integer |
-| description | string |
+| type | enum: earn\|redeem\|adjustment |
+| points | integer (positif masuk, negatif keluar) |
+| note | string nullable |
 | order_id | ULID nullable FK → orders |
+
+### point_rewards
+| Kolom | Tipe |
+|-------|------|
+| id | ULID PK |
+| name, description, image | string / text / path nullable |
+| points_cost | unsigned int |
+| stock | unsigned int nullable (null = tanpa batas) |
+| is_active, order | bool, unsigned int |
+
+### point_redemptions
+| Kolom | Tipe |
+|-------|------|
+| id | ULID PK |
+| user_id | ULID FK → users |
+| point_reward_id | ULID nullable FK → point_rewards (null kalau hadiah dihapus) |
+| reward_name | string (salinan nama hadiah) |
+| points | unsigned int |
+| status | enum: pending\|processing\|completed\|rejected |
+| admin_note | string nullable |
 
 ---
 

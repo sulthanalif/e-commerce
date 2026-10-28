@@ -152,6 +152,8 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
 
     Route::get('/my-orders', [OrderController::class, 'userIndex'])->name('orders.user-index');
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
+    Route::get('/my-points/rewards', [\App\Http\Controllers\PointController::class, 'rewards'])->name('points.rewards');
+    Route::post('/my-points/rewards/{reward}', [\App\Http\Controllers\PointController::class, 'redeem'])->name('points.redeem')->middleware('throttle:10,1');
 
     Route::get('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'index'])->name('pc-builds.index');
     Route::post('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'store'])->name('pc-builds.store')->middleware('throttle:20,1');
@@ -251,6 +253,16 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
         });
 
         Route::resource('discounts', DiscountController::class)->middleware(['throttle:60,1']); // DiscountController HasMiddleware handles per-action auth
+
+        Route::prefix('point-rewards')->name('point-rewards.')->middleware(['can:point-reward-page', 'throttle:60,1'])->group(function () {
+            $c = \App\Http\Controllers\PointRewardController::class;
+            Route::get('/', [$c, 'index'])->name('index');
+            Route::post('/', [$c, 'store'])->name('store');
+            Route::put('/{reward}', [$c, 'update'])->name('update');
+            Route::delete('/{reward}', [$c, 'destroy'])->name('destroy');
+            Route::get('/redemptions', [$c, 'redemptions'])->name('redemptions');
+            Route::patch('/redemptions/{redemption}', [$c, 'updateRedemption'])->name('redemptions.update');
+        });
 
         Route::prefix('transactions')->name('transactions.')->middleware('throttle:60,1')->group(function () {
             Route::middleware('can:voucher-page')->group(function () {

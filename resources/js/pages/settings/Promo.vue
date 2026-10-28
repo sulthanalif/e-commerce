@@ -8,6 +8,7 @@ import {
     CalendarDays,
     CheckCircle,
     Coins,
+    RotateCcw,
     TicketPercent,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -19,6 +20,9 @@ interface Settings {
     point_promo_twin_date: boolean;
     point_promo_payday: boolean;
     point_promo_payday_from: number;
+    point_reset_enabled: boolean;
+    point_reset_date: string;
+    point_reset_interval_months: number;
 }
 
 const props = defineProps<{ settings: Settings }>();
@@ -35,7 +39,24 @@ const form = useForm({
     point_promo_twin_date: props.settings.point_promo_twin_date,
     point_promo_payday: props.settings.point_promo_payday,
     point_promo_payday_from: props.settings.point_promo_payday_from,
+    point_reset_enabled: props.settings.point_reset_enabled,
+    point_reset_date: props.settings.point_reset_date,
+    point_reset_interval_months: props.settings.point_reset_interval_months,
 });
+
+const RESET_INTERVALS = [
+    { value: 1, label: 'Setiap bulan' },
+    { value: 3, label: 'Setiap 3 bulan' },
+    { value: 6, label: 'Setiap 6 bulan' },
+    { value: 12, label: 'Setiap tahun' },
+    { value: 24, label: 'Setiap 2 tahun' },
+];
+const resetDateLabel = computed(() =>
+    form.point_reset_date
+        ? new Date(form.point_reset_date + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+        : '',
+);
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
 const rp = (n: number) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID');
 
@@ -277,7 +298,74 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                     </p>
                 </section>
 
+                <!-- Reset poin -->
+                <section
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <div class="space-y-1">
+                        <h2 class="flex items-center gap-2 font-bold text-gray-800">
+                            <RotateCcw class="h-4 w-4" /> Reset Poin Berkala
+                        </h2>
+                        <p class="text-xs text-gray-500">
+                            Di tanggal reset, saldo poin semua member jadi 0. Riwayatnya tetap tersimpan
+                            dan member melihat baris "Poin direset" di halaman Poin Saya.
+                        </p>
+                    </div>
 
+                    <label class="flex cursor-pointer items-start gap-2.5 text-sm">
+                        <input
+                            v-model="form.point_reset_enabled"
+                            type="checkbox"
+                            class="mt-0.5 h-4 w-4 accent-primary"
+                        />
+                        <span>
+                            Aktifkan reset poin
+                            <span class="block text-xs text-gray-500"
+                                >Tanggal reset tampil ke member supaya mereka sempat menukar poin.</span
+                            >
+                        </span>
+                    </label>
+
+                    <div class="grid gap-4 pl-6 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="point_reset_date">Tanggal reset berikutnya</Label>
+                            <Input
+                                id="point_reset_date"
+                                v-model="form.point_reset_date"
+                                type="date"
+                                :min="tomorrow"
+                                :disabled="!form.point_reset_enabled"
+                            />
+                            <p v-if="form.errors.point_reset_date" class="text-xs text-red-600">
+                                {{ form.errors.point_reset_date }}
+                            </p>
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="point_reset_interval_months">Lalu diulang</Label>
+                            <select
+                                id="point_reset_interval_months"
+                                v-model.number="form.point_reset_interval_months"
+                                :disabled="!form.point_reset_enabled"
+                                class="h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:opacity-50"
+                            >
+                                <option v-for="o in RESET_INTERVALS" :key="o.value" :value="o.value">
+                                    {{ o.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.point_reset_interval_months" class="text-xs text-red-600">
+                                {{ form.errors.point_reset_interval_months }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
+                        <template v-if="form.point_reset_enabled && resetDateLabel">
+                            Reset berikutnya <strong>{{ resetDateLabel }}</strong> pukul 00.05 WIB, lalu
+                            {{ RESET_INTERVALS.find((o) => o.value === form.point_reset_interval_months)?.label.toLowerCase() }}.
+                        </template>
+                        <template v-else>Reset nonaktif. Poin member tidak pernah hangus.</template>
+                    </p>
+                </section>
 
                 <div class="flex items-center gap-4">
                     <Button type="submit" :disabled="form.processing" size="lg">

@@ -20,7 +20,7 @@ use Inertia\Response;
 class PromoController extends Controller implements HasMiddleware
 {
     private const BOOLEANS = [
-        'point_promo_twin_date', 'point_promo_payday',
+        'point_promo_twin_date', 'point_promo_payday', 'point_reset_enabled',
     ];
 
     public static function middleware(): array
@@ -43,6 +43,9 @@ class PromoController extends Controller implements HasMiddleware
                 'point_promo_twin_date'   => $bool('point_promo_twin_date'),
                 'point_promo_payday'      => $bool('point_promo_payday'),
                 'point_promo_payday_from' => (int) ($raw['point_promo_payday_from'] ?? PointService::DEFAULT_PAYDAY_FROM),
+                'point_reset_enabled'         => filter_var($raw['point_reset_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+                'point_reset_date'            => $raw['point_reset_date'] ?? now()->addYear()->startOfYear()->toDateString(),
+                'point_reset_interval_months' => (int) ($raw['point_reset_interval_months'] ?? 12),
             ],
         ]);
     }
@@ -56,7 +59,12 @@ class PromoController extends Controller implements HasMiddleware
             'point_promo_twin_date'   => ['boolean'],
             'point_promo_payday'      => ['boolean'],
             'point_promo_payday_from' => ['required', 'integer', 'min:1', 'max:31'],
+            'point_reset_enabled'         => ['boolean'],
+            'point_reset_date'            => ['exclude_unless:point_reset_enabled,true', 'required', 'date', 'after:today'],
+            'point_reset_interval_months' => ['sometimes', 'integer', 'in:1,3,6,12,24'],
         ], [
+            'date'     => ':attribute harus berupa tanggal.',
+            'after'    => ':attribute harus setelah hari ini.',
             'required' => ':attribute wajib diisi.',
             'integer'  => ':attribute harus angka bulat.',
             'min'      => ':attribute minimal :min.',
@@ -67,6 +75,8 @@ class PromoController extends Controller implements HasMiddleware
             'point_base'              => 'Dasar perhitungan poin',
             'point_promo_multiplier'  => 'Pengali poin',
             'point_promo_payday_from' => 'Tanggal mulai gajian',
+            'point_reset_date'            => 'Tanggal reset berikutnya',
+            'point_reset_interval_months' => 'Periode reset',
         ]);
 
         foreach ($validated as $key => $value) {

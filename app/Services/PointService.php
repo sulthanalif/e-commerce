@@ -3,9 +3,15 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\PointRedemption;
+use App\Models\PointReward;
 use App\Models\StoreSetting;
+use App\Models\User;
 use App\Models\UserPoint;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Aturan poin diatur admin di Setelan → Promo & Poin (Settings/PromoController).
@@ -75,6 +81,123 @@ class PointService
         }
 
         return null;
+    }
+
+    public function balance(string $userId): int
+    {
+        return (int) UserPoint::where('user_id', $userId)->sum('points');
+    }
+
+    /**
+     * Tukar poin dengan hadiah. Baris user dikunci supaya dua klik bersamaan
+     * tidak bisa memakai saldo yang sama dua kali.
+     */
+    public function redeem(User $user, PointReward $reward): PointRedemption
+    {
+        return DB::transaction(function () use ($user, $reward) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+            $reward = PointReward::whereKey($reward->id)->lockForUpdate()->firstOrFail();
+
+            if (! $reward->is_active) {
+                throw ValidationException::withMessages(['reward' => 'Hadiah ini sudah tidak tersedia.']);
+            }
+            if ($reward->stock !== null && $reward->stock < 1) {
+                throw ValidationException::withMessages(['reward' => 'Stok hadiah ini habis.']);
+            }
+            if ($this->balance($user->id) < $reward->points_cost) {
+                throw ValidationException::withMessages(['reward' => 'Poin kamu belum cukup untuk hadiah ini.']);
+            }
+
+            if ($reward->stock !== null) {
+                $reward->decrement('stock');
+            }
+
+            UserPoint::create([
+                'user_id' => $user->id,
+                'points'  => -$reward->points_cost,
+                'type'    => 'redeem',
+                'note'    => "Tukar poin: {$reward->name}",
+            ]);
+
+            return PointRedemption::create([
+                'user_id'         => $user->id,
+                'point_reward_id' => $reward->id,
+                'reward_name'     => $reward->name,
+                'points'          => $reward->points_cost,
+            ]);
+        });
+    }
+
+    /** Ubah status penukaran. Penolakan mengembalikan poin dan stok, sekali saja. */
+    public function updateRedemption(PointRedemption $redemption, string $status, ?string $note): void
+    {
+        DB::transaction(function () use ($redemption, $status, $note) {
+            $redemption = PointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
+
+            if ($redemption->status === 'rejected' && $status !== 'rejected') {
+                throw ValidationException::withMessages(['status' => 'Penukaran yang sudah ditolak tidak bisa dibuka lagi.']);
+            }
+
+            if ($status === 'rejected' && $redemption->status !== 'rejected') {
+                UserPoint::create([
+                    'user_id' => $redemption->user_id,
+                    'points'  => $redemption->points,
+                    'type'    => 'adjustment',
+                    'note'    => "Poin dikembalikan: penukaran {$redemption->reward_name} ditolak",
+                ]);
+                PointReward::whereKey($redemption->point_reward_id)->whereNotNull('stock')->increment('stock');
+            }
+
+            $redemption->update(['status' => $status, 'admin_note' => $note]);
+        });
+    }
+
+    /**
+     * Reset berkala: kalau tanggal reset sudah tiba, saldo setiap member dinolkan lewat
+     * baris riwayat (bukan dihapus), lalu tanggal reset digeser satu periode.
+     * Mengembalikan jumlah member yang direset, atau null kalau belum waktunya.
+     */
+    public function resetIfDue(?CarbonInterface $today = null): ?int
+    {
+        $today = Carbon::parse($today ?? now())->startOfDay();
+        $next  = StoreSetting::get('point_reset_date');
+
+        if (! filter_var(StoreSetting::get('point_reset_enabled', '0'), FILTER_VALIDATE_BOOLEAN) || ! $next) {
+            return null;
+        }
+        $next = Carbon::parse($next)->startOfDay();
+        if ($today->lt($next)) {
+            return null;
+        }
+
+        $months = max(1, (int) StoreSetting::get('point_reset_interval_months', 12));
+
+        $count = DB::transaction(function () use ($next) {
+            $balances = UserPoint::select('user_id', DB::raw('SUM(points) as balance'))
+                ->groupBy('user_id')
+                ->having('balance', '>', 0)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($balances as $row) {
+                UserPoint::create([
+                    'user_id' => $row->user_id,
+                    'points'  => -(int) $row->balance,
+                    'type'    => 'adjustment',
+                    'note'    => 'Poin direset (periode berakhir ' . $next->locale('id')->translatedFormat('d F Y') . ')',
+                ]);
+            }
+
+            return $balances->count();
+        });
+
+        // Geser ke tanggal reset berikutnya yang masih di depan, supaya server yang mati lama tidak mereset berkali-kali.
+        while ($next->lte($today)) {
+            $next->addMonthsNoOverflow($months);
+        }
+        StoreSetting::set('point_reset_date', $next->toDateString());
+
+        return $count;
     }
 
     private function enabled(string $key): bool

@@ -108,10 +108,12 @@ class PointRewardController extends Controller
             'admin_note.required_if' => 'Tulis alasan penolakan supaya member tahu.',
         ]);
 
-        $this->points->updateRedemption($redemption, $data['status'], $data['admin_note'] ?? null);
+        $skipped = $this->points->updateRedemption($redemption, $data['status'], $data['admin_note'] ?? null);
         ActivityLog::record('point-redemption', 'update', "Status penukaran {$redemption->reward_name} jadi {$data['status']}", PointRedemption::class, $redemption->id, $redemption->reward_name);
 
-        return back()->with('success', 'Status penukaran diperbarui.');
+        return back()->with('success', $skipped
+            ? 'Penukaran ditolak. Poin tidak dikembalikan karena penukaran ini dibuat sebelum reset poin terakhir.'
+            : 'Status penukaran diperbarui.');
     }
 
     private function validated(Request $request): array

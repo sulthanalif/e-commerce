@@ -125,3 +125,18 @@ it('menyimpan setelan reset dan menolak tanggal yang sudah lewat', function () {
         ->and(StoreSetting::get('point_reset_date'))->toBe($next)
         ->and(StoreSetting::get('point_reset_interval_months'))->toBe('6');
 });
+
+it('tidak mengembalikan poin kalau penukaran dibuat sebelum reset', function () use ($member) {
+    $user       = $member(1000);
+    $reward     = PointReward::create(['name' => 'Mousepad', 'points_cost' => 600, 'stock' => 1]);
+    $redemption = app(PointService::class)->redeem($user, $reward);
+
+    StoreSetting::set('point_reset_enabled', '1');
+    StoreSetting::set('point_reset_date', now()->addDay()->toDateString());
+    $this->travel(2)->days();
+    app(PointService::class)->resetIfDue();
+
+    expect(app(PointService::class)->updateRedemption($redemption, 'rejected', 'Stok kosong'))->toBeTrue()
+        ->and(app(PointService::class)->balance($user->id))->toBe(0)
+        ->and($reward->fresh()->stock)->toBe(1);
+});

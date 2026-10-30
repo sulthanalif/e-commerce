@@ -110,7 +110,7 @@ Admin bisa buat banyak voucher sekaligus via `POST /transactions/vouchers/bulk` 
 
 - Admin mengisi hadiah di **Poin Member > Hadiah Poin** (`/point-rewards`, model `PointReward`): nama, gambar, harga poin, stok (kosong = tanpa batas), tampil/sembunyi.
 - Member menukar di `/my-points/rewards`. `PointService::redeem` mengunci baris user dan hadiah, mengecek saldo dan stok, memotong poin (`type=redeem`), mengurangi stok, lalu membuat `PointRedemption` berstatus `pending`.
-- Admin memproses di **Poin Member > Penukaran Poin** (`/point-rewards/redemptions`): Menunggu, Diproses, Selesai, Ditolak. Ditolak wajib diberi alasan, poin dan stok dikembalikan sekali, dan statusnya terkunci.
+- Admin memproses di **Poin Member > Penukaran Poin** (`/point-rewards/redemptions`): Menunggu, Diproses, Selesai, Ditolak. Ditolak wajib diberi alasan, poin dan stok dikembalikan sekali, dan statusnya terkunci. Kalau penukaran dibuat sebelum reset terakhir (`point_last_reset_at`), hanya stok yang kembali, supaya poin periode lama tidak masuk ke periode baru.
 - Permission: `point-reward-page` (superadmin & admin), ditambahkan oleh migration `2026_10_28_000001_create_point_rewards_tables`.
 
 ### Reset poin berkala

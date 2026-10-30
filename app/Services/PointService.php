@@ -128,27 +128,40 @@ class PointService
         });
     }
 
-    /** Ubah status penukaran. Penolakan mengembalikan poin dan stok, sekali saja. */
-    public function updateRedemption(PointRedemption $redemption, string $status, ?string $note): void
+    /**
+     * Ubah status penukaran. Penolakan mengembalikan poin dan stok, sekali saja.
+     * Penukaran yang dibuat sebelum reset terakhir hanya dikembalikan stoknya, supaya
+     * poin periode lama tidak masuk ke saldo periode baru.
+     * Mengembalikan true kalau poin sengaja tidak dikembalikan karena reset.
+     */
+    public function updateRedemption(PointRedemption $redemption, string $status, ?string $note): bool
     {
-        DB::transaction(function () use ($redemption, $status, $note) {
+        return DB::transaction(function () use ($redemption, $status, $note) {
             $redemption = PointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
 
             if ($redemption->status === 'rejected' && $status !== 'rejected') {
                 throw ValidationException::withMessages(['status' => 'Penukaran yang sudah ditolak tidak bisa dibuka lagi.']);
             }
 
+            $skipped = false;
             if ($status === 'rejected' && $redemption->status !== 'rejected') {
-                UserPoint::create([
-                    'user_id' => $redemption->user_id,
-                    'points'  => $redemption->points,
-                    'type'    => 'adjustment',
-                    'note'    => "Poin dikembalikan: penukaran {$redemption->reward_name} ditolak",
-                ]);
+                $lastReset = StoreSetting::get('point_last_reset_at');
+                $skipped   = $lastReset && $redemption->created_at->lt(Carbon::parse($lastReset));
+
+                if (! $skipped) {
+                    UserPoint::create([
+                        'user_id' => $redemption->user_id,
+                        'points'  => $redemption->points,
+                        'type'    => 'adjustment',
+                        'note'    => "Poin dikembalikan: penukaran {$redemption->reward_name} ditolak",
+                    ]);
+                }
                 PointReward::whereKey($redemption->point_reward_id)->whereNotNull('stock')->increment('stock');
             }
 
             $redemption->update(['status' => $status, 'admin_note' => $note]);
+
+            return $skipped;
         });
     }
 
@@ -196,6 +209,7 @@ class PointService
             $next->addMonthsNoOverflow($months);
         }
         StoreSetting::set('point_reset_date', $next->toDateString());
+        StoreSetting::set('point_last_reset_at', now()->toDateTimeString());
 
         return $count;
     }

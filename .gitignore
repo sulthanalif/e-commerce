@@ -34,3 +34,6 @@ yarn-error.log
 # sengaja lokal saja biar repo tidak kebagian 3+ MB gambar.
 /docs/image/mobile-qa/
 /storage/fonts
+
+# Screenshot/draft sementara, lokal saja.
+/docs/temp/

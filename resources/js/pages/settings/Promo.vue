@@ -12,6 +12,7 @@ import {
     Coins,
     RotateCcw,
     TicketPercent,
+    Users,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 
@@ -30,9 +31,10 @@ interface Settings {
     point_reset_interval_months: number;
     point_checkin_enabled: boolean;
     point_checkin_day_points: number[];
+    point_roles: string[];
 }
 
-const props = defineProps<{ settings: Settings }>();
+const props = defineProps<{ settings: Settings; roles: string[] }>();
 
 const page = usePage();
 const flash = computed(
@@ -54,6 +56,7 @@ const form = useForm({
     point_reset_interval_months: props.settings.point_reset_interval_months,
     point_checkin_enabled: props.settings.point_checkin_enabled,
     point_checkin_day_points: [...props.settings.point_checkin_day_points],
+    point_roles: [...props.settings.point_roles],
 });
 
 const checkinWeek = computed(() =>
@@ -118,6 +121,41 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
             </div>
 
             <form @submit.prevent="submit" class="max-w-2xl space-y-6">
+                <!-- Siapa yang dapat poin -->
+                <section
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <div class="space-y-1">
+                        <h2 class="flex items-center gap-2 font-bold text-gray-800">
+                            <Users class="h-4 w-4" /> Penerima Poin
+                        </h2>
+                        <p class="text-xs text-gray-500">
+                            Hanya role yang dicentang yang dapat poin belanja, bisa check-in, membuka Poin Saya,
+                            dan menukar hadiah.
+                        </p>
+                    </div>
+                    <fieldset class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <legend class="sr-only">Role penerima poin</legend>
+                        <label
+                            v-for="role in roles"
+                            :key="role"
+                            class="flex cursor-pointer items-center gap-2.5 text-sm"
+                        >
+                            <input
+                                v-model="form.point_roles"
+                                type="checkbox"
+                                :value="role"
+                                class="h-4 w-4 accent-primary"
+                            />
+                            <span>{{ role }}</span>
+                        </label>
+                    </fieldset>
+                    <p v-if="form.errors.point_roles" class="text-xs text-red-600">{{ form.errors.point_roles }}</p>
+                    <p v-if="!form.point_roles.length" class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Tidak ada role yang dipilih, jadi tidak ada yang dapat poin. Saldo yang sudah ada tetap tersimpan.
+                    </p>
+                </section>
+
                 <!-- Poin belanja -->
                 <section
                     class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"

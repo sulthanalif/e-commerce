@@ -11,6 +11,7 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Permission\Models\Role;
 
 /**
  * Setelan Promo & Poin: aturan poin belanja. Biaya layanan ada di Settings/PaymentController,
@@ -51,7 +52,9 @@ class PromoController extends Controller implements HasMiddleware
                 'point_reset_interval_months' => (int) ($raw['point_reset_interval_months'] ?? 12),
                 'point_checkin_enabled'       => filter_var($raw['point_checkin_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
                 'point_checkin_day_points'    => app(PointService::class)->checkinDayPoints(),
+                'point_roles'                 => app(PointService::class)->roles(),
             ],
+            'roles' => Role::orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -73,6 +76,8 @@ class PromoController extends Controller implements HasMiddleware
             'point_checkin_enabled'       => ['boolean'],
             'point_checkin_day_points'    => ['sometimes', 'required', 'array', 'size:' . PointService::CHECKIN_CYCLE],
             'point_checkin_day_points.*'  => ['required', 'integer', 'min:0', 'max:10000'],
+            'point_roles'                 => ['sometimes', 'array'],
+            'point_roles.*'               => ['string', 'exists:roles,name'],
         ], [
             'date'     => ':attribute harus berupa tanggal.',
             'date_format'    => ':attribute harus berupa tanggal.',
@@ -83,6 +88,7 @@ class PromoController extends Controller implements HasMiddleware
             'min'      => ':attribute minimal :min.',
             'max'      => ':attribute maksimal :max.',
             'in'       => 'Pilihan :attribute tidak valid.',
+            'exists'   => 'Pilihan :attribute tidak valid.',
         ], [
             'point_rupiah_per_point'  => 'Belanja per 1 poin',
             'point_base'              => 'Dasar perhitungan poin',
@@ -92,6 +98,7 @@ class PromoController extends Controller implements HasMiddleware
             'point_promo_custom_to'   => 'Tanggal akhir periode',
             'point_reset_date'            => 'Tanggal reset berikutnya',
             'point_reset_interval_months' => 'Periode reset',
+            'point_roles'                 => 'Role penerima poin',
             ...collect(range(0, PointService::CHECKIN_CYCLE - 1))
                 ->mapWithKeys(fn ($i) => ["point_checkin_day_points.{$i}" => 'Poin hari ' . ($i + 1)]),
         ]);
@@ -99,6 +106,7 @@ class PromoController extends Controller implements HasMiddleware
         foreach ($validated as $key => $value) {
             StoreSetting::set($key, match (true) {
                 in_array($key, self::BOOLEANS, true) => $value ? '1' : '0',
+                $key === 'point_roles'               => json_encode(array_values($value)),
                 is_array($value)                     => json_encode(array_map('intval', $value)),
                 default                              => $value,
             });

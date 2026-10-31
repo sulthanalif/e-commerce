@@ -9,7 +9,7 @@ use App\Services\PointService;
 use Spatie\Permission\Models\Permission;
 
 $member = function (int $points) {
-    $user = User::factory()->create();
+    $user = pointMember();
     UserPoint::create(['user_id' => $user->id, 'points' => $points, 'type' => 'adjustment', 'note' => 'saldo awal']);
 
     return $user;

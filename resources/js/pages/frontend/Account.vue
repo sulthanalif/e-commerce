@@ -498,6 +498,7 @@ const s = {
                         <i class="fa-solid fa-box"></i> Pesanan
                     </button>
                     <Link
+                        v-if="(page.props as any).auth?.canUsePoints"
                         href="/my-points"
                         :style="s.tabInactive"
                         style="text-decoration: none"

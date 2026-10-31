@@ -108,6 +108,7 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
+                'canUsePoints' => fn () => app(\App\Services\PointService::class)->eligible($request->user()),
                 'roleName' => $request->user()?->roles->sortByDesc(fn($r) => $r->name === 'user' ? 0 : 1)->first()?->name,
                 'permissions' => function () use ($request) {
                     $user = $request->user();
@@ -196,6 +197,7 @@ class HandleInertiaRequests extends Middleware
             'checkinPopup' => function () use ($request) {
                 $user = $request->user();
                 if (! $user || ! filter_var($this->settings()['point_checkin_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN)) return null;
+                if (! app(\App\Services\PointService::class)->eligible($user)) return null;
                 if (\App\Models\PointCheckin::where('user_id', $user->id)->whereDate('checked_on', today())->exists()) return null;
 
                 return app(\App\Services\PointService::class)->checkinStatus($user->id);

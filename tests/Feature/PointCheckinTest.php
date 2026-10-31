@@ -15,7 +15,7 @@ beforeEach(function () {
 });
 
 it('check-in sekali sehari, klik kedua di hari yang sama ditolak', function () {
-    $user = User::factory()->create();
+    $user = pointMember();
     $this->travelTo(now()->setTime(9, 0));
 
     $this->actingAs($user)->post(route('points.checkin'))->assertSessionHasNoErrors();
@@ -25,7 +25,7 @@ it('check-in sekali sehari, klik kedua di hari yang sama ditolak', function () {
 });
 
 it('tanpa setelan 7 kolom, memakai setelan lama: poin harian plus bonus hari ke-7', function () {
-    $user = User::factory()->create();
+    $user = pointMember();
     $svc  = app(PointService::class);
     $this->travelTo(now()->setTime(9, 0));
 
@@ -40,7 +40,7 @@ it('tanpa setelan 7 kolom, memakai setelan lama: poin harian plus bonus hari ke-
 
 it('memakai poin per hari dari admin, lalu hari ke-8 kembali ke poin hari 1', function () {
     StoreSetting::set('point_checkin_day_points', json_encode([1, 2, 3, 4, 5, 6, 50]));
-    $user = User::factory()->create();
+    $user = pointMember();
     $svc  = app(PointService::class);
     $this->travelTo(now()->setTime(9, 0));
 
@@ -69,7 +69,7 @@ it('admin menyimpan 7 kolom poin check-in dan menolak angka negatif', function (
 });
 
 it('hitungan berturut-turut mulai dari 1 lagi kalau ada hari yang terlewat', function () {
-    $user = User::factory()->create();
+    $user = pointMember();
     $svc  = app(PointService::class);
     $this->travelTo(now()->setTime(9, 0));
 
@@ -84,7 +84,7 @@ it('hitungan berturut-turut mulai dari 1 lagi kalau ada hari yang terlewat', fun
 
 it('menolak check-in saat fitur dimatikan', function () {
     StoreSetting::set('point_checkin_enabled', '0');
-    $user = User::factory()->create();
+    $user = pointMember();
 
     $this->actingAs($user)->post(route('points.checkin'))->assertSessionHasErrors('checkin');
 
@@ -131,6 +131,20 @@ it('admin mencari produk lalu menyimpan hadiah dari produk; member melihat statu
 
     expect(PointReward::where('product_id', $product->id)->exists())->toBeTrue();
 
-    $this->actingAs(User::factory()->create())->get(route('points.index'))
+    $this->actingAs(pointMember())->get(route('points.index'))
         ->assertInertia(fn ($page) => $page->where('checkin.enabled', true)->where('checkin.next_points', 5));
+});
+
+it('limits points to the roles chosen in point_roles', function () {
+    $member = pointMember();
+    Spatie\Permission\Models\Role::firstOrCreate(['name' => 'sales', 'guard_name' => 'web']);
+    $sales = User::factory()->create()->assignRole('sales');
+
+    $this->actingAs($sales)->get(route('points.index'))->assertNotFound();
+    $this->actingAs($sales)->post(route('points.checkin'))->assertNotFound();
+    $this->actingAs($member)->get(route('points.index'))->assertOk();
+
+    StoreSetting::set('point_roles', json_encode(['sales']));
+    $this->actingAs($sales)->get(route('points.index'))->assertOk();
+    $this->actingAs($member)->get(route('points.index'))->assertNotFound();
 });

@@ -25,6 +25,7 @@ class PointService
     public const DEFAULT_CHECKIN_POINTS   = 5;
     public const DEFAULT_CHECKIN_BONUS    = 20;
     public const CHECKIN_CYCLE            = 7; // hari ke-8 kembali memakai poin hari 1
+    public const DEFAULT_ROLES            = ['user'];
 
     /**
      * Berikan poin saat order selesai. Hanya untuk member (punya user_id).
@@ -32,8 +33,8 @@ class PointService
      */
     public function awardForCompletedOrder(Order $order): ?UserPoint
     {
-        if (! $order->user_id) {
-            return null; // guest tidak dapat poin
+        if (! $order->user_id || ! $this->eligible($order->user)) {
+            return null; // guest dan role di luar point_roles tidak dapat poin
         }
 
         // Cegah double-award
@@ -318,6 +319,19 @@ class PointService
     private function checkinPoints(int $streak): int
     {
         return $streak > 0 ? $this->checkinDayPoints()[($streak - 1) % self::CHECKIN_CYCLE] : 0;
+    }
+
+    /** Role yang boleh memakai fitur poin & reward, diatur admin di Promo & Poin. */
+    public function roles(): array
+    {
+        $saved = json_decode((string) StoreSetting::get('point_roles'), true);
+
+        return is_array($saved) ? $saved : self::DEFAULT_ROLES;
+    }
+
+    public function eligible(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole($this->roles());
     }
 
     private function checkinEnabled(): bool

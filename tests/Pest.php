@@ -45,3 +45,11 @@ function something()
 {
     // ..
 }
+
+// Member yang boleh memakai fitur poin (default point_roles = ['user']).
+function pointMember(): App\Models\User
+{
+    Spatie\Permission\Models\Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
+
+    return App\Models\User::factory()->create()->assignRole('user');
+}

@@ -8,11 +8,20 @@ use App\Models\StoreSetting;
 use App\Models\UserPoint;
 use App\Services\PointService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Controllers\HasMiddleware;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class PointController extends Controller
+class PointController extends Controller implements HasMiddleware
 {
+    // Semua halaman & aksi poin hanya untuk role yang dipilih admin (point_roles).
+    public static function middleware(): array
+    {
+        return [
+            fn ($request, $next) => app(PointService::class)->eligible($request->user()) ? $next($request) : abort(404),
+        ];
+    }
+
     public function index(PointService $points): Response
     {
         $userId = auth()->id();

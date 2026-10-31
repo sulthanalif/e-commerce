@@ -43,6 +43,7 @@ class PointController extends Controller
                 'twin_date'        => filter_var(StoreSetting::get('point_promo_twin_date', '1'), FILTER_VALIDATE_BOOLEAN),
                 'payday'           => filter_var(StoreSetting::get('point_promo_payday', '1'), FILTER_VALIDATE_BOOLEAN),
                 'payday_from'      => (int) StoreSetting::get('point_promo_payday_from', PointService::DEFAULT_PAYDAY_FROM),
+                'custom'           => $this->customPromoRange(),
             ],
             'nextReset' => $this->nextReset(),
             'checkin'   => $points->checkinStatus($userId),
@@ -96,6 +97,21 @@ class PointController extends Controller
         $points->redeem(auth()->user(), $reward);
 
         return back()->with('success', "Penukaran {$reward->name} terkirim. Kami kabari lewat halaman ini setelah diproses.");
+    }
+
+    /** Periode promo khusus yang belum lewat, sudah diformat untuk member, atau null. */
+    private function customPromoRange(): ?string
+    {
+        $from = StoreSetting::get('point_promo_custom_from');
+        $to   = StoreSetting::get('point_promo_custom_to');
+
+        if (! filter_var(StoreSetting::get('point_promo_custom', '0'), FILTER_VALIDATE_BOOLEAN) || ! $from || ! $to || $to < today()->toDateString()) {
+            return null;
+        }
+
+        $fmt = fn (string $d) => \Carbon\Carbon::parse($d)->locale('id')->translatedFormat('d F Y');
+
+        return $from === $to ? $fmt($from) : $fmt($from) . ' sampai ' . $fmt($to);
     }
 
     /** Tanggal reset berikutnya untuk ditampilkan ke member, atau null kalau reset tidak aktif. */

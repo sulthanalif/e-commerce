@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CheckinPopup from '@/components/frontend/CheckinPopup.vue';
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
@@ -3610,6 +3611,8 @@ onUnmounted(() => {
             </div>
         </Transition>
     </Teleport>
+
+    <CheckinPopup />
 
     <!-- WhatsApp Float -->
     <a

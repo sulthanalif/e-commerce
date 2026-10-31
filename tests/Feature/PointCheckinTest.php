@@ -24,7 +24,7 @@ it('check-in sekali sehari, klik kedua di hari yang sama ditolak', function () {
     expect(app(PointService::class)->balance($user->id))->toBe(5);
 });
 
-it('memberi bonus di hari ke-7 berturut-turut, lalu siklus mulai lagi', function () {
+it('tanpa setelan 7 kolom, memakai setelan lama: poin harian plus bonus hari ke-7', function () {
     $user = User::factory()->create();
     $svc  = app(PointService::class);
     $this->travelTo(now()->setTime(9, 0));
@@ -36,6 +36,36 @@ it('memberi bonus di hari ke-7 berturut-turut, lalu siklus mulai lagi', function
 
     // 7 hari x 5 + bonus 20, lalu hari ke-8 kembali 5.
     expect($svc->balance($user->id))->toBe(5 * 8 + 20);
+});
+
+it('memakai poin per hari dari admin, lalu hari ke-8 kembali ke poin hari 1', function () {
+    StoreSetting::set('point_checkin_day_points', json_encode([1, 2, 3, 4, 5, 6, 50]));
+    $user = User::factory()->create();
+    $svc  = app(PointService::class);
+    $this->travelTo(now()->setTime(9, 0));
+
+    foreach (range(1, 8) as $day) {
+        $svc->checkIn($user);
+        $this->travel(1)->days();
+    }
+
+    expect($svc->balance($user->id))->toBe(1 + 2 + 3 + 4 + 5 + 6 + 50 + 1);
+});
+
+it('admin menyimpan 7 kolom poin check-in dan menolak angka negatif', function () {
+    \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+    $base = ['point_rupiah_per_point' => 1000, 'point_base' => 'subtotal', 'point_promo_multiplier' => 10, 'point_promo_payday_from' => 25];
+
+    $this->actingAs($admin)->put(route('admin-settings.promo.update'), $base + ['point_checkin_day_points' => [5, 5, 10, 5, 5, 10, 30]])
+        ->assertSessionHasNoErrors();
+    expect(app(PointService::class)->checkinDayPoints())->toBe([5, 5, 10, 5, 5, 10, 30]);
+
+    $this->actingAs($admin)->put(route('admin-settings.promo.update'), $base + ['point_checkin_day_points' => [5, 5, -1, 5, 5, 10, 30]])
+        ->assertSessionHasErrors('point_checkin_day_points.2');
+    $this->actingAs($admin)->put(route('admin-settings.promo.update'), $base + ['point_checkin_day_points' => [5, 5, 5]])
+        ->assertSessionHasErrors('point_checkin_day_points');
 });
 
 it('hitungan berturut-turut mulai dari 1 lagi kalau ada hari yang terlewat', function () {

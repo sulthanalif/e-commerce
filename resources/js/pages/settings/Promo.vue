@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -21,12 +22,14 @@ interface Settings {
     point_promo_twin_date: boolean;
     point_promo_payday: boolean;
     point_promo_payday_from: number;
+    point_promo_custom: boolean;
+    point_promo_custom_from: string;
+    point_promo_custom_to: string;
     point_reset_enabled: boolean;
     point_reset_date: string;
     point_reset_interval_months: number;
     point_checkin_enabled: boolean;
-    point_checkin_points: number;
-    point_checkin_streak_bonus: number;
+    point_checkin_day_points: number[];
 }
 
 const props = defineProps<{ settings: Settings }>();
@@ -43,16 +46,22 @@ const form = useForm({
     point_promo_twin_date: props.settings.point_promo_twin_date,
     point_promo_payday: props.settings.point_promo_payday,
     point_promo_payday_from: props.settings.point_promo_payday_from,
+    point_promo_custom: props.settings.point_promo_custom,
+    point_promo_custom_from: props.settings.point_promo_custom_from,
+    point_promo_custom_to: props.settings.point_promo_custom_to,
     point_reset_enabled: props.settings.point_reset_enabled,
     point_reset_date: props.settings.point_reset_date,
     point_reset_interval_months: props.settings.point_reset_interval_months,
     point_checkin_enabled: props.settings.point_checkin_enabled,
-    point_checkin_points: props.settings.point_checkin_points,
-    point_checkin_streak_bonus: props.settings.point_checkin_streak_bonus,
+    point_checkin_day_points: [...props.settings.point_checkin_day_points],
 });
 
-const checkinWeek = computed(
-    () => (Number(form.point_checkin_points) || 0) * 7 + (Number(form.point_checkin_streak_bonus) || 0),
+const checkinWeek = computed(() =>
+    form.point_checkin_day_points.reduce((sum, p) => sum + (Number(p) || 0), 0),
+);
+// Error per kolom datang sebagai point_checkin_day_points.0 sampai .6; cukup tampilkan yang pertama.
+const checkinDayError = computed(
+    () => Object.entries(form.errors).find(([k]) => k.startsWith('point_checkin_day_points'))?.[1],
 );
 
 const RESET_INTERVALS = [
@@ -77,7 +86,7 @@ const examplePoints = computed(() =>
     Math.floor(EXAMPLE_SPEND / Math.max(1, form.point_rupiah_per_point || 1)),
 );
 const promoActive = computed(
-    () => form.point_promo_twin_date || form.point_promo_payday,
+    () => form.point_promo_twin_date || form.point_promo_payday || form.point_promo_custom,
 );
 
 const submit = () => form.put(route('admin-settings.promo.update'), { preserveScroll: true });
@@ -287,6 +296,55 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                         </p>
                     </div>
 
+                    <div class="space-y-2">
+                        <label
+                            class="flex cursor-pointer items-start gap-2.5 text-sm"
+                        >
+                            <input
+                                v-model="form.point_promo_custom"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 accent-primary"
+                            />
+                            <span>
+                                Periode khusus
+                                <span class="block text-xs text-gray-500"
+                                    >Pilih sendiri tanggal mulai dan akhirnya,
+                                    misalnya untuk ulang tahun toko atau
+                                    Harbolnas. Tanggal akhir ikut dihitung.</span
+                                >
+                            </span>
+                        </label>
+                        <!-- fieldset menonaktifkan tombol DatePicker sekaligus, karena komponennya tidak punya prop disabled. -->
+                        <fieldset
+                            class="grid gap-3 pl-6 sm:max-w-md sm:grid-cols-2"
+                            :disabled="!form.point_promo_custom"
+                        >
+                            <label class="space-y-1">
+                                <span class="block text-sm text-gray-700">Mulai</span>
+                                <DatePicker v-model="form.point_promo_custom_from" />
+                                <p
+                                    v-if="form.errors.point_promo_custom_from"
+                                    class="text-xs text-red-600"
+                                >
+                                    {{ form.errors.point_promo_custom_from }}
+                                </p>
+                            </label>
+                            <label class="space-y-1">
+                                <span class="block text-sm text-gray-700">Sampai</span>
+                                <DatePicker
+                                    v-model="form.point_promo_custom_to"
+                                    :min-value="form.point_promo_custom_from"
+                                />
+                                <p
+                                    v-if="form.errors.point_promo_custom_to"
+                                    class="text-xs text-red-600"
+                                >
+                                    {{ form.errors.point_promo_custom_to }}
+                                </p>
+                            </label>
+                        </fieldset>
+                    </div>
+
                     <p
                         class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700"
                     >
@@ -318,8 +376,8 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                             <CalendarCheck class="h-4 w-4" /> Check-in Harian
                         </h2>
                         <p class="text-xs text-gray-500">
-                            Member menekan tombol check-in di halaman Poin Saya, sekali sehari. Check-in 7 hari
-                            berturut-turut memberi bonus di hari ke-7, lalu hitungan mulai lagi dari hari 1.
+                            Member check-in sekali sehari dari popup di toko atau dari halaman Poin Saya. Poin
+                            mengikuti hari ke berapa berturut-turut. Setelah hari 7, hitungan mulai lagi dari hari 1.
                         </p>
                     </div>
 
@@ -332,39 +390,30 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                         <span>Aktifkan check-in harian</span>
                     </label>
 
-                    <div class="grid gap-4 pl-6 sm:grid-cols-2">
-                        <div class="space-y-1.5">
-                            <Label for="point_checkin_points">Poin per check-in</Label>
-                            <Input
-                                id="point_checkin_points"
-                                v-model.number="form.point_checkin_points"
-                                type="number"
-                                min="1"
-                                :disabled="!form.point_checkin_enabled"
-                            />
-                            <p v-if="form.errors.point_checkin_points" class="text-xs text-red-600">
-                                {{ form.errors.point_checkin_points }}
-                            </p>
+                    <fieldset class="space-y-2 pl-6" :disabled="!form.point_checkin_enabled">
+                        <legend class="text-sm font-medium">Poin per hari berturut-turut</legend>
+                        <div class="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                            <div v-for="(_, i) in form.point_checkin_day_points" :key="i" class="space-y-1">
+                                <Label :for="`checkin_day_${i}`" class="text-xs font-normal text-gray-600">
+                                    Hari {{ i + 1 }}
+                                </Label>
+                                <Input
+                                    :id="`checkin_day_${i}`"
+                                    v-model.number="form.point_checkin_day_points[i]"
+                                    type="number"
+                                    min="0"
+                                    max="10000"
+                                    class="px-2 tabular-nums"
+                                />
+                            </div>
                         </div>
-                        <div class="space-y-1.5">
-                            <Label for="point_checkin_streak_bonus">Bonus hari ke-7</Label>
-                            <Input
-                                id="point_checkin_streak_bonus"
-                                v-model.number="form.point_checkin_streak_bonus"
-                                type="number"
-                                min="0"
-                                :disabled="!form.point_checkin_enabled"
-                            />
-                            <p v-if="form.errors.point_checkin_streak_bonus" class="text-xs text-red-600">
-                                {{ form.errors.point_checkin_streak_bonus }}
-                            </p>
-                        </div>
-                    </div>
+                        <p v-if="checkinDayError" class="text-xs text-red-600">{{ checkinDayError }}</p>
+                    </fieldset>
 
                     <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
                         <template v-if="form.point_checkin_enabled">
-                            Member yang check-in 7 hari penuh mendapat <strong>{{ checkinWeek.toLocaleString('id-ID') }} poin</strong>
-                            per minggu. Isi bonus 0 kalau tidak mau ada bonus.
+                            Member yang check-in 7 hari penuh mendapat <strong>{{ checkinWeek.toLocaleString('id-ID') }} poin</strong>.
+                            Perubahan berlaku mulai check-in berikutnya; poin yang sudah masuk tidak berubah.
                         </template>
                         <template v-else>Check-in nonaktif. Tombolnya tidak tampil ke member.</template>
                     </p>
@@ -399,19 +448,15 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                     </label>
 
                     <div class="grid gap-4 pl-6 sm:grid-cols-2">
-                        <div class="space-y-1.5">
-                            <Label for="point_reset_date">Tanggal reset berikutnya</Label>
-                            <Input
-                                id="point_reset_date"
-                                v-model="form.point_reset_date"
-                                type="date"
-                                :min="tomorrow"
-                                :disabled="!form.point_reset_enabled"
-                            />
+                        <fieldset :disabled="!form.point_reset_enabled">
+                            <label class="space-y-1.5">
+                                <span class="block text-sm font-medium">Tanggal reset berikutnya</span>
+                                <DatePicker v-model="form.point_reset_date" :min-value="tomorrow" />
+                            </label>
                             <p v-if="form.errors.point_reset_date" class="text-xs text-red-600">
                                 {{ form.errors.point_reset_date }}
                             </p>
-                        </div>
+                        </fieldset>
                         <div class="space-y-1.5">
                             <Label for="point_reset_interval_months">Lalu diulang</Label>
                             <select

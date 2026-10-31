@@ -24,7 +24,7 @@ class PointService
     public const DEFAULT_PAYDAY_FROM      = 25;
     public const DEFAULT_CHECKIN_POINTS   = 5;
     public const DEFAULT_CHECKIN_BONUS    = 20;
-    public const CHECKIN_CYCLE            = 7; // bonus di hari ke-7, 14, 21, ...
+    public const CHECKIN_CYCLE            = 7; // hari ke-8 kembali memakai poin hari 1
 
     /**
      * Berikan poin saat order selesai. Hanya untuk member (punya user_id).
@@ -72,9 +72,19 @@ class PointService
         ]);
     }
 
-    /** Nama promo yang berlaku di tanggal ini, atau null. Tanggal kembar & gajian tidak ditumpuk. */
+    /** Nama promo yang berlaku di tanggal ini, atau null. Periode khusus, tanggal kembar, dan gajian tidak ditumpuk. */
     public function promoLabel(CarbonInterface $date): ?string
     {
+        // Periode khusus default mati, beda dengan dua promo lain yang default nyala.
+        if (filter_var(StoreSetting::get('point_promo_custom', '0'), FILTER_VALIDATE_BOOLEAN)) {
+            $day  = $date->toDateString();
+            $from = StoreSetting::get('point_promo_custom_from');
+            $to   = StoreSetting::get('point_promo_custom_to');
+            if ($from && $to && $day >= $from && $day <= $to) {
+                return 'periode khusus';
+            }
+        }
+
         if ($this->enabled('point_promo_twin_date') && $date->day === $date->month) {
             return 'tanggal kembar';
         }
@@ -244,8 +254,7 @@ class PointService
             'cycle_day'     => $cycleDay,
             'cycle'         => self::CHECKIN_CYCLE,
             'next_points'   => $this->checkinPoints($streak + 1),
-            'daily'         => $this->checkinPoints(1),
-            'bonus'         => max(0, (int) StoreSetting::get('point_checkin_streak_bonus', self::DEFAULT_CHECKIN_BONUS)),
+            'days'          => $this->checkinDayPoints(),
         ];
     }
 
@@ -271,13 +280,12 @@ class PointService
 
             $streak = $last?->checked_on->isSameDay($today->copy()->subDay()) ? $last->streak + 1 : 1;
             $points = $this->checkinPoints($streak);
-            $bonus  = $points > $this->checkinPoints(1);
 
             UserPoint::create([
                 'user_id' => $user->id,
                 'points'  => $points,
                 'type'    => 'earn',
-                'note'    => "Check-in harian hari ke-{$streak}" . ($bonus ? ' (bonus ' . self::CHECKIN_CYCLE . ' hari berturut-turut)' : ''),
+                'note'    => "Check-in harian hari ke-{$streak}",
             ]);
 
             return PointCheckin::create([
@@ -289,13 +297,27 @@ class PointService
         });
     }
 
-    /** Poin untuk check-in hari ke-$streak: poin harian, ditambah bonus di setiap kelipatan siklus. */
-    private function checkinPoints(int $streak): int
+    /**
+     * Poin hari 1 sampai 7 dalam satu siklus, diatur admin per hari.
+     * Kalau belum pernah disimpan, diturunkan dari setelan lama: poin harian, plus bonus di hari ke-7.
+     */
+    public function checkinDayPoints(): array
     {
+        $saved = json_decode((string) StoreSetting::get('point_checkin_day_points'), true);
+        if (is_array($saved) && count($saved) === self::CHECKIN_CYCLE) {
+            return array_map(fn ($p) => max(0, (int) $p), array_values($saved));
+        }
+
         $daily = max(0, (int) StoreSetting::get('point_checkin_points', self::DEFAULT_CHECKIN_POINTS));
         $bonus = max(0, (int) StoreSetting::get('point_checkin_streak_bonus', self::DEFAULT_CHECKIN_BONUS));
 
-        return $daily + ($streak > 0 && $streak % self::CHECKIN_CYCLE === 0 ? $bonus : 0);
+        return [...array_fill(0, self::CHECKIN_CYCLE - 1, $daily), $daily + $bonus];
+    }
+
+    /** Poin untuk check-in hari ke-$streak berturut-turut; hari ke-8 kembali memakai poin hari 1. */
+    private function checkinPoints(int $streak): int
+    {
+        return $streak > 0 ? $this->checkinDayPoints()[($streak - 1) % self::CHECKIN_CYCLE] : 0;
     }
 
     private function checkinEnabled(): bool

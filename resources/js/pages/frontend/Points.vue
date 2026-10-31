@@ -30,6 +30,7 @@ const props = defineProps<{
         twin_date: boolean;
         payday: boolean;
         payday_from: number;
+        custom: string | null;
     };
     nextReset: string | null;
     checkin: {
@@ -39,33 +40,35 @@ const props = defineProps<{
         cycle_day: number;
         cycle: number;
         next_points: number;
-        daily: number;
-        bonus: number;
+        days: number[];
     };
 }>();
 
 const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
 
-const promoDays = [
-    props.rules.twin_date && 'tanggal kembar (1/1, 2/2, sampai 12/12)',
-    props.rules.payday && `tanggal ${props.rules.payday_from} sampai akhir bulan`,
-]
-    .filter(Boolean)
-    .join(' dan ');
+// ListFormat: "A, B, dan C" untuk tiga promo, bukan "A dan B dan C".
+const promoDays = new Intl.ListFormat('id').format(
+    [
+        props.rules.custom && `tanggal ${props.rules.custom}`,
+        props.rules.twin_date && 'tanggal kembar (1/1, 2/2, sampai 12/12)',
+        props.rules.payday && `tanggal ${props.rules.payday_from} sampai akhir bulan`,
+    ].filter((s): s is string => !!s),
+);
 
 // --- Check-in harian ---
 const page = usePage();
 const checkinError = computed(() => (page.props.errors as Record<string, string>)?.checkin);
 const checkingIn = ref(false);
 const days = computed(() => Array.from({ length: props.checkin.cycle }, (_, i) => i + 1));
-const dayPoints = (d: number) => props.checkin.daily + (d === props.checkin.cycle ? props.checkin.bonus : 0);
+const dayPoints = (d: number) => props.checkin.days[d - 1];
+const weekTotal = computed(() => props.checkin.days.reduce((a, b) => a + b, 0));
+// Hari yang poinnya di atas hari paling kecil diberi warna oranye, supaya hari besar kelihatan.
+const isBigDay = (d: number) => dayPoints(d) > Math.min(...props.checkin.days);
 const checkinText = computed(() => {
     const c = props.checkin;
     if (c.checked_today) return `Sudah check-in hari ini, ${c.streak} hari berturut-turut. Kembali besok untuk +${fmt(c.next_points)} poin.`;
     if (c.streak > 0) return `${c.streak} hari berturut-turut. Check-in hari ini supaya hitunganmu tidak mulai dari awal.`;
-    return c.bonus > 0
-        ? `Check-in setiap hari untuk +${fmt(c.daily)} poin. Hari ke-${c.cycle} berturut-turut dapat bonus +${fmt(c.bonus)} poin.`
-        : `Check-in setiap hari untuk +${fmt(c.daily)} poin.`;
+    return `Check-in ${c.cycle} hari berturut-turut untuk total +${fmt(weekTotal.value)} poin.`;
 });
 const doCheckin = () => {
     checkingIn.value = true;
@@ -114,7 +117,7 @@ const pageLabel = (label: string) =>
                                     Poin masuk setelah pesanan selesai.
                                 </li>
                                 <li v-if="checkin.enabled">
-                                    Check-in harian: <strong>+{{ fmt(checkin.daily) }} poin</strong> per hari.
+                                    Check-in harian: total <strong>+{{ fmt(weekTotal) }} poin</strong> untuk {{ checkin.cycle }} hari berturut-turut.
                                 </li>
                                 <li v-if="promoDays && rules.multiplier > 1">
                                     Belanja di {{ promoDays }}:
@@ -145,7 +148,7 @@ const pageLabel = (label: string) =>
                             <li
                                 v-for="d in days"
                                 :key="d"
-                                :class="['pts-day', { 'is-done': d <= checkin.cycle_day, 'is-bonus': d === checkin.cycle && checkin.bonus > 0 }]"
+                                :class="['pts-day', { 'is-done': d <= checkin.cycle_day, 'is-bonus': isBigDay(d) }]"
                             >
                                 <span class="pts-day-num"><span class="pts-day-word">Hari </span>{{ d }}</span>
                                 <span class="pts-day-pts">+{{ fmt(dayPoints(d)) }}</span>

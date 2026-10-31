@@ -20,7 +20,7 @@ use Inertia\Response;
 class PromoController extends Controller implements HasMiddleware
 {
     private const BOOLEANS = [
-        'point_promo_twin_date', 'point_promo_payday', 'point_reset_enabled', 'point_checkin_enabled',
+        'point_promo_twin_date', 'point_promo_payday', 'point_promo_custom', 'point_reset_enabled', 'point_checkin_enabled',
     ];
 
     public static function middleware(): array
@@ -43,12 +43,14 @@ class PromoController extends Controller implements HasMiddleware
                 'point_promo_twin_date'   => $bool('point_promo_twin_date'),
                 'point_promo_payday'      => $bool('point_promo_payday'),
                 'point_promo_payday_from' => (int) ($raw['point_promo_payday_from'] ?? PointService::DEFAULT_PAYDAY_FROM),
+                'point_promo_custom'      => filter_var($raw['point_promo_custom'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+                'point_promo_custom_from' => $raw['point_promo_custom_from'] ?? '',
+                'point_promo_custom_to'   => $raw['point_promo_custom_to'] ?? '',
                 'point_reset_enabled'         => filter_var($raw['point_reset_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
                 'point_reset_date'            => $raw['point_reset_date'] ?? now()->addYear()->startOfYear()->toDateString(),
                 'point_reset_interval_months' => (int) ($raw['point_reset_interval_months'] ?? 12),
                 'point_checkin_enabled'       => filter_var($raw['point_checkin_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
-                'point_checkin_points'        => (int) ($raw['point_checkin_points'] ?? PointService::DEFAULT_CHECKIN_POINTS),
-                'point_checkin_streak_bonus'  => (int) ($raw['point_checkin_streak_bonus'] ?? PointService::DEFAULT_CHECKIN_BONUS),
+                'point_checkin_day_points'    => app(PointService::class)->checkinDayPoints(),
             ],
         ]);
     }
@@ -62,14 +64,19 @@ class PromoController extends Controller implements HasMiddleware
             'point_promo_twin_date'   => ['boolean'],
             'point_promo_payday'      => ['boolean'],
             'point_promo_payday_from' => ['required', 'integer', 'min:1', 'max:31'],
+            'point_promo_custom'      => ['boolean'],
+            'point_promo_custom_from' => ['exclude_unless:point_promo_custom,true', 'required', 'date_format:Y-m-d'],
+            'point_promo_custom_to'   => ['exclude_unless:point_promo_custom,true', 'required', 'date_format:Y-m-d', 'after_or_equal:point_promo_custom_from'],
             'point_reset_enabled'         => ['boolean'],
             'point_reset_date'            => ['exclude_unless:point_reset_enabled,true', 'required', 'date', 'after:today'],
             'point_reset_interval_months' => ['sometimes', 'integer', 'in:1,3,6,12,24'],
             'point_checkin_enabled'       => ['boolean'],
-            'point_checkin_points'        => ['sometimes', 'required', 'integer', 'min:1', 'max:1000'],
-            'point_checkin_streak_bonus'  => ['sometimes', 'required', 'integer', 'min:0', 'max:10000'],
+            'point_checkin_day_points'    => ['sometimes', 'required', 'array', 'size:' . PointService::CHECKIN_CYCLE],
+            'point_checkin_day_points.*'  => ['required', 'integer', 'min:0', 'max:10000'],
         ], [
             'date'     => ':attribute harus berupa tanggal.',
+            'date_format'    => ':attribute harus berupa tanggal.',
+            'after_or_equal' => ':attribute tidak boleh sebelum tanggal mulai.',
             'after'    => ':attribute harus setelah hari ini.',
             'required' => ':attribute wajib diisi.',
             'integer'  => ':attribute harus angka bulat.',
@@ -81,14 +88,20 @@ class PromoController extends Controller implements HasMiddleware
             'point_base'              => 'Dasar perhitungan poin',
             'point_promo_multiplier'  => 'Pengali poin',
             'point_promo_payday_from' => 'Tanggal mulai gajian',
+            'point_promo_custom_from' => 'Tanggal mulai periode',
+            'point_promo_custom_to'   => 'Tanggal akhir periode',
             'point_reset_date'            => 'Tanggal reset berikutnya',
             'point_reset_interval_months' => 'Periode reset',
-            'point_checkin_points'        => 'Poin check-in harian',
-            'point_checkin_streak_bonus'  => 'Bonus 7 hari berturut-turut',
+            ...collect(range(0, PointService::CHECKIN_CYCLE - 1))
+                ->mapWithKeys(fn ($i) => ["point_checkin_day_points.{$i}" => 'Poin hari ' . ($i + 1)]),
         ]);
 
         foreach ($validated as $key => $value) {
-            StoreSetting::set($key, in_array($key, self::BOOLEANS, true) ? ($value ? '1' : '0') : $value);
+            StoreSetting::set($key, match (true) {
+                in_array($key, self::BOOLEANS, true) => $value ? '1' : '0',
+                is_array($value)                     => json_encode(array_map('intval', $value)),
+                default                              => $value,
+            });
         }
 
         return back()->with('success', 'Setelan promo & poin berhasil disimpan.');

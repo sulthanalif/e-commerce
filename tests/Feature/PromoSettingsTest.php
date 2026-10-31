@@ -32,6 +32,30 @@ it('mengalikan poin di tanggal kembar dan tanggal gajian', function () use ($ord
         ->and($svc->awardForCompletedOrder($order('2026-12-12 10:00'))->note)->toContain('tanggal kembar');
 });
 
+it('mengalikan poin di periode khusus, termasuk tanggal akhirnya', function () use ($order) {
+    StoreSetting::set('point_promo_payday', '0');
+    StoreSetting::set('point_promo_custom', '1');
+    StoreSetting::set('point_promo_custom_from', '2026-11-05');
+    StoreSetting::set('point_promo_custom_to', '2026-11-07');
+    $svc = app(PointService::class);
+
+    expect($svc->awardForCompletedOrder($order('2026-11-04 23:59'))->points)->toBe(1_000)
+        ->and($svc->awardForCompletedOrder($order('2026-11-07 23:59'))->note)->toContain('periode khusus')
+        ->and($svc->awardForCompletedOrder($order('2026-11-08 00:00'))->points)->toBe(1_000);
+});
+
+it('menolak periode khusus yang tanggal akhirnya sebelum tanggal mulai', function () {
+    Permission::firstOrCreate(['name' => 'setting-payment', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('setting-payment');
+
+    $this->actingAs($admin)->put(route('admin-settings.promo.update'), [
+        'point_rupiah_per_point' => 1000, 'point_base' => 'subtotal', 'point_promo_multiplier' => 10,
+        'point_promo_payday_from' => 25, 'point_promo_custom' => true,
+        'point_promo_custom_from' => '2026-11-07', 'point_promo_custom_to' => '2026-11-05',
+    ])->assertSessionHasErrors('point_promo_custom_to');
+});
+
 it('mengikuti setelan admin: promo mati, dasar total bayar, rate lain', function () use ($order) {
     StoreSetting::set('point_promo_twin_date', '0');
     StoreSetting::set('point_promo_payday', '0');

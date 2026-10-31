@@ -116,9 +116,9 @@ Admin bisa buat banyak voucher sekaligus via `POST /transactions/vouchers/bulk` 
 
 ### Check-in harian
 
-- Diatur di **Setelan > Promo & Poin**: `point_checkin_enabled`, `point_checkin_points`, `point_checkin_streak_bonus`.
+- Diatur di **Setelan > Promo & Poin**: `point_checkin_enabled` dan `point_checkin_day_points` (poin hari 1 sampai 7, diisi per hari).
 - Member menekan tombol check-in di `/my-points` (POST `/my-points/checkin`). `PointService::checkIn` mengunci baris user, menolak kalau sudah check-in hari ini, menghitung streak (kemarin check-in = lanjut, terlewat = mulai dari 1), lalu mencatat `UserPoint` `type=earn` dan `PointCheckin`. Unique `(user_id, checked_on)` jadi pengaman terakhir.
-- Bonus diberikan di setiap kelipatan 7 hari berturut-turut (`PointService::CHECKIN_CYCLE`).
+- Poin tiap hari mengikuti `PointService::checkinDayPoints()`. Setelah hari ke-7 (`PointService::CHECKIN_CYCLE`), hari ke-8 kembali memakai poin hari 1. Selain lewat tombol di `/my-points`, member juga bisa check-in dari popup di halaman toko (`CheckinPopup.vue`, data dari shared prop `checkinPopup`).
 
 ### Reset poin berkala
 

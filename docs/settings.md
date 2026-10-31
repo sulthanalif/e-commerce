@@ -78,13 +78,16 @@ Nilai awal `service_fee`, `handling_fee`, `internal_delivery_free_min_order`, da
 | `point_promo_twin_date` | bool | true | Promo tanggal kembar (1/1 sampai 12/12) |
 | `point_promo_payday` | bool | true | Promo gajian |
 | `point_promo_payday_from` | integer | 25 | Promo gajian berlaku dari tanggal ini sampai akhir bulan |
+| `point_promo_custom` | bool | false | Promo periode khusus dengan tanggal pilihan admin |
+| `point_promo_custom_from` | date | - | Tanggal mulai periode khusus |
+| `point_promo_custom_to` | date | - | Tanggal akhir periode khusus (ikut dihitung) |
 | `point_reset_enabled` | bool | false | Reset saldo poin berkala aktif |
 | `point_reset_date` | date | - | Tanggal reset berikutnya, digeser otomatis setelah reset |
 | `point_last_reset_at` | datetime | - | Waktu reset terakhir dijalankan, diisi otomatis oleh `points:reset` |
 | `point_reset_interval_months` | integer | 12 | Jarak antar reset (1, 3, 6, 12, 24 bulan) |
 | `point_checkin_enabled` | bool | false | Check-in harian aktif |
-| `point_checkin_points` | integer | 5 | Poin per check-in |
-| `point_checkin_streak_bonus` | integer | 20 | Bonus tambahan di hari ke-7, 14, 21, ... berturut-turut (0 = tanpa bonus) |
+| `point_checkin_day_points` | JSON array 7 angka | `[5,5,5,5,5,5,25]` | Poin check-in hari 1 sampai 7 berturut-turut; hari ke-8 kembali ke hari 1 |
+| `point_checkin_points`, `point_checkin_streak_bonus` | integer | 5, 20 | Setelan lama. Hanya dipakai sebagai cadangan selama `point_checkin_day_points` belum pernah disimpan |
 
 Tanggal promo poin memakai `orders.created_at`, poin diberikan saat order selesai (`PointService`).
 

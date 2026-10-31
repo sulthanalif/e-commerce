@@ -191,7 +191,16 @@ class HandleInertiaRequests extends Middleware
                     'warn_minutes' => \App\Services\LoginScheduleService::WARN_MINUTES,
                 ] : null;
             },
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // Popup check-in di frontend. Null kalau fitur mati atau member sudah check-in hari ini,
+            // jadi query status lengkap hanya jalan selama popup memang perlu tampil.
+            'checkinPopup' => function () use ($request) {
+                $user = $request->user();
+                if (! $user || ! filter_var($this->settings()['point_checkin_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN)) return null;
+                if (\App\Models\PointCheckin::where('user_id', $user->id)->whereDate('checked_on', today())->exists()) return null;
+
+                return app(\App\Services\PointService::class)->checkinStatus($user->id);
+            },
+            'sidebarOpen' =>! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
                 'success'       => fn () => $request->session()->get('success'),
                 'error'         => fn () => $request->session()->get('error'),

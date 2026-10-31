@@ -438,7 +438,8 @@ Pivot: `blog_post_category`, `blog_post_tag`
 | Kolom | Tipe |
 |-------|------|
 | id | ULID PK |
-| name, description, image | string / text / path nullable |
+| product_id | ULID nullable FK → products (null = hadiah buatan sendiri, atau produknya dihapus) |
+| name, description, image | string / text / path nullable (image kosong + product_id = pakai gambar produk) |
 | points_cost | unsigned int |
 | stock | unsigned int nullable (null = tanpa batas) |
 | is_active, order | bool, unsigned int |
@@ -453,6 +454,15 @@ Pivot: `blog_post_category`, `blog_post_tag`
 | points | unsigned int |
 | status | enum: pending\|processing\|completed\|rejected |
 | admin_note | string nullable |
+
+### point_checkins
+| Kolom | Tipe |
+|-------|------|
+| id | ULID PK |
+| user_id | ULID FK → users |
+| checked_on | date, unique bersama user_id (satu check-in per hari) |
+| streak | unsigned smallint (hari ke berapa berturut-turut) |
+| points | unsigned int (poin yang diberikan, termasuk bonus) |
 
 ---
 

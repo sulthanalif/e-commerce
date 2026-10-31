@@ -20,7 +20,7 @@ use Inertia\Response;
 class PromoController extends Controller implements HasMiddleware
 {
     private const BOOLEANS = [
-        'point_promo_twin_date', 'point_promo_payday', 'point_reset_enabled',
+        'point_promo_twin_date', 'point_promo_payday', 'point_reset_enabled', 'point_checkin_enabled',
     ];
 
     public static function middleware(): array
@@ -46,6 +46,9 @@ class PromoController extends Controller implements HasMiddleware
                 'point_reset_enabled'         => filter_var($raw['point_reset_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
                 'point_reset_date'            => $raw['point_reset_date'] ?? now()->addYear()->startOfYear()->toDateString(),
                 'point_reset_interval_months' => (int) ($raw['point_reset_interval_months'] ?? 12),
+                'point_checkin_enabled'       => filter_var($raw['point_checkin_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+                'point_checkin_points'        => (int) ($raw['point_checkin_points'] ?? PointService::DEFAULT_CHECKIN_POINTS),
+                'point_checkin_streak_bonus'  => (int) ($raw['point_checkin_streak_bonus'] ?? PointService::DEFAULT_CHECKIN_BONUS),
             ],
         ]);
     }
@@ -62,6 +65,9 @@ class PromoController extends Controller implements HasMiddleware
             'point_reset_enabled'         => ['boolean'],
             'point_reset_date'            => ['exclude_unless:point_reset_enabled,true', 'required', 'date', 'after:today'],
             'point_reset_interval_months' => ['sometimes', 'integer', 'in:1,3,6,12,24'],
+            'point_checkin_enabled'       => ['boolean'],
+            'point_checkin_points'        => ['sometimes', 'required', 'integer', 'min:1', 'max:1000'],
+            'point_checkin_streak_bonus'  => ['sometimes', 'required', 'integer', 'min:0', 'max:10000'],
         ], [
             'date'     => ':attribute harus berupa tanggal.',
             'after'    => ':attribute harus setelah hari ini.',
@@ -77,6 +83,8 @@ class PromoController extends Controller implements HasMiddleware
             'point_promo_payday_from' => 'Tanggal mulai gajian',
             'point_reset_date'            => 'Tanggal reset berikutnya',
             'point_reset_interval_months' => 'Periode reset',
+            'point_checkin_points'        => 'Poin check-in harian',
+            'point_checkin_streak_bonus'  => 'Bonus 7 hari berturut-turut',
         ]);
 
         foreach ($validated as $key => $value) {

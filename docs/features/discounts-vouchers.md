@@ -100,7 +100,7 @@ Admin bisa buat banyak voucher sekaligus via `POST /transactions/vouchers/bulk` 
 
 ## Poin Loyalitas
 
-- User mendapat poin dari setiap order selesai
+- User mendapat poin dari setiap order selesai dan dari check-in harian
 - Saldo = `SUM(user_points.points)`. Semua perubahan saldo (tukar, pengembalian, reset) dicatat sebagai baris baru, tidak pernah menghapus baris lama.
 - Model: `UserPoint` (history transaksi poin)
 - Controller: `app/Http/Controllers/PointController.php`
@@ -109,9 +109,16 @@ Admin bisa buat banyak voucher sekaligus via `POST /transactions/vouchers/bulk` 
 ### Tukar poin
 
 - Admin mengisi hadiah di **Poin Member > Hadiah Poin** (`/point-rewards`, model `PointReward`): nama, gambar, harga poin, stok (kosong = tanpa batas), tampil/sembunyi.
+- Sumber hadiah: **Buat sendiri** atau **Dari produk** (`product_id`). Dari produk mengisi nama dan deskripsi dari produk, dan memakai gambar utama produk kalau admin tidak mengunggah gambar sendiri (`PointReward::imagePath()`). Halaman tukar menampilkan tautan ke detail produk selama produknya aktif. Stok hadiah terpisah dari stok SKU: penukaran tidak mengurangi stok toko.
 - Member menukar di `/my-points/rewards`. `PointService::redeem` mengunci baris user dan hadiah, mengecek saldo dan stok, memotong poin (`type=redeem`), mengurangi stok, lalu membuat `PointRedemption` berstatus `pending`.
 - Admin memproses di **Poin Member > Penukaran Poin** (`/point-rewards/redemptions`): Menunggu, Diproses, Selesai, Ditolak. Ditolak wajib diberi alasan, poin dan stok dikembalikan sekali, dan statusnya terkunci. Kalau penukaran dibuat sebelum reset terakhir (`point_last_reset_at`), hanya stok yang kembali, supaya poin periode lama tidak masuk ke periode baru.
 - Permission: `point-reward-page` (superadmin & admin), ditambahkan oleh migration `2026_10_28_000001_create_point_rewards_tables`.
+
+### Check-in harian
+
+- Diatur di **Setelan > Promo & Poin**: `point_checkin_enabled`, `point_checkin_points`, `point_checkin_streak_bonus`.
+- Member menekan tombol check-in di `/my-points` (POST `/my-points/checkin`). `PointService::checkIn` mengunci baris user, menolak kalau sudah check-in hari ini, menghitung streak (kemarin check-in = lanjut, terlewat = mulai dari 1), lalu mencatat `UserPoint` `type=earn` dan `PointCheckin`. Unique `(user_id, checked_on)` jadi pengaman terakhir.
+- Bonus diberikan di setiap kelipatan 7 hari berturut-turut (`PointService::CHECKIN_CYCLE`).
 
 ### Reset poin berkala
 

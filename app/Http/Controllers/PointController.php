@@ -13,7 +13,7 @@ use Inertia\Response;
 
 class PointController extends Controller
 {
-    public function index(): Response
+    public function index(PointService $points): Response
     {
         $userId = auth()->id();
 
@@ -45,7 +45,15 @@ class PointController extends Controller
                 'payday_from'      => (int) StoreSetting::get('point_promo_payday_from', PointService::DEFAULT_PAYDAY_FROM),
             ],
             'nextReset' => $this->nextReset(),
+            'checkin'   => $points->checkinStatus($userId),
         ]);
+    }
+
+    public function checkin(PointService $points): RedirectResponse
+    {
+        $checkin = $points->checkIn(auth()->user());
+
+        return back()->with('success', "Check-in hari ke-{$checkin->streak} berhasil. +{$checkin->points} poin.");
     }
 
     public function rewards(PointService $points): Response
@@ -55,8 +63,19 @@ class PointController extends Controller
         return Inertia::render('frontend/PointRewards', [
             'balance' => $points->balance($userId),
             'rewards' => PointReward::where('is_active', true)
+                ->with('product:id,is_active', 'product.primaryImage')
                 ->orderBy('order')->orderBy('points_cost')
-                ->get(['id', 'name', 'description', 'image', 'points_cost', 'stock']),
+                ->get()
+                ->map(fn (PointReward $r) => [
+                    'id'          => $r->id,
+                    'name'        => $r->name,
+                    'description' => $r->description,
+                    'image'       => $r->imagePath(),
+                    'points_cost' => $r->points_cost,
+                    'stock'       => $r->stock,
+                    // Tautan ke halaman produk hanya kalau produknya masih dijual.
+                    'product_id'  => $r->product?->is_active ? $r->product_id : null,
+                ]),
             'redemptions' => PointRedemption::where('user_id', $userId)
                 ->latest()->limit(20)->get()
                 ->map(fn (PointRedemption $r) => [

@@ -68,6 +68,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | GET | `/my-points` | `points.index` | `PointController@index` |
 | GET | `/my-points/rewards` | `points.rewards` | `PointController@rewards` |
 | POST | `/my-points/rewards/{reward}` | `points.redeem` | `PointController@redeem` |
+| POST | `/my-points/checkin` | `points.checkin` | `PointController@checkin` |
 | GET | `/affiliate/daftar` | `affiliate.register` | `AffiliateController@registerForm` |
 | POST | `/affiliate/daftar` | `affiliate.register.store` | `AffiliateController@register` |
 
@@ -146,6 +147,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 | Method | URL | Route Name |
 |--------|-----|-----------|
 | GET/POST/PUT/DELETE | `/point-rewards`, `/point-rewards/{reward}` | `point-rewards.index/store/update/destroy` |
+| GET | `/point-rewards/search-products?q=` | `point-rewards.search-products` (JSON, untuk hadiah dari produk) |
 | GET | `/point-rewards/redemptions` | `point-rewards.redemptions` |
 | PATCH | `/point-rewards/redemptions/{redemption}` | `point-rewards.redemptions.update` |
 

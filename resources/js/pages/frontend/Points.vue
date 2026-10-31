@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 interface PointEntry {
     id: string;
@@ -31,6 +32,16 @@ const props = defineProps<{
         payday_from: number;
     };
     nextReset: string | null;
+    checkin: {
+        enabled: boolean;
+        checked_today: boolean;
+        streak: number;
+        cycle_day: number;
+        cycle: number;
+        next_points: number;
+        daily: number;
+        bonus: number;
+    };
 }>();
 
 const fmt = (n: number) => new Intl.NumberFormat('id-ID').format(n);
@@ -41,6 +52,25 @@ const promoDays = [
 ]
     .filter(Boolean)
     .join(' dan ');
+
+// --- Check-in harian ---
+const page = usePage();
+const checkinError = computed(() => (page.props.errors as Record<string, string>)?.checkin);
+const checkingIn = ref(false);
+const days = computed(() => Array.from({ length: props.checkin.cycle }, (_, i) => i + 1));
+const dayPoints = (d: number) => props.checkin.daily + (d === props.checkin.cycle ? props.checkin.bonus : 0);
+const checkinText = computed(() => {
+    const c = props.checkin;
+    if (c.checked_today) return `Sudah check-in hari ini, ${c.streak} hari berturut-turut. Kembali besok untuk +${fmt(c.next_points)} poin.`;
+    if (c.streak > 0) return `${c.streak} hari berturut-turut. Check-in hari ini supaya hitunganmu tidak mulai dari awal.`;
+    return c.bonus > 0
+        ? `Check-in setiap hari untuk +${fmt(c.daily)} poin. Hari ke-${c.cycle} berturut-turut dapat bonus +${fmt(c.bonus)} poin.`
+        : `Check-in setiap hari untuk +${fmt(c.daily)} poin.`;
+});
+const doCheckin = () => {
+    checkingIn.value = true;
+    router.post('/my-points/checkin', {}, { preserveScroll: true, onFinish: () => (checkingIn.value = false) });
+};
 
 // Label paginator Laravel berbahasa Inggris dan berisi entitas HTML.
 const pageLabel = (label: string) =>
@@ -83,6 +113,9 @@ const pageLabel = (label: string) =>
                                     <strong>Rp {{ fmt(rules.rupiah_per_point) }}</strong>.
                                     Poin masuk setelah pesanan selesai.
                                 </li>
+                                <li v-if="checkin.enabled">
+                                    Check-in harian: <strong>+{{ fmt(checkin.daily) }} poin</strong> per hari.
+                                </li>
                                 <li v-if="promoDays && rules.multiplier > 1">
                                     Belanja di {{ promoDays }}:
                                     <strong class="pts-accent">{{ rules.multiplier }}x poin</strong>.
@@ -90,6 +123,36 @@ const pageLabel = (label: string) =>
                             </ul>
                         </div>
                     </div>
+
+                    <section v-if="checkin.enabled" class="pts-checkin" aria-labelledby="pts-checkin-title">
+                        <div class="pts-checkin-head">
+                            <div>
+                                <h2 id="pts-checkin-title" class="pts-checkin-title">Check-in harian</h2>
+                                <p class="pts-checkin-text">{{ checkinText }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="pts-btn pts-checkin-btn"
+                                :disabled="checkin.checked_today || checkingIn"
+                                @click="doCheckin"
+                            >
+                                <template v-if="checkingIn">Menyimpan...</template>
+                                <template v-else-if="checkin.checked_today">Sudah check-in</template>
+                                <template v-else>Check-in +{{ fmt(checkin.next_points) }} poin</template>
+                            </button>
+                        </div>
+                        <ol class="pts-days" :aria-label="`Progres ${checkin.cycle} hari, ${checkin.cycle_day} hari terisi`">
+                            <li
+                                v-for="d in days"
+                                :key="d"
+                                :class="['pts-day', { 'is-done': d <= checkin.cycle_day, 'is-bonus': d === checkin.cycle && checkin.bonus > 0 }]"
+                            >
+                                <span class="pts-day-num"><span class="pts-day-word">Hari </span>{{ d }}</span>
+                                <span class="pts-day-pts">+{{ fmt(dayPoints(d)) }}</span>
+                            </li>
+                        </ol>
+                        <p v-if="checkinError" role="alert" class="pts-checkin-error">{{ checkinError }}</p>
+                    </section>
 
                     <h2 class="pts-h2">Riwayat poin</h2>
 
@@ -320,6 +383,90 @@ const pageLabel = (label: string) =>
     pointer-events: none;
     color: var(--jp-gray-400);
 }
+.pts-checkin {
+    margin-top: var(--jp-space-6);
+    padding: var(--jp-space-5) var(--jp-space-6);
+    border: 1px solid var(--jp-gray-200);
+    border-radius: var(--jp-radius-lg);
+    background: #fff;
+}
+.pts-checkin-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--jp-space-3) var(--jp-space-6);
+}
+.pts-checkin-title {
+    font-size: var(--jp-text-md);
+    font-weight: 700;
+    color: var(--jp-gray-900);
+    margin: 0;
+}
+.pts-checkin-text {
+    font-size: var(--jp-text-sm);
+    color: var(--jp-gray-600);
+    margin: var(--jp-space-1) 0 0;
+    max-width: 46ch;
+}
+.pts-checkin-btn {
+    margin-top: 0;
+    border: 0;
+    cursor: pointer;
+}
+.pts-checkin-btn:disabled {
+    background: var(--jp-gray-200);
+    color: var(--jp-gray-600);
+    cursor: default;
+}
+.pts-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--jp-space-2);
+    list-style: none;
+    margin: var(--jp-space-5) 0 0;
+    padding: 0;
+}
+.pts-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: var(--jp-space-2) 0;
+    border: 1px solid var(--jp-gray-200);
+    border-radius: var(--jp-radius-md);
+    background: var(--jp-gray-50);
+    font-variant-numeric: tabular-nums;
+}
+.pts-day-num {
+    font-size: var(--jp-text-xs);
+    color: var(--jp-gray-600);
+}
+.pts-day-pts {
+    font-size: var(--jp-text-sm);
+    font-weight: 700;
+    color: var(--jp-gray-700);
+}
+.pts-day.is-bonus .pts-day-pts {
+    color: #c2410c;
+}
+.pts-day.is-done {
+    background: var(--jp-primary);
+    border-color: var(--jp-primary);
+}
+.pts-day.is-done .pts-day-num,
+.pts-day.is-done .pts-day-pts {
+    color: #fff;
+}
+.pts-checkin-error {
+    margin: var(--jp-space-3) 0 0;
+    font-size: var(--jp-text-sm);
+    color: #b91c1c;
+}
+.pts-checkin-btn:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 2px;
+}
 @media (max-width: 640px) {
     .pts-summary {
         grid-template-columns: 1fr;
@@ -332,6 +479,19 @@ const pageLabel = (label: string) =>
     .pts-balance,
     .pts-rules {
         padding: var(--jp-space-5);
+    }
+    .pts-checkin {
+        padding: var(--jp-space-5);
+    }
+    .pts-checkin-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .pts-days {
+        gap: 4px;
+    }
+    .pts-day-word {
+        display: none;
     }
 }
 </style>

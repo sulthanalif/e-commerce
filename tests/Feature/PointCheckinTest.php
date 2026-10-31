@@ -1,0 +1,106 @@
+<?php
+
+use App\Models\Category;
+use App\Models\PointReward;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\PointService;
+
+beforeEach(function () {
+    StoreSetting::set('point_checkin_enabled', '1');
+    StoreSetting::set('point_checkin_points', 5);
+    StoreSetting::set('point_checkin_streak_bonus', 20);
+});
+
+it('check-in sekali sehari, klik kedua di hari yang sama ditolak', function () {
+    $user = User::factory()->create();
+    $this->travelTo(now()->setTime(9, 0));
+
+    $this->actingAs($user)->post(route('points.checkin'))->assertSessionHasNoErrors();
+    $this->actingAs($user)->post(route('points.checkin'))->assertSessionHasErrors('checkin');
+
+    expect(app(PointService::class)->balance($user->id))->toBe(5);
+});
+
+it('memberi bonus di hari ke-7 berturut-turut, lalu siklus mulai lagi', function () {
+    $user = User::factory()->create();
+    $svc  = app(PointService::class);
+    $this->travelTo(now()->setTime(9, 0));
+
+    foreach (range(1, 8) as $day) {
+        $svc->checkIn($user);
+        $this->travel(1)->days();
+    }
+
+    // 7 hari x 5 + bonus 20, lalu hari ke-8 kembali 5.
+    expect($svc->balance($user->id))->toBe(5 * 8 + 20);
+});
+
+it('hitungan berturut-turut mulai dari 1 lagi kalau ada hari yang terlewat', function () {
+    $user = User::factory()->create();
+    $svc  = app(PointService::class);
+    $this->travelTo(now()->setTime(9, 0));
+
+    $svc->checkIn($user);
+    $this->travel(1)->days();
+    expect($svc->checkIn($user)->streak)->toBe(2);
+
+    $this->travel(2)->days();
+    expect($svc->checkinStatus($user->id)['streak'])->toBe(0)
+        ->and($svc->checkIn($user)->streak)->toBe(1);
+});
+
+it('menolak check-in saat fitur dimatikan', function () {
+    StoreSetting::set('point_checkin_enabled', '0');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('points.checkin'))->assertSessionHasErrors('checkin');
+
+    expect(app(PointService::class)->balance($user->id))->toBe(0);
+});
+
+it('hadiah dari produk memakai gambar produk kalau tidak mengunggah gambar sendiri', function () {
+    $product = Product::create([
+        'category_id' => Category::create(['name' => 'Aksesoris', 'slug' => 'aksesoris'])->id,
+        'name'        => 'Mousepad XL',
+        'slug'        => 'mousepad-xl',
+        'description' => '-',
+        'is_active'   => true,
+    ]);
+    ProductImage::create(['product_id' => $product->id, 'image_path' => 'products/mousepad.webp', 'order' => 0]);
+
+    $reward = PointReward::create(['product_id' => $product->id, 'name' => 'Mousepad XL', 'points_cost' => 500]);
+    expect($reward->fresh()->imagePath())->toBe('products/mousepad.webp');
+
+    $reward->update(['image' => 'point-rewards/sendiri.webp']);
+    expect($reward->fresh()->imagePath())->toBe('point-rewards/sendiri.webp');
+
+    // Produk dihapus: hadiah tetap ada sebagai hadiah biasa.
+    $product->delete();
+    expect($reward->fresh()->product_id)->toBeNull();
+});
+
+it('admin mencari produk lalu menyimpan hadiah dari produk; member melihat status check-in', function () {
+    \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'point-reward-page', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->givePermissionTo('point-reward-page');
+
+    $product = Product::create([
+        'category_id' => Category::create(['name' => 'Aksesoris', 'slug' => 'aksesoris'])->id,
+        'name' => 'Keyboard Jaya TKL', 'slug' => 'keyboard-jaya-tkl', 'description' => '-', 'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->getJson(route('point-rewards.search-products', ['q' => 'jaya tkl']))
+        ->assertOk()->assertJsonFragment(['id' => $product->id, 'name' => 'Keyboard Jaya TKL']);
+
+    $this->actingAs($admin)->post(route('point-rewards.store'), [
+        'product_id' => $product->id, 'name' => 'Keyboard Jaya TKL', 'points_cost' => 900, 'is_active' => true,
+    ])->assertSessionHasNoErrors();
+
+    expect(PointReward::where('product_id', $product->id)->exists())->toBeTrue();
+
+    $this->actingAs(User::factory()->create())->get(route('points.index'))
+        ->assertInertia(fn ($page) => $page->where('checkin.enabled', true)->where('checkin.next_points', 5));
+});

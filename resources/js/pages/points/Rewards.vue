@@ -32,6 +32,16 @@ interface Reward {
     stock: number | null;
     is_active: boolean;
     order: number;
+    own_image: boolean;
+    product: { id: string; name: string } | null;
+}
+
+interface ProductHit {
+    id: string;
+    name: string;
+    description: string | null;
+    image: string | null;
+    stock: number;
 }
 
 const props = defineProps<{ rewards: PaginatedResponse<Reward> }>();
@@ -48,6 +58,7 @@ const isOpen = ref(false);
 const editingId = ref<string | null>(null);
 const preview = ref<string | null>(null);
 const form = useForm({
+    product_id: null as string | null,
     name: '',
     description: '',
     image: null as File | null,
@@ -62,12 +73,17 @@ const openCreate = () => {
     form.clearErrors();
     editingId.value = null;
     preview.value = null;
+    source.value = 'custom';
+    picked.value = null;
     isOpen.value = true;
 };
 
 const openEdit = (r: Reward) => {
     form.clearErrors();
     editingId.value = r.id;
+    source.value = r.product ? 'product' : 'custom';
+    picked.value = r.product ? { ...r.product, description: null, image: r.image, stock: -1 } : null;
+    form.product_id = r.product?.id ?? null;
     form.name = r.name;
     form.description = r.description ?? '';
     form.image = null;
@@ -79,6 +95,48 @@ const openEdit = (r: Reward) => {
     isOpen.value = true;
 };
 
+// --- Sumber hadiah: buat sendiri atau ambil dari produk toko ---
+const source = ref<'custom' | 'product'>('custom');
+const picked = ref<ProductHit | null>(null);
+const productQuery = ref('');
+const productHits = ref<ProductHit[]>([]);
+const searching = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+const searchProducts = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        searching.value = true;
+        try {
+            const res = await fetch(route('point-rewards.search-products', { q: productQuery.value }), {
+                headers: { Accept: 'application/json' },
+            });
+            productHits.value = res.ok ? await res.json() : [];
+        } finally {
+            searching.value = false;
+        }
+    }, 300);
+};
+
+const setSource = (v: 'custom' | 'product') => {
+    source.value = v;
+    if (v === 'custom') {
+        picked.value = null;
+        form.product_id = null;
+    } else if (!productHits.value.length) {
+        searchProducts();
+    }
+};
+
+const pickProduct = (p: ProductHit) => {
+    // Nama dan deskripsi diisi dari produk kalau masih kosong atau masih nama produk sebelumnya.
+    if (!form.name || form.name === picked.value?.name) form.name = p.name;
+    if (!form.description && p.description) form.description = p.description;
+    picked.value = p;
+    form.product_id = p.id;
+    if (!form.image) preview.value = p.image ? `/storage/${p.image}` : null;
+};
+
 const onImage = (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0] ?? null;
     form.image = file;
@@ -86,6 +144,10 @@ const onImage = (e: Event) => {
 };
 
 const submit = () => {
+    if (source.value === 'product' && !form.product_id) {
+        form.setError('product_id', 'Pilih produk dulu, atau ganti ke Buat sendiri.');
+        return;
+    }
     const opts = { preserveScroll: true, forceFormData: true, onSuccess: () => (isOpen.value = false) };
     // Stok kosong berarti tanpa batas; kirim string kosong supaya validator membacanya sebagai null.
     if (editingId.value) {
@@ -124,7 +186,12 @@ const columns: ColumnDef<Reward>[] = [
                           class: 'h-10 w-10 rounded-md border object-cover',
                       })
                     : h('div', { class: 'h-10 w-10 rounded-md border border-dashed bg-muted/40' }),
-                h('span', { class: 'font-medium' }, row.original.name),
+                h('div', { class: 'min-w-0' }, [
+                    h('p', { class: 'font-medium' }, row.original.name),
+                    row.original.product
+                        ? h('p', { class: 'text-xs text-muted-foreground' }, `Dari produk: ${row.original.product.name}`)
+                        : null,
+                ]),
             ]),
     },
     {
@@ -207,6 +274,83 @@ const breadcrumbs = [{ title: 'Hadiah Poin', href: route('point-rewards.index') 
                 </DialogHeader>
 
                 <form id="rewardForm" class="grid gap-4" @submit.prevent="submit">
+                    <fieldset class="grid gap-1.5">
+                        <legend class="mb-1.5 text-sm font-medium">Sumber hadiah</legend>
+                        <div class="grid grid-cols-2 gap-2" role="radiogroup">
+                            <label
+                                v-for="opt in [
+                                    { v: 'custom', t: 'Buat sendiri', d: 'Isi nama dan gambar manual' },
+                                    { v: 'product', t: 'Dari produk', d: 'Pilih produk yang dijual' },
+                                ]"
+                                :key="opt.v"
+                                :class="[
+                                    'flex cursor-pointer flex-col rounded-lg border p-3 text-sm transition-colors',
+                                    source === opt.v ? 'border-primary bg-primary/5' : 'hover:bg-muted/40',
+                                ]"
+                            >
+                                <input
+                                    type="radio"
+                                    name="reward-source"
+                                    class="sr-only"
+                                    :value="opt.v"
+                                    :checked="source === opt.v"
+                                    @change="setSource(opt.v as 'custom' | 'product')"
+                                />
+                                <span class="font-medium">{{ opt.t }}</span>
+                                <span class="text-xs text-muted-foreground">{{ opt.d }}</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <div v-if="source === 'product'" class="grid gap-1.5">
+                        <Label for="r-product">Produk</Label>
+                        <div v-if="picked" class="flex items-center gap-3 rounded-lg border bg-muted/30 p-2.5">
+                            <img
+                                v-if="picked.image"
+                                :src="`/storage/${picked.image}`"
+                                alt=""
+                                class="h-10 w-10 rounded-md border object-cover"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-medium">{{ picked.name }}</p>
+                                <p v-if="picked.stock >= 0" class="text-xs text-muted-foreground">Stok toko: {{ fmt(picked.stock) }}</p>
+                            </div>
+                            <Button type="button" variant="ghost" size="sm" @click="picked = null; form.product_id = null">Ganti</Button>
+                        </div>
+                        <template v-else>
+                            <Input
+                                id="r-product"
+                                v-model="productQuery"
+                                type="search"
+                                placeholder="Cari nama produk..."
+                                autocomplete="off"
+                                @input="searchProducts"
+                            />
+                            <ul class="max-h-56 overflow-y-auto rounded-lg border" aria-live="polite">
+                                <li v-if="searching" class="p-3 text-sm text-muted-foreground">Mencari...</li>
+                                <li v-else-if="!productHits.length" class="p-3 text-sm text-muted-foreground">
+                                    Produk tidak ditemukan.
+                                </li>
+                                <li v-for="p in searching ? [] : productHits" :key="p.id">
+                                    <button
+                                        type="button"
+                                        class="flex w-full items-center gap-3 border-b p-2.5 text-left last:border-0 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                                        @click="pickProduct(p)"
+                                    >
+                                        <img v-if="p.image" :src="`/storage/${p.image}`" alt="" class="h-9 w-9 rounded border object-cover" />
+                                        <div v-else class="h-9 w-9 rounded border border-dashed bg-muted/40" />
+                                        <span class="min-w-0 flex-1 truncate text-sm">{{ p.name }}</span>
+                                        <span class="shrink-0 text-xs text-muted-foreground tabular-nums">Stok {{ fmt(p.stock) }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </template>
+                        <p class="text-xs text-muted-foreground">
+                            Stok hadiah di bawah terpisah dari stok toko. Penukaran tidak mengurangi stok produk.
+                        </p>
+                        <InputError :message="form.errors.product_id" />
+                    </div>
+
                     <div class="grid gap-1.5">
                         <Label for="r-name">Nama hadiah</Label>
                         <Input id="r-name" v-model="form.name" required placeholder="Contoh: Mousepad Jaya PC XL" />
@@ -239,7 +383,10 @@ const breadcrumbs = [{ title: 'Hadiah Poin', href: route('point-rewards.index') 
                             <img v-if="preview" :src="preview" alt="" class="h-16 w-16 rounded-md border object-cover" />
                             <Input id="r-image" type="file" accept="image/jpeg,image/png,image/webp" @change="onImage" />
                         </div>
-                        <p class="text-xs text-muted-foreground">JPG, PNG, atau WEBP, maksimal 2 MB. Rasio persegi tampil paling rapi.</p>
+                        <p class="text-xs text-muted-foreground">
+                            JPG, PNG, atau WEBP, maksimal 2 MB. Rasio persegi tampil paling rapi.
+                            <template v-if="source === 'product'">Kosongkan untuk memakai gambar produk.</template>
+                        </p>
                         <InputError :message="form.errors.image" />
                     </div>
 

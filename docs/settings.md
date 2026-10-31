@@ -82,6 +82,9 @@ Nilai awal `service_fee`, `handling_fee`, `internal_delivery_free_min_order`, da
 | `point_reset_date` | date | - | Tanggal reset berikutnya, digeser otomatis setelah reset |
 | `point_last_reset_at` | datetime | - | Waktu reset terakhir dijalankan, diisi otomatis oleh `points:reset` |
 | `point_reset_interval_months` | integer | 12 | Jarak antar reset (1, 3, 6, 12, 24 bulan) |
+| `point_checkin_enabled` | bool | false | Check-in harian aktif |
+| `point_checkin_points` | integer | 5 | Poin per check-in |
+| `point_checkin_streak_bonus` | integer | 20 | Bonus tambahan di hari ke-7, 14, 21, ... berturut-turut (0 = tanpa bonus) |
 
 Tanggal promo poin memakai `orders.created_at`, poin diberikan saat order selesai (`PointService`).
 

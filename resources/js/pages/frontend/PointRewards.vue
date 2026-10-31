@@ -10,6 +10,7 @@ interface Reward {
     image: string | null;
     points_cost: number;
     stock: number | null;
+    product_id: string | null;
 }
 
 interface Redemption {
@@ -90,6 +91,9 @@ const redeem = (r: Reward) => {
                             <div class="rw-body">
                                 <h2 class="rw-name">{{ r.name }}</h2>
                                 <p v-if="r.description" class="rw-desc">{{ r.description }}</p>
+                                <Link v-if="r.product_id" :href="`/product/${r.product_id}`" class="rw-product">
+                                    Lihat detail produk
+                                </Link>
                                 <div class="rw-price">
                                     <p class="rw-cost">{{ fmt(r.points_cost) }} poin</p>
                                     <p v-if="r.stock !== null && r.stock > 0 && r.stock <= 5" class="rw-stock">Sisa {{ r.stock }}</p>
@@ -228,6 +232,18 @@ const redeem = (r: Reward) => {
     margin: var(--jp-space-1) 0 0;
     font-size: var(--jp-text-sm);
     color: var(--jp-gray-600);
+}
+.rw-product {
+    display: inline-block;
+    margin-top: var(--jp-space-1);
+    padding: var(--jp-space-1) 0;
+    font-size: var(--jp-text-sm);
+    font-weight: 600;
+    color: var(--jp-primary);
+}
+.rw-product:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 2px;
 }
 .rw-cost {
     margin: var(--jp-space-3) 0 0;

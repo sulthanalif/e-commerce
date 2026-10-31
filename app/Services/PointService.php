@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\PointCheckin;
 use App\Models\PointRedemption;
 use App\Models\PointReward;
 use App\Models\StoreSetting;
@@ -21,6 +22,9 @@ class PointService
     public const DEFAULT_RUPIAH_PER_POINT = 1000;
     public const DEFAULT_PROMO_MULTIPLIER = 10;
     public const DEFAULT_PAYDAY_FROM      = 25;
+    public const DEFAULT_CHECKIN_POINTS   = 5;
+    public const DEFAULT_CHECKIN_BONUS    = 20;
+    public const CHECKIN_CYCLE            = 7; // bonus di hari ke-7, 14, 21, ...
 
     /**
      * Berikan poin saat order selesai. Hanya untuk member (punya user_id).
@@ -212,6 +216,91 @@ class PointService
         StoreSetting::set('point_last_reset_at', now()->toDateTimeString());
 
         return $count;
+    }
+
+    /**
+     * Status check-in member untuk ditampilkan: sudah check-in hari ini atau belum,
+     * hari ke berapa berturut-turut, dan berapa poin check-in berikutnya.
+     */
+    public function checkinStatus(string $userId): array
+    {
+        $today  = now()->startOfDay();
+        $last   = PointCheckin::where('user_id', $userId)->latest('checked_on')->first();
+        $doneToday = $last?->checked_on->isSameDay($today) ?? false;
+
+        // Streak masih hidup kalau check-in terakhir hari ini atau kemarin.
+        $streak = $last && $last->checked_on->gte($today->copy()->subDay()) ? $last->streak : 0;
+
+        // Posisi di siklus 7 hari. Siklus yang selesai kemarin tampil kosong lagi hari ini.
+        $cycleDay = $streak % self::CHECKIN_CYCLE;
+        if ($cycleDay === 0 && $streak > 0 && $doneToday) {
+            $cycleDay = self::CHECKIN_CYCLE;
+        }
+
+        return [
+            'enabled'       => $this->checkinEnabled(),
+            'checked_today' => $doneToday,
+            'streak'        => $streak,
+            'cycle_day'     => $cycleDay,
+            'cycle'         => self::CHECKIN_CYCLE,
+            'next_points'   => $this->checkinPoints($streak + 1),
+            'daily'         => $this->checkinPoints(1),
+            'bonus'         => max(0, (int) StoreSetting::get('point_checkin_streak_bonus', self::DEFAULT_CHECKIN_BONUS)),
+        ];
+    }
+
+    /**
+     * Check-in harian. Baris user dikunci, dan unique (user_id, checked_on) menjaga
+     * supaya dua klik bersamaan tidak memberi poin dua kali.
+     */
+    public function checkIn(User $user): PointCheckin
+    {
+        if (! $this->checkinEnabled()) {
+            throw ValidationException::withMessages(['checkin' => 'Check-in harian sedang tidak aktif.']);
+        }
+
+        return DB::transaction(function () use ($user) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            $today = now()->startOfDay();
+            $last  = PointCheckin::where('user_id', $user->id)->latest('checked_on')->first();
+
+            if ($last?->checked_on->isSameDay($today)) {
+                throw ValidationException::withMessages(['checkin' => 'Kamu sudah check-in hari ini. Kembali lagi besok.']);
+            }
+
+            $streak = $last?->checked_on->isSameDay($today->copy()->subDay()) ? $last->streak + 1 : 1;
+            $points = $this->checkinPoints($streak);
+            $bonus  = $points > $this->checkinPoints(1);
+
+            UserPoint::create([
+                'user_id' => $user->id,
+                'points'  => $points,
+                'type'    => 'earn',
+                'note'    => "Check-in harian hari ke-{$streak}" . ($bonus ? ' (bonus ' . self::CHECKIN_CYCLE . ' hari berturut-turut)' : ''),
+            ]);
+
+            return PointCheckin::create([
+                'user_id'    => $user->id,
+                'checked_on' => $today->toDateString(),
+                'streak'     => $streak,
+                'points'     => $points,
+            ]);
+        });
+    }
+
+    /** Poin untuk check-in hari ke-$streak: poin harian, ditambah bonus di setiap kelipatan siklus. */
+    private function checkinPoints(int $streak): int
+    {
+        $daily = max(0, (int) StoreSetting::get('point_checkin_points', self::DEFAULT_CHECKIN_POINTS));
+        $bonus = max(0, (int) StoreSetting::get('point_checkin_streak_bonus', self::DEFAULT_CHECKIN_BONUS));
+
+        return $daily + ($streak > 0 && $streak % self::CHECKIN_CYCLE === 0 ? $bonus : 0);
+    }
+
+    private function checkinEnabled(): bool
+    {
+        return filter_var(StoreSetting::get('point_checkin_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
     }
 
     private function enabled(string $key): bool

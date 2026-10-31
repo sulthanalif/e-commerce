@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\PointRedemption;
 use App\Models\PointReward;
+use App\Models\Product;
 use App\Services\PointService;
+use App\Support\SearchTerms;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -23,10 +26,23 @@ class PointRewardController extends Controller
     public function index(Request $request): Response
     {
         $rewards = PointReward::query()
+            ->with('product:id,name', 'product.primaryImage')
             ->when($request->input('search'), fn ($q, $s) => $q->where('name', 'like', "%{$s}%"))
             ->orderBy('order')->orderBy('points_cost')
             ->paginate((int) $request->input('per_page', 10))
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (PointReward $r) => [
+                'id'          => $r->id,
+                'name'        => $r->name,
+                'description' => $r->description,
+                'image'       => $r->imagePath(),
+                'own_image'   => (bool) $r->image,
+                'points_cost' => $r->points_cost,
+                'stock'       => $r->stock,
+                'is_active'   => $r->is_active,
+                'order'       => $r->order,
+                'product'     => $r->product ? ['id' => $r->product->id, 'name' => $r->product->name] : null,
+            ]);
 
         return Inertia::render('points/Rewards', [
             'rewards' => $rewards,
@@ -68,6 +84,29 @@ class PointRewardController extends Controller
         ActivityLog::record('point-reward', 'delete', "Menghapus hadiah poin: {$reward->name}", PointReward::class, $reward->id, $reward->name);
 
         return back()->with('success', 'Hadiah dihapus.');
+    }
+
+    /** Pencarian produk untuk hadiah "Dari produk". Stok ditampilkan sebagai info, tidak dipotong saat penukaran. */
+    public function searchProducts(Request $request): JsonResponse
+    {
+        $query = Product::query()
+            ->where('is_active', true)
+            ->with('primaryImage')
+            ->withSum('skus as stock', 'stock');
+
+        foreach (SearchTerms::split($request->string('q')->trim()) as $term) {
+            $query->where('name', 'like', "%{$term}%");
+        }
+
+        return response()->json(
+            $query->orderBy('name')->limit(20)->get()->map(fn (Product $p) => [
+                'id'          => $p->id,
+                'name'        => $p->name,
+                'description' => $p->short_description,
+                'image'       => $p->primaryImage?->image_path,
+                'stock'       => (int) $p->stock,
+            ]),
+        );
     }
 
     public function redemptions(Request $request): Response
@@ -119,6 +158,7 @@ class PointRewardController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
+            'product_id'  => ['nullable', 'ulid', 'exists:products,id'],
             'name'        => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
             'image'       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -134,7 +174,7 @@ class PointRewardController extends Controller
             'mimes'    => 'Gambar harus JPG, PNG, atau WEBP.',
             'max'      => ':attribute terlalu besar.',
         ], [
-            'name' => 'Nama hadiah', 'points_cost' => 'Harga poin', 'stock' => 'Stok', 'image' => 'Gambar', 'order' => 'Urutan',
+            'product_id' => 'Produk', 'name' => 'Nama hadiah', 'points_cost' => 'Harga poin', 'stock' => 'Stok', 'image' => 'Gambar', 'order' => 'Urutan',
         ]) + ['order' => 0];
     }
 }

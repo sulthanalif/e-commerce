@@ -154,6 +154,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
     Route::get('/my-points', [\App\Http\Controllers\PointController::class, 'index'])->name('points.index');
     Route::get('/my-points/rewards', [\App\Http\Controllers\PointController::class, 'rewards'])->name('points.rewards');
     Route::post('/my-points/rewards/{reward}', [\App\Http\Controllers\PointController::class, 'redeem'])->name('points.redeem')->middleware('throttle:10,1');
+    Route::post('/my-points/checkin', [\App\Http\Controllers\PointController::class, 'checkin'])->name('points.checkin')->middleware('throttle:10,1');
 
     Route::get('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'index'])->name('pc-builds.index');
     Route::post('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'store'])->name('pc-builds.store')->middleware('throttle:20,1');
@@ -257,6 +258,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
         Route::prefix('point-rewards')->name('point-rewards.')->middleware(['can:point-reward-page', 'throttle:60,1'])->group(function () {
             $c = \App\Http\Controllers\PointRewardController::class;
             Route::get('/', [$c, 'index'])->name('index');
+            Route::get('/search-products', [$c, 'searchProducts'])->name('search-products');
             Route::post('/', [$c, 'store'])->name('store');
             Route::put('/{reward}', [$c, 'update'])->name('update');
             Route::delete('/{reward}', [$c, 'destroy'])->name('destroy');

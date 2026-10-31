@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import {
+    CalendarCheck,
     CalendarDays,
     CheckCircle,
     Coins,
@@ -23,6 +24,9 @@ interface Settings {
     point_reset_enabled: boolean;
     point_reset_date: string;
     point_reset_interval_months: number;
+    point_checkin_enabled: boolean;
+    point_checkin_points: number;
+    point_checkin_streak_bonus: number;
 }
 
 const props = defineProps<{ settings: Settings }>();
@@ -42,7 +46,14 @@ const form = useForm({
     point_reset_enabled: props.settings.point_reset_enabled,
     point_reset_date: props.settings.point_reset_date,
     point_reset_interval_months: props.settings.point_reset_interval_months,
+    point_checkin_enabled: props.settings.point_checkin_enabled,
+    point_checkin_points: props.settings.point_checkin_points,
+    point_checkin_streak_bonus: props.settings.point_checkin_streak_bonus,
 });
+
+const checkinWeek = computed(
+    () => (Number(form.point_checkin_points) || 0) * 7 + (Number(form.point_checkin_streak_bonus) || 0),
+);
 
 const RESET_INTERVALS = [
     { value: 1, label: 'Setiap bulan' },
@@ -84,7 +95,7 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                     <TicketPercent class="h-6 w-6 text-primary" /> Promo & Poin
                 </h1>
                 <p class="mt-1 text-sm text-gray-500">
-                    Atur poin belanja dan promo poin di hari spesial.
+                    Atur poin belanja, promo poin di hari spesial, check-in harian, dan reset poin.
                 </p>
             </div>
 
@@ -295,6 +306,67 @@ const submit = () => form.put(route('admin-settings.promo.update'), { preserveSc
                             Semua promo nonaktif. Poin dihitung normal setiap
                             hari.
                         </template>
+                    </p>
+                </section>
+
+                <!-- Check-in harian -->
+                <section
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6"
+                >
+                    <div class="space-y-1">
+                        <h2 class="flex items-center gap-2 font-bold text-gray-800">
+                            <CalendarCheck class="h-4 w-4" /> Check-in Harian
+                        </h2>
+                        <p class="text-xs text-gray-500">
+                            Member menekan tombol check-in di halaman Poin Saya, sekali sehari. Check-in 7 hari
+                            berturut-turut memberi bonus di hari ke-7, lalu hitungan mulai lagi dari hari 1.
+                        </p>
+                    </div>
+
+                    <label class="flex cursor-pointer items-start gap-2.5 text-sm">
+                        <input
+                            v-model="form.point_checkin_enabled"
+                            type="checkbox"
+                            class="mt-0.5 h-4 w-4 accent-primary"
+                        />
+                        <span>Aktifkan check-in harian</span>
+                    </label>
+
+                    <div class="grid gap-4 pl-6 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="point_checkin_points">Poin per check-in</Label>
+                            <Input
+                                id="point_checkin_points"
+                                v-model.number="form.point_checkin_points"
+                                type="number"
+                                min="1"
+                                :disabled="!form.point_checkin_enabled"
+                            />
+                            <p v-if="form.errors.point_checkin_points" class="text-xs text-red-600">
+                                {{ form.errors.point_checkin_points }}
+                            </p>
+                        </div>
+                        <div class="space-y-1.5">
+                            <Label for="point_checkin_streak_bonus">Bonus hari ke-7</Label>
+                            <Input
+                                id="point_checkin_streak_bonus"
+                                v-model.number="form.point_checkin_streak_bonus"
+                                type="number"
+                                min="0"
+                                :disabled="!form.point_checkin_enabled"
+                            />
+                            <p v-if="form.errors.point_checkin_streak_bonus" class="text-xs text-red-600">
+                                {{ form.errors.point_checkin_streak_bonus }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
+                        <template v-if="form.point_checkin_enabled">
+                            Member yang check-in 7 hari penuh mendapat <strong>{{ checkinWeek.toLocaleString('id-ID') }} poin</strong>
+                            per minggu. Isi bonus 0 kalau tidak mau ada bonus.
+                        </template>
+                        <template v-else>Check-in nonaktif. Tombolnya tidak tampil ke member.</template>
                     </p>
                 </section>
 

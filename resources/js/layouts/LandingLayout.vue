@@ -476,23 +476,57 @@ const navbarStyle = computed(() => {
 });
 
 // Menu diisi dari admin, jadi lebarnya tidak bisa ditebak lewat breakpoint.
-// Kalau tidak muat di sebelah logo + ikon aksi, pindah ke hamburger.
-// Saat terlipat, menu tetap di-layout (visibility:hidden) agar tetap bisa diukur;
-// ikon hamburger ikut dihitung, jadi ada sedikit jeda sebelum terbuka lagi (tidak kedip).
+// Jarak kiri-kanan tiap item ikut ruang yang ada (NAV_PAD_MIN..MAX). Baru kalau
+// di jarak minimum pun tidak muat, item paling belakang masuk "Lainnya" (tanpa
+// hamburger di desktop). Item yang disembunyikan tetap di-layout
+// (visibility:hidden) supaya lebarnya bisa terus diukur.
+const NAV_PAD_MIN = 6;
+const NAV_PAD_MAX = 20;
 const navInner = ref<HTMLElement | null>(null);
-const menuCollapsed = ref(false);
+const navVisibleCount = ref(Infinity);
+const navPad = ref<number | null>(null);
+const navOverflow = computed(() =>
+    (siteHeader.value?.navbar ?? []).slice(navVisibleCount.value),
+);
 const checkMenuFit = () => {
     const inner = navInner.value;
     const menu = inner?.querySelector<HTMLElement>('.jp-nav-menu');
-    if (!inner || !menu) return;
-    const gap = parseFloat(getComputedStyle(inner).columnGap) || 0;
+    const more = menu?.querySelector<HTMLElement>('.jp-nav-more');
+    if (!inner || !menu || !more || !menu.offsetWidth) return;
+    const gapOf = (el: Element) => parseFloat(getComputedStyle(el).columnGap) || 0;
+    const gap = gapOf(inner);
+    const menuGap = gapOf(menu);
     const others = [...inner.children].filter((el) => el !== menu) as HTMLElement[];
-    const used = others.reduce((w, el) => w + el.offsetWidth + gap, 0);
-    // Bukan menu.scrollWidth: mega dropdown yang tersembunyi ikut terhitung di situ.
-    const menuGap = parseFloat(getComputedStyle(menu).columnGap) || 0;
-    const items = [...menu.children] as HTMLElement[];
-    const need = items.reduce((w, li) => w + li.offsetWidth + menuGap, -menuGap);
-    menuCollapsed.value = need > inner.clientWidth - used;
+    const avail = others.reduce((w, el) => w - el.offsetWidth - gap, inner.clientWidth);
+    // Lebar isi tanpa padding, supaya hasilnya tidak bergantung pada padding saat ini.
+    const contentOf = (li: HTMLElement) => {
+        const link = li.querySelector('.jp-nav-link');
+        const pad = link ? parseFloat(getComputedStyle(link).paddingLeft) : 0;
+        return li.offsetWidth - pad * 2;
+    };
+    const content = ([...menu.children] as HTMLElement[])
+        .filter((el) => el !== more)
+        .map(contentOf);
+    const moreContent = contentOf(more);
+    const n = content.length;
+    // Lebar bersih (isi + celah) kalau k item pertama tampil, plus "Lainnya" bila perlu.
+    const row = (k: number) => {
+        const count = k + (k < n ? 1 : 0);
+        const sum = content.slice(0, k).reduce((a, b) => a + b, 0) + (k < n ? moreContent : 0);
+        return { count, net: sum + menuGap * (count - 1) };
+    };
+    let fit = n;
+    while (fit > 0) {
+        const { count, net } = row(fit);
+        if (net + NAV_PAD_MIN * 2 * count <= avail) break;
+        fit--;
+    }
+    const { count, net } = row(fit);
+    navVisibleCount.value = fit;
+    navPad.value = Math.min(
+        NAV_PAD_MAX,
+        Math.max(NAV_PAD_MIN, Math.floor((avail - net) / (2 * count))),
+    );
 };
 let navResizeObserver: ResizeObserver | null = null;
 
@@ -518,10 +552,12 @@ onMounted(async () => {
     window.addEventListener('keydown', onGlobalSearchShortcut);
 
     navResizeObserver = new ResizeObserver(checkMenuFit);
-    // Menu ikut dipantau: item bertambah tidak mengubah lebar baris, hanya lebar menu.
-    const navMenu = navInner.value?.querySelector('.jp-nav-menu');
-    if (navInner.value) navResizeObserver.observe(navInner.value);
-    if (navMenu) navResizeObserver.observe(navMenu);
+    // Anak-anaknya ikut dipantau: logo menyempit setelah gambarnya termuat dan
+    // item menu bisa bertambah, keduanya tanpa mengubah lebar baris.
+    if (navInner.value) {
+        navResizeObserver.observe(navInner.value);
+        for (const el of navInner.value.children) navResizeObserver.observe(el);
+    }
     document.fonts?.ready.then(checkMenuFit);
 
     // Didaftarkan SEBELUM `await` di bawah. Link menu di dalam drawer memakai
@@ -739,7 +775,7 @@ onUnmounted(() => {
          NAVBAR
     ═══════════════════════════════════════ -->
     <nav
-        :class="['jp-navbar', { scrolled: isScrolled, 'menu-collapsed': menuCollapsed }]"
+        :class="['jp-navbar', { scrolled: isScrolled }]"
         :style="navbarStyle"
         role="navigation"
         aria-label="Navigasi utama"
@@ -764,12 +800,20 @@ onUnmounted(() => {
                     />
                 </Link>
 
-                <ul class="jp-nav-menu" role="menubar" aria-label="Menu utama">
+                <ul
+                    class="jp-nav-menu"
+                    role="menubar"
+                    aria-label="Menu utama"
+                    :style="navPad === null ? undefined : { '--jp-nav-pad': `${navPad}px` }"
+                >
                     <template v-if="siteHeader?.navbar?.length">
                         <li
-                            v-for="nav in siteHeader.navbar"
+                            v-for="(nav, navIdx) in siteHeader.navbar"
                             :key="nav.title"
-                            class="jp-nav-item"
+                            :class="[
+                                'jp-nav-item',
+                                { 'is-overflow': navIdx >= navVisibleCount },
+                            ]"
                             role="none"
                         >
                             <template v-if="nav.sections?.length">
@@ -862,6 +906,34 @@ onUnmounted(() => {
                                 ></i>
                                 {{ nav.title }}
                             </Link>
+                        </li>
+                        <li
+                            :class="[
+                                'jp-nav-item jp-nav-more',
+                                { 'is-overflow': !navOverflow.length },
+                            ]"
+                            role="none"
+                        >
+                            <button
+                                type="button"
+                                class="jp-nav-link"
+                                role="menuitem"
+                                aria-haspopup="true"
+                            >
+                                Lainnya
+                                <i class="fa-solid fa-chevron-down"></i>
+                            </button>
+                            <div class="jp-mega-dropdown jp-more-dropdown" role="menu">
+                                <Link
+                                    v-for="nav in navOverflow"
+                                    :key="nav.title"
+                                    :href="nav.link"
+                                    class="jp-mega-item jp-mega-item-title"
+                                    role="menuitem"
+                                >
+                                    {{ nav.title }}
+                                </Link>
+                            </div>
                         </li>
                     </template>
                     <template v-else>
@@ -1034,7 +1106,7 @@ onUnmounted(() => {
                         Rakit PC
                     </Link>
                     <button
-                        class="jp-nav-icon-btn jp-nav-toggle d-xl-none"
+                        class="jp-nav-icon-btn d-xl-none"
                         type="button"
                         data-bs-toggle="offcanvas"
                         data-bs-target="#jpMobileMenu"
@@ -3766,14 +3838,34 @@ onUnmounted(() => {
     }
 }
 
-/* Menu tidak muat -> hamburger (lihat checkMenuFit). */
-.menu-collapsed .jp-nav-menu {
+/* Lihat checkMenuFit: item yang tidak muat disembunyikan tapi tetap terukur. */
+.jp-nav-item.is-overflow {
     position: absolute;
     visibility: hidden;
     pointer-events: none;
 }
-.menu-collapsed .jp-nav-toggle {
-    display: inline-flex !important;
+.jp-nav-menu .jp-nav-link {
+    padding-left: var(--jp-nav-pad, var(--jp-space-3));
+    padding-right: var(--jp-nav-pad, var(--jp-space-3));
+}
+.jp-nav-more .jp-nav-link {
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+.jp-more-dropdown {
+    left: auto;
+    right: 0;
+    min-width: 220px;
+    padding: var(--jp-space-2);
+    transform: translateY(8px);
+}
+.jp-nav-more:hover .jp-more-dropdown,
+.jp-nav-more:focus-within .jp-more-dropdown {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: all;
 }
 
 /* ── Toast transitions ─────────────────────────── */

@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
+    ArrowDown,
+    ArrowUp,
     BarChart3,
     ChevronRight,
     Flame,
@@ -159,6 +161,11 @@ const removeHotSale = (i: number) => form.hot_sale.splice(i, 1);
 const addNavItem = () =>
     form.navbar.push({ title: '', link: '', is_sale: false, sections: [] });
 const removeNavItem = (i: number) => form.navbar.splice(i, 1);
+// Urutan di sini = urutan menu di navbar website.
+const moveNavItem = (i: number, dir: -1 | 1) => {
+    const [item] = form.navbar.splice(i, 1);
+    form.navbar.splice(i + dir, 0, item);
+};
 
 const addSection = (navIdx: number) => {
     (form.navbar[navIdx].sections as NavSection[]).push({
@@ -458,6 +465,30 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                 "
                                             />
                                             On Sale
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            class="h-8 w-8"
+                                            :disabled="navIdx === 0"
+                                            :aria-label="`Naikkan menu ${nav.title}`"
+                                            title="Naikkan"
+                                            @click="moveNavItem(navIdx, -1)"
+                                        >
+                                            <ArrowUp class="h-3 w-3" />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            class="h-8 w-8"
+                                            :disabled="navIdx === form.navbar.length - 1"
+                                            :aria-label="`Turunkan menu ${nav.title}`"
+                                            title="Turunkan"
+                                            @click="moveNavItem(navIdx, 1)"
+                                        >
+                                            <ArrowDown class="h-3 w-3" />
                                         </Button>
                                         <Button
                                             type="button"

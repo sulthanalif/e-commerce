@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Services;
+
+use App\Helpers\ImageHandler;
+use App\Models\Event;
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Harga diskon & data kartu produk yang sama untuk Shop dan Page Builder,
+ * supaya harga yang tampil di halaman kustom tidak pernah beda dengan Shop.
+ */
+class ProductCardService
+{
+    /** discount_id → nama event, dimuat sekali per request */
+    private ?array $eventNames = null;
+
+    /** Product query siap pakai untuk card(): eager load + effective_price + sold_count. */
+    public function query(): Builder
+    {
+        return Product::where('products.is_active', true)
+            ->selectRaw('products.*, (' . self::effectivePriceSql() . ') as effective_price')
+            ->with(['images', 'category', 'brand',
+                'skus' => fn ($q) => $q->with([
+                    'attributeValues.attribute',
+                    'image',
+                    'discountItems' => fn ($d) => $d->active(),
+                ]),
+            ])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
+            ], 'quantity');
+    }
+
+    public function skuFinalPrice($sku): array
+    {
+        $raw = (float) $sku->price;
+        $di  = $sku->discountItems->first();
+        if (! $di) return ['price' => $raw, 'original' => null, 'discItem' => null, 'label' => null];
+
+        $this->eventNames ??= Event::whereNotNull('discount_id')->pluck('name', 'discount_id')->toArray();
+
+        return ['price' => $di->applyTo($raw), 'original' => $raw, 'discItem' => $di, 'label' => $this->eventNames[$di->discount_id] ?? null];
+    }
+
+    /** Return [discItem|null, discounted|null, bestSkuId|null, label|null, bestOriginal|null] */
+    public function bestProductDiscount($skus): array
+    {
+        $best = $bestOriginal = $bestDiscItem = $bestSkuId = $bestLabel = null;
+        foreach ($skus as $sku) {
+            $info = $this->skuFinalPrice($sku);
+            if ($info['original'] !== null && ($best === null || $info['price'] < $best)) {
+                $best         = $info['price'];
+                $bestOriginal = $info['original'];
+                $bestDiscItem = $info['discItem'];
+                $bestSkuId    = $sku->id;
+                $bestLabel    = $info['label'];
+            }
+        }
+        return [$bestDiscItem, $best, $bestSkuId, $bestLabel, $bestOriginal];
+    }
+
+    /** Bentuk kartu produk yang dipakai frontend/Shop. Butuh relasi dari query(). */
+    public function card(Product $p): array
+    {
+        [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
+
+        return [
+            'id'                  => $p->id,
+            'sku_id'              => $bestSkuId ?? $p->skus->first()?->id,
+            'name'                => $p->name,
+            'brand'               => $p->brand?->name ?? '',
+            'brand_slug'          => $p->brand?->slug ?? '',
+            'category'            => $p->category?->slug ?? '',
+            'image'               => ($img = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img : '/images/default.jpg',
+            'min_price'           => (float) $p->skus->min('price'),
+            'best_original_price' => $bestOriginal,
+            'discount_type'       => $discItem?->type,
+            'discount_value'      => $discItem ? (float) $discItem->value : null,
+            'discounted_price'    => $discounted,
+            'discount_label'      => $discountLabel,
+            'rating'              => round((float) ($p->reviews_avg_rating ?? 0), 1),
+            'reviews'             => $p->reviews_count ?? 0,
+            'sold'                => (int) ($p->sold_count ?? 0),
+            'specs'               => $p->skus->first()?->attributeValues->map(fn ($av) => $av->value)->toArray() ?? [],
+            'skus'                => $p->skus->map(function ($sku) {
+                $info = $this->skuFinalPrice($sku);
+                return [
+                    'id'             => $sku->id,
+                    'sku_code'       => $sku->sku_code,
+                    'price'          => $info['price'],
+                    'original_price' => $info['original'],
+                    'stock'          => (int) $sku->stock,
+                    'discount_label' => $info['label'],
+                    'image'          => $sku->image ? '/storage/' . $sku->image->image_path : null,
+                    'attributes'     => $sku->attributeValues->map(fn ($av) => [
+                        'name'  => $av->attribute?->name ?? '',
+                        'value' => $av->value,
+                    ])->values()->toArray(),
+                ];
+            })->values()->toArray(),
+        ];
+    }
+
+    /**
+     * Harga efektif per produk dalam SQL: harga diskon termurah dari SKU yang sedang diskon,
+     * kalau tidak ada pakai harga SKU termurah. Sama dengan bestProductDiscount() supaya
+     * filter/sort di backend cocok dengan yang tampil.
+     */
+    public static function effectivePriceSql(): string
+    {
+        return "
+            COALESCE(
+                (SELECT MIN(
+                    CASE di.type
+                        WHEN 'percentage' THEN ROUND(ps.price * (1 - di.value / 100))
+                        ELSE GREATEST(0, ps.price - di.value)
+                    END
+                )
+                FROM product_skus ps
+                JOIN discount_items di ON di.product_sku_id = ps.id
+                JOIN discounts d ON d.id = di.discount_id
+                    AND d.is_active = 1
+                    AND CURDATE() BETWEEN d.start_date AND d.end_date
+                WHERE ps.product_id = products.id),
+                (SELECT MIN(ps2.price) FROM product_skus ps2 WHERE ps2.product_id = products.id)
+            )
+        ";
+    }
+
+    public static function onSaleExistsSql(): string
+    {
+        return "EXISTS (
+            SELECT 1 FROM product_skus ps
+            JOIN discount_items di ON di.product_sku_id = ps.id
+            JOIN discounts d ON d.id = di.discount_id
+                AND d.is_active = 1
+                AND CURDATE() BETWEEN d.start_date AND d.end_date
+            WHERE ps.product_id = products.id
+        )";
+    }
+}

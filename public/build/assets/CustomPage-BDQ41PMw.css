@@ -1,0 +1,1 @@
+.jp-pb-grid{display:grid;gap:1rem;grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:768px){.jp-pb-grid{grid-template-columns:repeat(min(3,var(--per-row)),minmax(0,1fr))}}@media(min-width:992px){.jp-pb-grid{grid-template-columns:repeat(var(--per-row),minmax(0,1fr))}}.jp-page-text img{max-width:100%;height:auto}.jp-page-text iframe{max-width:100%}

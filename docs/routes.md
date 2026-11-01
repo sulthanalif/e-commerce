@@ -252,6 +252,21 @@ Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
 
 ---
 
+## Page Builder (`can:page-builder-page`)
+
+```
+CRUD /pages (tanpa show)          → pages.*
+POST /pages/upload-image          → pages.upload-image
+POST /pages/preview               → pages.preview-draft (simpan isi editor ke cache, balas URL)
+GET  /pages/preview/{uuid}        → pages.preview-draft.show (pratinjau isi editor yang belum disimpan)
+GET  /pages/products              → pages.products (JSON untuk panel blok Produk)
+POST /pages/{page}/duplicate      → pages.duplicate
+GET  /pages/{page}/preview        → pages.preview
+GET  {any} (Route::fallback)      → Frontend\PageController@show — halaman kustom & redirect
+```
+
+Lihat [features/page-builder.md](features/page-builder.md).
+
 ## User Settings (`routes/settings.php` — Fortify)
 
 Route untuk profil, password, 2FA, email verification (dihandle Fortify).

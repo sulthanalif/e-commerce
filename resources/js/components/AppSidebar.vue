@@ -147,7 +147,8 @@ const rawMainNavItems: NavItemWithPermission[] = [
         title: 'Halaman Depan',
         href: '#',
         icon: Globe,
-        isActive: route().current('landingpage.*'),
+        isActive:
+            route().current('landingpage.*') || route().current('pages.*'),
         permission: [
             'landingpage-header-page',
             'landingpage-partner-brand-page',
@@ -163,6 +164,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'landingpage-event-page',
             'landingpage-portfolio-page',
             'affiliate-landing-page',
+            'page-builder-page',
         ],
         items: [
             {
@@ -250,6 +252,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.affiliate.index'),
                 isActive: route().current('landingpage.affiliate.*'),
                 permission: 'affiliate-landing-page',
+            },
+            {
+                title: 'Halaman Kustom',
+                href: route('pages.index'),
+                isActive: route().current('pages.*'),
+                permission: 'page-builder-page',
             },
         ],
     },

@@ -461,6 +461,16 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');
         });
 
+        Route::prefix('pages')->name('pages.')->middleware(['can:page-builder-page', 'throttle:60,1'])->group(function () {
+            Route::post('upload-image', [\App\Http\Controllers\PageController::class, 'uploadImage'])->name('upload-image');
+            Route::post('preview', [\App\Http\Controllers\PageController::class, 'storeDraftPreview'])->name('preview-draft');
+            Route::get('preview/{key}', [\App\Http\Controllers\PageController::class, 'showDraftPreview'])->whereUuid('key')->name('preview-draft.show');
+            Route::get('products', [\App\Http\Controllers\PageController::class, 'products'])->name('products');
+            Route::post('{page}/duplicate', [\App\Http\Controllers\PageController::class, 'duplicate'])->name('duplicate');
+            Route::get('{page}/preview', [\App\Http\Controllers\PageController::class, 'preview'])->name('preview');
+        });
+        Route::resource('pages', \App\Http\Controllers\PageController::class)->except(['show'])->middleware('can:page-builder-page');
+
         // Admin affiliate management
         Route::middleware('throttle:60,1')->group(function () {
             Route::prefix('affiliates')->name('affiliates.')->middleware('can:affiliate-page')->group(function () {
@@ -578,3 +588,6 @@ Route::middleware(['auth', 'active', 'login.schedule', 'role:sales|superadmin'])
     });
 
 require __DIR__.'/settings.php';
+
+// Halaman kustom dari Page Builder. Harus paling akhir: hanya jalan kalau tidak ada route lain yang cocok.
+Route::fallback([\App\Http\Controllers\Frontend\PageController::class, 'show']);

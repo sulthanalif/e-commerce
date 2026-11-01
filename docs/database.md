@@ -520,6 +520,10 @@ unique lama `(product_id, compatible_product_id)` dibuang.
 
 ---
 
+### pages
+
+Halaman kustom dari Page Builder. `id` ULID, `title`, `slug` (unique, boleh berisi `/`), `type` (page|redirect), `redirect_to`, `redirect_code` (301|302), `blocks` (json, lihat [features/page-builder.md](features/page-builder.md)), `meta_title`, `meta_description`, `layout` (landing|blank), `status` (draft|published).
+
 ## Tabel Spatie Permission (bigInt PK)
 
 - `roles`, `permissions`

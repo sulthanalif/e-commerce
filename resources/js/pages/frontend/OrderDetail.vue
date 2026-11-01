@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { openChat } from '@/lib/chat';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
@@ -216,6 +217,17 @@ const filteredModalMidtransGroups = computed(() =>
 );
 
 const page = usePage();
+
+// Hanya pelanggan yang login; guest (akses lewat token) pakai WhatsApp dari panel bantuan.
+const canAskAdmin = computed(
+    () => !!(page.props as any).auth?.user && !(page.props as any).chat?.staff,
+);
+const askAboutOrder = () =>
+    openChat({
+        type: 'order',
+        id: props.order.order_number,
+        title: `Pesanan #${props.order.order_number}`,
+    });
 const isAuth = computed(() => !!(page.props as any).auth?.user);
 const backHref = computed(() => (isAuth.value ? '/my-orders' : '/'));
 const backLabel = computed(() =>
@@ -906,6 +918,18 @@ const submitReview = async (itemId: string) => {
                                     </svg>
                                     Invoice
                                 </a>
+                                <button
+                                    v-if="canAskAdmin"
+                                    type="button"
+                                    class="jp-order-ask-btn"
+                                    @click="askAboutOrder"
+                                >
+                                    <i
+                                        class="fa-regular fa-comments"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Tanya soal pesanan ini
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -4302,3 +4326,27 @@ const submitReview = async (itemId: string) => {
         </Teleport>
     </LandingLayout>
 </template>
+
+<style scoped>
+/* Sejajar dengan tombol Invoice di header pesanan, tinggi 44px untuk target sentuh. */
+.jp-order-ask-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 5px 14px;
+    border: 1.5px solid var(--jp-primary);
+    border-radius: 8px;
+    background: var(--jp-primary);
+    color: #fff;
+    font-size: var(--jp-text-sm);
+    font-weight: var(--jp-fw-semibold);
+}
+.jp-order-ask-btn:hover {
+    background: var(--jp-primary-light);
+}
+.jp-order-ask-btn:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 2px;
+}
+</style>

@@ -139,7 +139,7 @@ class HandleInertiaRequests extends Middleware
                         'landingpage-pc-builder-page','landingpage-pc-builder-edit',
                         'landingpage-event-page','landingpage-event-create','landingpage-event-edit','landingpage-event-delete',
                         'landingpage-portfolio-page','landingpage-portfolio-edit',
-                        'page-builder-page',
+                        'page-builder-page', 'chat-page',
                         'affiliate-page','affiliate-approve','affiliate-commission-page','affiliate-commission-approve',
                         'affiliate-withdrawal-page','affiliate-withdrawal-approve',
                         'affiliate-setting','affiliate-landing-page',
@@ -202,6 +202,17 @@ class HandleInertiaRequests extends Middleware
                 if (\App\Models\PointCheckin::where('user_id', $user->id)->whereDate('checked_on', today())->exists()) return null;
 
                 return app(\App\Services\PointService::class)->checkinStatus($user->id);
+            },
+            // Badge chat ikut terbarui tiap pindah halaman, jadi poll badge di klien cukup jarang.
+            // Staf (chat-page) melihat jumlah sesi yang menunggu balasan, pelanggan melihat pesan belum dibaca.
+            'chat' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) return null;
+                $chat = app(\App\Services\ChatService::class);
+
+                return $user->can('chat-page')
+                    ? ['staff' => true, 'count' => $chat->awaitingCount()]
+                    : ['staff' => false, 'count' => $chat->unreadForUser($user)];
             },
             'sidebarOpen' =>! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [

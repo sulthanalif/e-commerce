@@ -12,6 +12,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { usePanduan } from '@/composables/usePanduan';
+import { usePolling } from '@/composables/usePolling';
+import axios from 'axios';
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -25,13 +27,14 @@ import {
     Globe,
     LayoutGrid,
     MapPinned,
+    MessagesSquare,
     Scissors,
     Settings,
     ShieldCheck,
     ShoppingBag,
     Users,
 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppLogo from './AppLogo.vue';
 
 const { openModal } = usePanduan();
@@ -49,6 +52,29 @@ const isAffiliate = computed(() => roleName.value === 'affiliate');
 const isSales = computed(() => roleName.value === 'sales');
 const isFinance = computed(() => roleName.value === 'finance');
 const isSuperAdmin = computed(() => roleName.value === 'superadmin');
+
+// Jumlah chat yang menunggu balasan. Ikut terbarui tiap pindah halaman (shared prop `chat`),
+// ditambah cek ringan tiap 60 detik selama tab aktif untuk staf yang diam di satu halaman.
+const chatAwaiting = ref<number>((page.props as any).chat?.count ?? 0);
+watch(
+    () => (page.props as any).chat?.count,
+    (n) => (chatAwaiting.value = n ?? 0),
+);
+const chatNavItem = computed<NavItem>(() => ({
+    title: 'Chat Pelanggan',
+    href: route('admin-chat.index'),
+    icon: MessagesSquare,
+    isActive: route().current('admin-chat.*'),
+    badge: chatAwaiting.value,
+}));
+const chatPoll = usePolling(async () => {
+    const { data } = await axios.get('/admin/chat/awaiting');
+    chatAwaiting.value = data.awaiting;
+    return false;
+}, 60_000);
+onMounted(() => {
+    if ((page.props as any).chat?.staff) chatPoll.start();
+});
 
 const can = (permission: string | string[]) => {
     if (Array.isArray(permission)) {
@@ -702,6 +728,12 @@ const mainNavItems = computed(() => {
 
             return item;
         })
+        .flatMap((item) =>
+            // Chat Pelanggan ditaruh tepat di bawah Dashboard.
+            item.title === 'Dashboard' && can('chat-page')
+                ? [item, chatNavItem.value]
+                : [item],
+        )
         .filter((item) => {
             if (item.permission && !can(item.permission)) {
                 return false;
@@ -715,20 +747,21 @@ const mainNavItems = computed(() => {
         });
 });
 
-const salesNavItems: NavItem[] = [
+const salesNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: route('sales-dashboard.index'),
         icon: LayoutGrid,
         isActive: route().current('sales-dashboard.index'),
     },
+    ...(can('chat-page') ? [chatNavItem.value] : []),
     {
         title: 'Pesanan',
         href: route('sales-dashboard.orders.index'),
         icon: ClipboardList,
         isActive: route().current('sales-dashboard.orders.*'),
     },
-];
+]);
 
 const affiliateNavItems: NavItem[] = [
     {

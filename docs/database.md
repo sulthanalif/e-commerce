@@ -524,6 +524,14 @@ unique lama `(product_id, compatible_product_id)` dibuang.
 
 Halaman kustom dari Page Builder. `id` ULID, `title`, `slug` (unique, boleh berisi `/`), `type` (page|redirect), `redirect_to`, `redirect_code` (301|302), `blocks` (json, lihat [features/page-builder.md](features/page-builder.md)), `meta_title`, `meta_description`, `layout` (landing|blank), `status` (draft|published).
 
+### chat_sessions
+
+Sesi chat pelanggan ↔ staf. `id` ULID, `user_id` (nullable, null on delete), `customer_name`, `status` (open|closed), `last_message_at`, `awaiting_reply` (pesan terakhir dari pelanggan), `user_unread`, `admin_unread` (counter badge), `admin_last_read_id` (ULID pesan terakhir yang dibaca staf), `closed_by`, `closed_at`. Paling banyak satu sesi `open` per user.
+
+### chat_messages
+
+`id` ULID (terurut, dipakai sebagai cursor polling), `chat_session_id`, `sender_id`, `sender_name`, `is_admin`, `body`, `ref` (json salinan kartu produk/pesanan), `created_at`. Tidak ada `updated_at`, pesan tidak bisa diedit atau dihapus. Lihat [features/chat.md](features/chat.md).
+
 ## Tabel Spatie Permission (bigInt PK)
 
 - `roles`, `permissions`

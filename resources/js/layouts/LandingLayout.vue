@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChatDrawer from '@/components/frontend/ChatDrawer.vue';
 import CheckinPopup from '@/components/frontend/CheckinPopup.vue';
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
@@ -241,6 +242,14 @@ const hardNavigateFromDrawer = (url: string, drawerId: string) => {
 
 // Nomor & pesan diatur admin di Settings -> Profil Toko (lihat useWhatsapp).
 const helpWaLink = computed(() => waLink());
+
+// Chat admin: staf (admin/sales) membalas dari panel admin, jadi drawer pelanggan tidak dipasang.
+// Guest tetap dapat drawer-nya, isinya ajakan login + WhatsApp.
+const chatProp = computed(
+    () => (page.props as any).chat as { staff: boolean; count: number } | null,
+);
+const showChat = computed(() => !chatProp.value?.staff);
+const chatUnread = ref(chatProp.value?.staff ? 0 : (chatProp.value?.count ?? 0));
 
 const authUser = computed(
     () =>
@@ -1056,6 +1065,25 @@ onUnmounted(() => {
                         }}</span>
                     </Link>
                     <button
+                        v-if="showChat && authUser"
+                        class="jp-nav-icon-btn"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#jpChatDrawer"
+                        aria-controls="jpChatDrawer"
+                        title="Chat dengan Admin"
+                        :aria-label="
+                            chatUnread > 0
+                                ? `Chat dengan admin, ${chatUnread} balasan belum dibaca`
+                                : 'Chat dengan admin'
+                        "
+                    >
+                        <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                        <span v-if="chatUnread > 0" class="jp-nav-badge"
+                            >{{ chatUnread > 9 ? '9+' : chatUnread }}</span
+                        >
+                    </button>
+                    <button
                         class="jp-nav-icon-btn"
                         type="button"
                         data-bs-toggle="offcanvas"
@@ -1333,6 +1361,27 @@ onUnmounted(() => {
                     }}
                 </button>
                 <button
+                    v-if="showChat"
+                    type="button"
+                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                    @click="switchDrawer('jpMobileMenu', 'jpChatDrawer')"
+                >
+                    <i class="fa-regular fa-comments"></i> Chat dengan Admin
+                    <span
+                        v-if="chatUnread > 0"
+                        style="
+                            background: var(--jp-accent);
+                            color: var(--jp-gray-900);
+                            border-radius: 9999px;
+                            padding: 0 0.45rem;
+                            font-size: 0.7rem;
+                            font-weight: 700;
+                            margin-left: 0.25rem;
+                        "
+                        >{{ chatUnread }}</span
+                    >
+                </button>
+                <button
                     type="button"
                     class="jp-btn jp-btn-outline-primary jp-btn-block"
                     @click="switchDrawer('jpMobileMenu', 'jpHelpDrawer')"
@@ -1348,7 +1397,7 @@ onUnmounted(() => {
                         v-if="wishlistCount > 0"
                         style="
                             background: var(--jp-accent);
-                            color: #fff;
+                            color: var(--jp-gray-900);
                             border-radius: 9999px;
                             padding: 0 0.45rem;
                             font-size: 0.7rem;
@@ -1383,6 +1432,12 @@ onUnmounted(() => {
             </div>
         </div>
     </div>
+
+    <ChatDrawer
+        v-if="showChat"
+        v-model:unread="chatUnread"
+        @login="switchDrawer('jpChatDrawer', 'jpLoginDrawer')"
+    />
 
     <!-- ═══════════════════════════════════════
          HELP & SUPPORT DRAWER
@@ -1573,6 +1628,35 @@ onUnmounted(() => {
                     gap: 0.625rem;
                 "
             >
+                <!-- Chat admin: jalur utama untuk pelanggan yang login -->
+                <button
+                    v-if="showChat"
+                    type="button"
+                    class="jp-help-chat-btn"
+                    @click="switchDrawer('jpHelpDrawer', 'jpChatDrawer')"
+                >
+                    <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                    <span>
+                        <span class="jp-help-chat-title">Chat dengan Admin</span>
+                        <span class="jp-help-chat-desc">
+                            {{
+                                authUser
+                                    ? 'Riwayat tersimpan di akunmu'
+                                    : 'Masuk dulu untuk mulai chat'
+                            }}
+                        </span>
+                    </span>
+                    <span v-if="chatUnread > 0" class="jp-help-chat-count"
+                        >{{ chatUnread }} baru</span
+                    >
+                    <i
+                        v-else
+                        class="fa-solid fa-chevron-right ms-auto"
+                        style="font-size: 0.7rem"
+                        aria-hidden="true"
+                    ></i>
+                </button>
+
                 <!-- WhatsApp CTA -->
                 <a
                     :href="helpWaLink"
@@ -3738,6 +3822,53 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Tombol chat di panel bantuan: bentuk sama dengan tombol WhatsApp di bawahnya
+ * supaya terbaca sebagai pilihan sejajar, warnanya navy brand. */
+.jp-help-chat-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.875rem 1rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: var(--jp-primary);
+    color: #fff;
+    text-align: left;
+    transition: background 0.2s;
+}
+.jp-help-chat-btn:hover {
+    background: var(--jp-primary-light);
+}
+.jp-help-chat-btn:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 2px;
+}
+.jp-help-chat-btn > .fa-comments {
+    font-size: 1.3rem;
+    flex-shrink: 0;
+}
+.jp-help-chat-title {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.jp-help-chat-desc {
+    display: block;
+    font-size: 0.72rem;
+    opacity: 0.9;
+}
+.jp-help-chat-count {
+    margin-left: auto;
+    padding: 0.1rem 0.5rem;
+    border-radius: 9999px;
+    background: var(--jp-accent);
+    color: var(--jp-gray-900);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
 /* ── Drawer mobile: submenu akordeon ─────────────── */
 .jp-mobile-nav-link:focus-visible {
     outline: 2px solid var(--jp-primary);

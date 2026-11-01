@@ -8,6 +8,7 @@ import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarMenuSub,
@@ -136,6 +137,11 @@ watch(
                             <span>{{ item.title }}</span>
                         </Link>
                     </SidebarMenuButton>
+                    <SidebarMenuBadge
+                        v-if="item.badge"
+                        class="bg-primary text-primary-foreground"
+                        >{{ item.badge > 99 ? '99+' : item.badge }}</SidebarMenuBadge
+                    >
                 </SidebarMenuItem>
             </template>
         </SidebarMenu>

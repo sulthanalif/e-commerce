@@ -185,4 +185,4 @@ Referensi lengkap ada di folder `docs/`:
   - affiliate.md, clipper.md, catalog.md, checkout-orders.md
   - shipping.md, discounts-vouchers.md, blog.md, careers.md
   - landing-page.md, reports.md, pc-builder.md, access-control.md
-  - settings-admin.md, ai-chat.md, auth.md, notifications.md, page-builder.md
+  - settings-admin.md, ai-chat.md, auth.md, notifications.md, page-builder.md, chat.md

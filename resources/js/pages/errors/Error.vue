@@ -418,7 +418,7 @@ const handleGoBack = () => {
     height: 16px;
     padding: 0 4px;
     background-color: var(--jp-accent, #F97316);
-    color: #FFFFFF;
+    color: var(--jp-gray-900, #0F172A);
     font-size: 10px;
     font-weight: 700;
     border-radius: 9999px;

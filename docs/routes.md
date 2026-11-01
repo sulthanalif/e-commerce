@@ -267,6 +267,32 @@ GET  {any} (Route::fallback)      → Frontend\PageController@show — halaman k
 
 Lihat [features/page-builder.md](features/page-builder.md).
 
+## Chat Pelanggan ↔ Admin
+
+Pelanggan (`auth`):
+
+```
+GET  /chat/state              → chat.state (sesi aktif + pesan + riwayat, tandai dibaca)
+GET  /chat/poll               → chat.poll (?session&after&v, 204 kalau tidak ada perubahan)
+GET  /chat/unread             → chat.unread
+GET  /chat/history/{session}  → chat.history (isi sesi yang sudah ditutup)
+POST /chat/messages           → chat.send [throttle:20,1]
+```
+
+Staf (`can:chat-page`, termasuk sales):
+
+```
+GET  /admin/chat                     → admin-chat.index (Inertia chat/Index)
+GET  /admin/chat/inbox               → admin-chat.inbox (?status=open|closed&awaiting&q)
+GET  /admin/chat/awaiting            → admin-chat.awaiting (badge sidebar)
+GET  /admin/chat/{session}           → admin-chat.show
+GET  /admin/chat/{session}/poll      → admin-chat.poll
+POST /admin/chat/{session}/messages  → admin-chat.send
+POST /admin/chat/{session}/close     → admin-chat.close
+```
+
+Lihat [features/chat.md](features/chat.md).
+
 ## User Settings (`routes/settings.php` — Fortify)
 
 Route untuk profil, password, 2FA, email verification (dihandle Fortify).

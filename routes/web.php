@@ -160,6 +160,32 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
     Route::post('/my-builds', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'store'])->name('pc-builds.store')->middleware('throttle:20,1');
     Route::delete('/my-builds/{pcPackage}', [\App\Http\Controllers\Frontend\PcCustomBuildController::class, 'destroy'])->name('pc-builds.destroy');
 
+    // Chat pelanggan ↔ admin (polling). Poll diberi kuota longgar: 1 request/4 detik saat aktif.
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::get('state', [\App\Http\Controllers\ChatController::class, 'state'])->name('state');
+            Route::get('poll', [\App\Http\Controllers\ChatController::class, 'poll'])->name('poll');
+            Route::get('unread', [\App\Http\Controllers\ChatController::class, 'unread'])->name('unread');
+            Route::get('history/{session}', [\App\Http\Controllers\ChatController::class, 'history'])->name('history');
+        });
+        Route::post('messages', [\App\Http\Controllers\ChatController::class, 'send'])->name('send')->middleware('throttle:20,1');
+    });
+
+    // Inbox chat admin & sales. Di luar grup admin.access karena sales juga membalas chat.
+    Route::prefix('admin/chat')->name('admin-chat.')->middleware('can:chat-page')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\ChatController::class, 'index'])->name('index');
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::get('inbox', [\App\Http\Controllers\Admin\ChatController::class, 'inbox'])->name('inbox');
+            Route::get('awaiting', [\App\Http\Controllers\Admin\ChatController::class, 'awaiting'])->name('awaiting');
+            Route::get('{session}', [\App\Http\Controllers\Admin\ChatController::class, 'show'])->name('show');
+            Route::get('{session}/poll', [\App\Http\Controllers\Admin\ChatController::class, 'poll'])->name('poll');
+        });
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('{session}/messages', [\App\Http\Controllers\Admin\ChatController::class, 'send'])->name('send');
+            Route::post('{session}/close', [\App\Http\Controllers\Admin\ChatController::class, 'close'])->name('close');
+        });
+    });
+
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // ── Admin panel routes (semua role selain user, sales, & affiliate) ─────────────

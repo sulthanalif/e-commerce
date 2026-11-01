@@ -19,6 +19,8 @@ export interface NavItem {
     permission?: string | string[];
     action?: () => void;
     dataTour?: string;
+    /** Angka kecil di kanan menu, misalnya jumlah chat yang belum dibalas. */
+    badge?: number;
     items?: {
         title: string;
         href?: string;

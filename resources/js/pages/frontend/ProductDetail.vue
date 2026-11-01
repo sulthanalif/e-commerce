@@ -3,6 +3,7 @@ import { useCart, type ProductSkuData } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { openChat } from '@/lib/chat';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import DOMPurify from 'dompurify';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -542,6 +543,11 @@ const badgeClass = (type?: string | null) => {
 
 // ─── Helpers ──────────────────────────────────────────────────
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID');
+
+// Staf membalas chat dari panel admin, jadi tombol tanya admin hanya untuk pelanggan & guest.
+const canAskAdmin = computed(() => !(page.props as any).chat?.staff);
+const askAdmin = () =>
+    openChat({ type: 'product', id: String(product.id), title: product.name });
 
 // Pesan tanya produk — template & nomornya dari Settings -> Profil Toko.
 const { waLink } = useWhatsapp();
@@ -1314,6 +1320,18 @@ onUnmounted(() => {
                                     ></i>
                                     Konsultasi via WhatsApp
                                 </a>
+                                <button
+                                    v-if="canAskAdmin"
+                                    type="button"
+                                    class="jp-btn jp-btn-outline-primary jp-btn-block"
+                                    @click="askAdmin"
+                                >
+                                    <i
+                                        class="fa-regular fa-comments"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Tanya produk ini ke admin
+                                </button>
 
                                 <div
                                     style="

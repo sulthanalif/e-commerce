@@ -9,11 +9,21 @@ import { cn } from "@/lib/utils"
 const props = defineProps<SwitchRootProps & {
     class?: HTMLAttributes["class"]
     modelValue?: boolean
+    /** Nama lama (reka-ui v1). Halaman lama masih memakai `v-model:checked`. */
+    checked?: boolean
 }>()
 
 const emits = defineEmits<{
     "update:modelValue": [value: boolean]
+    "update:checked": [value: boolean]
 }>()
+
+// reka-ui v2 hanya mengenal modelValue/update:modelValue. Prop `checked` dan event
+// `update:checked` sudah tidak ada, jadi keduanya diterjemahkan di sini.
+const onUpdate = (val: boolean) => {
+    emits("update:modelValue", val)
+    emits("update:checked", val)
+}
 
 const delegatedProps = reactiveOmit(props, "class", "modelValue", "checked")
 </script>
@@ -23,8 +33,8 @@ const delegatedProps = reactiveOmit(props, "class", "modelValue", "checked")
     v-slot="slotProps"
     data-slot="switch"
     v-bind="delegatedProps"
-    :checked="props.modelValue ?? props.checked ?? false"
-    @update:checked="(val) => emits('update:modelValue', val)"
+    :model-value="props.modelValue ?? props.checked ?? false"
+    @update:model-value="onUpdate"
     :class="cn(
       'peer data-[state=checked]:bg-primary data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50',
       props.class,

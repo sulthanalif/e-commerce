@@ -128,6 +128,12 @@
                      background-color var(--jp-transition-base);
 }
 
+/* Tanpa ini container cuma setinggi isinya dan menempel di atas navbar 64px,
+ * jadi logo, menu, dan ikon terlihat naik ~9px. */
+.jp-navbar > .jp-container {
+  height : 100%;
+}
+
 .jp-navbar.scrolled {
   box-shadow : var(--jp-shadow-md);
 }
@@ -167,6 +173,7 @@
 .jp-nav-item {
   position    : relative;
   height      : 100%;
+  margin      : 0; /* base.css memberi `ul li` margin-bawah 8px -> menu naik 4px */
   display     : flex;
   align-items : center;
 }

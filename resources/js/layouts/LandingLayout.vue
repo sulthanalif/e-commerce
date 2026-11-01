@@ -475,6 +475,27 @@ const navbarStyle = computed(() => {
     };
 });
 
+// Menu diisi dari admin, jadi lebarnya tidak bisa ditebak lewat breakpoint.
+// Kalau tidak muat di sebelah logo + ikon aksi, pindah ke hamburger.
+// Saat terlipat, menu tetap di-layout (visibility:hidden) agar tetap bisa diukur;
+// ikon hamburger ikut dihitung, jadi ada sedikit jeda sebelum terbuka lagi (tidak kedip).
+const navInner = ref<HTMLElement | null>(null);
+const menuCollapsed = ref(false);
+const checkMenuFit = () => {
+    const inner = navInner.value;
+    const menu = inner?.querySelector<HTMLElement>('.jp-nav-menu');
+    if (!inner || !menu) return;
+    const gap = parseFloat(getComputedStyle(inner).columnGap) || 0;
+    const others = [...inner.children].filter((el) => el !== menu) as HTMLElement[];
+    const used = others.reduce((w, el) => w + el.offsetWidth + gap, 0);
+    // Bukan menu.scrollWidth: mega dropdown yang tersembunyi ikut terhitung di situ.
+    const menuGap = parseFloat(getComputedStyle(menu).columnGap) || 0;
+    const items = [...menu.children] as HTMLElement[];
+    const need = items.reduce((w, li) => w + li.offsetWidth + menuGap, -menuGap);
+    menuCollapsed.value = need > inner.clientWidth - used;
+};
+let navResizeObserver: ResizeObserver | null = null;
+
 const handleScroll = () => {
     scrollY.value = window.scrollY;
     isScrolled.value = window.scrollY > TOPBAR_H;
@@ -495,6 +516,13 @@ onMounted(async () => {
     window.addEventListener('jp-cart-updated', onStorageUpdate);
     window.addEventListener('jp-wishlist-updated', onStorageUpdate);
     window.addEventListener('keydown', onGlobalSearchShortcut);
+
+    navResizeObserver = new ResizeObserver(checkMenuFit);
+    // Menu ikut dipantau: item bertambah tidak mengubah lebar baris, hanya lebar menu.
+    const navMenu = navInner.value?.querySelector('.jp-nav-menu');
+    if (navInner.value) navResizeObserver.observe(navInner.value);
+    if (navMenu) navResizeObserver.observe(navMenu);
+    document.fonts?.ready.then(checkMenuFit);
 
     // Didaftarkan SEBELUM `await` di bawah. Link menu di dalam drawer memakai
     // <Link> Inertia biasa tanpa penutup drawer, jadi backdrop-nya hanya
@@ -522,6 +550,7 @@ onUnmounted(() => {
     window.removeEventListener('jp-wishlist-updated', onStorageUpdate);
     window.removeEventListener('keydown', onGlobalSearchShortcut);
     offUnsubscribe?.();
+    navResizeObserver?.disconnect();
 });
 </script>
 
@@ -710,14 +739,14 @@ onUnmounted(() => {
          NAVBAR
     ═══════════════════════════════════════ -->
     <nav
-        :class="['jp-navbar', { scrolled: isScrolled }]"
+        :class="['jp-navbar', { scrolled: isScrolled, 'menu-collapsed': menuCollapsed }]"
         :style="navbarStyle"
         role="navigation"
         aria-label="Navigasi utama"
         id="jpNavbar"
     >
         <div class="jp-container">
-            <div class="jp-navbar-inner">
+            <div ref="navInner" class="jp-navbar-inner">
                 <Link
                     href="/"
                     class="jp-navbar-brand"
@@ -1005,7 +1034,7 @@ onUnmounted(() => {
                         Rakit PC
                     </Link>
                     <button
-                        class="jp-nav-icon-btn d-xl-none"
+                        class="jp-nav-icon-btn jp-nav-toggle d-xl-none"
                         type="button"
                         data-bs-toggle="offcanvas"
                         data-bs-target="#jpMobileMenu"
@@ -3735,6 +3764,16 @@ onUnmounted(() => {
     .jp-brand-track {
         animation: none;
     }
+}
+
+/* Menu tidak muat -> hamburger (lihat checkMenuFit). */
+.menu-collapsed .jp-nav-menu {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+}
+.menu-collapsed .jp-nav-toggle {
+    display: inline-flex !important;
 }
 
 /* ── Toast transitions ─────────────────────────── */

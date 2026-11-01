@@ -34,8 +34,12 @@
 /* Sisi kiri — marquee promo */
 .jp-topbar-marquee {
   flex        : 1;
+  min-width   : 0;
   overflow    : hidden;
   white-space : nowrap;
+  /* Teks berjalan memudar di kedua tepi, bukan terpotong tajam di sebelah kontak. */
+  -webkit-mask-image : linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image         : linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 
 .jp-topbar-marquee-track {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { discountBadge } from '@/lib/discount';
 import AddToCartModal, {
     type ModalProduct,
 } from '@/components/frontend/AddToCartModal.vue';
@@ -23,15 +24,8 @@ const original = (p: ProductCard) =>
     p.discounted_price != null ? (p.best_original_price ?? p.min_price) : null;
 const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
-// Label promo: nama event kalau diskonnya bagian dari event, kalau tidak tampilkan besar potongannya.
-const badge = (p: ProductCard) => {
-    if (p.discounted_price == null) return null;
-    if (p.discount_label) return p.discount_label;
-    const orig = original(p);
-    if (p.discount_type === 'percentage' && p.discount_value)
-        return `-${Math.round(p.discount_value)}%`;
-    return orig ? `Hemat ${fmt(orig - price(p))}` : 'Promo';
-};
+const badge = (p: ProductCard) =>
+    discountBadge(original(p), price(p), p.discount_label);
 
 const outOfStock = (p: ProductCard) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);

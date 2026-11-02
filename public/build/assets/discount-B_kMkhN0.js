@@ -1,0 +1,1 @@
+const s=(n,a,t)=>{const r=n==="percentage"?t*(1-a/100):t-a;return Math.min(t,Math.max(0,Math.ceil(r/1e3)*1e3))},u=(n,a,t)=>!n||a>=n?null:t||`-${Math.max(1,Math.round((1-a/n)*100))}%`;export{u as a,s as d};

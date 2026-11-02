@@ -125,15 +125,9 @@ class DiscountService
 
     public function computeDiscountedPrice(float $originalPrice, array $discount): array
     {
-        if ($discount['type'] === 'percentage') {
-            $discountedPrice = $originalPrice * (1 - $discount['value'] / 100);
-        } else {
-            $discountedPrice = max(0, $originalPrice - $discount['value']);
-        }
-
         return [
             'original_price'   => $originalPrice,
-            'discounted_price' => round($discountedPrice),
+            'discounted_price' => \App\Models\DiscountItem::discountedPrice($discount['type'], (float) $discount['value'], $originalPrice),
             'type'             => $discount['type'],
             'value'            => $discount['value'],
         ];

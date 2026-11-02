@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Helpers\ImageHandler;
+use App\Models\DiscountItem;
 use App\Models\Event;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,6 +64,18 @@ class ProductCardService
         return [$bestDiscItem, $best, $bestSkuId, $bestLabel, $bestOriginal];
     }
 
+    /**
+     * Label diskon di kartu: nama event kalau diskonnya bagian dari event, selain itu persen potongan
+     * dihitung dari harga asli vs harga akhir (diskon nominal juga jadi persen). Padanan JS: lib/discount.ts.
+     */
+    public static function saleBadge(?float $original, ?float $price, ?string $eventLabel): ?string
+    {
+        if (! $original || $price === null || $price >= $original) return null;
+        if ($eventLabel) return $eventLabel;
+
+        return '-' . max(1, (int) round((1 - $price / $original) * 100)) . '%';
+    }
+
     /** Bentuk kartu produk yang dipakai frontend/Shop. Butuh relasi dari query(). */
     public function card(Product $p): array
     {
@@ -114,12 +127,12 @@ class ProductCardService
     {
         return "
             COALESCE(
-                (SELECT MIN(
-                    CASE di.type
-                        WHEN 'percentage' THEN ROUND(ps.price * (1 - di.value / 100))
-                        ELSE GREATEST(0, ps.price - di.value)
-                    END
-                )
+                (SELECT MIN(LEAST(ps.price, GREATEST(0,
+                    CEIL((CASE di.type
+                        WHEN 'percentage' THEN ps.price * (1 - di.value / 100)
+                        ELSE ps.price - di.value
+                    END) / " . DiscountItem::ROUND_TO . ") * " . DiscountItem::ROUND_TO . "
+                )))
                 FROM product_skus ps
                 JOIN discount_items di ON di.product_sku_id = ps.id
                 JOIN discounts d ON d.id = di.discount_id

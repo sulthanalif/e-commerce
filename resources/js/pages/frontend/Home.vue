@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { discountBadge } from '@/lib/discount';
 import AddToCartModal, {
     type ModalProduct,
 } from '@/Components/frontend/AddToCartModal.vue';
@@ -896,6 +897,20 @@ onUnmounted(() => {
     if (snapTimer) clearTimeout(snapTimer);
     if (eventCountdownTimer) clearInterval(eventCountdownTimer);
 });
+
+const saleBadge = (p: {
+    discounted_price?: number | null;
+    best_original_price?: number | null;
+    min_price: number;
+    discount_label?: string | null;
+}) =>
+    p.discounted_price == null
+        ? null
+        : discountBadge(
+              p.best_original_price ?? p.min_price,
+              p.discounted_price,
+              p.discount_label,
+          );
 </script>
 
 <template>
@@ -1304,11 +1319,11 @@ onUnmounted(() => {
                                     />
                                 </Link>
                                 <div
-                                    v-if="p.discount_label"
+                                    v-if="saleBadge(p)"
                                     class="jp-product-card-badges"
                                 >
                                     <span class="jp-badge jp-badge-sale">{{
-                                        p.discount_label
+                                        saleBadge(p)
                                     }}</span>
                                 </div>
                                 <button
@@ -1735,11 +1750,11 @@ onUnmounted(() => {
                                     />
                                 </Link>
                                 <div
-                                    v-if="p.discount_label"
+                                    v-if="saleBadge(p)"
                                     class="jp-product-card-badges"
                                 >
                                     <span class="jp-badge jp-badge-sale">{{
-                                        p.discount_label
+                                        saleBadge(p)
                                     }}</span>
                                 </div>
                                 <button

@@ -56,7 +56,7 @@ Props: `source` (`filter`|`manual`), `category_ids`, `brand_ids`, `exclude_ids`,
 - **filter**: produk aktif sesuai kategori (induk ikut membawa sub-kategori) dan brand, dikurangi `exclude_ids`. Produk baru yang cocok otomatis ikut tampil.
 - **manual**: `product_ids` sesuai urutan pilihan admin.
 - Yang disimpan hanya props. Data produk (harga, diskon aktif, label event, stok) diisi saat render oleh `PageService::withProducts()`, jadi promo selalu live. Hitungannya sama dengan Shop karena memakai `ProductCardService`.
-- Badge promo: nama event kalau diskonnya bagian dari event, selain itu `-X%` atau `Hemat Rp…`.
+- Badge promo: nama event kalau diskonnya bagian dari event, selain itu `-X%` (lihat `docs/features` diskon / `lib/discount.ts`).
 - Editor memanggil `GET /pages/products` untuk menampilkan hasil filter, daftar yang dikecualikan, dan pencarian di mode manual.
 
 ## Pratinjau

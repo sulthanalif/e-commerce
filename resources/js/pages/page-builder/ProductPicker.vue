@@ -2,6 +2,7 @@
 import type { ProductCard } from '@/components/page-blocks/types';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { discountBadge } from '@/lib/discount';
 import axios from 'axios';
 import { debounce } from 'lodash';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from 'lucide-vue-next';
@@ -24,10 +25,11 @@ const priceOf = (c: ProductCard) => c.discounted_price ?? c.min_price;
 const promoOf = (c: ProductCard) =>
     c.discounted_price == null
         ? null
-        : c.discount_label ||
-          (c.discount_type === 'percentage'
-              ? `-${Math.round(c.discount_value ?? 0)}%`
-              : 'Promo');
+        : discountBadge(
+              c.best_original_price ?? c.min_price,
+              c.discounted_price,
+              c.discount_label,
+          );
 
 const isManual = computed(() => p.source === 'manual');
 

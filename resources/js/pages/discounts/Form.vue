@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { discountedPrice as discountedPriceOf } from '@/lib/discount';
 import ConfirmDialog from '@/components/AlertDialog.vue';
 import DiscountProductPickerModal, {
     SkuOption,
@@ -89,11 +90,7 @@ const nominalFromValue = (item: {
     value: number | string;
     price: number;
 }): number => {
-    const v = Number(item.value) || 0;
-    if (item.type === 'percentage') {
-        return Math.round(item.price * (1 - v / 100));
-    }
-    return Math.max(0, item.price - v);
+    return discountedPriceOf(item.type, Number(item.value) || 0, item.price);
 };
 
 // ─── Form ─────────────────────────────────────────────────────────
@@ -140,11 +137,7 @@ const syncNominalFromValue = (idx: number) => {
     const item = form.items[idx];
     const v = Number(item.value) || 0;
 
-    if (item.type === 'percentage') {
-        form.items[idx].nominal = Math.round(item.price * (1 - v / 100));
-    } else {
-        form.items[idx].nominal = Math.max(0, item.price - v);
-    }
+    form.items[idx].nominal = discountedPriceOf(item.type, v, item.price);
 };
 
 // Saat ganti tipe, jaga nominal (harga akhir) tetap → recompute value
@@ -179,12 +172,11 @@ const handleApplyProducts = (payload: {
         const val = Number(payload.preset.value) || 0;
         let nominal = price;
 
-        if (type === 'percentage') {
-            const pct = Math.min(100, Math.max(0, val));
-            nominal = Math.round(price * (1 - pct / 100));
-        } else {
-            nominal = Math.max(0, price - val);
-        }
+        nominal = discountedPriceOf(
+            type,
+            type === 'percentage' ? Math.min(100, Math.max(0, val)) : val,
+            price,
+        );
 
         newItems.push({
             product_sku_id: sku.id,
@@ -536,12 +528,11 @@ const applyBulkSettings = () => {
         item.value = val;
         item.max_qty = maxQty;
 
-        if (type === 'percentage') {
-            const pct = Math.min(100, Math.max(0, val));
-            item.nominal = Math.round(item.price * (1 - pct / 100));
-        } else {
-            item.nominal = Math.max(0, item.price - val);
-        }
+        item.nominal = discountedPriceOf(
+            type,
+            type === 'percentage' ? Math.min(100, Math.max(0, val)) : val,
+            item.price,
+        );
     }
 
     toast.success(
@@ -551,11 +542,7 @@ const applyBulkSettings = () => {
 
 // ─── Price preview ────────────────────────────────────────────────
 const discountedPrice = (item: DiscountItem): number => {
-    const v = Number(item.value) || 0;
-    if (item.type === 'percentage') {
-        return Math.round(item.price * (1 - v / 100));
-    }
-    return Math.max(0, item.price - v);
+    return discountedPriceOf(item.type, Number(item.value) || 0, item.price);
 };
 
 const hasValue = (item: DiscountItem) => Number(item.value) > 0;

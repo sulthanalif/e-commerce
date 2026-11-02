@@ -47,6 +47,8 @@ Discount (parent)
 
 - Diskon berlaku otomatis — buyer tidak perlu input kode
 - Harga diskon tampil langsung di halaman produk dan cart
+- Harga akhir dihitung di satu tempat, `DiscountItem::discountedPrice()`, lalu **dibulatkan ke atas ke ribuan** (`DiscountItem::ROUND_TO`) tanpa melebihi harga asli: Rp 9.250.000 − 7% = Rp 8.602.500 → Rp 8.603.000. Kartu, detail, keranjang, checkout dan order manual semua lewat `applyTo()`. Versi SQL untuk sort/filter ada di `ProductCardService::effectivePriceSql()`, dan versi JS untuk pratinjau admin di `resources/js/lib/discount.ts`. Ubah ketiganya bersamaan.
+- Label di kartu produk (`ProductCardService::saleBadge()` / `discountBadge()` di JS): nama event kalau diskonnya bagian dari event, selain itu `-X%` dari harga asli vs harga akhir (diskon nominal juga ditampilkan sebagai persen).
 - `OrderItem.discount_item_id` mencatat diskon yang dipakai
 
 ---

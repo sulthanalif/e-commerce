@@ -624,9 +624,7 @@ class OrderService
                 }
 
                 if ($discItem) {
-                    $finalPrice = $discItem->type === 'percentage'
-                        ? round($basePrice * (1 - $discItem->value / 100))
-                        : max(0, $basePrice - (float) $discItem->value);
+                    $finalPrice = $discItem->applyTo($basePrice);
                     $appliedDiscountItemId = $discItem->id;
                 }
             }

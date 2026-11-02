@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { discountedPrice } from '@/lib/discount';
 import SearchSelectDropdown, {
     SelectOption,
 } from '@/components/discounts/SearchSelectDropdown.vue';
@@ -241,11 +242,9 @@ const clearAllSelection = () => {
 const calculateEstimatedPrice = (basePrice: number) => {
     const val = Number(presetValue.value) || 0;
     if (val <= 0) return basePrice;
-    if (presetType.value === 'percentage') {
-        const pct = Math.min(100, Math.max(0, val));
-        return Math.round(basePrice * (1 - pct / 100));
-    }
-    return Math.max(0, basePrice - val);
+    const v =
+        presetType.value === 'percentage' ? Math.min(100, Math.max(0, val)) : val;
+    return discountedPrice(presetType.value, v, basePrice);
 };
 
 // Apply and Submit

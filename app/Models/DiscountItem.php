@@ -33,12 +33,25 @@ class DiscountItem extends Model
         );
     }
 
+    /** Harga diskon dibulatkan ke atas ke kelipatan ini supaya harganya rapi (Rp 8.602.500 → Rp 8.603.000). */
+    public const ROUND_TO = 1000;
+
     /** Harga akhir setelah diskon ini diterapkan. */
     public function applyTo(float $price): float
     {
-        return $this->type === 'percentage'
-            ? round($price * (1 - $this->value / 100))
-            : max(0, $price - (float) $this->value);
+        return self::discountedPrice($this->type, (float) $this->value, $price);
+    }
+
+    /**
+     * Satu-satunya rumus harga diskon. Kartu produk, keranjang, checkout dan order semua lewat sini
+     * (versi SQL-nya di ProductCardService::effectivePriceSql), supaya harga yang tampil = yang dibayar.
+     * Pembulatan ke atas tidak pernah melebihi harga asli.
+     */
+    public static function discountedPrice(string $type, float $value, float $price): float
+    {
+        $raw = $type === 'percentage' ? $price * (1 - $value / 100) : $price - $value;
+
+        return (float) min($price, max(0, ceil($raw / self::ROUND_TO) * self::ROUND_TO));
     }
 
     public function discount(): BelongsTo

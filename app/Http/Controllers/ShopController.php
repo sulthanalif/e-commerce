@@ -154,7 +154,7 @@ class ShopController extends Controller
         $minPrice = (float) $p->skus->min('price');
         [$discItem, $discounted, $bestSkuId, $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
 
-        // Badge logic
+        // Badge logic. Persen potongan sudah tampil sebagai "Hemat X%" di samping harga, jadi di sini hanya nama event.
         $badge = null;
         $badgeType = null;
         if ($discItem && $discountLabel) {
@@ -293,9 +293,9 @@ class ShopController extends Controller
                 [$rpDiscItem, $rpDiscounted, , $rpLabel, $rpOriginal] = $this->bestProductDiscount($rp->skus);
                 $rpBadge     = null;
                 $rpBadgeType = null;
-                if ($rpDiscItem && $rpLabel) {
+                if ($sale = ProductCardService::saleBadge($rpOriginal, $rpDiscounted, $rpLabel)) {
                     $rpBadgeType = 'sale';
-                    $rpBadge     = $rpLabel;
+                    $rpBadge     = $sale;
                 } elseif ($rp->is_featured) {
                     $rpBadgeType = 'flagship';
                     $rpBadge     = 'Unggulan';
@@ -341,9 +341,9 @@ class ShopController extends Controller
                 [$discItem, $discounted, , $discountLabel, $bestOriginal] = $this->bestProductDiscount($p->skus);
                 $badge = null;
                 $badgeType = null;
-                if ($discItem && $discountLabel) {
+                if ($sale = ProductCardService::saleBadge($bestOriginal, $discounted, $discountLabel)) {
                     $badgeType = 'sale';
-                    $badge     = $discountLabel;
+                    $badge     = $sale;
                 } else {
                     $badgeType = 'flagship';
                     $badge     = 'Unggulan';

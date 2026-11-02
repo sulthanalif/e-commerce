@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { discountBadge } from '@/lib/discount';
 import AddToCartModal, {
     type ModalProduct,
 } from '@/Components/frontend/AddToCartModal.vue';
@@ -96,9 +97,13 @@ const mapDbProduct = (p: ProductProp): Product => {
             : null;
     let badge: string | undefined;
     let badgeType: string | undefined;
-    if (p.discount_label) {
+    const sale =
+        originalPrice != null
+            ? discountBadge(originalPrice, price, p.discount_label)
+            : null;
+    if (sale) {
         badgeType = 'sale';
-        badge = p.discount_label;
+        badge = sale;
     }
     return {
         id: p.id,

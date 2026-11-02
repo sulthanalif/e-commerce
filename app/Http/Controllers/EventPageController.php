@@ -30,9 +30,7 @@ class EventPageController extends Controller
                     $mappedSkus = $skuItems->map(function ($item) {
                         $sku  = $item->productSku;
                         $raw  = (float) $sku->price;
-                        $disc = $item->type === 'percentage'
-                            ? round($raw * (1 - $item->value / 100))
-                            : max(0, $raw - (float) $item->value);
+                        $disc = $item->applyTo($raw);
 
                         return [
                             'id'             => $sku->id,

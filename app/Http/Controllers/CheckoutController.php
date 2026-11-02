@@ -484,9 +484,7 @@ class CheckoutController extends Controller
             $label = null;
 
             if ($di) {
-                $price    = $di->type === 'percentage'
-                    ? round($raw * (1 - $di->value / 100))
-                    : max(0, $raw - (float) $di->value);
+                $price    = $di->applyTo($raw);
                 $original = $raw;
                 $label    = $di->type === 'percentage'
                     ? '-' . (int) $di->value . '%'

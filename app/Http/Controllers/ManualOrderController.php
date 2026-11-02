@@ -229,11 +229,10 @@ class ManualOrderController extends Controller
                 $discountLabel = null;
 
                 if ($discItem) {
+                    $finalPrice = $discItem->applyTo($basePrice);
                     if ($discItem->type === 'percentage') {
-                        $finalPrice    = round($basePrice * (1 - $discItem->value / 100));
                         $discountLabel = '-' . (int) $discItem->value . '%';
                     } else {
-                        $finalPrice    = max(0, $basePrice - (float) $discItem->value);
                         $discountLabel = '-Rp ' . number_format($discItem->value, 0, ',', '.');
                     }
                 }

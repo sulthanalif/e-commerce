@@ -117,7 +117,7 @@ class LandingPageController extends Controller
                     $di = $sku->discountItems->first();
                     if (! $di) continue;
                     $raw = (float) $sku->price;
-                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
+                    $fp  = $di->applyTo($raw);
                     if ($discounted === null || $fp < $discounted) {
                         $discounted    = $fp;
                         $bestOriginal  = $raw;
@@ -146,7 +146,7 @@ class LandingPageController extends Controller
                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                         $raw  = (float) $sku->price;
                         $di   = $sku->discountItems->first();
-                        $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
+                        $disc = $di?->applyTo($raw);
                         return [
                             'id'             => $sku->id,
                             'sku_code'       => $sku->sku_code,
@@ -294,7 +294,7 @@ class LandingPageController extends Controller
                                     $di = $sku->discountItems->first();
                                     if (! $di) continue;
                                     $raw = (float) $sku->price;
-                                    $fp  = $di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value);
+                                    $fp  = $di->applyTo($raw);
                                     if ($discounted === null || $fp < $discounted) {
                                         $discounted    = $fp;
                                         $bestOriginal  = $raw;
@@ -325,7 +325,7 @@ class LandingPageController extends Controller
                                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                                         $raw  = (float) $sku->price;
                                         $di   = $sku->discountItems->first();
-                                        $disc = $di ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value)) : null;
+                                        $disc = $di?->applyTo($raw);
                                         return [
                                             'id'             => $sku->id,
                                             'sku_code'       => $sku->sku_code,

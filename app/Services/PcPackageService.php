@@ -153,9 +153,7 @@ class PcPackageService
                     $raw  = (float) $sku->price;
 
                     $di         = $sku->discountItems->first();
-                    $finalPrice = $di
-                        ? ($di->type === 'percentage' ? round($raw * (1 - $di->value / 100)) : max(0, $raw - (float) $di->value))
-                        : $raw;
+                    $finalPrice = $di ? $di->applyTo($raw) : $raw;
 
                     return [
                         'item_id'    => $item->id,

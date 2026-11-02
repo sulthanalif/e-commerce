@@ -1311,13 +1311,17 @@ onUnmounted(() => {
                                     style="
                                         display: flex;
                                         flex-wrap: wrap;
-                                        gap: var(--jp-space-2);
+                                        gap: var(--jp-space-3);
                                     "
                                 >
+                                    <!-- Tinggi & jarak sama dengan baris Keranjang/Beli; padding samping dikecilkan supaya muat 2 kolom di HP. -->
                                     <a
                                         :href="productWaLink"
-                                        class="jp-btn jp-btn-wa"
-                                        style="flex: 1 1 140px"
+                                        class="jp-btn jp-btn-wa jp-btn-lg"
+                                        style="
+                                            flex: 1 1 140px;
+                                            padding-inline: var(--jp-space-4);
+                                        "
                                         target="_blank"
                                         rel="noopener"
                                         aria-label="Konsultasi via WhatsApp"
@@ -1331,8 +1335,11 @@ onUnmounted(() => {
                                     <button
                                         v-if="canAskAdmin"
                                         type="button"
-                                        class="jp-btn jp-btn-outline-primary"
-                                        style="flex: 1 1 140px"
+                                        class="jp-btn jp-btn-primary jp-btn-lg"
+                                        style="
+                                            flex: 1 1 140px;
+                                            padding-inline: var(--jp-space-4);
+                                        "
                                         aria-label="Live chat dengan admin soal produk ini"
                                         @click="askAdmin"
                                     >

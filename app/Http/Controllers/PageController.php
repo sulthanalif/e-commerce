@@ -25,9 +25,11 @@ class PageController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return Inertia::render('page-builder/Edit', ['page' => null] + $this->editorProps());
+        $view = $request->query('mode') === 'simple' ? 'page-builder/Simple' : 'page-builder/Edit';
+
+        return Inertia::render($view, ['page' => null] + $this->editorProps());
     }
 
     public function store(PageRequest $request)
@@ -37,9 +39,23 @@ class PageController extends Controller
         return redirect()->route('pages.edit', $page)->with('success', 'Halaman dibuat.');
     }
 
-    public function edit(Page $page)
+    public function edit(Request $request, Page $page)
     {
-        return Inertia::render('page-builder/Edit', ['page' => $page] + $this->editorProps());
+        $view = ! $request->boolean('builder') && self::isSimple($page) ? 'page-builder/Simple' : 'page-builder/Edit';
+
+        return Inertia::render($view, ['page' => $page] + $this->editorProps());
+    }
+
+    /**
+     * Halaman yang dibuat lewat form sederhana: hanya banner (hero) + satu blok produk, tanpa style.
+     * Begitu admin menambah blok lain di builder lengkap, halaman otomatis dibuka di builder.
+     */
+    public static function isSimple(Page $page): bool
+    {
+        $types = array_column($page->blocks ?? [], 'type');
+        $plain = collect($page->blocks ?? [])->every(fn ($b) => empty(array_filter((array) ($b['style'] ?? []))));
+
+        return $page->type === Page::TYPE_PAGE && $plain && in_array($types, [['products'], ['hero', 'products']], true);
     }
 
     public function update(PageRequest $request, Page $page)

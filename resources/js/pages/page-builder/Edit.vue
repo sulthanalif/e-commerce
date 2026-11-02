@@ -80,6 +80,7 @@ const DEFS: Record<
             align: 'left',
             height: 'md',
             overlay: true,
+            hide_text: false,
         }),
         fields: [
             { key: 'image', label: 'Gambar latar', kind: 'image' },
@@ -106,6 +107,11 @@ const DEFS: Record<
             {
                 key: 'overlay',
                 label: 'Gelapkan gambar supaya teks terbaca',
+                kind: 'bool',
+            },
+            {
+                key: 'hide_text',
+                label: 'Banner sudah berisi tulisan (sembunyikan judul & tombol, gambar tampil utuh)',
                 kind: 'bool',
             },
         ],

@@ -13,6 +13,7 @@ Admin membuat halaman sendiri dari blok, atau membuat URL yang dialihkan (redire
 | Publik | `app/Http/Controllers/Frontend/PageController.php` → `frontend/CustomPage.vue` |
 | Renderer blok | `resources/js/components/page-blocks/PageBlock.vue`, `ProductGrid.vue` (+ `types.ts`) |
 | Panel blok Produk | `resources/js/pages/page-builder/ProductPicker.vue` |
+| Form sederhana | `resources/js/pages/page-builder/Simple.vue` |
 | Harga & kartu produk | `app/Services/ProductCardService.php` (dipakai juga oleh `ShopController`) |
 | Tes | `tests/Feature/PageBuilderTest.php` |
 
@@ -23,6 +24,14 @@ Halaman publik dilayani oleh `Route::fallback` di baris terakhir `routes/web.php
 - Draft dan slug yang tidak ada → 404. Admin bisa melihat draft di `/pages/{id}/preview`.
 - `type = redirect` → `redirect($redirect_to, 301|302)`.
 - Slug boleh bertingkat: `promo/ramadhan`.
+
+## Halaman produk (form sederhana)
+
+Tombol **Halaman produk** di daftar membuka `pages.create?mode=simple`: judul, URL, deskripsi, banner opsional, lalu pilih produk (pakai `ProductPicker`, default mode manual). Tidak ada tabel atau kolom baru: form ini menyimpan blok `hero` (judul + deskripsi + banner) dan satu blok `products` lewat `pages.store`/`pages.update` yang sama.
+
+`PageController::isSimple()` menentukan editor yang dibuka di `pages.edit`: halaman yang bloknya persis `[products]` atau `[hero, products]` tanpa style dibuka di form sederhana, selain itu di builder lengkap. Kalau banner sudah berisi tulisan, admin mematikan "Tampilkan judul & deskripsi di atas banner". Ini menyimpan prop hero `hide_text`: gambar tampil utuh sesuai rasionya (bukan `cover`), dan judul tetap ada sebagai `h1.visually-hidden` untuk SEO dan pembaca layar. Opsi yang sama ada di builder lengkap.
+
+`?builder=1` memaksa builder lengkap (link "Buka di builder lengkap"). Begitu admin menambah blok lain atau mengatur style, halaman otomatis selalu dibuka di builder lengkap.
 
 ## Struktur `blocks` (JSON)
 

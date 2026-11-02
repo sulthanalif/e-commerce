@@ -8,6 +8,7 @@ import {
     Copy,
     ExternalLink,
     FileText,
+    LayoutTemplate,
     Pencil,
     Plus,
     Trash2,
@@ -64,15 +65,23 @@ const fmt = (d: string) =>
                         Halaman Kustom
                     </h1>
                     <p class="mt-1 text-sm text-muted-foreground">
-                        Susun halaman dari blok, atau buat URL yang dialihkan ke
-                        alamat lain.
+                        Buat halaman promo atau koleksi dengan memilih produk,
+                        atau susun sendiri dari blok di builder lengkap.
                     </p>
                 </div>
-                <Button as-child class="gap-2">
-                    <Link :href="route('pages.create')"
-                        ><Plus class="h-4 w-4" /> Buat halaman</Link
-                    >
-                </Button>
+                <div class="flex flex-wrap gap-2">
+                    <Button as-child variant="outline" class="gap-2">
+                        <Link :href="route('pages.create')"
+                            ><LayoutTemplate class="h-4 w-4" /> Builder
+                            lengkap</Link
+                        >
+                    </Button>
+                    <Button as-child class="gap-2">
+                        <Link :href="route('pages.create', { mode: 'simple' })"
+                            ><Plus class="h-4 w-4" /> Halaman produk</Link
+                        >
+                    </Button>
+                </div>
             </div>
 
             <div

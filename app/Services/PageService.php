@@ -14,7 +14,7 @@ class PageService
 
     // Props yang boleh disimpan per tipe blok. Key lain dibuang.
     public const BLOCK_PROPS = [
-        'hero'    => ['image', 'title', 'subtitle', 'button_label', 'button_url', 'align', 'height', 'overlay'],
+        'hero'    => ['image', 'title', 'subtitle', 'button_label', 'button_url', 'align', 'height', 'overlay', 'hide_text'],
         'text'    => ['html'],
         'image'   => ['src', 'alt', 'url', 'rounded'],
         'button'  => ['label', 'url', 'variant', 'align', 'new_tab'],

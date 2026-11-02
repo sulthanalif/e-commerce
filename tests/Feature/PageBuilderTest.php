@@ -116,3 +116,26 @@ test('products block: filter by category, exclusions, live discount, manual orde
         ->where('page.status', 'draft')
         ->where('page.blocks.0.columns.0.blocks.0.products.0.id', $a->id));
 });
+
+test('banner + products pages open in the simple form until another block is added', function () {
+    $simple = Page::create(pagePayload(['slug' => 'sederhana-uji', 'blocks' => [
+        ['id' => 'h', 'type' => 'hero', 'props' => ['title' => 'Promo'], 'style' => []],
+        ['id' => 'p', 'type' => 'products', 'props' => ['source' => 'manual', 'product_ids' => []], 'style' => []],
+    ]]));
+    $full = Page::create(pagePayload(['slug' => 'lengkap-uji']));
+
+    $this->actingAs($this->admin);
+    $this->get(route('pages.create', ['mode' => 'simple']))->assertInertia(fn ($p) => $p->component('page-builder/Simple'));
+    $this->get(route('pages.edit', $simple))->assertInertia(fn ($p) => $p->component('page-builder/Simple'));
+    $this->get(route('pages.edit', [$simple, 'builder' => 1]))->assertInertia(fn ($p) => $p->component('page-builder/Edit'));
+    $this->get(route('pages.edit', $full))->assertInertia(fn ($p) => $p->component('page-builder/Edit'));
+});
+
+test('hero keeps hide_text so banners with their own text show uncropped', function () {
+    $payload = pagePayload(['slug' => 'banner-uji', 'blocks' => [
+        ['id' => 'h', 'type' => 'hero', 'props' => ['title' => 'Promo', 'image' => '/storage/x.webp', 'hide_text' => true], 'style' => []],
+    ]]);
+    $this->actingAs($this->admin)->post(route('pages.store'), $payload)->assertSessionHasNoErrors();
+
+    expect(Page::firstWhere('slug', 'banner-uji')->blocks[0]['props']['hide_text'])->toBeTrue();
+});

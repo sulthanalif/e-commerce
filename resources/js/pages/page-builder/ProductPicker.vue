@@ -108,8 +108,8 @@ const moveManual = (i: number, dir: -1 | 1) => {
 </script>
 
 <template>
-    <div class="grid gap-4">
-        <div class="grid gap-1.5">
+    <div class="grid grid-cols-1 gap-4">
+        <div class="grid grid-cols-1 gap-1.5">
             <Label for="pp-title">Judul bagian (opsional)</Label>
             <Input
                 id="pp-title"
@@ -156,7 +156,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
                     ['brand_ids', 'Brand', brands],
                 ] as const"
                 :key="key"
-                class="grid gap-1.5"
+                class="grid grid-cols-1 gap-1.5"
             >
                 <Label>
                     {{ label }}
@@ -206,7 +206,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
             >
 
             <div class="grid grid-cols-2 gap-2">
-                <div class="grid gap-1.5">
+                <div class="grid grid-cols-1 gap-1.5">
                     <Label for="pp-sort">Urutan</Label>
                     <select id="pp-sort" v-model="p.sort" :class="fieldCls">
                         <option value="newest">Terbaru</option>
@@ -216,7 +216,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
                         <option value="price_desc">Harga termahal</option>
                     </select>
                 </div>
-                <div class="grid gap-1.5">
+                <div class="grid grid-cols-1 gap-1.5">
                     <Label for="pp-limit">Jumlah</Label>
                     <input
                         id="pp-limit"
@@ -232,7 +232,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
 
         <!-- ── Mode manual ── -->
         <template v-else>
-            <div class="grid gap-1.5">
+            <div class="grid grid-cols-1 gap-1.5">
                 <Label for="pp-q">Cari produk</Label>
                 <Input id="pp-q" v-model="q" placeholder="Ketik nama produk…" />
                 <ul
@@ -266,7 +266,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
             </div>
         </template>
 
-        <div class="grid gap-1.5">
+        <div class="grid grid-cols-1 gap-1.5">
             <Label for="pp-row">Produk per baris (desktop)</Label>
             <select id="pp-row" v-model.number="p.per_row" :class="fieldCls">
                 <option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">
@@ -275,7 +275,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
             </select>
         </div>
         <div class="grid grid-cols-2 gap-2">
-            <div class="grid gap-1.5">
+            <div class="grid grid-cols-1 gap-1.5">
                 <Label for="pp-more">Teks link "lihat semua"</Label>
                 <Input
                     id="pp-more"
@@ -283,7 +283,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
                     placeholder="Lihat semua"
                 />
             </div>
-            <div class="grid gap-1.5">
+            <div class="grid grid-cols-1 gap-1.5">
                 <Label for="pp-more-url">Link</Label>
                 <Input
                     id="pp-more-url"
@@ -294,7 +294,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
         </div>
 
         <!-- ── Hasil ── -->
-        <div class="grid gap-1.5">
+        <div class="grid grid-cols-1 gap-1.5">
             <p class="text-sm font-semibold">
                 Yang tampil di halaman
                 <span class="font-normal text-muted-foreground"
@@ -373,7 +373,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
             </ul>
         </div>
 
-        <div v-if="!isManual && excluded.length" class="grid gap-1.5">
+        <div v-if="!isManual && excluded.length" class="grid grid-cols-1 gap-1.5">
             <p class="text-sm font-semibold">
                 Dikecualikan
                 <span class="font-normal text-muted-foreground"

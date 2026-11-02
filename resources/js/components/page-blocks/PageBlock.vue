@@ -53,9 +53,29 @@ const isExternal = (url?: string) => !!url && /^https?:\/\//i.test(url);
 <template>
     <section :class="HIDE[s.hide ?? '']" :style="wrapStyle">
         <div :class="{ container: useContainer }">
+            <!-- Hero: banner yang sudah berisi tulisan, tampil utuh tanpa teks di atasnya -->
+            <div
+                v-if="block.type === 'hero' && p.image && p.hide_text"
+                :class="{ container: s.container !== false && !nested }"
+            >
+                <h1 v-if="p.title" class="visually-hidden">{{ p.title }}</h1>
+                <component
+                    :is="p.button_url ? 'a' : 'div'"
+                    :href="p.button_url || undefined"
+                    class="d-block"
+                >
+                    <img
+                        :src="p.image"
+                        :alt="p.title || ''"
+                        class="d-block w-100 h-auto"
+                        :style="{ borderRadius: nested ? '12px' : undefined }"
+                    />
+                </component>
+            </div>
+
             <!-- Hero -->
             <div
-                v-if="block.type === 'hero'"
+                v-else-if="block.type === 'hero'"
                 class="position-relative d-flex align-items-center overflow-hidden"
                 :class="{ container: s.container !== false && !nested }"
                 :style="{
@@ -78,14 +98,17 @@ const isExternal = (url?: string) => !!url && /^https?:\/\//i.test(url);
                     <h1
                         v-if="p.title"
                         class="fw-bold mb-3"
-                        style="font-size: clamp(1.75rem, 4vw, 3rem)"
+                        style="
+                            font-size: clamp(1.75rem, 4vw, 3rem);
+                            color: inherit;
+                        "
                     >
                         {{ p.title }}
                     </h1>
                     <p
                         v-if="p.subtitle"
                         class="fs-5 mb-4"
-                        style="max-width: 640px"
+                        style="max-width: 640px; color: inherit"
                         :class="{ 'mx-auto': p.align === 'center' }"
                     >
                         {{ p.subtitle }}

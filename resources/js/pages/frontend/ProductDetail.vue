@@ -1307,31 +1307,42 @@ onUnmounted(() => {
                                     {{ cartMsg.text }}
                                 </div>
 
-                                <a
-                                    :href="productWaLink"
-                                    class="jp-btn jp-btn-wa jp-btn-block"
-                                    target="_blank"
-                                    rel="noopener"
-                                    aria-label="Tanya via WhatsApp"
+                                <div
+                                    style="
+                                        display: flex;
+                                        flex-wrap: wrap;
+                                        gap: var(--jp-space-2);
+                                    "
                                 >
-                                    <i
-                                        class="fa-brands fa-whatsapp"
-                                        aria-hidden="true"
-                                    ></i>
-                                    Konsultasi via WhatsApp
-                                </a>
-                                <button
-                                    v-if="canAskAdmin"
-                                    type="button"
-                                    class="jp-btn jp-btn-outline-primary jp-btn-block"
-                                    @click="askAdmin"
-                                >
-                                    <i
-                                        class="fa-regular fa-comments"
-                                        aria-hidden="true"
-                                    ></i>
-                                    Tanya produk ini ke admin
-                                </button>
+                                    <a
+                                        :href="productWaLink"
+                                        class="jp-btn jp-btn-wa"
+                                        style="flex: 1 1 140px"
+                                        target="_blank"
+                                        rel="noopener"
+                                        aria-label="Konsultasi via WhatsApp"
+                                    >
+                                        <i
+                                            class="fa-brands fa-whatsapp"
+                                            aria-hidden="true"
+                                        ></i>
+                                        WhatsApp
+                                    </a>
+                                    <button
+                                        v-if="canAskAdmin"
+                                        type="button"
+                                        class="jp-btn jp-btn-outline-primary"
+                                        style="flex: 1 1 140px"
+                                        aria-label="Live chat dengan admin soal produk ini"
+                                        @click="askAdmin"
+                                    >
+                                        <i
+                                            class="fa-regular fa-comments"
+                                            aria-hidden="true"
+                                        ></i>
+                                        Live Chat
+                                    </button>
+                                </div>
 
                                 <div
                                     style="

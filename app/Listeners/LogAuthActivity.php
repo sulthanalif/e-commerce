@@ -3,17 +3,13 @@
 namespace App\Listeners;
 
 use App\Models\ActivityLog;
-use App\Models\IpBlacklist;
+use App\Actions\Fortify\EnsureLoginNotLocked;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 
 class LogAuthActivity
 {
-    private const MAX_ATTEMPTS  = 10;
-    private const WINDOW_MINUTES = 30;
-    private const BLOCK_HOURS    = 1;
-
     public function handleLogin(Login $event): void
     {
         $user     = $event->user;
@@ -24,6 +20,8 @@ class LogAuthActivity
             action: 'login',
             description: "Login berhasil sebagai {$roleName}",
         );
+
+        EnsureLoginNotLocked::clearAccount($user->email, app('request')->ip());
     }
 
     public function handleLogout(Logout $event): void
@@ -51,45 +49,8 @@ class LogAuthActivity
             'user_agent'  => substr($request->userAgent() ?? '', 0, 500),
         ]);
 
-        $this->maybeAutoBlock($ip, $email);
-    }
-
-    private function maybeAutoBlock(string $ip, string $email): void
-    {
-        // Sudah diblokir aktif → skip
-        if (IpBlacklist::isBlocked($ip)) {
-            return;
-        }
-
-        $recentFails = ActivityLog::where('ip_address', $ip)
-            ->where('module', 'auth')
-            ->where('action', 'login_failed')
-            ->where('created_at', '>=', now()->subMinutes(self::WINDOW_MINUTES))
-            ->count();
-
-        if ($recentFails < self::MAX_ATTEMPTS) {
-            return;
-        }
-
-        $blockedUntil = now()->addHours(self::BLOCK_HOURS);
-
-        IpBlacklist::create([
-            'ip_address'    => $ip,
-            'reason'        => "Auto-block: {$recentFails}x gagal login dalam " . self::WINDOW_MINUTES . " menit (email terakhir: {$email})",
-            'type'          => 'temporary',
-            'blocked_until' => $blockedUntil,
-            'is_active'     => true,
-            'created_by'    => null,
-        ]);
-
-        ActivityLog::create([
-            'user_id'      => null,
-            'actor_label'  => 'sistem',
-            'module'       => 'security',
-            'action'       => 'ip_auto_blocked',
-            'description'  => "IP {$ip} otomatis diblokir selama " . self::BLOCK_HOURS . " jam setelah {$recentFails}x gagal login",
-            'ip_address'   => $ip,
-            'user_agent'   => null,
-        ]);
+        // Kunci login saja (per email+IP dan per IP), bukan blacklist IP seluruh situs:
+        // satu karyawan lupa password tidak boleh membuat seluruh kantor (satu IP NAT) terblokir.
+        EnsureLoginNotLocked::recordFailure($email, $ip);
     }
 }

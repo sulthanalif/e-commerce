@@ -148,6 +148,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureLoginPipeline(): void
     {
         Fortify::authenticateThrough(fn () => array_filter([
+            \App\Actions\Fortify\EnsureLoginNotLocked::class,
             config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
             config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
             Features::enabled(Features::twoFactorAuthentication()) ? RedirectIfTwoFactorEnabled::class : null,

@@ -12,43 +12,45 @@ class RegionService
 
     private function http(): \Illuminate\Http\Client\PendingRequest
     {
-        return Http::withoutVerifying()->timeout(10);
+        return Http::withoutVerifying()->connectTimeout(3)->timeout(8);
+    }
+
+    /**
+     * Ambil list dari wilayah.id dan cache sehari, tapi hanya kalau berhasil.
+     * Hasil gagal/kosong tidak di-cache, supaya satu kali timeout tidak bikin
+     * dropdown kosong selama 24 jam.
+     */
+    private function fetch(string $key, string $path): ?array
+    {
+        if (is_array($cached = Cache::get($key)) && $cached) return $cached;
+
+        try {
+            $response = $this->http()->get("{$this->baseUrl}/{$path}.json");
+            if ($response->successful()) {
+                $data = collect($response->json('data', []))
+                    ->map(fn ($r) => ['code' => $r['code'], 'name' => $r['name']])
+                    ->values()->toArray();
+                if ($data) {
+                    Cache::put($key, $data, now()->addDay());
+                    return $data;
+                }
+            }
+            Log::warning("Region API {$path} failed", ['status' => $response->status()]);
+        } catch (\Exception $e) {
+            Log::warning("Region API {$path} failed", ['error' => $e->getMessage()]);
+        }
+
+        return null;
     }
 
     public function getProvinces(): array
     {
-        return Cache::remember('region.provinces', now()->addDay(), function () {
-            try {
-                $response = $this->http()->get("{$this->baseUrl}/provinces.json");
-                if ($response->successful()) {
-                    return collect($response->json('data', []))->map(fn ($p) => [
-                        'code' => $p['code'],
-                        'name' => $p['name'],
-                    ])->values()->toArray();
-                }
-            } catch (\Exception $e) {
-                Log::warning('Region API provinces failed', ['error' => $e->getMessage()]);
-            }
-            return $this->fallbackProvinces();
-        });
+        return $this->fetch('region.provinces', 'provinces') ?? $this->fallbackProvinces();
     }
 
     public function getRegencies(string $provinceCode): array
     {
-        return Cache::remember("region.regencies.{$provinceCode}", now()->addDay(), function () use ($provinceCode) {
-            try {
-                $response = $this->http()->get("{$this->baseUrl}/regencies/{$provinceCode}.json");
-                if ($response->successful()) {
-                    return collect($response->json('data', []))->map(fn ($r) => [
-                        'code' => $r['code'],
-                        'name' => $r['name'],
-                    ])->values()->toArray();
-                }
-            } catch (\Exception $e) {
-                Log::warning("Region API regencies failed for {$provinceCode}", ['error' => $e->getMessage()]);
-            }
-            return [];
-        });
+        return $this->fetch("region.regencies.{$provinceCode}", "regencies/{$provinceCode}") ?? [];
     }
 
     public function getAllRegencies(): array
@@ -91,38 +93,12 @@ class RegionService
 
     public function getDistricts(string $regencyCode): array
     {
-        return Cache::remember("region.districts.{$regencyCode}", now()->addDay(), function () use ($regencyCode) {
-            try {
-                $response = $this->http()->get("{$this->baseUrl}/districts/{$regencyCode}.json");
-                if ($response->successful()) {
-                    return collect($response->json('data', []))->map(fn ($d) => [
-                        'code' => $d['code'],
-                        'name' => $d['name'],
-                    ])->values()->toArray();
-                }
-            } catch (\Exception $e) {
-                Log::warning("Region API districts failed for {$regencyCode}", ['error' => $e->getMessage()]);
-            }
-            return [];
-        });
+        return $this->fetch("region.districts.{$regencyCode}", "districts/{$regencyCode}") ?? [];
     }
 
     public function getVillages(string $districtCode): array
     {
-        return Cache::remember("region.villages.{$districtCode}", now()->addDay(), function () use ($districtCode) {
-            try {
-                $response = $this->http()->get("{$this->baseUrl}/villages/{$districtCode}.json");
-                if ($response->successful()) {
-                    return collect($response->json('data', []))->map(fn ($v) => [
-                        'code' => $v['code'],
-                        'name' => $v['name'],
-                    ])->values()->toArray();
-                }
-            } catch (\Exception $e) {
-                Log::warning("Region API villages failed for {$districtCode}", ['error' => $e->getMessage()]);
-            }
-            return [];
-        });
+        return $this->fetch("region.villages.{$districtCode}", "villages/{$districtCode}") ?? [];
     }
 
     private function fallbackProvinces(): array

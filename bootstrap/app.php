@@ -22,11 +22,14 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\CheckIpBlacklist::class,
+            \App\Http\Middleware\GlobalRateLimit::class,
             \App\Http\Middleware\TrackAffiliateReferral::class,
             \App\Http\Middleware\SecurityHeaders::class,
         ]);
 
         $middleware->alias([
+            // throttle:X,Y = token bucket per user/session, bukan per IP (lihat TokenBucketThrottle).
+            'throttle' => \App\Http\Middleware\TokenBucketThrottle::class,
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,

@@ -103,12 +103,12 @@ Route::get('/order/{orderNumber}/qr-image', [CheckoutController::class, 'qrImage
 // Webhooks (no CSRF — dikecualikan via bootstrap/app.php)
 Route::post('/webhooks/midtrans', [\App\Http\Controllers\MidtransWebhookController::class, 'handle'])
     ->name('webhooks.midtrans')
-    ->middleware('throttle:60,1');
+    ->middleware('throttle:60,1,ip'); // webhook tidak membawa cookie, jadi dihitung per IP
 
 // GET ikut diterima: sebagian validator webhook mengecek endpoint lewat GET sebelum POST.
 Route::match(['get', 'post'], '/webhooks/shipper', [\App\Http\Controllers\ShipperWebhookController::class, 'handle'])
     ->name('webhooks.shipper')
-    ->middleware('throttle:120,1');
+    ->middleware('throttle:120,1,ip');
 
 // Wilayah Indonesia API
 Route::prefix('api/region')->name('region.')->group(function () {

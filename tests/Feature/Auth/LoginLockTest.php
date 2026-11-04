@@ -1,11 +1,13 @@
 <?php
 
 use App\Actions\Fortify\EnsureLoginNotLocked;
+use App\Http\Middleware\TokenBucketThrottle;
 use App\Models\IpBlacklist;
 use App\Models\User;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 
-beforeEach(fn () => $this->withoutMiddleware(ThrottleRequests::class));
+// Batas 5/menit Fortify dimatikan supaya yang diuji hanya kunci gagal-login.
+beforeEach(fn () => $this->withoutMiddleware([ThrottleRequests::class, TokenBucketThrottle::class]));
 
 function failLogin($test, string $email, int $times): void
 {
@@ -33,10 +35,10 @@ test('repeated failures lock only that account on that IP, not the office or the
     $this->assertAuthenticatedAs($rekan);
 });
 
-test('many failures across emails lock the login form for that IP, site stays open', function () {
+test('the IP token bucket locks the login form when empty and refills over time', function () {
     $user = User::factory()->withoutTwoFactor()->create();
 
-    foreach (range(1, EnsureLoginNotLocked::IP_MAX) as $i) {
+    foreach (range(1, EnsureLoginNotLocked::IP_BUCKET_SIZE) as $i) {
         failLogin($this, "tebak{$i}@contoh.test", 1);
     }
 
@@ -44,4 +46,9 @@ test('many failures across emails lock the login form for that IP, site stays op
         ->assertSessionHasErrors('email');
     $this->assertGuest();
     $this->get('/')->assertOk();
+
+    // Satu token terisi lagi setelah IP_REFILL_SECONDS, login boleh dicoba lagi.
+    $this->travel(EnsureLoginNotLocked::IP_REFILL_SECONDS + 1)->seconds();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $this->assertAuthenticatedAs($user);
 });

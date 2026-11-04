@@ -8,18 +8,31 @@ use App\Models\AffiliateCommission;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\ShipperService;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
-class SyncShipperOrderStatus implements ShouldQueue
+/**
+ * Unik per order sampai mulai diproses: webhook Shipper tidak bertanda tangan, jadi banjir
+ * webhook palsu untuk satu order hanya menghasilkan satu job antre, bukan ribuan panggilan API.
+ * Webhook yang datang saat job sedang jalan tetap boleh mengantre lagi.
+ */
+class SyncShipperOrderStatus implements ShouldQueue, ShouldBeUniqueUntilProcessing
 {
     use Queueable;
 
     public int $tries = 3;
 
+    public int $uniqueFor = 600;
+
     public function __construct(public readonly string $orderId) {}
+
+    public function uniqueId(): string
+    {
+        return $this->orderId;
+    }
 
     public function handle(ShipperService $shipper, OrderService $orderService): void
     {

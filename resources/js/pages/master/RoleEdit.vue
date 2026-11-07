@@ -17,13 +17,19 @@ import {
     BookOpen,
     Briefcase,
     CalendarDays,
+    Contact,
     Cpu,
+    FileText,
     Gamepad2,
+    Gift,
     Handshake,
+    Images,
+    Landmark,
     Info,
     LayoutGrid,
     LifeBuoy,
     ListChecks,
+    MessageCircle,
     MessageSquareQuote,
     Package,
     PanelBottom,
@@ -272,11 +278,35 @@ const permissionSections = [
                 description: 'Konten landing page program affiliate',
                 permissions: ['affiliate-landing-page'],
             },
+            {
+                label: 'Kontak',
+                icon: Contact,
+                description: 'Section kontak di landing page',
+                permissions: [
+                    'landingpage-contact-page',
+                    'landingpage-contact-edit',
+                ],
+            },
+            {
+                label: 'Portfolio',
+                icon: Images,
+                description: 'Section portfolio di landing page',
+                permissions: [
+                    'landingpage-portfolio-page',
+                    'landingpage-portfolio-edit',
+                ],
+            },
+            {
+                label: 'Halaman Kustom',
+                icon: FileText,
+                description: 'Halaman buatan sendiri lewat page builder',
+                permissions: ['page-builder-page'],
+            },
         ],
     },
     {
         label: 'Affiliate',
-        note: 'Permission ini untuk mengelola affiliate & clipper dari sisi admin. Role "affiliate" memiliki dashboard tersendiri dan tidak memerlukan permission di sini.',
+        note: 'Grup Affiliate dan Clipper untuk admin yang mengelola program. Grup Portal Affiliate untuk role "affiliate" sendiri: tanpa itu, affiliate tidak bisa membuka dashboard, komisi, dan penarikannya.',
         groups: [
             {
                 label: 'Affiliate',
@@ -298,6 +328,16 @@ const permissionSections = [
                 icon: Scissors,
                 description: 'Review, setujui, dan bayar submission video',
                 permissions: ['clipper-page', 'clipper-approve'],
+            },
+            {
+                label: 'Portal Affiliate',
+                icon: LayoutGrid,
+                description: 'Dashboard milik affiliate: komisi dan penarikan dana',
+                permissions: [
+                    'affiliate-dashboard',
+                    'affiliate-commission',
+                    'affiliate-withdrawal',
+                ],
             },
         ],
     },
@@ -369,6 +409,23 @@ const permissionSections = [
         ],
     },
     {
+        label: 'Layanan Pelanggan',
+        groups: [
+            {
+                label: 'Chat Pelanggan',
+                icon: MessageCircle,
+                description: 'Membalas live chat dari pelanggan',
+                permissions: ['chat-page'],
+            },
+            {
+                label: 'Hadiah Poin',
+                icon: Gift,
+                description: 'Hadiah poin member dan penukarannya',
+                permissions: ['point-reward-page'],
+            },
+        ],
+    },
+    {
         label: 'Laporan',
         groups: [
             {
@@ -392,6 +449,12 @@ const permissionSections = [
                     'laporan-keuangan-affiliate',
                     'laporan-keuangan-clipper',
                 ],
+            },
+            {
+                label: 'Panel Keuangan',
+                icon: Landmark,
+                description: 'Dashboard dan laporan khusus role finance',
+                permissions: ['finance-dashboard', 'laporan-keuangan'],
             },
         ],
     },
@@ -621,6 +684,19 @@ const permissionLabels: Record<string, string> = {
     // Clipper (admin)
     'clipper-page': 'Lihat Submission',
     'clipper-approve': 'Setujui / Tolak / Bayar',
+    'affiliate-dashboard': 'Dashboard',
+    'affiliate-commission': 'Lihat Komisi',
+    'affiliate-withdrawal': 'Ajukan Penarikan',
+    // Halaman depan, layanan, keuangan
+    'landingpage-contact-page': 'Lihat',
+    'landingpage-contact-edit': 'Edit',
+    'landingpage-portfolio-page': 'Lihat',
+    'landingpage-portfolio-edit': 'Edit',
+    'page-builder-page': 'Kelola Halaman',
+    'chat-page': 'Balas Chat',
+    'point-reward-page': 'Kelola Hadiah',
+    'finance-dashboard': 'Dashboard Keuangan',
+    'laporan-keuangan': 'Semua Laporan Keuangan',
 };
 
 // ── Computed ─────────────────────────────────────────────────────────────────
@@ -628,8 +704,36 @@ const dbPermNames = computed(
     () => new Set(props.permissions.map((p) => p.name)),
 );
 
+// Permission di database yang belum dimasukkan ke permissionSections tetap tampil di sini,
+// supaya permission baru tidak diam-diam hilang dari form.
+const listedPerms = new Set(
+    permissionSections.flatMap((s) => s.groups.flatMap((g) => g.permissions)),
+);
+const unlistedSection = computed((): typeof permissionSections => {
+    const perms = props.permissions
+        .map((p) => p.name)
+        .filter((n) => !listedPerms.has(n))
+        .sort();
+    return perms.length
+        ? [
+              {
+                  label: 'Lainnya',
+                  groups: [
+                      {
+                          label: 'Belum dikelompokkan',
+                          icon: Info,
+                          description:
+                              'Permission yang belum punya tempat di form ini',
+                          permissions: perms,
+                      },
+                  ],
+              },
+          ]
+        : [];
+});
+
 const filteredSections = computed(() =>
-    permissionSections
+    [...permissionSections, ...unlistedSection.value]
         .map((section) => ({
             ...section,
             groups: section.groups

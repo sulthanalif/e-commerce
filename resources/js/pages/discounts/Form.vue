@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
@@ -718,37 +717,51 @@ const breadcrumbs = [
                             class="flex items-center justify-between rounded-lg border bg-muted/20 p-3"
                         >
                             <div>
-                                <Label class="text-sm font-medium"
+                                <Label
+                                    for="is_active"
+                                    class="cursor-pointer text-sm font-medium"
                                     >Status Diskon</Label
                                 >
                                 <p class="text-xs text-muted-foreground">
                                     Aktifkan agar diskon berlaku.
                                 </p>
                             </div>
-                            <Switch
-                                :checked="form.is_active"
-                                @update:checked="
-                                    (v: boolean) => (form.is_active = v)
-                                "
-                            />
+                            <div class="relative inline-flex h-5 w-9 shrink-0 items-center">
+                                <input
+                                    id="is_active"
+                                    type="checkbox"
+                                    v-model="form.is_active"
+                                    class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                />
+                                <span
+                                    class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"
+                                ></span>
+                            </div>
                         </div>
                         <div
                             class="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3"
                         >
                             <div>
-                                <Label class="text-sm font-medium"
+                                <Label
+                                    for="is_priority"
+                                    class="cursor-pointer text-sm font-medium"
                                     >Prioritaskan Diskon</Label
                                 >
                                 <p class="text-xs text-muted-foreground">
                                     Kalau produk ada di beberapa diskon, diskon ini yang dipakai. Sesama prioritas, harga termurah yang menang.
                                 </p>
                             </div>
-                            <Switch
-                                :checked="form.is_priority"
-                                @update:checked="
-                                    (v: boolean) => (form.is_priority = v)
-                                "
-                            />
+                            <div class="relative inline-flex h-5 w-9 shrink-0 items-center">
+                                <input
+                                    id="is_priority"
+                                    type="checkbox"
+                                    v-model="form.is_priority"
+                                    class="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-slate-200 transition-colors checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                />
+                                <span
+                                    class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"
+                                ></span>
+                            </div>
                         </div>
                         <div class="space-y-2 text-sm">
                             <div

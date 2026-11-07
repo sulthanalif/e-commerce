@@ -72,6 +72,10 @@ body {
   .jp-back-to-top {
     bottom : calc(env(safe-area-inset-bottom, 0px) + 56px + var(--jp-space-2));
   }
+
+  .jp-chat-float {
+    bottom : calc(env(safe-area-inset-bottom, 0px) + (56px + var(--jp-space-2)) * 2 - var(--jp-space-4));
+  }
 }
 
 
@@ -91,6 +95,11 @@ body {
    * karena itu jalur konsultasi. */
   .jp-back-to-top {
     display : none !important;
+  }
+
+  /* Back-to-top tidak tampil di sini, jadi tombol chat mengisi tempatnya tepat di atas WhatsApp. */
+  .jp-chat-float {
+    bottom : calc(env(safe-area-inset-bottom, 0px) + 56px + var(--jp-space-2));
   }
 
   /* Chip filter kategori — tinggi 28px terlalu kecil untuk jempol. */
@@ -1008,7 +1017,8 @@ body {
    * ────────────────────────────────────────── */
 
   .jp-back-to-top,
-  .jp-wa-float {
+  .jp-wa-float,
+  .jp-chat-float {
     width  : 42px;
     height : 42px;
     right  : var(--jp-space-3);

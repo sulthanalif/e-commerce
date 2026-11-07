@@ -1230,6 +1230,37 @@ textarea.jp-form-control {
   transition      : all var(--jp-transition-base);
 }
 
+/* Satu tingkat di atas tombol WhatsApp, warna navy brand seperti tombol chat di panel bantuan. */
+.jp-chat-float {
+  position        : fixed;
+  bottom          : calc(var(--jp-space-6) + (44px + var(--jp-space-3)) * 2);
+  right           : var(--jp-space-6);
+  width           : 44px;
+  height          : 44px;
+  background-color: var(--jp-primary);
+  color           : var(--jp-white);
+  border          : none;
+  border-radius   : var(--jp-radius-md);
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+  font-size       : var(--jp-text-lg);
+  cursor          : pointer;
+  box-shadow      : var(--jp-shadow-lg);
+  z-index         : var(--jp-z-fixed);
+  transition      : all var(--jp-transition-base);
+}
+
+.jp-chat-float:hover {
+  background-color: var(--jp-primary-dark);
+  transform       : translateY(-2px) scale(1.05);
+}
+
+.jp-chat-float:focus-visible {
+  outline       : 2px solid var(--jp-accent);
+  outline-offset: 2px;
+}
+
 .jp-wa-float:hover {
   background-color: #1DA851;
   color           : var(--jp-white);

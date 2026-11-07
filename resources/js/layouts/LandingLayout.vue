@@ -3812,6 +3812,26 @@ onUnmounted(() => {
 
     <CheckinPopup />
 
+    <!-- Live Chat Float: di atas tombol WhatsApp, membuka drawer chat yang sama dengan "Chat dengan Admin" -->
+    <button
+        v-if="showChat"
+        type="button"
+        class="jp-chat-float"
+        data-bs-toggle="offcanvas"
+        data-bs-target="#jpChatDrawer"
+        aria-controls="jpChatDrawer"
+        :aria-label="
+            chatUnread > 0
+                ? `Live chat dengan admin, ${chatUnread} balasan belum dibaca`
+                : 'Live chat dengan admin'
+        "
+    >
+        <i class="fa-regular fa-comments" aria-hidden="true"></i>
+        <span v-if="chatUnread > 0" class="jp-nav-badge" aria-hidden="true">{{
+            chatUnread > 9 ? '9+' : chatUnread
+        }}</span>
+    </button>
+
     <!-- WhatsApp Float -->
     <a
         :href="waLink()"

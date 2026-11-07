@@ -73,7 +73,7 @@ const fmtPrice = (n: number) =>
 const discInfo = (p: Product) => {
     if (!p.discount_value) return null;
     return p.discount_type === 'percentage'
-        ? { text: `-${p.discount_value}%` }
+        ? { text: `-${Math.ceil(p.discount_value)}%` }
         : { text: `-Rp${(p.discount_value / 1000).toFixed(0)}rb` };
 };
 
@@ -423,12 +423,19 @@ const isOutOfStock = (p: Product) =>
                                     class="fw-medium d-flex align-items-center mt-3 mb-0 gap-2"
                                     style="font-size: 0.875rem"
                                 >
-                                    <Tag style="width: 1rem; height: 1rem" />
-                                    Temukan
-                                    <span class="fw-bold" :style="`color:${tc}`"
-                                        >{{ products.length }} produk</span
+                                    <Tag
+                                        class="flex-shrink-0"
+                                        style="width: 1rem; height: 1rem"
+                                    />
+                                    <span
+                                        >Temukan
+                                        <span
+                                            class="fw-bold"
+                                            :style="`color:${tc}`"
+                                            >{{ products.length }} produk</span
+                                        >
+                                        dengan penawaran eksklusif</span
                                     >
-                                    dengan penawaran eksklusif
                                 </p>
                             </div>
                         </div>
@@ -483,51 +490,40 @@ const isOutOfStock = (p: Product) =>
                         v-for="p in products"
                         :key="p.id"
                         class="jp-product-card"
-                        style="border-radius: 2rem"
                     >
-                        <!-- Image area -->
-                        <div
-                            class="jp-product-card-img"
-                            style="
-                                border: none;
-                                background: #f9fafb;
-                                padding: 1.5rem;
-                            "
-                        >
+                        <div class="jp-product-card-img">
                             <Link :href="route('product.detail', p.id)">
                                 <img
                                     :src="p.image || '/images/default.jpg'"
                                     :alt="p.name"
-                                    class="mix-blend-multiply"
+                                    loading="lazy"
+                                    width="300"
+                                    height="225"
                                     @error="
                                         (
                                             $event.target as HTMLImageElement
                                         ).src = '/images/default.jpg'
                                     "
-                                    loading="lazy"
                                 />
                             </Link>
-
-                            <!-- Elegant Discount badge -->
-                            <div class="jp-product-card-badges">
+                            <div
+                                v-if="discInfo(p)"
+                                class="jp-product-card-badges"
+                            >
                                 <span
-                                    v-if="discInfo(p)"
-                                    class="jp-badge jp-badge-sale rounded-end-pill ps-3 pe-2 shadow-lg"
+                                    class="jp-badge jp-badge-sale"
                                     :style="`background:${tc}`"
                                     >{{ discInfo(p)!.text }}</span
                                 >
                             </div>
-
-                            <!-- Wishlist -->
                             <button
-                                class="jp-product-card-wishlist shadow-lg"
-                                style="
-                                    top: 1.25rem;
-                                    right: 1.25rem;
-                                    width: 2.5rem;
-                                    height: 2.5rem;
-                                "
+                                class="jp-product-card-wishlist"
                                 :class="{ active: isInWishlist(p.id) }"
+                                :aria-label="
+                                    isInWishlist(p.id)
+                                        ? 'Hapus dari wishlist'
+                                        : 'Tambah ke wishlist'
+                                "
                                 @click.prevent="
                                     toggleWishlist({
                                         id: p.id,
@@ -549,70 +545,38 @@ const isOutOfStock = (p: Product) =>
                             </button>
                         </div>
 
-                        <!-- Body -->
-                        <div
-                            class="jp-product-card-body align-items-center p-4 text-center"
-                        >
-                            <Link :href="route('product.detail', p.id)">
-                                <h3
-                                    class="jp-product-card-name fw-bold"
-                                    style="font-size: 1rem"
-                                >
-                                    {{ p.name }}
-                                </h3>
-                            </Link>
-
-                            <div
-                                class="jp-product-card-price"
-                                style="
-                                    border: none;
-                                    padding: 0;
-                                    margin-top: auto;
-                                "
-                            >
+                        <div class="jp-product-card-body">
+                            <h3 class="jp-product-card-name">
+                                <Link :href="route('product.detail', p.id)">{{
+                                    p.name
+                                }}</Link>
+                            </h3>
+                            <div class="jp-product-card-price">
                                 <div
-                                    class="d-flex flex-column align-items-center gap-1"
+                                    :class="[
+                                        'jp-price',
+                                        { 'jp-price-sale': p.discounted_price },
+                                    ]"
                                 >
-                                    <span
-                                        v-if="p.discounted_price"
-                                        class="jp-price-original"
-                                        style="font-size: 0.75rem"
-                                        >{{ fmtPrice(p.min_price) }}</span
-                                    >
-                                    <span
-                                        class="jp-price fw-black"
-                                        style="
-                                            font-size: 1.5rem;
-                                            letter-spacing: -0.05em;
-                                        "
-                                        :class="{
-                                            'jp-price-sale': p.discounted_price,
-                                        }"
-                                        :style="
-                                            p.discounted_price
-                                                ? `color:${tc}`
-                                                : ''
-                                        "
-                                    >
-                                        {{
-                                            fmtPrice(
-                                                p.discounted_price ??
-                                                    p.min_price,
-                                            )
-                                        }}
-                                    </span>
+                                    {{
+                                        fmtPrice(
+                                            p.discounted_price ?? p.min_price,
+                                        )
+                                    }}
+                                </div>
+                                <div
+                                    v-if="p.discounted_price"
+                                    class="jp-price-original"
+                                >
+                                    {{ fmtPrice(p.min_price) }}
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Footer -->
-                        <div
-                            class="jp-product-card-footer p-4 pt-0"
-                            style="background: #fff; border: none"
-                        >
+                        <div class="jp-product-card-footer">
                             <button
-                                class="jp-btn-cart justify-content-center rounded-3 w-100 shadow-lg"
-                                style="padding-top: 1rem; padding-bottom: 1rem"
+                                class="jp-btn-cart w-100 justify-content-center"
+                                style="min-height: 44px"
                                 :style="`background:${btnColor}; color:${btnTextColor}`"
                                 :disabled="isOutOfStock(p)"
                                 :title="isOutOfStock(p) ? 'Stok habis' : ''"
@@ -627,12 +591,8 @@ const isOutOfStock = (p: Product) =>
                                     })
                                 "
                             >
-                                <i class="fa-solid fa-cart-shopping me-1"></i>
-                                {{
-                                    isOutOfStock(p)
-                                        ? 'Stok Habis'
-                                        : 'Tambah Keranjang'
-                                }}
+                                <i class="fa-solid fa-bag-shopping"></i>
+                                {{ isOutOfStock(p) ? 'Stok Habis' : 'Beli' }}
                             </button>
                         </div>
                     </article>
@@ -673,11 +633,5 @@ const isOutOfStock = (p: Product) =>
 }
 .on-sale-card:hover {
     transform: rotate(0deg) scale(1.1);
-}
-.jp-product-card {
-    transition: all 0.5s cubic-bezier(0.165, 0.84, 0.44, 1);
-}
-.jp-product-card:hover {
-    transform: translateY(-12px);
 }
 </style>

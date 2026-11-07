@@ -6,12 +6,14 @@ import { reactiveOmit } from "@vueuse/core"
 import { SwitchRoot, SwitchThumb } from "reka-ui"
 import { cn } from "@/lib/utils"
 
-const props = defineProps<SwitchRootProps & {
+// Default undefined wajib: tanpa ini Vue mengubah prop boolean yang tidak dikirim jadi false,
+// sehingga `modelValue ?? checked` selalu false dan switch yang memakai `:checked` terkunci mati.
+const props = withDefaults(defineProps<SwitchRootProps & {
     class?: HTMLAttributes["class"]
     modelValue?: boolean
     /** Nama lama (reka-ui v1). Halaman lama masih memakai `v-model:checked`. */
     checked?: boolean
-}>()
+}>(), { modelValue: undefined, checked: undefined })
 
 const emits = defineEmits<{
     "update:modelValue": [value: boolean]

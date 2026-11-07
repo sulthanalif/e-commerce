@@ -704,36 +704,8 @@ const dbPermNames = computed(
     () => new Set(props.permissions.map((p) => p.name)),
 );
 
-// Permission di database yang belum dimasukkan ke permissionSections tetap tampil di sini,
-// supaya permission baru tidak diam-diam hilang dari form.
-const listedPerms = new Set(
-    permissionSections.flatMap((s) => s.groups.flatMap((g) => g.permissions)),
-);
-const unlistedSection = computed((): typeof permissionSections => {
-    const perms = props.permissions
-        .map((p) => p.name)
-        .filter((n) => !listedPerms.has(n))
-        .sort();
-    return perms.length
-        ? [
-              {
-                  label: 'Lainnya',
-                  groups: [
-                      {
-                          label: 'Belum dikelompokkan',
-                          icon: Info,
-                          description:
-                              'Permission yang belum punya tempat di form ini',
-                          permissions: perms,
-                      },
-                  ],
-              },
-          ]
-        : [];
-});
-
 const filteredSections = computed(() =>
-    [...permissionSections, ...unlistedSection.value]
+    permissionSections
         .map((section) => ({
             ...section,
             groups: section.groups

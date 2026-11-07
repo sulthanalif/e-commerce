@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BotGuard from '@/components/BotGuard.vue';
 import ChatDrawer from '@/components/frontend/ChatDrawer.vue';
 import CheckinPopup from '@/components/frontend/CheckinPopup.vue';
 import { useCart } from '@/composables/useCart';
@@ -446,10 +447,14 @@ const cancelTwoFactor = () => {
     loginForm.reset('password');
 };
 
+const botGuard = ref<InstanceType<typeof BotGuard> | null>(null);
 const submitRegister = () => {
-    registerForm.post('/register', {
-        onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
-    });
+    registerForm
+        .transform((d) => ({ ...d, ...botGuard.value?.fields() }))
+        .post('/register', {
+            onSuccess: () => closeDrawerSmooth('jpLoginDrawer'),
+            onError: () => botGuard.value?.reset(),
+        });
 };
 
 const doLogout = () => {
@@ -2510,6 +2515,14 @@ onUnmounted(() => {
                             onblur="this.style.borderColor = '#d1d5db'"
                         />
                     </div>
+                    <BotGuard ref="botGuard" />
+                    <p
+                        v-if="(registerForm.errors as Record<string, string>).captcha"
+                        role="alert"
+                        style="margin: 0; font-size: 0.75rem; color: #dc2626"
+                    >
+                        {{ (registerForm.errors as Record<string, string>).captcha }}
+                    </p>
                     <button
                         type="submit"
                         :disabled="registerForm.processing"

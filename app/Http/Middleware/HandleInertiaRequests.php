@@ -74,6 +74,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'siteHeader'    => fn () => \App\Models\Header::first(),
             'whatsapp'      => fn () => $this->whatsapp(),
+            'turnstileSiteKey' => config('services.turnstile.secret_key') ? config('services.turnstile.site_key') : null,
             'helpSupport'   => function () {
                 $data = \App\Models\HelpSupport::first();
                 if (! $data) return null;

@@ -5,10 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import BotGuard from '@/components/BotGuard.vue';
 import AuthBase from '@/layouts/AuthLayout.vue';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 import { Form, Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+const botGuard = ref<InstanceType<typeof BotGuard> | null>(null);
 </script>
 
 <template>
@@ -22,6 +26,7 @@ import { Form, Head } from '@inertiajs/vue3';
             v-bind="store.form()"
             :reset-on-success="['password', 'password_confirmation']"
             v-slot="{ errors, processing }"
+            @error="botGuard?.reset()"
             class="flex flex-col gap-6"
         >
             <div class="grid gap-6">
@@ -81,6 +86,9 @@ import { Form, Head } from '@inertiajs/vue3';
                     />
                     <InputError :message="errors.password_confirmation" />
                 </div>
+
+                <BotGuard ref="botGuard" />
+                <InputError :message="(errors as Record<string, string>).captcha" />
 
                 <Button
                     type="submit"

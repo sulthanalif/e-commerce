@@ -35,6 +35,12 @@ return [
         ],
     ],
 
+    // Cloudflare Turnstile untuk form register. Kosongkan keduanya untuk mematikan (mis. di lokal).
+    'turnstile' => [
+        'site_key'   => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
     'shipper' => [
         'api_key'    => env('SHIPPER_API_KEY', ''),
         'base_url'   => env('SHIPPER_BASE_URL', 'https://merchant-api.shipper.id/v3'),

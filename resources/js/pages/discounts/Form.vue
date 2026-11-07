@@ -74,6 +74,7 @@ interface DiscountData {
     start_date: string;
     end_date: string;
     is_active: boolean;
+    is_priority: boolean;
     items: DiscountItem[];
 }
 
@@ -100,6 +101,7 @@ const form = useForm({
     start_date: props.discount?.start_date ?? '',
     end_date: props.discount?.end_date ?? '',
     is_active: props.discount?.is_active ?? true,
+    is_priority: props.discount?.is_priority ?? false,
     items: (props.discount?.items ?? []).map((i) => {
         const price = parseFloat(i.price as any) || 0;
         const value = parseFloat(i.value as any) || 0;
@@ -727,6 +729,24 @@ const breadcrumbs = [
                                 :checked="form.is_active"
                                 @update:checked="
                                     (v: boolean) => (form.is_active = v)
+                                "
+                            />
+                        </div>
+                        <div
+                            class="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3"
+                        >
+                            <div>
+                                <Label class="text-sm font-medium"
+                                    >Prioritaskan Diskon</Label
+                                >
+                                <p class="text-xs text-muted-foreground">
+                                    Kalau produk ada di beberapa diskon, diskon ini yang dipakai. Sesama prioritas, harga termurah yang menang.
+                                </p>
+                            </div>
+                            <Switch
+                                :checked="form.is_priority"
+                                @update:checked="
+                                    (v: boolean) => (form.is_priority = v)
                                 "
                             />
                         </div>

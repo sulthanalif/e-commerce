@@ -16,12 +16,14 @@ class Discount extends Model
         'start_date',
         'end_date',
         'is_active',
+        'is_priority',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date'   => 'date',
         'is_active'  => 'boolean',
+        'is_priority' => 'boolean',
     ];
 
     public function items(): HasMany

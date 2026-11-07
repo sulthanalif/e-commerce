@@ -11,5 +11,6 @@ readonly class StoreDiscountDto
         public string  $end_date,
         public bool    $is_active,
         public array   $items,  // [['product_id'=>int, 'type'=>string, 'value'=>float], ...]
+        public bool    $is_priority = false,
     ) {}
 }

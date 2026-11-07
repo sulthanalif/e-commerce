@@ -43,6 +43,7 @@ class DiscountService
                 'start_date'  => $dto->start_date,
                 'end_date'    => $dto->end_date,
                 'is_active'   => $dto->is_active,
+                'is_priority' => $dto->is_priority,
             ]);
 
             $now = now();
@@ -75,6 +76,7 @@ class DiscountService
                 'start_date'  => $dto->start_date,
                 'end_date'    => $dto->end_date,
                 'is_active'   => $dto->is_active,
+                'is_priority' => $dto->is_priority,
             ]);
 
             $discount->items()->delete();

@@ -152,7 +152,7 @@ class PcPackageService
                     $p    = $sku->product;
                     $raw  = (float) $sku->price;
 
-                    $di         = $sku->discountItems->first();
+                    $di         = $sku->appliedDiscount();
                     $finalPrice = $di ? $di->applyTo($raw) : $raw;
 
                     return [

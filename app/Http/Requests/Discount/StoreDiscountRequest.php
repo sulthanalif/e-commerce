@@ -20,6 +20,7 @@ class StoreDiscountRequest extends FormRequest
             'start_date'          => 'required|date',
             'end_date'            => 'required|date|after_or_equal:start_date',
             'is_active'           => 'required|boolean',
+            'is_priority'         => 'boolean',
             'items'               => 'required|array|min:1',
             'items.*.product_sku_id' => 'required|string',
             'items.*.type'        => 'required|in:percentage,fixed',
@@ -46,25 +47,6 @@ class StoreDiscountRequest extends FormRequest
             if (count($skuIds) !== count($uniqueSkuIds)) {
                 $validator->errors()->add('items', 'Ada SKU yang dimasukkan lebih dari sekali.');
             }
-
-            if ($validator->errors()->has('start_date') || $validator->errors()->has('end_date')) return;
-
-            // Satu SKU hanya boleh di satu diskon per rentang tanggal; kalau dobel, checkout mengambil diskon yang mana saja.
-            // Diskon nonaktif ikut dicek karena bisa diaktifkan lagi tanpa lewat form ini.
-            $clashes = \App\Models\DiscountItem::query()
-                ->whereIn('product_sku_id', $uniqueSkuIds)
-                ->whereHas('discount', fn ($q) => $q
-                    ->when($this->route('discount'), fn ($q, $id) => $q->whereKeyNot($id instanceof \App\Models\Discount ? $id->getKey() : $id))
-                    ->whereDate('start_date', '<=', $this->input('end_date'))
-                    ->whereDate('end_date', '>=', $this->input('start_date')))
-                ->with(['discount:id,title', 'productSku:id,sku_code'])
-                ->get();
-
-            if ($clashes->isNotEmpty()) {
-                $list = $clashes->take(5)->map(fn ($c) => "{$c->productSku?->sku_code} (\"{$c->discount->title}\")")->join(', ');
-                $more = $clashes->count() > 5 ? ' dan ' . ($clashes->count() - 5) . ' lainnya' : '';
-                $validator->errors()->add('items', "SKU sudah ada di diskon lain pada tanggal yang bertabrakan: {$list}{$more}.");
-            }
         });
     }
 
@@ -77,6 +59,7 @@ class StoreDiscountRequest extends FormRequest
             end_date:    $this->end_date,
             is_active:   (bool) $this->is_active,
             items:       $this->items,
+            is_priority: $this->boolean('is_priority'),
         );
     }
 }

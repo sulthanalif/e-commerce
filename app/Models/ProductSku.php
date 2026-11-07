@@ -52,4 +52,23 @@ class ProductSku extends Model
     {
         return $this->hasMany(DiscountItem::class);
     }
+
+    /**
+     * Urutan pakai diskon dari discountItems yang sudah di-load (pemanggil yang menyaring aktif/tanggal):
+     * diskon prioritas dulu, lalu harga akhir termurah. Versi SQL-nya di ProductCardService::effectivePriceSql.
+     */
+    public function discountCandidates()
+    {
+        $price = (float) $this->price;
+
+        return $this->discountItems
+            ->sortBy(fn (DiscountItem $di) => [$di->discount?->is_priority ? 0 : 1, $di->applyTo($price)])
+            ->values();
+    }
+
+    /** Diskon yang dipakai SKU ini. */
+    public function appliedDiscount(): ?DiscountItem
+    {
+        return $this->discountCandidates()->first();
+    }
 }

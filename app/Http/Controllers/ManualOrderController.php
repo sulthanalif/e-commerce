@@ -224,7 +224,7 @@ class ManualOrderController extends Controller
             ->get()
             ->map(function ($sku) {
                 $basePrice  = (float) $sku->price;
-                $discItem   = $sku->discountItems->first();
+                $discItem   = $sku->appliedDiscount();
                 $finalPrice = $basePrice;
                 $discountLabel = null;
 

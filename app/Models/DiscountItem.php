@@ -18,6 +18,9 @@ class DiscountItem extends Model
         'max_qty',
     ];
 
+    // is_priority dibutuhkan setiap kali diskon untuk SKU dipilih (ProductSku::discountCandidates).
+    protected $with = ['discount'];
+
     protected $casts = [
         'value'   => 'decimal:2',
         'max_qty' => 'integer',

@@ -212,26 +212,53 @@ it('can store, update and delete discounts via HTTP controller endpoints', funct
     $sku->delete();
 });
 
-it('rejects a sku already in another discount with overlapping dates', function () {
+it('picks the priority discount first, then the cheapest one', function () {
+    $category = Category::create(['name' => 'Kat Prio', 'slug' => 'kat-prio-' . rand(1000, 9999), 'is_active' => true]);
+    $product = Product::create([
+        'id' => (string) Str::ulid(),
+        'name' => 'Produk Prio',
+        'product_code' => 'PRIO-' . rand(1000, 9999),
+        'slug' => 'produk-prio-' . rand(1000, 9999),
+        'category_id' => $category->id,
+        'description' => 'Test',
+        'is_active' => true,
+    ]);
     $sku = ProductSku::create([
         'id' => (string) Str::ulid(),
-        'product_id' => (Product::first() ?? Product::factory()->create())->id,
-        'sku_code' => 'SKU-CLASH-' . rand(1000, 9999),
+        'product_id' => $product->id,
+        'sku_code' => 'SKU-PRIO-' . rand(1000, 9999),
         'price' => 100000,
         'stock' => 10,
         'weight' => 500,
     ]);
-    $payload = fn (string $title, $start, $end) => [
-        'title' => $title, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'is_active' => true,
-        'items' => [['product_sku_id' => $sku->id, 'type' => 'fixed', 'value' => 10000, 'max_qty' => null]],
-    ];
+    $make = function (bool $priority, int $off) use ($sku) {
+        $d = Discount::create(['title' => 'D' . $off, 'start_date' => today(), 'end_date' => today()->addDay(), 'is_active' => true, 'is_priority' => $priority]);
+        DiscountItem::create(['discount_id' => $d->id, 'product_sku_id' => $sku->id, 'type' => 'fixed', 'value' => $off]);
+    };
+    $pick = function () use ($sku) {
+        $s = ProductSku::with(['discountItems' => fn ($q) => $q->active()])->find($sku->id);
+        $sql = \Illuminate\Support\Facades\DB::table('products')->where('id', $s->product_id)
+            ->selectRaw('(' . \App\Services\ProductCardService::effectivePriceSql() . ') as p')->value('p');
+        return [$s->appliedDiscount()->applyTo((float) $s->price), (float) $sql];
+    };
 
-    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event A', now(), now()->addDays(5)))
-        ->assertSessionHasNoErrors();
+    // Hanya diskon biasa: termurah menang.
+    $make(false, 30000);
+    $make(false, 10000);
+    expect($pick())->toBe([70000.0, 70000.0]);
 
-    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event B', now()->addDays(5), now()->addDays(9)))
-        ->assertSessionHasErrors('items');
+    // Diskon prioritas menang walau potongannya lebih kecil.
+    $make(true, 5000);
+    expect($pick())->toBe([95000.0, 95000.0]);
 
-    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event C', now()->addDays(6), now()->addDays(9)))
-        ->assertSessionHasNoErrors();
+    // Sesama prioritas: termurah.
+    $make(true, 20000);
+    expect($pick())->toBe([80000.0, 80000.0]);
+
+    // SKU yang sama di dua diskon dengan tanggal bertabrakan tetap boleh disimpan.
+    $this->actingAs($this->user)->post(route('discounts.store'), [
+        'title' => 'Dobel', 'start_date' => today()->toDateString(), 'end_date' => today()->addDay()->toDateString(), 'is_active' => true, 'is_priority' => true,
+        'items' => [['product_sku_id' => $sku->id, 'type' => 'fixed', 'value' => 1000, 'max_qty' => null]],
+    ])->assertSessionHasNoErrors();
+    expect(Discount::where('title', 'Dobel')->value('is_priority'))->toBeTrue();
 });

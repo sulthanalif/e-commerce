@@ -114,7 +114,7 @@ class LandingPageController extends Controller
                 $bestSkuId     = null;
                 $discountLabel = null;
                 foreach ($p->skus as $sku) {
-                    $di = $sku->discountItems->first();
+                    $di = $sku->appliedDiscount();
                     if (! $di) continue;
                     $raw = (float) $sku->price;
                     $fp  = $di->applyTo($raw);
@@ -145,7 +145,7 @@ class LandingPageController extends Controller
                     'sold'                => (int) ($p->sold_count ?? 0),
                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                         $raw  = (float) $sku->price;
-                        $di   = $sku->discountItems->first();
+                        $di   = $sku->appliedDiscount();
                         $disc = $di?->applyTo($raw);
                         return [
                             'id'             => $sku->id,
@@ -291,7 +291,7 @@ class LandingPageController extends Controller
                                 $bestSkuId     = null;
                                 $discountLabel = null;
                                 foreach ($p->skus as $sku) {
-                                    $di = $sku->discountItems->first();
+                                    $di = $sku->appliedDiscount();
                                     if (! $di) continue;
                                     $raw = (float) $sku->price;
                                     $fp  = $di->applyTo($raw);
@@ -324,7 +324,7 @@ class LandingPageController extends Controller
                                     'sold'                => (int) ($p->sold_count ?? 0),
                                     'skus'             => $p->skus->map(function ($sku) use ($eventLabels) {
                                         $raw  = (float) $sku->price;
-                                        $di   = $sku->discountItems->first();
+                                        $di   = $sku->appliedDiscount();
                                         $disc = $di?->applyTo($raw);
                                         return [
                                             'id'             => $sku->id,

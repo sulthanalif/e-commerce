@@ -39,7 +39,7 @@ class ProductCardService
     public function skuFinalPrice($sku): array
     {
         $raw = (float) $sku->price;
-        $di  = $sku->discountItems->first();
+        $di  = $sku->appliedDiscount();
         if (! $di) return ['price' => $raw, 'original' => null, 'discItem' => null, 'label' => null];
 
         $this->eventNames ??= Event::whereNotNull('discount_id')->pluck('name', 'discount_id')->toArray();
@@ -138,7 +138,15 @@ class ProductCardService
                 JOIN discounts d ON d.id = di.discount_id
                     AND d.is_active = 1
                     AND CURDATE() BETWEEN d.start_date AND d.end_date
-                WHERE ps.product_id = products.id),
+                WHERE ps.product_id = products.id
+                    -- sama dengan ProductSku::discountCandidates: kalau SKU punya diskon prioritas aktif, diskon biasa diabaikan
+                    AND (d.is_priority = 1 OR NOT EXISTS (
+                        SELECT 1 FROM discount_items dip
+                        JOIN discounts dp ON dp.id = dip.discount_id
+                            AND dp.is_active = 1 AND dp.is_priority = 1
+                            AND CURDATE() BETWEEN dp.start_date AND dp.end_date
+                        WHERE dip.product_sku_id = ps.id
+                    ))),
                 (SELECT MIN(ps2.price) FROM product_skus ps2 WHERE ps2.product_id = products.id)
             )
         ";

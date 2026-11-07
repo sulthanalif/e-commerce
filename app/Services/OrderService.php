@@ -609,24 +609,18 @@ class OrderService
             }
 
             $basePrice             = (float) $sku->price;
-            $discItem              = $sku->discountItems->first();
             $finalPrice            = $basePrice;
             $appliedDiscountItemId = null;
 
-            if ($discItem) {
-                if ($discItem->max_qty !== null) {
-                    $soldQty = \App\Models\OrderItem::where('discount_item_id', $discItem->id)
-                        ->whereHas('order', fn ($q) => $q->whereNotIn('status', ['cancelled']))
-                        ->sum('quantity');
-                    if ($soldQty >= $discItem->max_qty) {
-                        $discItem = null;
-                    }
-                }
+            // Diskon pertama yang kuotanya masih ada; kalau kuota diskon prioritas habis, turun ke diskon berikutnya.
+            $discItem = $sku->discountCandidates()->first(fn ($di) => $di->max_qty === null
+                || \App\Models\OrderItem::where('discount_item_id', $di->id)
+                    ->whereHas('order', fn ($q) => $q->whereNotIn('status', ['cancelled']))
+                    ->sum('quantity') < $di->max_qty);
 
-                if ($discItem) {
-                    $finalPrice = $discItem->applyTo($basePrice);
-                    $appliedDiscountItemId = $discItem->id;
-                }
+            if ($discItem) {
+                $finalPrice = $discItem->applyTo($basePrice);
+                $appliedDiscountItemId = $discItem->id;
             }
 
             $subtotal += $finalPrice * $cartItem['qty'];

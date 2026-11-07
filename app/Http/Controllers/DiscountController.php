@@ -70,6 +70,7 @@ class DiscountController extends Controller implements HasMiddleware
                 'start_date'  => $discount->start_date->toDateString(),
                 'end_date'    => $discount->end_date->toDateString(),
                 'is_active'   => $discount->is_active,
+                'is_priority' => $discount->is_priority,
                 'items'       => $discount->items->map(fn ($item) => [
                     'product_sku_id' => $item->product_sku_id,
                     'product_name'   => $item->productSku?->product?->name ?? 'Produk',

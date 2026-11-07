@@ -202,7 +202,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
         $variants = $p->skus->map(function ($sku) use ($showDiscount) {
             $raw   = (float) $sku->price;
             // SKU bisa ikut lebih dari satu diskon terpilih: pakai harga termurah.
-            $final = $showDiscount ? $sku->discountItems->map(fn ($di) => $di->applyTo($raw))->min() : null;
+            $final = $showDiscount ? $sku->appliedDiscount()?->applyTo($raw) : null;
             $label = $sku->attributeValues->map(fn ($av) => $av->value)->filter()->implode(' / ');
 
             return [

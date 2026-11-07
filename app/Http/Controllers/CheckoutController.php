@@ -478,7 +478,7 @@ class CheckoutController extends Controller
 
         $result = $skus->map(function ($sku) {
             $raw  = (float) $sku->price;
-            $di   = $sku->discountItems->first();
+            $di   = $sku->appliedDiscount();
             $price = $raw;
             $original = null;
             $label = null;

@@ -211,3 +211,27 @@ it('can store, update and delete discounts via HTTP controller endpoints', funct
 
     $sku->delete();
 });
+
+it('rejects a sku already in another discount with overlapping dates', function () {
+    $sku = ProductSku::create([
+        'id' => (string) Str::ulid(),
+        'product_id' => (Product::first() ?? Product::factory()->create())->id,
+        'sku_code' => 'SKU-CLASH-' . rand(1000, 9999),
+        'price' => 100000,
+        'stock' => 10,
+        'weight' => 500,
+    ]);
+    $payload = fn (string $title, $start, $end) => [
+        'title' => $title, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(), 'is_active' => true,
+        'items' => [['product_sku_id' => $sku->id, 'type' => 'fixed', 'value' => 10000, 'max_qty' => null]],
+    ];
+
+    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event A', now(), now()->addDays(5)))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event B', now()->addDays(5), now()->addDays(9)))
+        ->assertSessionHasErrors('items');
+
+    $this->actingAs($this->user)->post(route('discounts.store'), $payload('Event C', now()->addDays(6), now()->addDays(9)))
+        ->assertSessionHasNoErrors();
+});

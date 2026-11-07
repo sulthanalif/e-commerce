@@ -68,9 +68,10 @@ const fmtPrice = (n: number) =>
         maximumFractionDigits: 0,
     }).format(n);
 
+// Dari harga asli vs harga akhir, jadi diskon Rp juga dapat badge.
 const discPct = (p: Product) =>
-    p.discount_type === 'percentage' && p.discount_value
-        ? p.discount_value
+    p.discounted_price && p.discounted_price < p.min_price
+        ? Math.max(1, Math.round((1 - p.discounted_price / p.min_price) * 100))
         : null;
 
 const stats = computed(() => [

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BotGuard from '@/components/BotGuard.vue';
 import { usePolling } from '@/composables/usePolling';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import {
@@ -29,6 +30,8 @@ const emit = defineEmits<{ login: [] }>();
 const page = usePage();
 const { waLink } = useWhatsapp();
 const user = computed(() => (page.props as any).auth?.user as { name: string } | null);
+const guestChatEnabled = computed(() => !!(page.props as any).guestChatEnabled);
+const api = computed(() => (user.value ? '/chat' : '/chat/guest'));
 const help = computed(
     () =>
         (page.props as any).helpSupport as {
@@ -62,12 +65,23 @@ const draft = ref('');
 const sendError = ref('');
 const pendingRef = ref<ChatOpenDetail | null>(null);
 const showNewBelow = ref(false);
-const MAX = 2000;
+const MAX = computed(() => (user.value ? 2000 : 1000));
+
+const nameEl = ref<HTMLInputElement | null>(null);
+const botGuard = ref<InstanceType<typeof BotGuard> | null>(null);
+const guestName = ref('');
+const starting = ref(false);
+const stateReady = ref(false);
 
 /** Payload pesan yang gagal, supaya bisa dikirim ulang persis sama. */
 const failedPayloads = new Map<string, { body: string; ref: ChatOpenDetail | null }>();
 
 const isClosed = computed(() => session.value?.status === 'closed');
+
+/** Tamu tanpa sesi terbuka: pesan berikutnya memulai sesi baru, jadi perlu nama dan cek bot. */
+const guestStart = computed(
+    () => !user.value && guestChatEnabled.value && (!session.value || isClosed.value),
+);
 
 const QUICK_QUESTIONS = [
     'Saya mau cek status pesanan saya',
@@ -81,11 +95,13 @@ const loadState = async () => {
     loading.value = true;
     loadError.value = false;
     try {
-        const { data } = await axios.get('/chat/state');
+        const { data } = await axios.get(`${api.value}/state`);
         session.value = data.session;
         messages.value = data.messages;
         history.value = data.history;
         unread.value = 0;
+        guestName.value ||= user.value ? '' : (data.session?.customer_name ?? '');
+        stateReady.value = true;
         await scrollToBottom();
         if (session.value?.status === 'open') poll.start();
     } catch {
@@ -97,7 +113,7 @@ const loadState = async () => {
 
 const pollOnce = async () => {
     if (!session.value || session.value.status !== 'open') return false;
-    const res = await axios.get('/chat/poll', {
+    const res = await axios.get(`${api.value}/poll`, {
         params: {
             session: session.value.id,
             after: lastServerId(messages.value),
@@ -121,11 +137,50 @@ const pollOnce = async () => {
 const poll = usePolling(pollOnce);
 
 const badgePoll = usePolling(async () => {
-    const { data } = await axios.get('/chat/unread');
+    const { data } = await axios.get(`${api.value}/unread`);
     const changed = data.unread !== unread.value;
     unread.value = data.unread;
     return changed;
 }, 60_000);
+
+/** Tamu yang belum pernah chat tidak punya apa pun untuk dicek. */
+const watchesBadge = () =>
+    !!user.value || !!(page.props as any).chat || session.value?.status === 'open';
+
+const errorText = (e: any, fallback: string) => {
+    const status = e?.response?.status;
+    if (status === 429) return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu sebentar lalu coba lagi.';
+    if (status !== 422) return fallback;
+    const errors = e.response.data?.errors as Record<string, string[]> | undefined;
+    return errors ? Object.values(errors)[0][0] : (e.response.data?.message ?? 'Pesan tidak valid.');
+};
+
+const startGuest = async () => {
+    const body = draft.value.trim();
+    const name = guestName.value.trim();
+    if (!body || !name || starting.value) return;
+
+    starting.value = true;
+    sendError.value = '';
+    try {
+        await axios.post('/chat/guest/start', {
+            name,
+            body,
+            ref: pendingRef.value ? { type: pendingRef.value.type, id: pendingRef.value.id } : null,
+            ...botGuard.value?.fields(),
+        });
+        draft.value = '';
+        pendingRef.value = null;
+        nextTick(autosize);
+        await loadState();
+    } catch (e: any) {
+        // Token Turnstile sekali pakai: percobaan berikutnya butuh token baru.
+        botGuard.value?.reset();
+        sendError.value = errorText(e, 'Chat gagal dimulai. Periksa koneksi lalu coba lagi.');
+    } finally {
+        starting.value = false;
+    }
+};
 
 const send = async (body: string, attach: ChatOpenDetail | null, retryOf?: string) => {
     sendError.value = '';
@@ -136,7 +191,7 @@ const send = async (body: string, attach: ChatOpenDetail | null, retryOf?: strin
         id: tempId,
         body,
         is_admin: false,
-        sender_name: user.value?.name ?? '',
+        sender_name: user.value?.name ?? guestName.value,
         ref: attach ? { type: attach.type, title: attach.title, url: '' } : null,
         created_at: new Date().toISOString(),
         pending: true,
@@ -147,7 +202,7 @@ const send = async (body: string, attach: ChatOpenDetail | null, retryOf?: strin
     await scrollToBottom();
 
     try {
-        const { data } = await axios.post('/chat/messages', {
+        const { data } = await axios.post(`${api.value}/messages`, {
             body,
             ref: attach ? { type: attach.type, id: attach.id } : null,
         });
@@ -170,19 +225,15 @@ const send = async (body: string, attach: ChatOpenDetail | null, retryOf?: strin
         messages.value = messages.value.map((m) =>
             m.id === tempId ? { ...m, pending: false, failed: true } : m,
         );
-        const status = e?.response?.status;
-        sendError.value =
-            status === 429
-                ? 'Terlalu banyak pesan dalam waktu singkat. Tunggu sebentar lalu kirim ulang.'
-                : status === 422
-                  ? (e.response.data?.message ?? 'Pesan tidak valid.')
-                  : 'Pesan gagal terkirim. Periksa koneksi lalu ketuk "Kirim ulang".';
+        sendError.value = errorText(e, 'Pesan gagal terkirim. Periksa koneksi lalu ketuk "Kirim ulang".');
     }
 };
 
 const submit = () => {
+    if (guestStart.value) return startGuest();
+
     const body = draft.value.trim();
-    if (!body || body.length > MAX) return;
+    if (!body || body.length > MAX.value) return;
     const attach = pendingRef.value;
     draft.value = '';
     pendingRef.value = null;
@@ -280,14 +331,14 @@ const visitRef = (url: string) => {
 const onShown = () => {
     isOpen.value = true;
     badgePoll.stop();
-    if (user.value) loadState();
-    setTimeout(() => inputEl.value?.focus(), 50);
+    if (user.value || guestChatEnabled.value) loadState();
+    setTimeout(() => (guestStart.value && !guestName.value ? nameEl.value : inputEl.value)?.focus(), 50);
 };
 
 const onHidden = () => {
     isOpen.value = false;
     poll.stop();
-    if (user.value) badgePoll.start();
+    if (watchesBadge()) badgePoll.start();
 };
 
 const onOpenRequest = async (e: Event) => {
@@ -302,7 +353,7 @@ onMounted(async () => {
     root.value?.addEventListener('shown.bs.offcanvas', onShown);
     root.value?.addEventListener('hidden.bs.offcanvas', onHidden);
     window.addEventListener('jp-chat-open', onOpenRequest);
-    if (user.value) badgePoll.start();
+    if (watchesBadge()) badgePoll.start();
     await loadOffcanvas();
 });
 
@@ -352,8 +403,8 @@ onUnmounted(() => {
             ></button>
         </header>
 
-        <!-- Guest: chat butuh akun supaya admin tahu siapa yang bertanya -->
-        <div v-if="!user" class="jp-chat-guest">
+        <!-- Chat tamu dimatikan: arahkan ke login atau WhatsApp -->
+        <div v-if="!user && !guestChatEnabled" class="jp-chat-guest">
             <i class="fa-regular fa-comments jp-chat-guest-icon" aria-hidden="true"></i>
             <p class="jp-chat-guest-title">Masuk dulu untuk chat dengan admin</p>
             <p class="jp-chat-guest-text">
@@ -560,6 +611,20 @@ onUnmounted(() => {
                     </button>
                 </div>
                 <p v-if="sendError" class="jp-chat-error" role="alert">{{ sendError }}</p>
+                <div v-if="guestStart" class="jp-chat-guest-start">
+                    <label for="jpChatName" class="jp-chat-label">Nama kamu</label>
+                    <input
+                        id="jpChatName"
+                        ref="nameEl"
+                        v-model="guestName"
+                        class="jp-chat-name"
+                        type="text"
+                        maxlength="50"
+                        autocomplete="name"
+                        :disabled="starting"
+                    />
+                    <BotGuard v-if="stateReady" ref="botGuard" />
+                </div>
                 <div class="jp-chat-input-row">
                     <label for="jpChatInput" class="visually-hidden">Tulis pesan</label>
                     <textarea
@@ -570,14 +635,14 @@ onUnmounted(() => {
                         rows="1"
                         :maxlength="MAX"
                         placeholder="Tulis pesan…"
-                        :disabled="loading && !session"
+                        :disabled="(loading && !session) || starting"
                         @input="autosize"
                         @keydown="onKeydown"
                     ></textarea>
                     <button
                         type="submit"
                         class="jp-chat-send"
-                        :disabled="!draft.trim()"
+                        :disabled="!draft.trim() || starting || (guestStart && !guestName.trim())"
                         aria-label="Kirim pesan"
                     >
                         <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
@@ -586,6 +651,10 @@ onUnmounted(() => {
                 <p class="jp-chat-hint">
                     <span>Enter untuk kirim, Shift+Enter untuk baris baru</span>
                     <span v-if="draft.length > MAX - 200">{{ draft.length }}/{{ MAX }}</span>
+                </p>
+                <p v-if="guestStart" class="jp-chat-login">
+                    Sudah punya akun?
+                    <button type="button" class="jp-chat-link" @click="emit('login')">Masuk</button>
                 </p>
             </form>
         </template>
@@ -974,6 +1043,43 @@ onUnmounted(() => {
     margin: 0 0 0.5rem;
     font-size: var(--jp-text-xs);
     color: var(--jp-danger);
+}
+.jp-chat-guest-start {
+    margin-bottom: 0.5rem;
+}
+.jp-chat-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--jp-text-xs);
+    font-weight: var(--jp-fw-semibold);
+    color: var(--jp-gray-700);
+}
+.jp-chat-name {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--jp-gray-300);
+    border-radius: var(--jp-radius-lg);
+    font-size: 16px; /* di bawah 16px, Safari iOS men-zoom halaman saat input difokus */
+}
+.jp-chat-name:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 1px;
+    border-color: transparent;
+}
+.jp-chat-login {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    margin: 0;
+    font-size: var(--jp-text-xs);
+    color: var(--jp-gray-600);
+}
+.jp-chat-login .jp-chat-link {
+    min-height: 44px;
 }
 .jp-chat-input-row {
     display: flex;

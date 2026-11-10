@@ -11,9 +11,10 @@ class ChatSession extends Model
 
     public const STATUS_OPEN = 'open';
     public const STATUS_CLOSED = 'closed';
+    public const STATUS_SPAM = 'spam'; // tidak tampil di tab inbox mana pun
 
     protected $fillable = [
-        'user_id', 'customer_name', 'status', 'last_message_at', 'awaiting_reply',
+        'user_id', 'guest_token_hash', 'guest_ip', 'customer_name', 'status', 'last_message_at', 'awaiting_reply',
         'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at',
     ];
 

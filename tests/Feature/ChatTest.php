@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ChatSession;
+use App\Models\StoreSetting;
 use App\Models\User;
 use Spatie\Permission\Models\Permission;
 
@@ -73,6 +74,27 @@ test('order refs only attach to the sender own orders', function () {
     $this->actingAs($this->customer)
         ->postJson(route('chat.send'), ['body' => 'Pesanan saya', 'ref' => ['type' => 'order', 'id' => 'INV-BUKAN-MILIK']])
         ->assertCreated()->assertJsonPath('message.ref', null);
+});
+
+test('customers cannot send while live chat is off, and it is on by default', function () {
+    sendAsCustomer($this->customer)->assertCreated();
+
+    StoreSetting::set('chat_enabled', '0');
+
+    sendAsCustomer($this->customer)->assertStatus(422)->assertJsonPath('message', 'Live chat sedang tidak tersedia. Silakan hubungi kami lewat WhatsApp.');
+    expect(ChatSession::where('user_id', $this->customer->id)->first()->messages()->count())->toBe(1);
+});
+
+test('store profile saves the live chat toggle', function () {
+    Permission::firstOrCreate(['name' => 'setting-store', 'guard_name' => 'web']);
+    $this->admin->givePermissionTo('setting-store');
+
+    $this->actingAs($this->admin)
+        ->put(route('admin-settings.profile.update'), ['store_name' => 'Toko', 'chat_enabled' => false]);
+    expect(StoreSetting::get('chat_enabled'))->toBe('0');
+
+    $this->put(route('admin-settings.profile.update'), ['store_name' => 'Toko', 'chat_enabled' => true]);
+    expect(StoreSetting::get('chat_enabled'))->toBe('1');
 });
 
 test('empty messages are rejected', function () {

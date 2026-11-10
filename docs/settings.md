@@ -17,6 +17,8 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `store_city` | string | `Jakarta Pusat` | Kota toko |
 | `store_postal_code` | string | `10110` | Kode pos toko |
 | `bank_accounts` | JSON array | BCA + Mandiri | Daftar rekening bank (array of {bank, account_number, account_name}) |
+| `chat_enabled` | bool | true | Live chat pelanggan. Mati: tombol chat di toko hilang dan pengiriman pesan ditolak |
+| `chat_guest_enabled` | bool | true | Chat tanpa login. Mati: tamu diarahkan ke login atau WhatsApp. Di produksi juga butuh `TURNSTILE_SECRET_KEY` |
 
 **Halaman setelan:** `admin-settings.profile.*` → `Settings/StoreProfileController`
 

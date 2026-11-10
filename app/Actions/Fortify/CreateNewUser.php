@@ -3,8 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use App\Services\TurnstileService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -72,8 +71,8 @@ class CreateNewUser implements CreatesNewUsers
             $fail('Pendaftaran gagal. Muat ulang halaman lalu coba lagi.');
         }
 
-        $secret = config('services.turnstile.secret_key');
-        if (! $secret) {
+        $turnstile = app(TurnstileService::class);
+        if (! $turnstile->enabled()) {
             return;
         }
 
@@ -82,21 +81,7 @@ class CreateNewUser implements CreatesNewUsers
             $fail('Selesaikan verifikasi anti-bot dulu.');
         }
 
-        try {
-            $ok = Http::asForm()->timeout(5)
-                ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                    'secret'   => $secret,
-                    'response' => $token,
-                    'remoteip' => request()->ip(),
-                ])
-                ->json('success') === true;
-        } catch (\Throwable $e) {
-            // Cloudflare tidak terjangkau: tolak (fail closed), tapi catat supaya ketahuan kalau sering.
-            Log::warning('Turnstile siteverify gagal: ' . $e->getMessage());
-            $ok = false;
-        }
-
-        if (! $ok) {
+        if (! $turnstile->verify($token)) {
             $fail('Verifikasi anti-bot gagal. Coba lagi.');
         }
     }

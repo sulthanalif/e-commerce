@@ -220,7 +220,10 @@ const page = usePage();
 
 // Hanya pelanggan yang login; guest (akses lewat token) pakai WhatsApp dari panel bantuan.
 const canAskAdmin = computed(
-    () => !!(page.props as any).auth?.user && !(page.props as any).chat?.staff,
+    () =>
+        (page.props as any).chatEnabled &&
+        !!(page.props as any).auth?.user &&
+        !(page.props as any).chat?.staff,
 );
 const askAboutOrder = () =>
     openChat({

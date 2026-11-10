@@ -7,11 +7,15 @@ use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\StoreSetting;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Chat pelanggan ↔ admin berbasis polling.
@@ -21,6 +25,14 @@ use Illuminate\Support\Str;
  */
 class ChatService
 {
+    public const GUEST_COOKIE = 'jp_guest_chat';
+
+    /** Rem darurat kalau botnet lolos batas per IP: inbox staf tidak boleh banjir. */
+    private const GUEST_SESSIONS_PER_HOUR = 30;
+
+    private const GUEST_MAX_UNREAD = 10;
+    private const GUEST_BLOCK_HOURS = 24;
+
     public function openSessionFor(User $user): ?ChatSession
     {
         return ChatSession::where('user_id', $user->id)->where('status', ChatSession::STATUS_OPEN)->first();
@@ -67,7 +79,7 @@ class ChatService
                     'status'        => ChatSession::STATUS_OPEN,
                 ]);
 
-            $message = $this->appendMessage($session, $user, false, $body, $this->resolveRef($user, $ref));
+            $message = $this->appendMessage($session, $user, $user->name, false, $body, $this->resolveRef($user, $ref));
 
             $session->forceFill([
                 'last_message_at' => $message->created_at,
@@ -79,6 +91,166 @@ class ChatService
         });
     }
 
+    /** Produksi wajib Turnstile: tanpa key, chat tamu tidak dibuka sama sekali. */
+    public function guestChatAvailable(): bool
+    {
+        $settings = StoreSetting::whereIn('key', ['chat_enabled', 'chat_guest_enabled'])->pluck('value', 'key');
+        $on = fn (string $key) => filter_var($settings[$key] ?? '1', FILTER_VALIDATE_BOOLEAN);
+
+        return $on('chat_enabled')
+            && $on('chat_guest_enabled')
+            && (app(TurnstileService::class)->enabled() || ! app()->isProduction());
+    }
+
+    public function guestTokenFrom(Request $request): ?string
+    {
+        $token = $request->cookie(self::GUEST_COOKIE);
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /** Sesi terbuka tamu, atau sesi terakhir yang sudah ditutup. Sesi spam tidak pernah dikembalikan. */
+    public function guestSession(?string $token): ?ChatSession
+    {
+        if (! $token) {
+            return null;
+        }
+
+        return ChatSession::where('guest_token_hash', $this->guestHash($token))
+            ->whereIn('status', [ChatSession::STATUS_OPEN, ChatSession::STATUS_CLOSED])
+            ->latest('id')
+            ->first();
+    }
+
+    public function unreadForGuest(?string $token): int
+    {
+        $session = $this->guestSession($token);
+
+        return $session?->isOpen() ? (int) $session->user_unread : 0;
+    }
+
+    /**
+     * Pesan pertama tamu, satu-satunya jalan membuat sesi tamu. Pemanggil sudah lolos cek bot.
+     *
+     * @param  array{type: string, id: string}|null  $ref
+     * @return array{0: ChatMessage, 1: string} pesan dan token untuk cookie
+     */
+    public function startGuest(string $name, string $body, ?array $ref, ?string $token, string $ip): array
+    {
+        $this->rejectBlockedGuest($token, $ip);
+
+        // Dua tab: tab kedua belum tahu sesinya sudah ada, jadi cukup lanjutkan sesi itu.
+        if ($token && $this->guestSession($token)?->isOpen()) {
+            return [$this->sendFromGuest($token, $body, $ref, $ip), $token];
+        }
+
+        // ponytail: batas global tanpa kunci, bisa lewat sedikit saat banyak request bersamaan.
+        $recent = ChatSession::whereNotNull('guest_token_hash')->where('created_at', '>=', now()->subHour())->count();
+        if ($recent >= self::GUEST_SESSIONS_PER_HOUR) {
+            $this->failGuest('Chat tamu sedang penuh. Silakan hubungi kami lewat WhatsApp.');
+        }
+
+        $token ??= Str::random(40);
+
+        $message = DB::transaction(function () use ($name, $body, $ref, $token, $ip) {
+            $session = ChatSession::create([
+                'guest_token_hash' => $this->guestHash($token),
+                'guest_ip'         => $ip,
+                'customer_name'    => $name,
+                'status'           => ChatSession::STATUS_OPEN,
+            ]);
+
+            $message = $this->appendMessage($session, null, $name, false, $body, $this->resolveRef(null, $ref));
+
+            $session->forceFill([
+                'last_message_at' => $message->created_at,
+                'awaiting_reply'  => true,
+                'admin_unread'    => 1,
+            ])->save();
+
+            return $message;
+        });
+
+        return [$message, $token];
+    }
+
+    /** @param  array{type: string, id: string}|null  $ref */
+    public function sendFromGuest(?string $token, string $body, ?array $ref, string $ip): ChatMessage
+    {
+        $this->rejectBlockedGuest($token, $ip);
+
+        return DB::transaction(function () use ($token, $body, $ref) {
+            $session = $token
+                ? ChatSession::where('guest_token_hash', $this->guestHash($token))
+                    ->where('status', ChatSession::STATUS_OPEN)
+                    ->lockForUpdate()
+                    ->first()
+                : null;
+
+            if (! $session) {
+                $this->failGuest('Sesi chat ini sudah selesai. Tutup lalu buka lagi chat untuk memulai sesi baru.');
+            }
+
+            if ($session->admin_unread >= self::GUEST_MAX_UNREAD) {
+                $this->failGuest('Pesanmu sudah kami terima. Tunggu balasan admin sebelum mengirim lagi.');
+            }
+
+            $message = $this->appendMessage($session, null, $session->customer_name, false, $body, $this->resolveRef(null, $ref));
+
+            $session->forceFill([
+                'last_message_at' => $message->created_at,
+                'awaiting_reply'  => true,
+                'admin_unread'    => $session->admin_unread + 1,
+            ])->save();
+
+            return $message;
+        });
+    }
+
+    /** Sembunyikan sesi dari kedua tab inbox, lalu blokir cookie dan IP tamunya. */
+    public function markSpam(ChatSession $session, User $admin): bool
+    {
+        if (! $session->guest_token_hash || ! $session->isOpen()) {
+            return false;
+        }
+
+        $session->forceFill([
+            'status'         => ChatSession::STATUS_SPAM,
+            'closed_by'      => $admin->id,
+            'closed_at'      => now(),
+            'awaiting_reply' => false,
+            'admin_unread'   => 0,
+            'user_unread'    => 0,
+        ])->save();
+
+        $until = now()->addHours(self::GUEST_BLOCK_HOURS);
+        Cache::put('chat:guest:block:token:' . $session->guest_token_hash, true, $until);
+        if ($session->guest_ip) {
+            Cache::put('chat:guest:block:ip:' . $session->guest_ip, true, $until);
+        }
+
+        ActivityLog::record('chat', 'spam', "Menandai chat tamu {$session->customer_name} sebagai spam", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    private function guestHash(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    private function rejectBlockedGuest(?string $token, string $ip): void
+    {
+        if (Cache::has('chat:guest:block:ip:' . $ip) || ($token && Cache::has('chat:guest:block:token:' . $this->guestHash($token)))) {
+            $this->failGuest('Chat tamu tidak bisa dipakai dari perangkat ini. Silakan hubungi kami lewat WhatsApp.');
+        }
+    }
+
+    private function failGuest(string $message): never
+    {
+        throw ValidationException::withMessages(['body' => $message]);
+    }
+
     public function sendFromAdmin(ChatSession $session, User $admin, string $body): ?ChatMessage
     {
         return DB::transaction(function () use ($session, $admin, $body) {
@@ -87,7 +259,7 @@ class ChatService
                 return null;
             }
 
-            $message = $this->appendMessage($session, $admin, true, $body);
+            $message = $this->appendMessage($session, $admin, $admin->name, true, $body);
 
             // Admin membalas berarti semua pesan pelanggan sebelumnya sudah dibaca.
             $session->forceFill([
@@ -163,6 +335,7 @@ class ChatService
             'id'                 => $session->id,
             'status'             => $session->status,
             'customer_name'      => $session->customer_name,
+            'is_guest'           => $session->guest_token_hash !== null,
             'admin_last_read_id' => $session->admin_last_read_id,
             'created_at'         => $session->created_at?->toIso8601String(),
             'closed_at'          => $session->closed_at?->toIso8601String(),
@@ -223,6 +396,7 @@ class ChatService
             ->through(fn (ChatSession $s) => [
                 'id'              => $s->id,
                 'customer_name'   => $s->customer_name,
+                'is_guest'        => $s->guest_token_hash !== null,
                 'status'          => $s->status,
                 'awaiting_reply'  => $s->awaiting_reply,
                 'admin_unread'    => $s->admin_unread,
@@ -258,7 +432,7 @@ class ChatService
         ];
     }
 
-    private function appendMessage(ChatSession $session, User $sender, bool $isAdmin, string $body, ?array $ref = null): ChatMessage
+    private function appendMessage(ChatSession $session, ?User $sender, string $senderName, bool $isAdmin, string $body, ?array $ref = null): ChatMessage
     {
         // Poll membaca "id > cursor", jadi ID wajib naik sesuai urutan simpan. ULID dari dua proses
         // pada milidetik yang sama bisa terbalik; sesi sudah dikunci, jadi cukup bandingkan dengan
@@ -272,8 +446,8 @@ class ChatService
 
         $message = new ChatMessage([
             'chat_session_id' => $session->id,
-            'sender_id'       => $sender->id,
-            'sender_name'     => $sender->name,
+            'sender_id'       => $sender?->id,
+            'sender_name'     => $senderName,
             'is_admin'        => $isAdmin,
             'body'            => trim($body),
             'ref'             => $ref,
@@ -285,7 +459,7 @@ class ChatService
     }
 
     /** Ubah {type, id} dari klien jadi kartu siap tampil. Ref yang tidak valid dibuang diam-diam. */
-    private function resolveRef(User $user, ?array $ref): ?array
+    private function resolveRef(?User $user, ?array $ref): ?array
     {
         if (! $ref) {
             return null;
@@ -300,6 +474,11 @@ class ChatService
                 'url'   => '/product/' . $product->id,
                 'image' => $product->primaryImage?->image_path ? Storage::url($product->primaryImage->image_path) : null,
             ] : null;
+        }
+
+        // Tamu tidak bisa membuktikan pesanan itu miliknya.
+        if (! $user) {
+            return null;
         }
 
         $order = Order::where('user_id', $user->id)->where('order_number', $ref['id'])->first();

@@ -22,8 +22,9 @@ export type ChatMessage = {
 
 export type ChatSession = {
     id: string;
-    status: 'open' | 'closed';
+    status: 'open' | 'closed' | 'spam';
     customer_name: string;
+    is_guest: boolean;
     admin_last_read_id: string | null;
     created_at: string | null;
     closed_at: string | null;

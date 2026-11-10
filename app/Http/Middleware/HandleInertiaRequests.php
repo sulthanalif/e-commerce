@@ -208,8 +208,12 @@ class HandleInertiaRequests extends Middleware
             // Staf (chat-page) melihat jumlah sesi yang menunggu balasan, pelanggan melihat pesan belum dibaca.
             'chat' => function () use ($request) {
                 $user = $request->user();
-                if (! $user) return null;
                 $chat = app(\App\Services\ChatService::class);
+                if (! $user) {
+                    $token = $chat->guestTokenFrom($request);
+
+                    return $token ? ['staff' => false, 'count' => $chat->unreadForGuest($token)] : null;
+                }
 
                 return $user->can('chat-page')
                     ? ['staff' => true, 'count' => $chat->awaitingCount()]
@@ -230,6 +234,8 @@ class HandleInertiaRequests extends Middleware
             'aiChatEnabled' => fn () => $this->isAiChatEnabledForUser($request),
             'twoFactorFeature' => fn () => filter_var($this->settings()['two_factor_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
             'checkoutEnabled' => fn () => filter_var($this->settings()['checkout_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
+            'chatEnabled' => fn () => filter_var($this->settings()['chat_enabled'] ?? '1', FILTER_VALIDATE_BOOLEAN),
+            'guestChatEnabled' => fn () => ! $request->user() && app(\App\Services\ChatService::class)->guestChatAvailable(),
         ];
     }
 

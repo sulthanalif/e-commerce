@@ -80,6 +80,15 @@ class ChatController extends Controller
         ], 201);
     }
 
+    public function spam(Request $request, ChatSession $session)
+    {
+        if (! $this->chat->markSpam($session, $request->user())) {
+            return response()->json(['message' => 'Hanya sesi tamu yang masih terbuka yang bisa ditandai spam.'], 422);
+        }
+
+        return response()->noContent();
+    }
+
     public function close(Request $request, ChatSession $session)
     {
         if (! $this->chat->close($session, $request->user())) {

@@ -2,7 +2,7 @@
 
 ## Deskripsi
 
-Chat dua arah antara pelanggan yang login dan staf (admin & sales). Berbasis **polling**, bukan WebSocket, karena hosting-nya shared hosting (tidak bisa menjalankan Reverb/Node). Guest diarahkan ke login atau WhatsApp.
+Chat dua arah antara pelanggan (login atau tamu) dan staf (admin & sales). Berbasis **polling**, bukan WebSocket, karena hosting-nya shared hosting (tidak bisa menjalankan Reverb/Node). Lihat bagian Chat tamu di bawah.
 
 Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi terbuka. Staf menutup sesi kalau urusannya selesai; pesan pelanggan berikutnya membuka sesi baru, sesi lama tetap tersimpan sebagai riwayat read-only. **Tidak ada route hapus**, riwayat chat sengaja permanen. Kalau akun pelanggan dihapus, sesinya tetap ada (`user_id` jadi null, nama tersimpan di `customer_name`).
 
@@ -50,6 +50,22 @@ Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi te
 - "Tanya soal pesanan ini" di detail pesanan (kartu pesanan, hanya kalau pesanan milik pengirim)
 
 Kartu produk/pesanan disimpan sebagai salinan JSON (`chat_messages.ref`) supaya tetap terbaca walau datanya berubah.
+
+## Chat tamu
+
+Pengunjung tanpa akun cukup mengisi nama dan pesan. Route `/chat/guest/*` ada di luar grup auth (`GuestChatController`), alur pelanggan login tidak berubah.
+
+- **Identitas:** cookie acak `jp_guest_chat` (HttpOnly, 30 hari), database hanya menyimpan SHA-256-nya di `guest_token_hash`. Session Laravel tidak dipakai karena habis 120 menit dan berganti saat login. ID sesi dari klien tidak pernah dipercaya.
+- **Cek bot:** `BotGuard` (honeypot, minimal 3 detik, Turnstile) di `StartGuestChatRequest`, sekali per sesi. Tidak ada baris database sebelum lolos. Sesi yang ditutup admin harus dimulai lagi lewat cek yang sama.
+- **Batas:** 10 sesi baru/jam per IP, 30 sesi tamu/jam di seluruh toko, 10 pesan/menit per sesi browser, 30 pesan/menit per IP, 10 pesan belum dibaca per sesi.
+- **Isi:** maksimal 1000 karakter, tanpa link, nama hanya huruf. Lampiran pesanan dibuang karena tamu tidak bisa membuktikan pemiliknya.
+- **Spam:** tombol Spam di inbox mengubah status jadi `spam` (hilang dari kedua tab) dan memblokir cookie serta IP selama 24 jam lewat cache.
+
+## Saklar
+
+Setelan → Profil Toko → Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
+
+Saklar kedua `chat_guest_enabled` (default aktif) hanya mematikan chat tamu. Di `APP_ENV=production`, chat tamu juga tidak muncul selama `TURNSTILE_SECRET_KEY` kosong.
 
 ## Permission
 

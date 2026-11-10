@@ -545,7 +545,9 @@ const badgeClass = (type?: string | null) => {
 const fmt = (p: number) => 'Rp ' + p.toLocaleString('id-ID');
 
 // Staf membalas chat dari panel admin, jadi tombol tanya admin hanya untuk pelanggan & guest.
-const canAskAdmin = computed(() => !(page.props as any).chat?.staff);
+const canAskAdmin = computed(
+    () => (page.props as any).chatEnabled && !(page.props as any).chat?.staff,
+);
 const askAdmin = () =>
     openChat({ type: 'product', id: String(product.id), title: product.name });
 

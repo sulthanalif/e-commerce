@@ -9,6 +9,7 @@ import {
     CheckCircle,
     Image as ImageIcon,
     MessageCircle,
+    MessagesSquare,
     Monitor,
     ShoppingCart,
     Store,
@@ -22,6 +23,8 @@ interface Settings {
     store_email: string;
     whatsapp_number: string;
     checkout_enabled: boolean;
+    chat_enabled: boolean;
+    chat_guest_enabled: boolean;
     app_name: string;
     app_icon: string | null;
     app_logo: string | null;
@@ -57,6 +60,8 @@ const form = useForm({
     store_email: props.settings.store_email ?? '',
     whatsapp_number: props.settings.whatsapp_number ?? '',
     checkout_enabled: Boolean(props.settings.checkout_enabled),
+    chat_enabled: Boolean(props.settings.chat_enabled),
+    chat_guest_enabled: Boolean(props.settings.chat_guest_enabled),
     app_name: props.settings.app_name ?? '',
     app_icon: null as File | null,
     app_logo: null as File | null,
@@ -303,6 +308,85 @@ const submit = () => {
                             </p>
                         </div>
                     </div>
+                </div>
+
+                <!-- Live Chat: saklar tombol chat pelanggan di toko -->
+                <div
+                    class="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                >
+                    <div class="space-y-1">
+                        <h2
+                            class="flex items-center gap-2 font-bold text-gray-800"
+                        >
+                            <MessagesSquare class="h-4 w-4" /> Live Chat
+                        </h2>
+                        <p class="text-xs leading-relaxed text-gray-500">
+                            {{
+                                form.chat_enabled
+                                    ? 'Tombol chat tampil di toko. Pelanggan bisa mengirim pesan, dan staf membalas dari menu Chat Pelanggan.'
+                                    : 'Semua tombol chat di toko disembunyikan dan pelanggan tidak bisa mengirim pesan. Riwayat chat tetap tersimpan.'
+                            }}
+                        </p>
+                    </div>
+
+                    <label
+                        for="chat_enabled"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center"
+                    >
+                        <input
+                            id="chat_enabled"
+                            type="checkbox"
+                            v-model="form.chat_enabled"
+                            aria-label="Live Chat"
+                            class="peer sr-only"
+                        />
+                        <div
+                            class="h-6 w-11 rounded-full bg-gray-200 transition-colors duration-200 ease-in-out peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                        ></div>
+                        <div
+                            class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out peer-checked:translate-x-5"
+                        ></div>
+                    </label>
+                </div>
+
+                <!-- Chat tamu: bisa dimatikan sendiri kalau spam lolos -->
+                <div
+                    v-if="form.chat_enabled"
+                    class="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                >
+                    <div class="space-y-1">
+                        <h2
+                            class="flex items-center gap-2 font-bold text-gray-800"
+                        >
+                            <MessagesSquare class="h-4 w-4" /> Chat Tamu
+                        </h2>
+                        <p class="text-xs leading-relaxed text-gray-500">
+                            {{
+                                form.chat_guest_enabled
+                                    ? 'Pengunjung tanpa akun bisa chat cukup dengan mengisi nama dan lolos verifikasi Cloudflare. Di server produksi, chat tamu baru muncul kalau key Turnstile sudah diisi.'
+                                    : 'Pengunjung tanpa akun diarahkan untuk masuk atau menghubungi WhatsApp. Pelanggan yang login tetap bisa chat.'
+                            }}
+                        </p>
+                    </div>
+
+                    <label
+                        for="chat_guest_enabled"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center"
+                    >
+                        <input
+                            id="chat_guest_enabled"
+                            type="checkbox"
+                            v-model="form.chat_guest_enabled"
+                            aria-label="Chat Tamu"
+                            class="peer sr-only"
+                        />
+                        <div
+                            class="h-6 w-11 rounded-full bg-gray-200 transition-colors duration-200 ease-in-out peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                        ></div>
+                        <div
+                            class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out peer-checked:translate-x-5"
+                        ></div>
+                    </label>
                 </div>
 
                 <!-- WhatsApp: nomor tujuan + template pesan tiap tombol -->

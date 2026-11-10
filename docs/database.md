@@ -526,7 +526,7 @@ Halaman kustom dari Page Builder. `id` ULID, `title`, `slug` (unique, boleh beri
 
 ### chat_sessions
 
-Sesi chat pelanggan ↔ staf. `id` ULID, `user_id` (nullable, null on delete), `customer_name`, `status` (open|closed), `last_message_at`, `awaiting_reply` (pesan terakhir dari pelanggan), `user_unread`, `admin_unread` (counter badge), `admin_last_read_id` (ULID pesan terakhir yang dibaca staf), `closed_by`, `closed_at`. Paling banyak satu sesi `open` per user.
+Sesi chat pelanggan ↔ staf. `id` ULID, `user_id` (nullable, null on delete), `guest_token_hash` (SHA-256 cookie tamu, null untuk pelanggan login), `guest_ip`, `customer_name`, `status` (open|closed|spam), `last_message_at`, `awaiting_reply` (pesan terakhir dari pelanggan), `user_unread`, `admin_unread` (counter badge), `admin_last_read_id` (ULID pesan terakhir yang dibaca staf), `closed_by`, `closed_at`. Paling banyak satu sesi `open` per user.
 
 ### chat_messages
 

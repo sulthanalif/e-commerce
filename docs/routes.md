@@ -277,6 +277,13 @@ GET  /chat/poll               → chat.poll (?session&after&v, 204 kalau tidak a
 GET  /chat/unread             → chat.unread
 GET  /chat/history/{session}  → chat.history (isi sesi yang sudah ditutup)
 POST /chat/messages           → chat.send [throttle:20,1]
+
+GET  /chat/guest/state        → chat.guest.state (publik, sesi dari cookie tamu)
+GET  /chat/guest/poll         → chat.guest.poll (?after&v, 204 kalau tidak ada perubahan)
+GET  /chat/guest/unread       → chat.guest.unread
+POST /chat/guest/start        → chat.guest.start (nama + pesan pertama + cek bot) [throttle:10,60,ip]
+POST /chat/guest/messages     → chat.guest.send [throttle:10,1 + throttle:30,1,ip]
+POST /admin/chat/{session}/spam → admin-chat.spam (hanya sesi tamu yang terbuka)
 ```
 
 Staf (`can:chat-page`, termasuk sales):

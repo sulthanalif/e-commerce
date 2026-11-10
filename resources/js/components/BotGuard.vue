@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Anti-bot untuk form register. Pasangannya di server: CreateNewUser::rejectBots().
+// Anti-bot untuk form register dan chat tamu. Pasangannya di server:
+// CreateNewUser::rejectBots() dan StartGuestChatRequest.
 // Field-nya ikut terkirim dua cara: lewat `name` (form HTML biasa / <Form> Inertia)
 // atau lewat fields() untuk useForm().
 import { usePage } from '@inertiajs/vue3';
@@ -50,6 +51,8 @@ onMounted(async () => {
     widgetId = window.turnstile.render(box.value, {
         sitekey: siteKey,
         language: 'id',
+        // Widget normal lebarnya 300px, tidak muat di layar 320px.
+        size: box.value.clientWidth < 300 ? 'compact' : 'normal',
         'response-field': false,
         callback: (t: string) => (token.value = t),
         'expired-callback': () => (token.value = ''),

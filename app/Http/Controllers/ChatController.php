@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SendChatMessageRequest;
 use App\Models\ChatSession;
+use App\Models\StoreSetting;
 use App\Services\ChatService;
 use Illuminate\Http\Request;
 
@@ -52,6 +53,13 @@ class ChatController extends Controller
 
     public function send(SendChatMessageRequest $request)
     {
+        // 422 supaya drawer yang masih terbuka menampilkan pesan ini, bukan "periksa koneksi".
+        abort_unless(
+            filter_var(StoreSetting::get('chat_enabled', '1'), FILTER_VALIDATE_BOOLEAN),
+            422,
+            'Live chat sedang tidak tersedia. Silakan hubungi kami lewat WhatsApp.',
+        );
+
         $message = $this->chat->sendFromCustomer($request->user(), $request->validated('body'), $request->validated('ref'));
 
         return response()->json([

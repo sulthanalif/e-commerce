@@ -21,7 +21,7 @@ import {
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { ArrowLeft, Lock, Package, Receipt, Send, UserRound } from 'lucide-vue-next';
+import { ArrowLeft, Ban, Lock, Package, Receipt, Send, UserRound } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Chat Pelanggan', href: '/admin/chat' }];
@@ -29,6 +29,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Chat Pelanggan', href: '/admin/
 type InboxItem = {
     id: string;
     customer_name: string;
+    is_guest: boolean;
     status: 'open' | 'closed';
     awaiting_reply: boolean;
     admin_unread: number;
@@ -123,6 +124,8 @@ const sendError = ref('');
 const sending = ref(false);
 const closeOpen = ref(false);
 const closing = ref(false);
+const spamOpen = ref(false);
+const markingSpam = ref(false);
 
 const scrollToBottom = async () => {
     await nextTick();
@@ -165,7 +168,7 @@ const threadPoll = usePolling(async () => {
     session.value = res.data.session;
     messages.value = mergeMessages(messages.value, res.data.messages);
     if (atBottom) await scrollToBottom();
-    if (session.value?.status === 'closed') threadPoll.stop();
+    if (session.value?.status !== 'open') threadPoll.stop();
     return res.data.messages.length > 0;
 });
 
@@ -227,6 +230,22 @@ const closeSession = async () => {
     }
 };
 
+const markSpam = async () => {
+    if (!session.value) return;
+    markingSpam.value = true;
+    try {
+        await axios.post(`/admin/chat/${session.value.id}/spam`);
+        spamOpen.value = false;
+        back();
+        reloadInbox();
+    } catch (e: any) {
+        sendError.value = e?.response?.data?.message ?? 'Gagal menandai spam. Coba lagi.';
+        spamOpen.value = false;
+    } finally {
+        markingSpam.value = false;
+    }
+};
+
 const back = () => {
     selectedId.value = null;
     session.value = null;
@@ -237,7 +256,7 @@ const back = () => {
 const showSender = (i: number) =>
     messages.value[i].is_admin && (i === 0 || !messages.value[i - 1].is_admin || messages.value[i - 1].sender_name !== messages.value[i].sender_name);
 
-const isClosed = computed(() => session.value?.status === 'closed');
+const isClosed = computed(() => !!session.value && session.value.status !== 'open');
 
 onMounted(async () => {
     await reloadInbox();
@@ -312,6 +331,7 @@ onMounted(async () => {
                                         <span class="flex items-center justify-between gap-2">
                                             <span class="truncate text-sm" :class="s.admin_unread ? 'font-semibold' : 'font-medium'">
                                                 {{ s.customer_name }}
+                                                <span v-if="s.is_guest" class="ml-1 rounded border px-1 text-xs font-normal text-muted-foreground">Tamu</span>
                                             </span>
                                             <span v-if="s.last_message_at" class="shrink-0 text-xs text-muted-foreground">
                                                 {{ dateTimeLabel(s.last_message_at) }}
@@ -365,8 +385,18 @@ onMounted(async () => {
                             <Button variant="outline" size="sm" class="max-md:min-h-11 xl:hidden" :aria-expanded="showInfo" @click="showInfo = !showInfo">
                                 <UserRound class="size-4" /> Info
                             </Button>
-                            <Button v-if="session && !isClosed" variant="outline" size="sm" class="max-md:min-h-11" @click="closeOpen = true">
-                                <Lock class="size-4" /> Tutup sesi
+                            <Button v-if="session && !isClosed" variant="outline" size="sm" class="max-md:min-h-11" title="Tutup sesi" @click="closeOpen = true">
+                                <Lock class="size-4" /> <span :class="{ 'max-sm:sr-only': session.is_guest }">Tutup sesi</span>
+                            </Button>
+                            <Button
+                                v-if="session?.is_guest && !isClosed"
+                                variant="outline"
+                                size="sm"
+                                class="text-destructive max-md:min-h-11"
+                                title="Tandai spam"
+                                @click="spamOpen = true"
+                            >
+                                <Ban class="size-4" /> <span class="max-sm:sr-only">Spam</span>
                             </Button>
                         </header>
 
@@ -384,6 +414,7 @@ onMounted(async () => {
                                             <li v-if="!customer.orders.length" class="text-muted-foreground">Belum pernah memesan.</li>
                                         </ul>
                                     </template>
+                                    <p v-else-if="session?.is_guest" class="text-muted-foreground">Tamu tanpa akun. Balasanmu terbaca saat tamu membuka chat lagi di browser yang sama.</p>
                                     <p v-else class="text-muted-foreground">Akun pelanggan ini sudah dihapus.</p>
                                 </div>
 
@@ -482,6 +513,7 @@ onMounted(async () => {
                                         <li v-if="!customer.orders.length" class="text-muted-foreground">Belum pernah memesan.</li>
                                     </ul>
                                 </template>
+                                <p v-else-if="session?.is_guest" class="text-muted-foreground">Tamu tanpa akun. Balasanmu terbaca saat tamu membuka chat lagi di browser yang sama.</p>
                                 <p v-else-if="!threadLoading" class="text-muted-foreground">Akun pelanggan ini sudah dihapus. Riwayat chat tetap tersimpan.</p>
 
                                 <template v-if="historyList.length">
@@ -515,6 +547,14 @@ onMounted(async () => {
             confirm-text="Tutup sesi"
             :is-loading="closing"
             @confirm="closeSession"
+        />
+        <AlertDialog
+            v-model:open="spamOpen"
+            title="Tandai chat ini sebagai spam?"
+            :description="`Percakapan dengan ${session?.customer_name ?? 'tamu'} hilang dari inbox. Browser dan jaringan tamu ini tidak bisa chat selama 24 jam, termasuk tamu lain di jaringan yang sama.`"
+            confirm-text="Tandai spam"
+            :is-loading="markingSpam"
+            @confirm="markSpam"
         />
     </AppLayout>
 </template>

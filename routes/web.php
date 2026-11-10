@@ -136,6 +136,18 @@ Route::post('/analytics/track-product-event', [\App\Http\Controllers\ProductAnal
 Route::get('/careers', [CareerController::class, 'index'])->name('careers.index');
 Route::post('/careers/{id}/apply', [CareerController::class, 'apply'])->name('careers.apply')->middleware('throttle:3,60');
 
+// Chat tamu tanpa login. Batas per IP sengaja longgar karena pengguna seluler sering berbagi IP;
+// penyaring utamanya Turnstile saat memulai sesi.
+Route::prefix('chat/guest')->name('chat.guest.')->controller(\App\Http\Controllers\GuestChatController::class)->group(function () {
+    Route::middleware('throttle:120,1')->group(function () {
+        Route::get('state', 'state')->name('state');
+        Route::get('poll', 'poll')->name('poll');
+        Route::get('unread', 'unread')->name('unread');
+    });
+    Route::post('start', 'start')->name('start')->middleware('throttle:10,60,ip');
+    Route::post('messages', 'send')->name('send')->middleware(['throttle:10,1', 'throttle:30,1,ip']);
+});
+
 Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
     // ── Frontend user routes (semua role bisa akses) ───────────────────────────
     Route::get('/account', [AccountController::class, 'show'])->name('account.profile');
@@ -183,6 +195,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
         Route::middleware('throttle:30,1')->group(function () {
             Route::post('{session}/messages', [\App\Http\Controllers\Admin\ChatController::class, 'send'])->name('send');
             Route::post('{session}/close', [\App\Http\Controllers\Admin\ChatController::class, 'close'])->name('close');
+            Route::post('{session}/spam', [\App\Http\Controllers\Admin\ChatController::class, 'spam'])->name('spam');
         });
     });
 

@@ -67,6 +67,7 @@ class HeaderService
             // diam-diam jatuh ke slide bawaan — banner yang sudah di-upload
             // tidak muncul sama sekali.
             'navbar'    => $dto->navbar->values()->toArray(),
+            'navbar_style' => $dto->navbar_style,
             'jumbotron' => $processedJumbotron->values()->toArray(),
             'stats'     => $dto->stats->values()->toArray(),
             'footer'    => $dto->footer->values()->toArray(),

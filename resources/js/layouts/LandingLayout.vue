@@ -5,6 +5,7 @@ import CheckinPopup from '@/components/frontend/CheckinPopup.vue';
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
+import { NAV_STYLE_DEFAULT, type NavStyle, navStyleVars } from '@/lib/navStyle';
 import { socialIconClass } from '@/lib/utils';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -23,10 +24,12 @@ const siteHeader = computed(
             email?: string;
             day_open?: string;
             hot_sale?: Array<{ icon?: string; title: string; value: string }>;
+            navbar_style?: NavStyle | null;
             navbar?: Array<{
                 title: string;
                 link: string;
                 is_sale?: boolean;
+                is_highlight?: boolean;
                 sections?: Array<{
                     label: string;
                     cols?: number;
@@ -244,12 +247,17 @@ const hardNavigateFromDrawer = (url: string, drawerId: string) => {
 // Nomor & pesan diatur admin di Settings -> Profil Toko (lihat useWhatsapp).
 const helpWaLink = computed(() => waLink());
 
+const navVariant = computed(() => siteHeader.value?.navbar_style?.variant ?? NAV_STYLE_DEFAULT.variant);
+const navVars = computed(() => navStyleVars(siteHeader.value?.navbar_style));
+
 // Chat admin: staf (admin/sales) membalas dari panel admin, jadi drawer pelanggan tidak dipasang.
-// Guest tetap dapat drawer-nya, isinya ajakan login + WhatsApp.
+// Guest tetap dapat drawer-nya: form chat tamu, atau ajakan login + WhatsApp kalau chat tamu mati.
 const chatProp = computed(
     () => (page.props as any).chat as { staff: boolean; count: number } | null,
 );
-const showChat = computed(() => !chatProp.value?.staff);
+const showChat = computed(
+    () => (page.props as any).chatEnabled && !chatProp.value?.staff,
+);
 const chatUnread = ref(chatProp.value?.staff ? 0 : (chatProp.value?.count ?? 0));
 
 const authUser = computed(
@@ -790,7 +798,8 @@ onUnmounted(() => {
     ═══════════════════════════════════════ -->
     <nav
         :class="['jp-navbar', { scrolled: isScrolled }]"
-        :style="navbarStyle"
+        :style="[navbarStyle, navVars]"
+        :data-nav-style="navVariant"
         role="navigation"
         aria-label="Navigasi utama"
         id="jpNavbar"
@@ -834,6 +843,7 @@ onUnmounted(() => {
                                 <Link
                                     :href="nav.link"
                                     class="jp-nav-link"
+                                    :class="{ highlight: nav.is_highlight }"
                                     role="menuitem"
                                     aria-haspopup="true"
                                     aria-expanded="false"
@@ -907,6 +917,7 @@ onUnmounted(() => {
                                     'jp-nav-link',
                                     {
                                         sale: nav.is_sale,
+                                        highlight: nav.is_highlight,
                                         active:
                                             !nav.is_sale &&
                                             isNavActive(nav.link),
@@ -943,6 +954,7 @@ onUnmounted(() => {
                                     :key="nav.title"
                                     :href="nav.link"
                                     class="jp-mega-item jp-mega-item-title"
+                                    :class="{ highlight: nav.is_highlight }"
                                     role="menuitem"
                                 >
                                     {{ nav.title }}
@@ -1070,7 +1082,7 @@ onUnmounted(() => {
                         }}</span>
                     </Link>
                     <button
-                        v-if="showChat && authUser"
+                        v-if="showChat && (authUser || (page.props as any).guestChatEnabled)"
                         class="jp-nav-icon-btn"
                         type="button"
                         data-bs-toggle="offcanvas"
@@ -1162,6 +1174,8 @@ onUnmounted(() => {
         id="jpMobileMenu"
         aria-labelledby="jpMobileMenuLabel"
         style="width: 300px; max-width: 90vw"
+        :style="navVars"
+        :data-nav-style="navVariant"
     >
         <div
             class="offcanvas-header"
@@ -1224,7 +1238,10 @@ onUnmounted(() => {
                             <button
                                 type="button"
                                 class="jp-mobile-nav-link jp-mobile-nav-toggle"
-                                :class="{ open: openMobileNav === nIdx }"
+                                :class="{
+                                    open: openMobileNav === nIdx,
+                                    highlight: nav.is_highlight,
+                                }"
                                 :aria-expanded="openMobileNav === nIdx"
                                 :aria-controls="`jp-mobile-sub-${nIdx}`"
                                 @click="
@@ -1291,7 +1308,7 @@ onUnmounted(() => {
                             :href="nav.link"
                             :class="[
                                 'jp-mobile-nav-link',
-                                { sale: nav.is_sale },
+                                { sale: nav.is_sale, highlight: nav.is_highlight },
                             ]"
                         >
                             <i v-if="nav.is_sale" class="fa-solid fa-fire"></i>

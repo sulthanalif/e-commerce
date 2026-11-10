@@ -9,7 +9,9 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import NavStylePicker from '@/components/NavStylePicker.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { NAV_STYLE_DEFAULT, type NavStyle } from '@/lib/navStyle';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
     ArrowDown,
@@ -47,6 +49,7 @@ interface NavItem {
     title: string;
     link: string;
     is_sale: boolean;
+    is_highlight: boolean;
     sections: NavSection[];
 }
 
@@ -75,6 +78,7 @@ interface HeaderData {
     day_open: string;
     hot_sale: HotSaleItem[];
     navbar: NavItem[];
+    navbar_style?: NavStyle | null;
     jumbotron: JumbotronItem[];
     stats: Array<{ label: string; value: string }>;
     footer: Array<{ icon: string; title: string; sub_title: string }>;
@@ -108,6 +112,7 @@ const form = useForm({
                   title: nav.title ?? '',
                   link: nav.link ?? '',
                   is_sale: nav.is_sale ?? false,
+                  is_highlight: nav.is_highlight ?? false,
                   sections: (nav.sections ?? []).map((s: any) => ({
                       label: s.label ?? '',
                       cols: s.cols ?? 2,
@@ -119,7 +124,8 @@ const form = useForm({
                       })),
                   })),
               }))
-            : [{ title: '', link: '', is_sale: false, sections: [] }],
+            : [{ title: '', link: '', is_sale: false, is_highlight: false, sections: [] }],
+    navbar_style: { ...NAV_STYLE_DEFAULT, ...props.header?.navbar_style } as NavStyle,
     jumbotron: props.header?.jumbotron?.map((j) => ({
         title: j.title ?? '',
         title_accent: j.title_accent ?? '',
@@ -159,7 +165,7 @@ const addHotSale = () => form.hot_sale.push({ icon: '', title: '', value: '' });
 const removeHotSale = (i: number) => form.hot_sale.splice(i, 1);
 
 const addNavItem = () =>
-    form.navbar.push({ title: '', link: '', is_sale: false, sections: [] });
+    form.navbar.push({ title: '', link: '', is_sale: false, is_highlight: false, sections: [] });
 const removeNavItem = (i: number) => form.navbar.splice(i, 1);
 // Urutan di sini = urutan menu di navbar website.
 const moveNavItem = (i: number, dir: -1 | 1) => {
@@ -405,6 +411,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                             </Button>
                         </CardHeader>
                         <CardContent class="space-y-3 pt-3">
+                            <NavStylePicker v-model="form.navbar_style" :items="form.navbar" />
                             <div
                                 v-for="(nav, navIdx) in form.navbar"
                                 :key="navIdx"
@@ -465,6 +472,26 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                                 "
                                             />
                                             On Sale
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            :variant="
+                                                (nav as any).is_highlight
+                                                    ? 'default'
+                                                    : 'outline'
+                                            "
+                                            size="sm"
+                                            class="h-8 gap-1 text-xs"
+                                            :aria-pressed="(nav as any).is_highlight"
+                                            title="Tonjolkan menu ini di navbar"
+                                            @click="
+                                                (nav as any).is_highlight = !(
+                                                    nav as any
+                                                ).is_highlight
+                                            "
+                                        >
+                                            <Megaphone class="h-3 w-3" />
+                                            Highlight
                                         </Button>
                                         <Button
                                             type="button"

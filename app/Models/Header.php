@@ -18,6 +18,7 @@ class Header extends Model
         'day_open',
         'hot_sale',
         'navbar',
+        'navbar_style',
         'jumbotron',
         'stats',
         'footer'
@@ -26,6 +27,7 @@ class Header extends Model
     protected $casts = [
         'hot_sale' => 'array',
         'navbar' => 'array',
+        'navbar_style' => 'array',
         'jumbotron' => 'array',
         'stats' => 'array',
         'footer' => 'array',

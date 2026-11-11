@@ -16,6 +16,7 @@ interface EventItem {
     start_date: string | null;
     end_date: string | null;
     is_active: boolean;
+    sort_order: number;
     theme_color: string;
     banner_image: string | null;
 }
@@ -159,6 +160,11 @@ const confirmDelete = () => {
                                 Status
                             </th>
                             <th
+                                class="px-4 py-3 text-left font-medium text-muted-foreground"
+                            >
+                                Urutan
+                            </th>
+                            <th
                                 class="px-4 py-3 text-right font-medium text-muted-foreground"
                             >
                                 Aksi
@@ -234,6 +240,9 @@ const confirmDelete = () => {
                                               : 'Non-aktif'
                                     }}
                                 </Badge>
+                            </td>
+                            <td class="px-4 py-3 tabular-nums text-muted-foreground">
+                                {{ event.sort_order }}
                             </td>
                             <td class="px-4 py-3">
                                 <div

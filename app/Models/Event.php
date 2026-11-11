@@ -14,7 +14,7 @@ class Event extends Model
 
     protected $fillable = [
         'name', 'slug', 'type', 'start_date', 'end_date',
-        'is_active', 'headline', 'subheadline',
+        'is_active', 'sort_order', 'headline', 'subheadline',
         'theme_color', 'banner_image', 'config', 'discount_id',
     ];
 
@@ -22,6 +22,7 @@ class Event extends Model
         'start_date' => 'datetime',
         'end_date'   => 'datetime',
         'is_active'  => 'boolean',
+        'sort_order' => 'integer',
         'config'     => 'array',
     ];
 

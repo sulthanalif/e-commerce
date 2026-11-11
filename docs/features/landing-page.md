@@ -262,6 +262,14 @@ superadmin pun tidak memilikinya.
 - Punya `slug` unik untuk halaman event publik (`/event/{slug}`)
 - Bisa diattach ke `discount_id` (diskon yang berlaku saat event)
 - Punya tanggal mulai dan selesai (datetime)
+- **Boleh lebih dari satu event aktif di periode yang sama.** Tidak ada lagi validasi bentrok jadwal.
+  Homepage menerima prop `activeEvents` (array) dan menampilkannya sebagai slider. Urutan slide:
+  `sort_order` naik (field "Urutan di Slider" di form admin, default 0, angka kecil duluan); kalau
+  sama, yang paling cepat berakhir di depan dan event tanpa `end_date` paling belakang.
+  - Scroll-snap bawaan browser (`.jp-event-track`), jadi swipe di HP tanpa library.
+  - Titik indikator selalu tampil kalau event > 1; tombol panah hanya muncul saat hover di desktop.
+  - Autoplay 6 detik, berhenti saat hover/fokus/disentuh, dan mati kalau `prefers-reduced-motion`.
+  - Countdown dihitung per slide dari satu jam bersama yang diperbarui per menit.
 - **Pengaturan Stok Produk:**
   - Opsi `show_out_of_stock` di dalam `config` (`config.show_out_of_stock`).
   - **Default: false (nonaktif)** — produk dalam diskon event yang semua stok SKU-nya habis (`total_stock <= 0`) otomatis difilter dan tidak ditampilkan di halaman event publik (`/event/{slug}`).

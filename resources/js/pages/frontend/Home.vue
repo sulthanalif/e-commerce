@@ -148,7 +148,8 @@ const props = defineProps<{
         description?: string;
         is_active: boolean;
     }[];
-    activeEvent?: {
+    activeEvents?: {
+        id: string;
         name: string;
         slug: string;
         type: string;
@@ -157,7 +158,7 @@ const props = defineProps<{
         theme_color: string;
         banner_image: string | null;
         end_date: string | null;
-    } | null;
+    }[];
     latestPosts?: {
         slug: string;
         title: string;
@@ -844,23 +845,49 @@ const eventTypeIcon: Record<string, string> = {
     new_arrival: 'fa-solid fa-sparkles',
 };
 
-const eventCountdown = ref('');
+// Satu jam bersama untuk semua countdown event, diperbarui per menit.
+const nowMs = ref(Date.now());
 let eventCountdownTimer: ReturnType<typeof setInterval> | null = null;
 
-const updateEventCountdown = () => {
-    if (!props.activeEvent?.end_date) {
-        eventCountdown.value = '';
-        return;
-    }
-    const diff = new Date(props.activeEvent.end_date).getTime() - Date.now();
-    if (diff <= 0) {
-        eventCountdown.value = 'Berakhir';
-        return;
-    }
+const eventCountdown = (endDate: string | null) => {
+    if (!endDate) return '';
+    const diff = new Date(endDate).getTime() - nowMs.value;
+    if (diff <= 0) return 'Berakhir';
     const d = Math.floor(diff / 86400000);
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
-    eventCountdown.value = d > 0 ? `${d}h ${h}j ${m}m` : `${h}j ${m}m`;
+    return d > 0 ? `${d}h ${h}j ${m}m` : `${h}j ${m}m`;
+};
+
+// ─── Slider event aktif ──────────────────────────────────────
+// Pakai scroll-snap bawaan browser: geser sentuh & trackpad gratis,
+// JS cuma untuk titik indikator, tombol, dan autoplay.
+const eventList = computed(() => props.activeEvents ?? []);
+const eventTrack = ref<HTMLElement | null>(null);
+const eventIndex = ref(0);
+let eventAutoplayTimer: ReturnType<typeof setInterval> | null = null;
+
+const goToEvent = (i: number) => {
+    const el = eventTrack.value;
+    const n = eventList.value.length;
+    if (!el || n === 0) return;
+    const target = (i + n) % n;
+    el.scrollTo({ left: target * el.clientWidth, behavior: 'smooth' });
+};
+const onEventScroll = () => {
+    const el = eventTrack.value;
+    if (!el || el.clientWidth === 0) return;
+    eventIndex.value = Math.round(el.scrollLeft / el.clientWidth);
+};
+const stopEventAutoplay = () => {
+    if (eventAutoplayTimer) clearInterval(eventAutoplayTimer);
+    eventAutoplayTimer = null;
+};
+const startEventAutoplay = () => {
+    stopEventAutoplay();
+    if (eventList.value.length < 2) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    eventAutoplayTimer = setInterval(() => goToEvent(eventIndex.value + 1), 6000);
 };
 
 // ─── Helpers ─────────────────────────────────────────────────
@@ -887,15 +914,16 @@ const partnerBrandTitle = computed(() => {
 onMounted(() => {
     activateSlide(currentSlide.value);
     startAutoplay();
-    if (props.activeEvent?.end_date) {
-        updateEventCountdown();
-        eventCountdownTimer = setInterval(updateEventCountdown, 60000);
+    if (eventList.value.some((e) => e.end_date)) {
+        eventCountdownTimer = setInterval(() => (nowMs.value = Date.now()), 60000);
     }
+    startEventAutoplay();
 });
 onUnmounted(() => {
     stopAutoplay();
     if (snapTimer) clearTimeout(snapTimer);
     if (eventCountdownTimer) clearInterval(eventCountdownTimer);
+    stopEventAutoplay();
 });
 
 const saleBadge = (p: {
@@ -1151,65 +1179,112 @@ const saleBadge = (p: {
              ACTIVE EVENT BANNER
         ══════════════════════════════════════ -->
         <section
-            v-if="activeEvent"
+            v-if="eventList.length"
             class="jp-section jp-section-sm"
             aria-label="Event aktif"
         >
-            <div class="jp-container">
-                <a
-                    :href="`/event/${activeEvent.slug}`"
-                    class="jp-event-banner"
-                    :class="{ 'jp-event-banner-photo': activeEvent.banner_image }"
-                    :style="
-                        activeEvent.banner_image
-                            ? `background-image: url('${activeEvent.banner_image}');`
-                            : `background: linear-gradient(135deg, ${activeEvent.theme_color}dd 0%, ${activeEvent.theme_color}88 100%);`
-                    "
+            <div
+                class="jp-container jp-event-slider"
+                @mouseenter="stopEventAutoplay"
+                @mouseleave="startEventAutoplay"
+                @focusin="stopEventAutoplay"
+                @focusout="startEventAutoplay"
+            >
+                <div
+                    ref="eventTrack"
+                    class="jp-event-track"
+                    @scroll.passive="onEventScroll"
+                    @pointerdown="stopEventAutoplay"
                 >
-                    <div
-                        class="jp-event-banner-overlay"
-                        v-if="activeEvent.banner_image"
-                    ></div>
-                    <div class="jp-event-banner-content">
-                        <div class="jp-event-banner-left">
-                            <div class="jp-event-banner-badge">
-                                <i
-                                    :class="
-                                        eventTypeIcon[activeEvent.type] ??
-                                        'fa-solid fa-bolt'
-                                    "
-                                    aria-hidden="true"
-                                ></i>
-                                {{
-                                    eventTypeLabel[activeEvent.type] ??
-                                    activeEvent.type
-                                }}
+                    <a
+                        v-for="(ev, i) in eventList"
+                        :key="ev.id"
+                        :href="`/event/${ev.slug}`"
+                        class="jp-event-banner"
+                        :class="{ 'jp-event-banner-photo': ev.banner_image }"
+                        :style="
+                            ev.banner_image
+                                ? `background-image: url('${ev.banner_image}');`
+                                : `background: linear-gradient(135deg, ${ev.theme_color}dd 0%, ${ev.theme_color}88 100%);`
+                        "
+                        :aria-label="
+                            eventList.length > 1
+                                ? `Event ${i + 1} dari ${eventList.length}: ${ev.headline ?? ev.name}`
+                                : undefined
+                        "
+                    >
+                        <div
+                            class="jp-event-banner-overlay"
+                            v-if="ev.banner_image"
+                        ></div>
+                        <div class="jp-event-banner-content">
+                            <div class="jp-event-banner-left">
+                                <div class="jp-event-banner-badge">
+                                    <i
+                                        :class="
+                                            eventTypeIcon[ev.type] ??
+                                            'fa-solid fa-bolt'
+                                        "
+                                        aria-hidden="true"
+                                    ></i>
+                                    {{ eventTypeLabel[ev.type] ?? ev.type }}
+                                </div>
+                                <h2 class="jp-event-banner-title">
+                                    {{ ev.headline ?? ev.name }}
+                                </h2>
+                                <p
+                                    v-if="ev.subheadline"
+                                    class="jp-event-banner-sub"
+                                >
+                                    {{ ev.subheadline }}
+                                </p>
                             </div>
-                            <h2 class="jp-event-banner-title">
-                                {{ activeEvent.headline ?? activeEvent.name }}
-                            </h2>
-                            <p
-                                v-if="activeEvent.subheadline"
-                                class="jp-event-banner-sub"
-                            >
-                                {{ activeEvent.subheadline }}
-                            </p>
-                        </div>
-                        <div class="jp-event-banner-right">
-                            <div
-                                v-if="eventCountdown"
-                                class="jp-event-banner-countdown"
-                            >
-                                <i class="fa-regular fa-clock"></i> Berakhir
-                                dalam {{ eventCountdown }}
+                            <div class="jp-event-banner-right">
+                                <div
+                                    v-if="eventCountdown(ev.end_date)"
+                                    class="jp-event-banner-countdown"
+                                >
+                                    <i class="fa-regular fa-clock"></i> Berakhir
+                                    dalam {{ eventCountdown(ev.end_date) }}
+                                </div>
+                                <span class="jp-btn jp-btn-lg jp-btn-accent">
+                                    Lihat Event
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </span>
                             </div>
-                            <span class="jp-btn jp-btn-lg jp-btn-accent">
-                                Lihat Event
-                                <i class="fa-solid fa-arrow-right"></i>
-                            </span>
                         </div>
+                    </a>
+                </div>
+
+                <template v-if="eventList.length > 1">
+                    <button
+                        class="jp-event-nav jp-event-nav-prev"
+                        type="button"
+                        aria-label="Event sebelumnya"
+                        @click="goToEvent(eventIndex - 1)"
+                    >
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button
+                        class="jp-event-nav jp-event-nav-next"
+                        type="button"
+                        aria-label="Event berikutnya"
+                        @click="goToEvent(eventIndex + 1)"
+                    >
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                    <div class="jp-event-dots">
+                        <button
+                            v-for="(ev, i) in eventList"
+                            :key="ev.id"
+                            type="button"
+                            :class="['jp-event-dot', { active: eventIndex === i }]"
+                            :aria-label="`Tampilkan event ${i + 1}: ${ev.headline ?? ev.name}`"
+                            :aria-current="eventIndex === i ? 'true' : undefined"
+                            @click="goToEvent(i)"
+                        ></button>
                     </div>
-                </a>
+                </template>
             </div>
         </section>
 

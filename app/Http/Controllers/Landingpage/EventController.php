@@ -6,12 +6,10 @@ use App\Helpers\ImageHandler;
 use App\Http\Controllers\Controller;
 use App\Models\Discount;
 use App\Models\Event;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class EventController extends Controller implements HasMiddleware
@@ -28,7 +26,7 @@ class EventController extends Controller implements HasMiddleware
 
     public function index()
     {
-        $events = Event::orderByDesc('created_at')->get()->map(fn ($e) => [
+        $events = Event::orderBy('sort_order')->orderByDesc('created_at')->get()->map(fn ($e) => [
             'id'           => $e->id,
             'name'         => $e->name,
             'slug'         => $e->slug,
@@ -36,6 +34,7 @@ class EventController extends Controller implements HasMiddleware
             'start_date'   => $e->start_date?->toDateString(),
             'end_date'     => $e->end_date?->toDateString(),
             'is_active'    => $e->is_active,
+            'sort_order'   => $e->sort_order,
             'theme_color'  => $e->theme_color,
             'banner_image' => $e->banner_image ? '/storage/' . $e->banner_image : null,
         ]);
@@ -56,7 +55,6 @@ class EventController extends Controller implements HasMiddleware
     public function store(Request $request)
     {
         $data = $this->validateEventRequest($request);
-        $this->validateNoOverlap($data);
 
         $event = Event::create($data);
 
@@ -82,6 +80,7 @@ class EventController extends Controller implements HasMiddleware
                 'start_date'   => $event->start_date?->format('Y-m-d\TH:i'),
                 'end_date'     => $event->end_date?->format('Y-m-d\TH:i'),
                 'is_active'    => (bool) $event->is_active,
+                'sort_order'   => $event->sort_order,
                 'headline'     => $event->headline,
                 'subheadline'  => $event->subheadline,
                 'theme_color'  => $event->theme_color,
@@ -99,7 +98,6 @@ class EventController extends Controller implements HasMiddleware
     {
         $event = Event::findOrFail($id);
         $data  = $this->validateEventRequest($request, $event->id);
-        $this->validateNoOverlap($data, $event->id);
 
         $event->update($data);
 
@@ -129,34 +127,6 @@ class EventController extends Controller implements HasMiddleware
             ->with('success', 'Event berhasil dihapus.');
     }
 
-    private function validateNoOverlap(array $data, ?string $ignoreId = null): void
-    {
-        if (empty($data['is_active'])) return;
-
-        $newStart = isset($data['start_date']) ? Carbon::parse($data['start_date']) : null;
-        $newEnd   = isset($data['end_date'])   ? Carbon::parse($data['end_date'])   : null;
-
-        $conflict = Event::where('is_active', true)
-            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->where(function ($q) use ($newStart, $newEnd) {
-                // Overlap: existing.start <= new.end AND existing.end >= new.start
-                // NULL start/end = -∞/+∞
-                if ($newEnd) {
-                    $q->where(fn ($i) => $i->whereNull('start_date')->orWhere('start_date', '<=', $newEnd));
-                }
-                if ($newStart) {
-                    $q->where(fn ($i) => $i->whereNull('end_date')->orWhere('end_date', '>=', $newStart));
-                }
-            })
-            ->exists();
-
-        if ($conflict) {
-            throw ValidationException::withMessages([
-                'start_date' => 'Periode event bertabrakan dengan event aktif lain. Pastikan hanya satu event aktif dalam satu periode.',
-            ]);
-        }
-    }
-
     private function validateEventRequest(Request $request, ?string $ignoreId = null): array
     {
         $validated = $request->validate([
@@ -167,6 +137,7 @@ class EventController extends Controller implements HasMiddleware
             'end_date'     => 'nullable|date|after_or_equal:start_date',
             'remove_banner_image' => 'nullable|boolean',
             'is_active'    => 'boolean',
+            'sort_order'   => 'nullable|integer|min:0|max:999',
             'headline'     => 'nullable|string|max:255',
             'subheadline'  => 'nullable|string|max:255',
             'theme_color'  => 'nullable|string|max:20',
@@ -176,6 +147,7 @@ class EventController extends Controller implements HasMiddleware
         ]);
 
         unset($validated['banner_image']);
+        $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 
         if (isset($validated['config']) && is_array($validated['config'])) {
             if (array_key_exists('show_out_of_stock', $validated['config'])) {

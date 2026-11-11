@@ -382,11 +382,18 @@ class LandingPageController extends Controller
                 'category_slug'  => $p->categories->first()?->slug,
             ]),
 
-            // 8. Active Event Banner (shown as section, no redirect)
-            'activeEvent' => function () {
-                $e = Event::active()->first();
-                if (! $e) return null;
-                return [
+            // 8. Banner event aktif — bisa lebih dari satu, tampil sebagai slider.
+            // Urut sesuai sort_order dari admin; kalau sama, yang paling cepat berakhir
+            // di depan, event tanpa end_date di belakang.
+            'activeEvents' => fn () => Event::active()
+                ->get()
+                ->sortBy([
+                    ['sort_order', 'asc'],
+                    fn ($a, $b) => ($a->end_date?->timestamp ?? PHP_INT_MAX) <=> ($b->end_date?->timestamp ?? PHP_INT_MAX),
+                ])
+                ->values()
+                ->map(fn ($e) => [
+                    'id'           => $e->id,
                     'name'         => $e->name,
                     'slug'         => $e->slug,
                     'type'         => $e->type,
@@ -395,8 +402,7 @@ class LandingPageController extends Controller
                     'theme_color'  => $e->theme_color,
                     'banner_image' => $e->banner_image ? '/storage/' . $e->banner_image : null,
                     'end_date'     => $e->end_date?->format('Y-m-d\TH:i:s'),
-                ];
-            },
+                ]),
         ]);
     }
 }

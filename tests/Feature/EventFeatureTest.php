@@ -215,3 +215,47 @@ it('properly coerces show_out_of_stock string values in store and update and pas
     $event1->delete();
 });
 
+
+it('allows several active events in the same period and sends them all to the homepage', function () {
+    Event::query()->update(['is_active' => false]);
+
+    foreach (['flash_sale' => 3, 'harbolnas' => 1] as $type => $daysLeft) {
+        $this->actingAs($this->user)->post(route('landingpage.events.store'), [
+            'name'       => "Event {$type}",
+            'slug'       => "event-{$type}-" . rand(1000, 9999),
+            'type'       => $type,
+            'start_date' => today()->subDay()->toDateString(),
+            'end_date'   => today()->addDays($daysLeft)->toDateString(),
+            'is_active'  => true,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('landingpage.events.index'));
+    }
+
+    $this->get('/')->assertInertia(fn ($page) => $page
+        ->has('activeEvents', 2)
+        // Yang paling cepat berakhir tampil di slide pertama.
+        ->where('activeEvents.0.type', 'harbolnas')
+        ->where('activeEvents.1.type', 'flash_sale')
+    );
+});
+
+it('orders homepage event slides by sort_order before end date', function () {
+    Event::query()->update(['is_active' => false]);
+
+    // harbolnas berakhir lebih cepat, tapi admin menaruh flash_sale di urutan pertama.
+    foreach (['flash_sale' => [3, 1], 'harbolnas' => [1, 2]] as $type => [$daysLeft, $order]) {
+        $this->actingAs($this->user)->post(route('landingpage.events.store'), [
+            'name'       => "Urut {$type}",
+            'slug'       => "urut-{$type}-" . rand(1000, 9999),
+            'type'       => $type,
+            'start_date' => today()->subDay()->toDateString(),
+            'end_date'   => today()->addDays($daysLeft)->toDateString(),
+            'is_active'  => true,
+            'sort_order' => $order,
+        ])->assertSessionHasNoErrors();
+    }
+
+    $this->get('/')->assertInertia(fn ($page) => $page
+        ->where('activeEvents.0.type', 'flash_sale')
+        ->where('activeEvents.1.type', 'harbolnas')
+    );
+});

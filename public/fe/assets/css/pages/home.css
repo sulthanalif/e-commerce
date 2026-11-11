@@ -699,6 +699,88 @@
     }
 }
 
+/* Slider event: beberapa event aktif dalam satu periode.
+ * Scroll-snap bawaan supaya swipe di HP terasa native tanpa library. */
+.jp-event-slider {
+    position: relative;
+}
+.jp-event-track {
+    display        : flex;
+    align-items    : center;
+    overflow-x     : auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    border-radius  : var(--jp-radius-2xl);
+}
+.jp-event-track::-webkit-scrollbar {
+    display: none;
+}
+.jp-event-track > .jp-event-banner {
+    flex             : 0 0 100%;
+    scroll-snap-align: start;
+}
+/* Naik 2px di dalam track terpotong overflow, jadi dimatikan di sini. */
+.jp-event-track > .jp-event-banner:hover {
+    transform : none;
+    box-shadow: none;
+}
+.jp-event-nav {
+    position        : absolute;
+    top             : 50%;
+    transform       : translateY(-50%);
+    z-index         : 3;
+    width           : 44px;
+    height          : 44px;
+    display         : flex;
+    align-items     : center;
+    justify-content : center;
+    border          : none;
+    border-radius   : var(--jp-radius-full);
+    background-color: rgba(255,255,255,.92);
+    color           : #1f2937;
+    cursor          : pointer;
+    box-shadow      : var(--jp-shadow-md);
+    opacity         : 0;
+    transition      : opacity .2s;
+}
+.jp-event-nav-prev { left: calc(var(--jp-space-2) * -1); }
+.jp-event-nav-next { right: calc(var(--jp-space-2) * -1); }
+.jp-event-slider:hover .jp-event-nav,
+.jp-event-nav:focus-visible {
+    opacity: 1;
+}
+.jp-event-dots {
+    display        : flex;
+    justify-content: center;
+    gap            : var(--jp-space-1);
+    margin-top     : var(--jp-space-2);
+}
+/* Titik 8px, area klik 24px lewat padding + background-clip. */
+.jp-event-dot {
+    width           : 24px;
+    height          : 24px;
+    padding         : 8px;
+    border          : none;
+    border-radius   : var(--jp-radius-full);
+    background-color: #c4c9d0;
+    background-clip : content-box;
+    cursor          : pointer;
+    transition      : width var(--jp-transition-base);
+}
+.jp-event-dot.active {
+    width           : 40px;
+    background-color: var(--jp-accent);
+}
+
+@media (hover: none), (max-width: 767px) {
+    .jp-event-nav {
+        display: none;
+    }
+    .jp-event-track {
+        border-radius: var(--jp-radius-xl);
+    }
+}
+
 
 /* ══════════════════════════════════════════
  * BANNER PARTNER BRAND — MOBILE

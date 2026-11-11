@@ -40,6 +40,7 @@ interface EventData {
     start_date: string | null;
     end_date: string | null;
     is_active: boolean;
+    sort_order: number;
     headline: string | null;
     subheadline: string | null;
     theme_color: string;
@@ -70,6 +71,7 @@ const form = useForm({
     start_date: props.event?.start_date ?? (null as string | null),
     end_date: props.event?.end_date ?? (null as string | null),
     is_active: props.event?.is_active ?? true,
+    sort_order: props.event?.sort_order ?? 0,
     headline: props.event?.headline ?? '',
     subheadline: props.event?.subheadline ?? '',
     theme_color: props.event?.theme_color ?? '#ef4444',
@@ -641,6 +643,28 @@ const breadcrumbs = [
                                         class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4"
                                     ></span>
                                 </div>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5">
+                                <Label for="sort_order">Urutan di Slider</Label>
+                                <Input
+                                    id="sort_order"
+                                    v-model.number="form.sort_order"
+                                    type="number"
+                                    min="0"
+                                    max="999"
+                                    inputmode="numeric"
+                                />
+                                <p class="text-xs text-muted-foreground">
+                                    Dipakai kalau ada beberapa event aktif bersamaan.
+                                    Angka lebih kecil tampil lebih dulu.
+                                </p>
+                                <p
+                                    v-if="form.errors.sort_order"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ form.errors.sort_order }}
+                                </p>
                             </div>
 
                             <Separator />

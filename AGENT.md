@@ -171,6 +171,38 @@ Ladder yang harus dijalankan sebelum menulis kode baru:
 
 ---
 
+## Skill WAJIB — Semua Agent
+
+Berlaku untuk **semua agent** (Claude Code, Antigravity, Gemini CLI, Codex, Cursor, dan lainnya). Skill proyek ini tersimpan di repo, di **`.agents/skills/<nama>/SKILL.md`**. Folder skill tiap tool hanya symlink ke folder yang sama:
+
+| Tool | Folder skill | Sumber |
+|------|-------------|--------|
+| Claude Code | `.claude/skills/` | symlink → `.agents/skills/` |
+| Antigravity | `.agents/skills/` | langsung (dibaca otomatis) |
+| Gemini CLI | `.gemini/skills/` | symlink → `.agents/skills/` |
+| Codex & tool lain yang membaca `.agents/skills/` | `.agents/skills/` | langsung |
+
+**Aturan:** sebelum mengerjakan tugas yang cocok dengan pemicu di bawah, **baca `SKILL.md` skill itu lebih dulu dan ikuti isinya**. Kalau tool-mu tidak punya fitur skill, buka file-nya langsung dengan tool baca file. Jangan mengandalkan ingatan soal isi skill.
+
+| Pemicu tugas | Skill yang wajib dibaca |
+|---|---|
+| Kerja UI, tampilan, komponen, warna, layout | `antislop` (core, selalu dulu) lalu `antislop-ui`. Arah desain dari `DESIGN.md`. Mode: **DURING** (aturan diterapkan saat bekerja, tidak perlu ditanyakan lagi) |
+| Menulis atau mengubah teks UI, headline, CTA, pesan error | `antislop` + `antislop-copywriting` |
+| Kontras, keyboard, fokus, state UI | `antislop` + `antislop-human` (ada `contrast-check.py`) |
+| Layout HP / responsif | `antislop` + `antislop-layoutmobile` |
+| Menulis atau merapikan komentar kode | `antislop-code` |
+| Semua kerja kode | `ponytail` (mode FULL, lihat bagian Mode Agent di atas) |
+| Review over-engineering / audit repo / daftar utang ponytail | `ponytail-review` / `ponytail-audit` / `ponytail-debt` |
+| Redesign atau polish antarmuka yang sudah ada | `impeccable`, `redesign-skill` |
+| Halaman marketing / landing page baru | `taste-skill`, `soft-skill` |
+| Butuh referensi gaya, palet, pasangan font, pola UX | `ui-ux-pro-max` |
+| Prototipe HTML, slide, animasi | `huashu-design` |
+| Test alur transaksi checkout sampai Shipper | `test-transaksi-ecommerce` |
+
+**Update skill:** skill disalin dari instalasi Claude Code. Setelah skill di-update di sana (misalnya `claude plugin update antislop@anti-slop`), jalankan `bash scripts/sync-agent-skills.sh` lalu commit. Jangan mengedit file di `.agents/skills/` langsung, karena akan tertimpa saat sync. Pengecualian: `test-transaksi-ecommerce` milik repo ini dan diedit langsung di sana.
+
+---
+
 ## Dokumentasi Teknis
 
 Referensi lengkap ada di folder `docs/`:

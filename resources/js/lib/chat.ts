@@ -29,6 +29,8 @@ export type ChatSession = {
     created_at: string | null;
     closed_at: string | null;
     closed_by_name: string | null;
+    close_reason?: string | null;
+    close_reason_label?: string | null;
     deleted_at: string | null;
     deleted_by_name: string | null;
     version: string;
@@ -39,6 +41,8 @@ export type ChatHistoryItem = {
     created_at: string | null;
     closed_at: string | null;
     closed_by_name: string | null;
+    close_reason?: string | null;
+    close_reason_label?: string | null;
     messages_count: number;
 };
 

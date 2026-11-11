@@ -100,3 +100,85 @@ test('store profile saves the live chat toggle', function () {
 test('empty messages are rejected', function () {
     sendAsCustomer($this->customer, '   ')->assertJsonValidationErrors('body');
 });
+
+test('closing a session with reason tags it properly', function () {
+    $first = sendAsCustomer($this->customer)->json('session.id');
+
+    $this->actingAs($this->admin)->postJson(route('admin-chat.close', $first), [
+        'reason' => 'trolling',
+        'block'  => true,
+    ])->assertOk()
+        ->assertJsonPath('session.close_reason', 'trolling')
+        ->assertJsonPath('session.close_reason_label', 'Iseng / Trolling');
+
+    $session = ChatSession::find($first);
+    expect($session->status)->toBe('closed')
+        ->and($session->close_reason)->toBe('trolling');
+
+    // Customer diblokir sementara
+    sendAsCustomer($this->customer, 'Coba chat lagi')->assertStatus(422);
+});
+
+test('closing a session as spam moves it to spam status and blocks customer', function () {
+    $first = sendAsCustomer($this->customer)->json('session.id');
+
+    $this->actingAs($this->admin)->postJson(route('admin-chat.close', $first), [
+        'reason' => 'spam',
+    ])->assertOk()
+        ->assertJsonPath('session.status', 'spam')
+        ->assertJsonPath('session.close_reason', 'spam')
+        ->assertJsonPath('session.close_reason_label', 'Spam / Iklan');
+
+    $session = ChatSession::find($first);
+    expect($session->status)->toBe('spam');
+
+    // Customer diblokir sementara
+    sendAsCustomer($this->customer, 'Promo produk xyz')->assertStatus(422);
+});
+
+test('admin can search active products and reply with product card ref', function () {
+    $category = \App\Models\Category::create(['name' => 'GPU', 'slug' => 'gpu-' . uniqid(), 'is_active' => true]);
+    $product = \App\Models\Product::create([
+        'category_id' => $category->id,
+        'name'        => 'RTX 4070 Super 12GB',
+        'slug'        => 'rtx-4070-super-' . uniqid(),
+        'description' => 'Deskripsi RTX 4070',
+        'is_active'   => true,
+    ]);
+    \App\Models\ProductSku::create([
+        'product_id' => $product->id,
+        'sku_code'   => 'SKU-4070-' . uniqid(),
+        'price'      => 9500000,
+        'stock'      => 5,
+        'weight'     => 1000,
+    ]);
+
+    $this->actingAs($this->admin);
+
+    // Search endpoint
+    $this->getJson(route('admin-chat.products', ['q' => '4070']))
+        ->assertOk()
+        ->assertJsonCount(1, 'products')
+        ->assertJsonPath('products.0.name', 'RTX 4070 Super 12GB');
+
+    // Send product card as admin
+    $sessionId = sendAsCustomer($this->customer, 'Ada saran VGA?')->json('session.id');
+
+    $res = $this->actingAs($this->admin)->postJson(route('admin-chat.send', $sessionId), [
+        'body' => 'Rekomendasi terbaik kami:',
+        'ref'  => [
+            'type' => 'product',
+            'id'   => $product->id,
+        ],
+    ])->assertCreated();
+
+    expect($res->json('message.ref.title'))->toBe('RTX 4070 Super 12GB')
+        ->and($res->json('message.ref.type'))->toBe('product')
+        ->and($res->json('message.ref.subtitle'))->toContain('Rp 9.500.000');
+
+    // Customer receives the card via poll/history
+    $this->actingAs($this->customer)
+        ->getJson(route('chat.poll', ['session' => $sessionId]))
+        ->assertOk()
+        ->assertJsonPath('messages.1.ref.title', 'RTX 4070 Super 12GB');
+});

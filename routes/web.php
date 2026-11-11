@@ -189,6 +189,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
         Route::middleware('throttle:120,1')->group(function () {
             Route::get('inbox', [\App\Http\Controllers\Admin\ChatController::class, 'inbox'])->name('inbox');
             Route::get('awaiting', [\App\Http\Controllers\Admin\ChatController::class, 'awaiting'])->name('awaiting');
+            Route::get('products', [\App\Http\Controllers\Admin\ChatController::class, 'products'])->name('products');
             Route::get('{session}', [\App\Http\Controllers\Admin\ChatController::class, 'show'])->name('show')->withTrashed();
             Route::get('{session}/poll', [\App\Http\Controllers\Admin\ChatController::class, 'poll'])->name('poll');
         });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkChatActionRequest;
+use App\Http\Requests\CloseChatSessionRequest;
 use App\Http\Requests\SendChatMessageRequest;
 use App\Models\ChatSession;
 use App\Services\ChatService;
@@ -79,9 +80,21 @@ class ChatController extends Controller
         ]);
     }
 
+    public function products(Request $request)
+    {
+        return response()->json([
+            'products' => $this->chat->searchProducts($request->string('q')->trim()),
+        ]);
+    }
+
     public function send(SendChatMessageRequest $request, ChatSession $session)
     {
-        $message = $this->chat->sendFromAdmin($session, $request->user(), $request->validated('body'));
+        $message = $this->chat->sendFromAdmin(
+            $session,
+            $request->user(),
+            $request->validated('body'),
+            $request->validated('ref'),
+        );
 
         if (! $message) {
             return response()->json(['message' => 'Sesi sudah ditutup, pesan tidak terkirim.'], 422);
@@ -102,9 +115,12 @@ class ChatController extends Controller
         return response()->noContent();
     }
 
-    public function close(Request $request, ChatSession $session)
+    public function close(CloseChatSessionRequest $request, ChatSession $session)
     {
-        if (! $this->chat->close($session, $request->user())) {
+        $reason = $request->validated('reason') ?? ChatSession::CLOSE_RESOLVED;
+        $block = (bool) $request->validated('block', false);
+
+        if (! $this->chat->close($session, $request->user(), $reason, $block)) {
             return response()->json(['message' => 'Sesi ini sudah ditutup.'], 422);
         }
 

@@ -16,9 +16,23 @@ class ChatSession extends Model
     public const STATUS_CLOSED = 'closed';
     public const STATUS_SPAM = 'spam'; // tidak tampil di tab inbox mana pun
 
+    public const CLOSE_RESOLVED = 'resolved';
+    public const CLOSE_UNRESPONSIVE = 'unresponsive';
+    public const CLOSE_TROLLING = 'trolling';
+    public const CLOSE_SPAM = 'spam';
+    public const CLOSE_OTHER = 'other';
+
+    public const CLOSE_REASONS = [
+        self::CLOSE_RESOLVED     => 'Selesai / Terjawab',
+        self::CLOSE_UNRESPONSIVE => 'Tidak merespons',
+        self::CLOSE_TROLLING     => 'Iseng / Trolling',
+        self::CLOSE_SPAM         => 'Spam / Iklan',
+        self::CLOSE_OTHER        => 'Lainnya',
+    ];
+
     protected $fillable = [
         'user_id', 'guest_token_hash', 'guest_ip', 'customer_name', 'status', 'last_message_at', 'awaiting_reply',
-        'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at', 'deleted_by',
+        'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at', 'close_reason', 'deleted_by',
     ];
 
     protected $casts = [
@@ -55,5 +69,10 @@ class ChatSession extends Model
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;
+    }
+
+    public function closeReasonLabel(): ?string
+    {
+        return $this->close_reason ? (self::CLOSE_REASONS[$this->close_reason] ?? $this->close_reason) : null;
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Support\SearchTerms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -66,6 +67,10 @@ class ChatService
      */
     public function sendFromCustomer(User $user, string $body, ?array $ref = null): ChatMessage
     {
+        if (Cache::has('chat:user:block:' . $user->id)) {
+            abort(422, 'Fitur chat untuk akun Anda sedang dibatasi sementara karena indikasi spam atau penyalahgunaan. Silakan hubungi kami lewat WhatsApp.');
+        }
+
         return DB::transaction(function () use ($user, $body, $ref) {
             // Kunci baris user supaya dua pesan yang datang bersamaan tidak membuat dua sesi terbuka.
             User::whereKey($user->id)->lockForUpdate()->first();
@@ -217,6 +222,7 @@ class ChatService
 
         $session->forceFill([
             'status'         => ChatSession::STATUS_SPAM,
+            'close_reason'   => ChatSession::CLOSE_SPAM,
             'closed_by'      => $admin->id,
             'closed_at'      => now(),
             'awaiting_reply' => false,
@@ -252,15 +258,15 @@ class ChatService
         throw ValidationException::withMessages(['body' => $message]);
     }
 
-    public function sendFromAdmin(ChatSession $session, User $admin, string $body): ?ChatMessage
+    public function sendFromAdmin(ChatSession $session, User $admin, string $body, ?array $ref = null): ?ChatMessage
     {
-        return DB::transaction(function () use ($session, $admin, $body) {
+        return DB::transaction(function () use ($session, $admin, $body, $ref) {
             $session = ChatSession::whereKey($session->id)->lockForUpdate()->first();
             if (! $session->isOpen()) {
                 return null;
             }
 
-            $message = $this->appendMessage($session, $admin, $admin->name, true, $body);
+            $message = $this->appendMessage($session, $admin, $admin->name, true, $body, $this->resolveRef($admin, $ref));
 
             // Admin membalas berarti semua pesan pelanggan sebelumnya sudah dibaca.
             $session->forceFill([
@@ -275,14 +281,18 @@ class ChatService
         });
     }
 
-    public function close(ChatSession $session, User $admin): bool
+    public function close(ChatSession $session, User $admin, string $reason = ChatSession::CLOSE_RESOLVED, bool $block = false): bool
     {
         if (! $session->isOpen()) {
             return false;
         }
 
+        $isSpam = $reason === ChatSession::CLOSE_SPAM;
+        $status = $isSpam ? ChatSession::STATUS_SPAM : ChatSession::STATUS_CLOSED;
+
         $session->forceFill([
-            'status'         => ChatSession::STATUS_CLOSED,
+            'status'         => $status,
+            'close_reason'   => $reason,
             'closed_by'      => $admin->id,
             'closed_at'      => now(),
             'awaiting_reply' => false,
@@ -290,7 +300,21 @@ class ChatService
             'user_unread'    => 0,
         ])->save();
 
-        ActivityLog::record('chat', 'close', "Menutup sesi chat {$session->customer_name}", ChatSession::class, $session->id);
+        if ($block || $isSpam) {
+            $until = now()->addHours(self::GUEST_BLOCK_HOURS);
+            if ($session->guest_token_hash) {
+                Cache::put('chat:guest:block:token:' . $session->guest_token_hash, true, $until);
+                if ($session->guest_ip) {
+                    Cache::put('chat:guest:block:ip:' . $session->guest_ip, true, $until);
+                }
+            }
+            if ($session->user_id) {
+                Cache::put('chat:user:block:' . $session->user_id, true, $until);
+            }
+        }
+
+        $reasonLabel = ChatSession::CLOSE_REASONS[$reason] ?? $reason;
+        ActivityLog::record('chat', 'close', "Menutup sesi chat {$session->customer_name} ({$reasonLabel})", ChatSession::class, $session->id);
 
         return true;
     }
@@ -332,9 +356,17 @@ class ChatService
             return false;
         }
 
-        $session->forceFill(['status' => ChatSession::STATUS_CLOSED])->save();
+        $session->forceFill([
+            'status'       => ChatSession::STATUS_CLOSED,
+            'close_reason' => ChatSession::CLOSE_RESOLVED,
+        ])->save();
 
-        Cache::forget('chat:guest:block:token:' . $session->guest_token_hash);
+        if ($session->guest_token_hash) {
+            Cache::forget('chat:guest:block:token:' . $session->guest_token_hash);
+        }
+        if ($session->user_id) {
+            Cache::forget('chat:user:block:' . $session->user_id);
+        }
 
         // IP bisa dipakai bersama (kantor, warnet). Blokir IP hanya dicabut kalau tidak ada
         // spam lain dari IP yang sama yang blokirnya masih berlaku.
@@ -419,6 +451,8 @@ class ChatService
             'created_at'         => $session->created_at?->toIso8601String(),
             'closed_at'          => $session->closed_at?->toIso8601String(),
             'closed_by_name'     => $session->closer?->name,
+            'close_reason'       => $session->close_reason,
+            'close_reason_label' => $session->closeReasonLabel(),
             'deleted_at'         => $session->deleted_at?->toIso8601String(),
             'deleted_by_name'    => $session->deleter?->name,
             'version'            => $this->version($session),
@@ -453,11 +487,13 @@ class ChatService
             ->limit(20)
             ->get()
             ->map(fn (ChatSession $s) => [
-                'id'             => $s->id,
-                'created_at'     => $s->created_at?->toIso8601String(),
-                'closed_at'      => $s->closed_at?->toIso8601String(),
-                'closed_by_name' => $s->closer?->name,
-                'messages_count' => $s->messages_count,
+                'id'                 => $s->id,
+                'created_at'         => $s->created_at?->toIso8601String(),
+                'closed_at'          => $s->closed_at?->toIso8601String(),
+                'closed_by_name'     => $s->closer?->name,
+                'close_reason'       => $s->close_reason,
+                'close_reason_label' => $s->closeReasonLabel(),
+                'messages_count'     => $s->messages_count,
             ]);
     }
 
@@ -478,16 +514,18 @@ class ChatService
             ->when($search, fn ($q) => $q->where('customer_name', 'like', '%' . $search . '%'))
             ->simplePaginate(30)
             ->through(fn (ChatSession $s) => [
-                'id'              => $s->id,
-                'customer_name'   => $s->customer_name,
-                'is_guest'        => $s->guest_token_hash !== null,
-                'status'          => $s->status,
-                'awaiting_reply'  => $s->awaiting_reply,
-                'admin_unread'    => $s->admin_unread,
-                'last_message_at' => $s->last_message_at?->toIso8601String(),
-                'deleted_at'      => $s->deleted_at?->toIso8601String(),
-                'deleted_by_name' => $s->deleter?->name,
-                'last_message'    => $s->latestMessage ? [
+                'id'                 => $s->id,
+                'customer_name'      => $s->customer_name,
+                'is_guest'           => $s->guest_token_hash !== null,
+                'status'             => $s->status,
+                'close_reason'       => $s->close_reason,
+                'close_reason_label' => $s->closeReasonLabel(),
+                'awaiting_reply'     => $s->awaiting_reply,
+                'admin_unread'       => $s->admin_unread,
+                'last_message_at'    => $s->last_message_at?->toIso8601String(),
+                'deleted_at'         => $s->deleted_at?->toIso8601String(),
+                'deleted_by_name'    => $s->deleter?->name,
+                'last_message'       => $s->latestMessage ? [
                     'body'     => Str::limit($s->latestMessage->body, 80),
                     'is_admin' => $s->latestMessage->is_admin,
                 ] : null,
@@ -502,11 +540,21 @@ class ChatService
             return null;
         }
 
+        $isBlocked = Cache::has('chat:user:block:' . $user->id);
+        $spamCount = ChatSession::where('user_id', $user->id)
+            ->where(function ($q) {
+                $q->where('status', ChatSession::STATUS_SPAM)
+                    ->orWhereIn('close_reason', [ChatSession::CLOSE_TROLLING, ChatSession::CLOSE_SPAM]);
+            })
+            ->count();
+
         return [
-            'name'   => $user->name,
-            'email'  => $user->email,
-            'since'  => $user->created_at?->toIso8601String(),
-            'orders' => Order::where('user_id', $user->id)->latest()->limit(3)
+            'name'         => $user->name,
+            'email'        => $user->email,
+            'since'        => $user->created_at?->toIso8601String(),
+            'chat_blocked' => $isBlocked,
+            'spam_count'   => $spamCount,
+            'orders'       => Order::where('user_id', $user->id)->latest()->limit(3)
                 ->get(['id', 'order_number', 'status', 'grand_total', 'created_at'])
                 ->map(fn (Order $o) => [
                     'id'           => $o->id,
@@ -544,6 +592,41 @@ class ChatService
         return $message;
     }
 
+    /** Pencarian katalog produk aktif untuk rekomendasi admin ke pelanggan. */
+    public function searchProducts(string $q): Collection
+    {
+        $query = Product::query()
+            ->where('is_active', true)
+            ->with(['primaryImage', 'skus']);
+
+        if ($q !== '') {
+            foreach (SearchTerms::split($q) as $term) {
+                $query->where(function ($sq) use ($term) {
+                    $sq->where('name', 'like', "%{$term}%")
+                       ->orWhere('product_code', 'like', "%{$term}%")
+                       ->orWhere('online_code', 'like', "%{$term}%");
+                });
+            }
+        }
+
+        return $query->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(function (Product $p) {
+                $minPrice = (float) $p->skus->min('price');
+                $stock = (int) $p->skus->sum('stock');
+
+                return [
+                    'id'          => $p->id,
+                    'name'        => $p->name,
+                    'price'       => $minPrice,
+                    'price_label' => $minPrice > 0 ? 'Rp ' . number_format($minPrice, 0, ',', '.') : 'Hubungi CS',
+                    'stock'       => $stock,
+                    'image'       => $p->primaryImage?->image_path ? Storage::url($p->primaryImage->image_path) : null,
+                ];
+            });
+    }
+
     /** Ubah {type, id} dari klien jadi kartu siap tampil. Ref yang tidak valid dibuang diam-diam. */
     private function resolveRef(?User $user, ?array $ref): ?array
     {
@@ -552,14 +635,23 @@ class ChatService
         }
 
         if ($ref['type'] === 'product') {
-            $product = Product::with('primaryImage')->where('is_active', true)->find($ref['id']);
+            $product = Product::with(['primaryImage', 'skus'])->where('is_active', true)->find($ref['id']);
 
-            return $product ? [
-                'type'  => 'product',
-                'title' => $product->name,
-                'url'   => '/product/' . $product->id,
-                'image' => $product->primaryImage?->image_path ? Storage::url($product->primaryImage->image_path) : null,
-            ] : null;
+            if (! $product) {
+                return null;
+            }
+
+            $minPrice = (float) $product->skus->min('price');
+            $stock = (int) $product->skus->sum('stock');
+            $priceLabel = $minPrice > 0 ? 'Rp ' . number_format($minPrice, 0, ',', '.') : null;
+
+            return [
+                'type'     => 'product',
+                'title'    => $product->name,
+                'subtitle' => $priceLabel . ($stock > 0 ? '' : ' · Stok Habis'),
+                'url'      => '/product/' . $product->id,
+                'image'    => $product->primaryImage?->image_path ? Storage::url($product->primaryImage->image_path) : null,
+            ];
         }
 
         // Tamu tidak bisa membuktikan pesanan itu miliknya.

@@ -2,6 +2,14 @@
 import AlertDialog from '@/components/AlertDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -19,10 +27,37 @@ import {
     startsNewDay,
     timeLabel,
 } from '@/lib/chat';
+import {
+    getNotificationPermission,
+    notifyIncomingChat,
+    playNotificationChime,
+    requestNotificationPermission,
+} from '@/lib/chatNotification';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { ArrowLeft, Ban, Lock, Package, Receipt, RotateCcw, Send, ShieldCheck, Trash2, UserRound } from 'lucide-vue-next';
+import {
+    AlertCircle,
+    AlertTriangle,
+    ArrowLeft,
+    Ban,
+    Bell,
+    BellOff,
+    CheckCircle2,
+    Clock,
+    HelpCircle,
+    Loader2,
+    Lock,
+    Package,
+    Receipt,
+    RotateCcw,
+    Search,
+    Send,
+    ShieldCheck,
+    Trash2,
+    UserRound,
+    X,
+} from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -33,6 +68,8 @@ type InboxItem = {
     customer_name: string;
     is_guest: boolean;
     status: 'open' | 'closed' | 'spam';
+    close_reason?: string | null;
+    close_reason_label?: string | null;
     awaiting_reply: boolean;
     deleted_at: string | null;
     deleted_by_name: string | null;
@@ -45,6 +82,8 @@ type Customer = {
     name: string;
     email: string;
     since: string | null;
+    chat_blocked?: boolean;
+    spam_count?: number;
     orders: { id: string; order_number: string; status_label: string; grand_total: number; created_at: string | null }[];
 } | null;
 
@@ -84,6 +123,27 @@ const fetchInbox = async (pageNo = 1) => {
     return data.sessions.data as InboxItem[];
 };
 
+const notifPermission = ref<NotificationPermission | 'unsupported'>('default');
+
+onMounted(() => {
+    notifPermission.value = getNotificationPermission();
+});
+
+const handleNotifToggle = async () => {
+    if (notifPermission.value !== 'granted') {
+        const res = await requestNotificationPermission();
+        notifPermission.value = res;
+        if (res === 'granted') {
+            toast.success('Notifikasi desktop & suara berhasil diaktifkan!');
+        } else if (res === 'denied') {
+            toast.error('Notifikasi diblokir browser. Izinkan notifikasi di pengaturan browser Anda.');
+        }
+    } else {
+        playNotificationChime();
+        toast.info('Notifikasi desktop aktif. Denting suara telah diuji.');
+    }
+};
+
 const reloadInbox = async () => {
     listLoading.value = true;
     listError.value = false;
@@ -107,11 +167,38 @@ const loadMore = async () => {
 };
 
 // Poll inbox hanya menyegarkan halaman pertama; daftar yang sudah di-"muat lagi" dibiarkan.
-const inboxPoll = usePolling(async () => {
-    if (nextPage.value && sessions.value.length > 30) return false;
-    sessions.value = await fetchInbox();
-    return false;
-}, 10_000);
+const inboxPoll = usePolling(
+    async () => {
+        if (nextPage.value && sessions.value.length > 30) return false;
+        const oldSessions = sessions.value;
+        const newSessions = await fetchInbox();
+
+        // Cek pesan baru masuk untuk membunyikan denting & notifikasi desktop
+        if (tab.value === 'open' && oldSessions.length > 0) {
+            for (const s of newSessions) {
+                const old = oldSessions.find((x) => x.id === s.id);
+                const isBrandNew = !old && s.awaiting_reply;
+                const hasNewIncoming = old && s.admin_unread > old.admin_unread;
+                const isCurrentlyViewing = selectedId.value === s.id && !document.hidden && document.hasFocus();
+
+                if ((isBrandNew || hasNewIncoming) && !isCurrentlyViewing) {
+                    notifyIncomingChat({
+                        customerName: s.customer_name,
+                        body: s.last_message?.body ?? 'Mengirim pesan baru.',
+                        sessionId: s.id,
+                        onClick: () => open(s.id),
+                    });
+                    break;
+                }
+            }
+        }
+
+        sessions.value = newSessions;
+        return false;
+    },
+    10_000,
+    15_000,
+);
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 watch(search, () => {
@@ -228,6 +315,125 @@ const closing = ref(false);
 const spamOpen = ref(false);
 const markingSpam = ref(false);
 
+type CloseReason = 'resolved' | 'unresponsive' | 'trolling' | 'spam' | 'other';
+const closeReason = ref<CloseReason>('resolved');
+const blockSender = ref(false);
+
+const closeReasons = [
+    {
+        value: 'resolved' as const,
+        label: 'Selesai / Terjawab',
+        description: 'Pertanyaan atau kendala pelanggan sudah terselesaikan dengan baik.',
+        icon: CheckCircle2,
+        iconClass: 'text-emerald-600 dark:text-emerald-400',
+    },
+    {
+        value: 'unresponsive' as const,
+        label: 'Tidak merespons',
+        description: 'Pelanggan tidak membalas lagi setelah ditunggu staf admin.',
+        icon: Clock,
+        iconClass: 'text-muted-foreground',
+    },
+    {
+        value: 'trolling' as const,
+        label: 'Iseng / Trolling',
+        description: 'Pesan main-main, tidak serius, atau mengganggu operasional staf.',
+        icon: AlertTriangle,
+        iconClass: 'text-amber-600 dark:text-amber-400',
+    },
+    {
+        value: 'spam' as const,
+        label: 'Spam / Iklan',
+        description: 'Pesan promosi liar, link mencurigakan, atau bot spam.',
+        icon: Ban,
+        iconClass: 'text-destructive',
+    },
+    {
+        value: 'other' as const,
+        label: 'Lainnya',
+        description: 'Alasan penutupan sesi lainnya.',
+        icon: HelpCircle,
+        iconClass: 'text-muted-foreground',
+    },
+];
+
+const reasonBadgeClass = (reason?: string | null) => {
+    switch (reason) {
+        case 'trolling':
+            return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800';
+        case 'spam':
+            return 'bg-destructive/15 text-destructive border-destructive/30';
+        case 'unresponsive':
+            return 'bg-muted text-muted-foreground border-border';
+        case 'resolved':
+            return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+        default:
+            return 'bg-muted text-muted-foreground border-border';
+    }
+};
+
+watch(closeReason, (val) => {
+    if (val === 'spam' || val === 'trolling') {
+        blockSender.value = true;
+    } else {
+        blockSender.value = false;
+    }
+});
+
+const openCloseModal = (reason: CloseReason = 'resolved') => {
+    closeReason.value = reason;
+    blockSender.value = reason === 'spam' || reason === 'trolling';
+    closeOpen.value = true;
+};
+
+// ─── Rekomendasi Produk ──────────────────────────────────────
+
+type ProductSearchItem = {
+    id: string;
+    name: string;
+    price: number;
+    price_label: string;
+    stock: number;
+    image?: string | null;
+};
+
+const pickerOpen = ref(false);
+const productQuery = ref('');
+const productList = ref<ProductSearchItem[]>([]);
+const searchingProducts = ref(false);
+const pendingProduct = ref<ProductSearchItem | null>(null);
+let productSearchTimer: ReturnType<typeof setTimeout> | null = null;
+
+const fetchProducts = async (q: string = '') => {
+    searchingProducts.value = true;
+    try {
+        const { data } = await axios.get('/admin/chat/products', { params: { q } });
+        productList.value = data.products ?? [];
+    } catch {
+        productList.value = [];
+    } finally {
+        searchingProducts.value = false;
+    }
+};
+
+const openProductPicker = () => {
+    pickerOpen.value = true;
+    productQuery.value = '';
+    fetchProducts('');
+};
+
+const onSearchInput = () => {
+    if (productSearchTimer) clearTimeout(productSearchTimer);
+    productSearchTimer = setTimeout(() => {
+        fetchProducts(productQuery.value.trim());
+    }, 250);
+};
+
+const selectProduct = (p: ProductSearchItem) => {
+    pendingProduct.value = p;
+    pickerOpen.value = false;
+};
+
 const scrollToBottom = async () => {
     await nextTick();
     if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight;
@@ -240,6 +446,7 @@ const open = async (id: string) => {
     threadError.value = false;
     sendError.value = '';
     draft.value = '';
+    pendingProduct.value = null;
     window.history.replaceState(null, '', `?s=${id}`);
     try {
         const { data } = await axios.get(`/admin/chat/${id}`);
@@ -259,28 +466,55 @@ const open = async (id: string) => {
     }
 };
 
-const threadPoll = usePolling(async () => {
-    if (!session.value || session.value.status !== 'open') return false;
-    const res = await axios.get(`/admin/chat/${session.value.id}/poll`, {
-        params: { after: lastServerId(messages.value), v: session.value.version },
-    });
-    if (res.status === 204) return false;
-    const atBottom = listEl.value ? listEl.value.scrollHeight - listEl.value.scrollTop - listEl.value.clientHeight < 80 : true;
-    session.value = res.data.session;
-    messages.value = mergeMessages(messages.value, res.data.messages);
-    if (atBottom) await scrollToBottom();
-    if (session.value?.status !== 'open') threadPoll.stop();
-    return res.data.messages.length > 0;
-});
+const threadPoll = usePolling(
+    async () => {
+        if (!session.value || session.value.status !== 'open') return false;
+        const res = await axios.get(`/admin/chat/${session.value.id}/poll`, {
+            params: { after: lastServerId(messages.value), v: session.value.version },
+        });
+        if (res.status === 204) return false;
+        const atBottom = listEl.value ? listEl.value.scrollHeight - listEl.value.scrollTop - listEl.value.clientHeight < 80 : true;
+        session.value = res.data.session;
+
+        // Cek jika ada pesan baru dari pelanggan saat admin sedang tidak fokus di tab
+        const incoming = (res.data.messages as ChatMessage[]).filter((m) => !m.is_admin);
+        if (incoming.length > 0 && (document.hidden || !document.hasFocus())) {
+            const lastMsg = incoming[incoming.length - 1];
+            notifyIncomingChat({
+                customerName: session.value.customer_name,
+                body: lastMsg.body,
+                sessionId: session.value.id,
+                onClick: () => {
+                    if (selectedId.value !== session.value?.id) {
+                        open(session.value!.id);
+                    }
+                },
+            });
+        }
+
+        messages.value = mergeMessages(messages.value, res.data.messages);
+        if (atBottom) await scrollToBottom();
+        if (session.value?.status !== 'open') threadPoll.stop();
+        return res.data.messages.length > 0;
+    },
+    undefined,
+    10_000,
+);
 
 const send = async () => {
-    const body = draft.value.trim();
-    if (!body || !session.value || sending.value) return;
+    const text = draft.value.trim();
+    const productRef = pendingProduct.value ? { type: 'product', id: pendingProduct.value.id } : null;
+    if ((!text && !productRef) || !session.value || sending.value) return;
     sending.value = true;
     sendError.value = '';
+    const body = text || `Rekomendasi produk: ${pendingProduct.value?.name}`;
     try {
-        const { data } = await axios.post(`/admin/chat/${session.value.id}/messages`, { body });
+        const { data } = await axios.post(`/admin/chat/${session.value.id}/messages`, {
+            body,
+            ref: productRef,
+        });
         draft.value = '';
+        pendingProduct.value = null;
         session.value = data.session;
         messages.value = mergeMessages(messages.value, [data.message]);
         sessions.value = sessions.value.map((s) =>
@@ -316,10 +550,18 @@ const closeSession = async () => {
     if (!session.value) return;
     closing.value = true;
     try {
-        const { data } = await axios.post(`/admin/chat/${session.value.id}/close`);
+        const { data } = await axios.post(`/admin/chat/${session.value.id}/close`, {
+            reason: closeReason.value,
+            block: blockSender.value,
+        });
         session.value = data.session;
         threadPoll.stop();
         closeOpen.value = false;
+        toast.success(
+            data.session.status === 'spam'
+                ? 'Chat ditutup dan dipindahkan ke tab Spam.'
+                : 'Sesi chat berhasil ditutup.'
+        );
         if (tab.value === 'open') sessions.value = sessions.value.filter((s) => s.id !== data.session.id);
         awaitingTotal.value = Math.max(0, awaitingTotal.value - 1);
         reloadInbox();
@@ -350,6 +592,7 @@ const markSpam = async () => {
 const back = () => {
     selectedId.value = null;
     session.value = null;
+    pendingProduct.value = null;
     threadPoll.stop();
     window.history.replaceState(null, '', window.location.pathname);
 };
@@ -395,6 +638,19 @@ onMounted(async () => {
                     aria-label="Daftar percakapan"
                 >
                     <div class="space-y-3 border-b p-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Kotak Masuk</span>
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                :class="notifPermission === 'granted' ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'"
+                                :title="notifPermission === 'granted' ? 'Notifikasi Desktop & Suara Aktif (Klik untuk test nada)' : 'Aktifkan Notifikasi Desktop & Suara'"
+                                @click="handleNotifToggle"
+                            >
+                                <component :is="notifPermission === 'granted' ? Bell : BellOff" class="size-3" />
+                                <span>{{ notifPermission === 'granted' ? 'Notif Aktif' : 'Aktifkan Notif' }}</span>
+                            </button>
+                        </div>
                         <div class="grid grid-cols-2 gap-1 rounded-md bg-muted p-1" role="tablist">
                             <button
                                 v-for="t in tabs"
@@ -494,6 +750,13 @@ onMounted(async () => {
                                             >
                                             <span v-else-if="s.awaiting_reply" class="shrink-0 text-xs font-medium text-primary">Belum dibalas</span>
                                         </span>
+                                        <span
+                                            v-if="s.close_reason_label"
+                                            class="mt-1 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                                            :class="reasonBadgeClass(s.close_reason)"
+                                        >
+                                            {{ s.close_reason_label }}
+                                        </span>
                                         <span v-if="s.deleted_at" class="mt-0.5 block text-xs text-muted-foreground">
                                             Dihapus{{ s.deleted_by_name ? ` oleh ${s.deleted_by_name}` : '' }} · {{ dateTimeLabel(s.deleted_at) }}
                                         </span>
@@ -528,7 +791,15 @@ onMounted(async () => {
                                         {{ session.deleted_at ? `· ${dateTimeLabel(session.deleted_at)}` : '' }}
                                     </template>
                                     <template v-else-if="isClosed">
-                                        {{ session.status === 'spam' ? 'Ditandai spam' : 'Ditutup' }}{{ session.closed_by_name ? ` oleh ${session.closed_by_name}` : '' }}
+                                        {{ session.status === 'spam' ? 'Ditandai spam' : 'Ditutup' }}
+                                        <span
+                                            v-if="session.close_reason_label"
+                                            class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                                            :class="reasonBadgeClass(session.close_reason)"
+                                        >
+                                            {{ session.close_reason_label }}
+                                        </span>
+                                        {{ session.closed_by_name ? `oleh ${session.closed_by_name}` : '' }}
                                         {{ session.closed_at ? `· ${dateTimeLabel(session.closed_at)}` : '' }}
                                     </template>
                                     <template v-else>Sesi dimulai {{ session.created_at ? dateTimeLabel(session.created_at) : '' }}</template>
@@ -537,16 +808,16 @@ onMounted(async () => {
                             <Button variant="outline" size="sm" class="max-md:min-h-11 xl:hidden" :aria-expanded="showInfo" @click="showInfo = !showInfo">
                                 <UserRound class="size-4" /> Info
                             </Button>
-                            <Button v-if="session && !isClosed" variant="outline" size="sm" class="max-md:min-h-11" title="Tutup sesi" @click="closeOpen = true">
+                            <Button v-if="session && !isClosed" variant="outline" size="sm" class="max-md:min-h-11" title="Tutup sesi" @click="openCloseModal('resolved')">
                                 <Lock class="size-4" /> <span :class="{ 'max-sm:sr-only': session.is_guest }">Tutup sesi</span>
                             </Button>
                             <Button
-                                v-if="session?.is_guest && !isClosed"
+                                v-if="session && !isClosed"
                                 variant="outline"
                                 size="sm"
                                 class="text-destructive max-md:min-h-11"
                                 title="Tandai spam"
-                                @click="spamOpen = true"
+                                @click="openCloseModal('spam')"
                             >
                                 <Ban class="size-4" /> <span class="max-sm:sr-only">Spam</span>
                             </Button>
@@ -569,6 +840,12 @@ onMounted(async () => {
                                 <div v-if="showInfo" class="border-b bg-muted/40 p-3 text-sm xl:hidden">
                                     <template v-if="customer">
                                         <p class="font-medium">{{ customer.email }}</p>
+                                        <div v-if="customer.chat_blocked" class="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                                            <AlertTriangle class="size-3.5" /> Chat diblokir sementara (24 jam)
+                                        </div>
+                                        <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                                            <AlertCircle class="size-3.5" /> Riwayat spam/iseng: {{ customer.spam_count }}x
+                                        </div>
                                         <ul class="mt-2 space-y-1">
                                             <li v-for="o in customer.orders" :key="o.id">
                                                 <Link :href="orderHref(o.id)" class="text-primary underline-offset-2 hover:underline">#{{ o.order_number }}</Link>
@@ -632,11 +909,42 @@ onMounted(async () => {
                                 </div>
 
                                 <form v-if="session && !isClosed" class="border-t p-3" @submit.prevent="send">
+                                    <!-- Banner produk yang sedang dilampirkan -->
+                                    <div v-if="pendingProduct" class="mb-2.5 flex items-center gap-2.5 rounded-lg border bg-muted/40 p-2 text-xs">
+                                        <img v-if="pendingProduct.image" :src="pendingProduct.image" alt="" class="size-10 rounded object-cover shrink-0 border" />
+                                        <div v-else class="size-10 rounded border bg-muted flex items-center justify-center shrink-0">
+                                            <Package class="size-5 text-muted-foreground" />
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <span class="block font-medium truncate">{{ pendingProduct.name }}</span>
+                                            <span class="block text-[11px] text-primary font-medium mt-0.5">{{ pendingProduct.price_label }} · Stok: {{ pendingProduct.stock }}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                            title="Hapus lampiran produk"
+                                            @click="pendingProduct = null"
+                                        >
+                                            <X class="size-4" />
+                                        </button>
+                                    </div>
+
                                     <p v-if="sendError" class="mb-2 text-xs text-destructive" role="alert">{{ sendError }}</p>
                                     <p v-if="threadPoll.failing.value" class="mb-2 text-xs text-muted-foreground" role="status">
                                         Koneksi terputus, mencoba lagi…
                                     </p>
                                     <div class="flex items-end gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            class="size-11 shrink-0"
+                                            title="Lampirkan rekomendasi produk"
+                                            aria-label="Lampirkan rekomendasi produk"
+                                            @click="openProductPicker"
+                                        >
+                                            <Package class="size-4" />
+                                        </Button>
                                         <label for="adminChatInput" class="sr-only">Tulis balasan</label>
                                         <Textarea
                                             id="adminChatInput"
@@ -648,7 +956,7 @@ onMounted(async () => {
                                             class="max-h-40 min-h-11 resize-none"
                                             @keydown="onKeydown"
                                         />
-                                        <Button type="submit" size="icon" class="size-11 shrink-0" :disabled="!draft.trim() || sending" aria-label="Kirim balasan">
+                                        <Button type="submit" size="icon" class="size-11 shrink-0" :disabled="(!draft.trim() && !pendingProduct) || sending" aria-label="Kirim balasan">
                                             <Send class="size-4" />
                                         </Button>
                                     </div>
@@ -666,6 +974,14 @@ onMounted(async () => {
                                     <p v-if="customer.since" class="text-xs text-muted-foreground">
                                         Bergabung {{ new Date(customer.since).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) }}
                                     </p>
+                                    <div v-if="customer.chat_blocked" class="mt-2 flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs font-medium text-destructive">
+                                        <AlertTriangle class="size-4 shrink-0" />
+                                        Chat diblokir sementara (24 jam)
+                                    </div>
+                                    <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-2 flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
+                                        <AlertCircle class="size-4 shrink-0" />
+                                        Riwayat penandaan: {{ customer.spam_count }}x spam/iseng
+                                    </div>
 
                                     <h3 class="mt-5 mb-2 text-xs font-semibold text-muted-foreground">Pesanan terakhir</h3>
                                     <ul class="space-y-2">
@@ -692,7 +1008,11 @@ onMounted(async () => {
                                             >
                                                 <span class="block text-xs font-medium">{{ h.created_at ? dateTimeLabel(h.created_at) : '' }}</span>
                                                 <span class="block text-xs text-muted-foreground">
-                                                    {{ h.messages_count }} pesan{{ h.closed_by_name ? ` · ditutup ${h.closed_by_name}` : '' }}
+                                                    {{ h.messages_count }} pesan
+                                                    <template v-if="h.close_reason_label">
+                                                        · <span class="font-medium" :class="h.close_reason === 'trolling' || h.close_reason === 'spam' ? 'text-destructive' : ''">{{ h.close_reason_label }}</span>
+                                                    </template>
+                                                    {{ h.closed_by_name ? ` · ditutup ${h.closed_by_name}` : '' }}
                                                 </span>
                                             </button>
                                         </li>
@@ -705,14 +1025,131 @@ onMounted(async () => {
             </div>
         </div>
 
-        <AlertDialog
-            v-model:open="closeOpen"
-            title="Tutup sesi chat ini?"
-            :description="`Percakapan dengan ${session?.customer_name ?? 'pelanggan'} akan jadi read-only. Riwayatnya tetap tersimpan, dan kalau pelanggan menulis lagi, sesi baru akan dibuat.`"
-            confirm-text="Tutup sesi"
-            :is-loading="closing"
-            @confirm="closeSession"
-        />
+        <Dialog v-model:open="closeOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Tutup Sesi Chat</DialogTitle>
+                    <DialogDescription>
+                        Pilih alasan penutupan sesi dengan pelanggan <strong class="text-foreground">{{ session?.customer_name ?? 'ini' }}</strong>.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="space-y-3 py-1">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Alasan Penutupan</p>
+                    <div class="space-y-2" role="radiogroup" aria-label="Alasan penutupan sesi">
+                        <button
+                            v-for="r in closeReasons"
+                            :key="r.value"
+                            type="button"
+                            class="flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-all hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :class="closeReason === r.value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border'"
+                            @click="closeReason = r.value"
+                        >
+                            <component :is="r.icon" class="mt-0.5 size-4 shrink-0" :class="r.iconClass" />
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium leading-none" :class="{ 'text-primary': closeReason === r.value }">{{ r.label }}</p>
+                                <p class="mt-1 text-xs text-muted-foreground">{{ r.description }}</p>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="pt-2 border-t">
+                        <label class="flex items-start gap-3 rounded-lg border border-dashed p-3 cursor-pointer hover:bg-muted/30">
+                            <Checkbox
+                                :model-value="blockSender"
+                                class="mt-0.5"
+                                @update:model-value="(v) => (blockSender = !!v)"
+                            />
+                            <div class="text-xs">
+                                <span class="font-medium text-foreground block">Blokir pengguna ini dari chat selama 24 jam</span>
+                                <span class="text-muted-foreground mt-0.5 block">
+                                    {{ session?.is_guest ? 'Browser dan alamat IP tamu' : 'Akun pelanggan ini' }} tidak akan bisa mengirim chat baru selama 24 jam.
+                                </span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <DialogFooter class="gap-2 sm:gap-0">
+                    <Button variant="outline" :disabled="closing" @click="closeOpen = false">Batal</Button>
+                    <Button
+                        :variant="closeReason === 'spam' || closeReason === 'trolling' ? 'destructive' : 'default'"
+                        :disabled="closing"
+                        @click="closeSession"
+                    >
+                        <Loader2 v-if="closing" class="mr-1.5 size-4 animate-spin" />
+                        {{ closeReason === 'spam' ? 'Tutup & Tandai Spam' : 'Tutup Sesi' }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Dialog Pencarian & Pemilihan Produk untuk Rekomendasi -->
+        <Dialog v-model:open="pickerOpen">
+            <DialogContent class="flex max-h-[85vh] flex-col sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Pilih Produk untuk Dilampirkan</DialogTitle>
+                    <DialogDescription>
+                        Cari produk aktif dari katalog untuk dikirimkan kartu rekomendasinya ke pelanggan.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="relative py-2">
+                    <Search class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                        v-model="productQuery"
+                        type="search"
+                        placeholder="Ketik nama atau kode produk…"
+                        class="pl-9"
+                        @input="onSearchInput"
+                    />
+                </div>
+
+                <div class="min-h-[240px] max-h-[360px] flex-1 divide-y overflow-y-auto rounded-md border">
+                    <div v-if="searchingProducts" class="p-8 text-center text-xs text-muted-foreground">
+                        <Loader2 class="mx-auto mb-2 size-5 animate-spin text-primary" />
+                        Mencari produk…
+                    </div>
+                    <div v-else-if="!productList.length" class="p-8 text-center text-xs text-muted-foreground">
+                        <template v-if="productQuery.trim()">
+                            Tidak ada produk aktif yang cocok dengan "{{ productQuery }}".
+                        </template>
+                        <template v-else>
+                            Ketik kata kunci untuk mencari produk.
+                        </template>
+                    </div>
+                    <button
+                        v-for="p in productList"
+                        :key="p.id"
+                        type="button"
+                        class="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                        @click="selectProduct(p)"
+                    >
+                        <img v-if="p.image" :src="p.image" alt="" class="size-12 shrink-0 rounded border object-cover" />
+                        <div v-else class="flex size-12 shrink-0 items-center justify-center rounded border bg-muted">
+                            <Package class="size-6 text-muted-foreground" />
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="line-clamp-1 text-xs font-semibold">{{ p.name }}</p>
+                            <p class="mt-0.5 text-xs font-medium text-primary">{{ p.price_label }}</p>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <span
+                                class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium"
+                                :class="p.stock > 0 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-destructive/15 text-destructive'"
+                            >
+                                {{ p.stock > 0 ? `Stok ${p.stock}` : 'Habis' }}
+                            </span>
+                        </div>
+                    </button>
+                </div>
+
+                <DialogFooter class="items-center sm:justify-between">
+                    <span class="text-xs text-muted-foreground">Klik produk untuk melampirkan ke pesan.</span>
+                    <Button variant="outline" size="sm" @click="pickerOpen = false">Batal</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
         <AlertDialog
             v-model:open="spamOpen"
             title="Tandai chat ini sebagai spam?"

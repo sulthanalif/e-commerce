@@ -9,7 +9,7 @@ import { onUnmounted, ref } from 'vue';
  * - `task` mengembalikan true kalau ada perubahan, supaya jeda kembali cepat.
  * - Tidak pernah ada dua request yang berjalan bersamaan.
  */
-export function usePolling(task: () => Promise<boolean>, fixedMs?: number) {
+export function usePolling(task: () => Promise<boolean>, fixedMs?: number, backgroundMs?: number) {
     const failing = ref(false);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let active = false;
@@ -26,7 +26,12 @@ export function usePolling(task: () => Promise<boolean>, fixedMs?: number) {
 
     const schedule = () => {
         clearTimeout(timer);
-        if (active && !document.hidden) timer = setTimeout(run, delay());
+        if (!active) return;
+        if (document.hidden) {
+            if (backgroundMs) timer = setTimeout(run, backgroundMs);
+            return;
+        }
+        timer = setTimeout(run, delay());
     };
 
     const run = async () => {
@@ -44,8 +49,13 @@ export function usePolling(task: () => Promise<boolean>, fixedMs?: number) {
     };
 
     const onVisibility = () => {
-        if (document.hidden) clearTimeout(timer);
-        else if (active) run();
+        if (!active) return;
+        clearTimeout(timer);
+        if (!document.hidden) {
+            run();
+        } else if (backgroundMs) {
+            timer = setTimeout(run, backgroundMs);
+        }
     };
     document.addEventListener('visibilitychange', onVisibility);
 

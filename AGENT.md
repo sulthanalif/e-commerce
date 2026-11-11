@@ -213,6 +213,7 @@ Referensi lengkap ada di folder `docs/`:
 - [`docs/permissions.md`](docs/permissions.md) — Matrix role & permission
 - [`docs/architecture.md`](docs/architecture.md) — Pola kode & konvensi
 - [`docs/settings.md`](docs/settings.md) — Semua key StoreSetting
+- [`docs/kilasan-update.md`](docs/kilasan-update.md) — Standar & format pembuatan PDF "Kilasan Update"
 - [`docs/features/`](docs/features/) — Dokumentasi per fitur:
   - affiliate.md, clipper.md, catalog.md, checkout-orders.md
   - shipping.md, discounts-vouchers.md, blog.md, careers.md

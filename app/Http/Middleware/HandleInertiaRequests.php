@@ -140,7 +140,7 @@ class HandleInertiaRequests extends Middleware
                         'landingpage-pc-builder-page','landingpage-pc-builder-edit',
                         'landingpage-event-page','landingpage-event-create','landingpage-event-edit','landingpage-event-delete',
                         'landingpage-portfolio-page','landingpage-portfolio-edit',
-                        'page-builder-page', 'chat-page',
+                        'page-builder-page', 'chat-page', 'chat-manage', 'chat-delete', 'chat-restore',
                         'affiliate-page','affiliate-approve','affiliate-commission-page','affiliate-commission-approve',
                         'affiliate-withdrawal-page','affiliate-withdrawal-approve',
                         'affiliate-setting','affiliate-landing-page',

@@ -4,10 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ChatSession extends Model
 {
-    use HasUlids;
+    // Soft delete: sesi terhapus hilang dari inbox, riwayat pelanggan, dan lookup tamu,
+    // tapi masih bisa dipulihkan atasan (permission chat-restore).
+    use HasUlids, SoftDeletes;
 
     public const STATUS_OPEN = 'open';
     public const STATUS_CLOSED = 'closed';
@@ -15,7 +18,7 @@ class ChatSession extends Model
 
     protected $fillable = [
         'user_id', 'guest_token_hash', 'guest_ip', 'customer_name', 'status', 'last_message_at', 'awaiting_reply',
-        'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at',
+        'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at', 'deleted_by',
     ];
 
     protected $casts = [
@@ -32,6 +35,11 @@ class ChatSession extends Model
     public function closer()
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    public function deleter()
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 
     public function messages()

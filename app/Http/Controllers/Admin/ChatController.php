@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkChatActionRequest;
 use App\Http\Requests\SendChatMessageRequest;
 use App\Models\ChatSession;
 use App\Services\ChatService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-/** Inbox chat untuk admin & sales (permission chat-page). */
+/**
+ * Inbox chat untuk admin & sales (permission chat-page).
+ * Supervisi (tab Spam/Terhapus, hapus, pulihkan) butuh chat-manage / chat-delete / chat-restore.
+ */
 class ChatController extends Controller
 {
     public function __construct(private ChatService $chat) {}
@@ -22,10 +26,14 @@ class ChatController extends Controller
     public function inbox(Request $request)
     {
         $data = $request->validate([
-            'status'   => ['nullable', 'in:open,closed'],
+            'status'   => ['nullable', 'in:open,closed,spam,trashed'],
             'awaiting' => ['nullable', 'boolean'],
             'q'        => ['nullable', 'string', 'max:100'],
         ]);
+
+        if (in_array($data['status'] ?? 'open', ['spam', 'trashed'], true)) {
+            abort_unless($request->user()->can('chat-manage'), 403);
+        }
 
         return response()->json([
             'sessions' => $this->chat->inbox($data['status'] ?? 'open', (bool) ($data['awaiting'] ?? false), $data['q'] ?? null),
@@ -33,8 +41,13 @@ class ChatController extends Controller
         ]);
     }
 
-    public function show(ChatSession $session)
+    public function show(Request $request, ChatSession $session)
     {
+        // Sesi spam dan terhapus hanya untuk atasan. 404, bukan 403: staf lain tidak perlu tahu sesinya ada.
+        if ($session->trashed() || $session->status === ChatSession::STATUS_SPAM) {
+            abort_unless($request->user()->can('chat-manage'), 404);
+        }
+
         $this->chat->markReadByAdmin($session);
 
         return response()->json([
@@ -96,6 +109,13 @@ class ChatController extends Controller
         }
 
         return response()->json(['session' => $this->chat->presentSession($session->refresh())]);
+    }
+
+    public function bulk(BulkChatActionRequest $request)
+    {
+        $done = $this->chat->bulk($request->validated('action'), $request->validated('ids'), $request->user());
+
+        return response()->json(['done' => $done, 'skipped' => count($request->validated('ids')) - $done]);
     }
 
     public function awaiting()

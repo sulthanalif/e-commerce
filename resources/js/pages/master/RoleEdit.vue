@@ -31,6 +31,7 @@ import {
     ListChecks,
     MessageCircle,
     MessageSquareQuote,
+    MessagesSquare,
     Package,
     PanelBottom,
     PanelTop,
@@ -418,6 +419,13 @@ const permissionSections = [
                 permissions: ['chat-page'],
             },
             {
+                label: 'Supervisi Chat',
+                icon: MessagesSquare,
+                description:
+                    'Untuk atasan: cek chat spam dan terhapus, hapus chat yang ditutup atau spam, lalu pulihkan lagi. Butuh izin Balas Chat juga.',
+                permissions: ['chat-manage', 'chat-delete', 'chat-restore'],
+            },
+            {
                 label: 'Hadiah Poin',
                 icon: Gift,
                 description: 'Hadiah poin member dan penukarannya',
@@ -694,6 +702,9 @@ const permissionLabels: Record<string, string> = {
     'landingpage-portfolio-edit': 'Edit',
     'page-builder-page': 'Kelola Halaman',
     'chat-page': 'Balas Chat',
+    'chat-manage': 'Lihat Spam & Terhapus',
+    'chat-delete': 'Hapus Chat',
+    'chat-restore': 'Pulihkan & Batalkan Spam',
     'point-reward-page': 'Kelola Hadiah',
     'finance-dashboard': 'Dashboard Keuangan',
     'laporan-keuangan': 'Semua Laporan Keuangan',

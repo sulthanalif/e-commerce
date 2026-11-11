@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AlertDialog from '@/components/AlertDialog.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -21,8 +22,9 @@ import {
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { ArrowLeft, Ban, Lock, Package, Receipt, Send, UserRound } from 'lucide-vue-next';
+import { ArrowLeft, Ban, Lock, Package, Receipt, RotateCcw, Send, ShieldCheck, Trash2, UserRound } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Chat Pelanggan', href: '/admin/chat' }];
 
@@ -30,8 +32,10 @@ type InboxItem = {
     id: string;
     customer_name: string;
     is_guest: boolean;
-    status: 'open' | 'closed';
+    status: 'open' | 'closed' | 'spam';
     awaiting_reply: boolean;
+    deleted_at: string | null;
+    deleted_by_name: string | null;
     admin_unread: number;
     last_message_at: string | null;
     last_message: { body: string; is_admin: boolean } | null;
@@ -50,9 +54,18 @@ const orderHref = (id: string) =>
     isSales.value ? route('sales-dashboard.orders.show', id) : route('transactions.orders.show', id);
 const rupiah = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
+// Supervisi atasan. Role mana yang dapat diatur dari form Hak Akses.
+const perms = computed(() => ((page.props as any).auth?.permissions ?? {}) as Record<string, boolean>);
+const canManage = computed(() => !!perms.value['chat-manage']);
+const canDelete = computed(() => !!perms.value['chat-delete']);
+const canRestore = computed(() => !!perms.value['chat-restore']);
+
 // ─── Inbox ───────────────────────────────────────────────────
 
-const tab = ref<'open' | 'closed'>('open');
+type Tab = 'open' | 'closed' | 'spam' | 'trashed';
+const tab = ref<Tab>('open');
+const tabLabel: Record<Tab, string> = { open: 'Terbuka', closed: 'Ditutup', spam: 'Spam', trashed: 'Terhapus' };
+const tabs = computed<Tab[]>(() => (canManage.value ? ['open', 'closed', 'spam', 'trashed'] : ['open', 'closed']));
 const awaitingOnly = ref(false);
 const search = ref('');
 const sessions = ref<InboxItem[]>([]);
@@ -105,7 +118,95 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(reloadInbox, 300);
 });
-watch([tab, awaitingOnly], reloadInbox);
+watch([tab, awaitingOnly], () => {
+    selected.value = [];
+    reloadInbox();
+});
+
+// ─── Pilih banyak & aksi atasan ──────────────────────────────
+
+type BulkAction = 'delete' | 'restore' | 'unspam';
+
+/** Aksi yang tersedia per tab, sesuai permission. Tab Terbuka tidak punya aksi massal. */
+const tabActions = computed<BulkAction[]>(() => {
+    const list: BulkAction[] = [];
+    if (tab.value === 'spam' && canRestore.value) list.push('unspam');
+    if (tab.value === 'trashed' && canRestore.value) list.push('restore');
+    if ((tab.value === 'closed' || tab.value === 'spam') && canDelete.value) list.push('delete');
+    return list;
+});
+const selectable = computed(() => tabActions.value.length > 0);
+const selected = ref<string[]>([]);
+const allSelected = computed(() => sessions.value.length > 0 && selected.value.length === sessions.value.length);
+const toggleSelect = (id: string, on: boolean) => {
+    selected.value = on ? [...new Set([...selected.value, id])] : selected.value.filter((x) => x !== id);
+};
+const toggleAll = (on: boolean) => {
+    selected.value = on ? sessions.value.map((s) => s.id) : [];
+};
+
+const actionMeta: Record<BulkAction, { label: string; done: string }> = {
+    delete: { label: 'Hapus', done: 'dihapus' },
+    restore: { label: 'Pulihkan', done: 'dipulihkan' },
+    unspam: { label: 'Bukan spam', done: 'dikembalikan ke Ditutup' },
+};
+
+const pending = ref<{ action: BulkAction; ids: string[] } | null>(null);
+const pendingOpen = computed({
+    get: () => pending.value !== null,
+    set: (v) => {
+        if (!v) pending.value = null;
+    },
+});
+const acting = ref(false);
+
+const pendingTitle = computed(() => {
+    if (!pending.value) return '';
+    const n = pending.value.ids.length;
+    const who = n === 1 ? (sessions.value.find((s) => s.id === pending.value!.ids[0])?.customer_name ?? session.value?.customer_name) : null;
+    const target = who ? `chat ${who}` : `${n} chat`;
+    return { delete: `Hapus ${target}?`, restore: `Pulihkan ${target}?`, unspam: `Tandai ${target} bukan spam?` }[pending.value.action];
+});
+const pendingDescription = computed(() => {
+    switch (pending.value?.action) {
+        case 'delete':
+            return 'Chat pindah ke tab Terhapus dan hilang dari riwayat pelanggan. Masih bisa dipulihkan kapan saja dari tab itu.';
+        case 'restore':
+            return 'Chat kembali ke tab asalnya (Ditutup atau Spam) dan muncul lagi di riwayat pelanggan.';
+        case 'unspam':
+            return 'Chat pindah ke tab Ditutup. Blokir 24 jam untuk browser tamu ini dicabut, jadi tamu bisa chat lagi.';
+        default:
+            return '';
+    }
+});
+
+const ask = (action: BulkAction, ids: string[]) => {
+    if (ids.length) pending.value = { action, ids };
+};
+
+const runPending = async () => {
+    if (!pending.value) return;
+    const { action, ids } = pending.value;
+    acting.value = true;
+    try {
+        const { data } = await axios.post('/admin/chat/bulk', { action, ids });
+        const msg = `${data.done} chat ${actionMeta[action].done}.`;
+        if (data.skipped > 0) toast.warning(`${msg} ${data.skipped} dilewati karena statusnya sudah berubah.`);
+        else toast.success(msg);
+        selected.value = [];
+        if (selectedId.value && ids.includes(selectedId.value)) back();
+        reloadInbox();
+    } catch (e: any) {
+        toast.error(
+            e?.response?.status === 403
+                ? 'Kamu tidak punya izin untuk aksi ini.'
+                : (e?.response?.data?.message ?? 'Aksi gagal. Coba lagi.'),
+        );
+    } finally {
+        acting.value = false;
+        pending.value = null;
+    }
+};
 
 // ─── Thread ──────────────────────────────────────────────────
 
@@ -257,6 +358,22 @@ const showSender = (i: number) =>
     messages.value[i].is_admin && (i === 0 || !messages.value[i - 1].is_admin || messages.value[i - 1].sender_name !== messages.value[i].sender_name);
 
 const isClosed = computed(() => !!session.value && session.value.status !== 'open');
+const isTrashed = computed(() => !!session.value?.deleted_at);
+
+/** Aksi atasan untuk thread yang sedang dibuka. */
+const threadActions = computed<BulkAction[]>(() => {
+    const s = session.value;
+    if (!s || s.status === 'open') return [];
+    const list: BulkAction[] = [];
+    if (isTrashed.value) {
+        if (canRestore.value) list.push('restore');
+        return list;
+    }
+    if (s.status === 'spam' && canRestore.value) list.push('unspam');
+    if (canDelete.value) list.push('delete');
+    return list;
+});
+const actionIcon = { delete: Trash2, restore: RotateCcw, unspam: ShieldCheck };
 
 onMounted(async () => {
     await reloadInbox();
@@ -280,7 +397,7 @@ onMounted(async () => {
                     <div class="space-y-3 border-b p-3">
                         <div class="grid grid-cols-2 gap-1 rounded-md bg-muted p-1" role="tablist">
                             <button
-                                v-for="t in (['open', 'closed'] as const)"
+                                v-for="t in tabs"
                                 :key="t"
                                 type="button"
                                 role="tab"
@@ -289,7 +406,7 @@ onMounted(async () => {
                                 :class="tab === t ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
                                 @click="tab = t"
                             >
-                                {{ t === 'open' ? 'Terbuka' : 'Ditutup' }}
+                                {{ tabLabel[t] }}
                                 <span
                                     v-if="t === 'open' && awaitingTotal > 0"
                                     class="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground"
@@ -302,6 +419,25 @@ onMounted(async () => {
                             <span>Hanya yang belum dibalas</span>
                             <Switch v-model="awaitingOnly" />
                         </label>
+                        <div v-if="selectable && sessions.length" class="flex min-h-9 flex-wrap items-center gap-2 text-sm">
+                            <label class="flex min-h-11 cursor-pointer items-center gap-2 md:min-h-9">
+                                <Checkbox :model-value="allSelected ? true : selected.length ? 'indeterminate' : false" aria-label="Pilih semua yang tampil" @update:model-value="(v) => toggleAll(!!v)" />
+                                <span>{{ selected.length ? `${selected.length} dipilih` : 'Pilih semua' }}</span>
+                            </label>
+                            <div v-if="selected.length" class="ml-auto flex gap-1">
+                                <Button
+                                    v-for="a in tabActions"
+                                    :key="a"
+                                    size="sm"
+                                    variant="outline"
+                                    class="max-md:min-h-11"
+                                    :class="{ 'text-destructive': a === 'delete' }"
+                                    @click="ask(a, selected)"
+                                >
+                                    <component :is="actionIcon[a]" class="size-4" /> {{ actionMeta[a].label }}
+                                </Button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="flex-1 overflow-y-auto">
@@ -316,14 +452,23 @@ onMounted(async () => {
                             <template v-if="search">Tidak ada pelanggan bernama "{{ search }}".</template>
                             <template v-else-if="tab === 'open' && awaitingOnly">Semua chat sudah dibalas.</template>
                             <template v-else-if="tab === 'open'">Belum ada chat yang terbuka. Chat baru dari pelanggan akan muncul di sini.</template>
+                            <template v-else-if="tab === 'spam'">Tidak ada chat spam.</template>
+                            <template v-else-if="tab === 'trashed'">Tempat sampah kosong.</template>
                             <template v-else>Belum ada sesi yang ditutup.</template>
                         </div>
                         <ul v-else>
-                            <li v-for="s in sessions" :key="s.id">
+                            <li v-for="s in sessions" :key="s.id" class="flex items-stretch border-b">
+                                <label v-if="selectable" class="flex min-w-11 cursor-pointer items-center justify-center pl-1">
+                                    <Checkbox
+                                        :model-value="selected.includes(s.id)"
+                                        :aria-label="`Pilih chat ${s.customer_name}`"
+                                        @update:model-value="(v) => toggleSelect(s.id, !!v)"
+                                    />
+                                </label>
                                 <button
                                     type="button"
-                                    class="flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
-                                    :class="{ 'bg-muted': selectedId === s.id }"
+                                    class="flex min-w-0 flex-1 items-start gap-3 py-3 pr-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                                    :class="[selectable ? 'pl-1' : 'pl-3', { 'bg-muted': selectedId === s.id }]"
                                     :aria-current="selectedId === s.id ? 'true' : undefined"
                                     @click="open(s.id)"
                                 >
@@ -348,6 +493,9 @@ onMounted(async () => {
                                                 >{{ s.admin_unread }}</span
                                             >
                                             <span v-else-if="s.awaiting_reply" class="shrink-0 text-xs font-medium text-primary">Belum dibalas</span>
+                                        </span>
+                                        <span v-if="s.deleted_at" class="mt-0.5 block text-xs text-muted-foreground">
+                                            Dihapus{{ s.deleted_by_name ? ` oleh ${s.deleted_by_name}` : '' }} · {{ dateTimeLabel(s.deleted_at) }}
                                         </span>
                                     </span>
                                 </button>
@@ -375,8 +523,12 @@ onMounted(async () => {
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold">{{ session?.customer_name ?? 'Memuat…' }}</p>
                                 <p v-if="session" class="text-xs text-muted-foreground">
-                                    <template v-if="isClosed">
-                                        Ditutup{{ session.closed_by_name ? ` oleh ${session.closed_by_name}` : '' }}
+                                    <template v-if="isTrashed">
+                                        Dihapus{{ session.deleted_by_name ? ` oleh ${session.deleted_by_name}` : '' }}
+                                        {{ session.deleted_at ? `· ${dateTimeLabel(session.deleted_at)}` : '' }}
+                                    </template>
+                                    <template v-else-if="isClosed">
+                                        {{ session.status === 'spam' ? 'Ditandai spam' : 'Ditutup' }}{{ session.closed_by_name ? ` oleh ${session.closed_by_name}` : '' }}
                                         {{ session.closed_at ? `· ${dateTimeLabel(session.closed_at)}` : '' }}
                                     </template>
                                     <template v-else>Sesi dimulai {{ session.created_at ? dateTimeLabel(session.created_at) : '' }}</template>
@@ -397,6 +549,17 @@ onMounted(async () => {
                                 @click="spamOpen = true"
                             >
                                 <Ban class="size-4" /> <span class="max-sm:sr-only">Spam</span>
+                            </Button>
+                            <Button
+                                v-for="a in threadActions"
+                                :key="a"
+                                variant="outline"
+                                size="sm"
+                                class="max-md:min-h-11"
+                                :class="{ 'text-destructive': a === 'delete' }"
+                                @click="ask(a, [session!.id])"
+                            >
+                                <component :is="actionIcon[a]" class="size-4" /> <span class="max-sm:sr-only">{{ actionMeta[a].label }}</span>
                             </Button>
                         </header>
 
@@ -461,7 +624,9 @@ onMounted(async () => {
                                             </div>
                                         </template>
                                         <p v-if="isClosed" class="mt-4 rounded-md border border-dashed bg-background p-3 text-center text-xs text-muted-foreground">
-                                            Sesi ini sudah ditutup. Kalau pelanggan menulis lagi, sesi baru akan muncul di tab Terbuka.
+                                            <template v-if="isTrashed">Chat ini ada di tempat sampah. Pelanggan tidak melihatnya di riwayat mereka.</template>
+                                            <template v-else-if="session?.status === 'spam'">Chat ini ditandai spam dan tidak tampil di inbox staf lain.</template>
+                                            <template v-else>Sesi ini sudah ditutup. Kalau pelanggan menulis lagi, sesi baru akan muncul di tab Terbuka.</template>
                                         </p>
                                     </template>
                                 </div>
@@ -555,6 +720,15 @@ onMounted(async () => {
             confirm-text="Tandai spam"
             :is-loading="markingSpam"
             @confirm="markSpam"
+        />
+        <AlertDialog
+            v-model:open="pendingOpen"
+            :title="pendingTitle"
+            :description="pendingDescription"
+            :confirm-text="pending ? actionMeta[pending.action].label : ''"
+            :variant="pending?.action === 'delete' ? 'destructive' : 'default'"
+            :is-loading="acting"
+            @confirm="runPending"
         />
     </AppLayout>
 </template>

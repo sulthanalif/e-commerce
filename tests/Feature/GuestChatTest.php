@@ -12,7 +12,7 @@ use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
     config(['services.turnstile.secret_key' => null]);
-    ChatSession::query()->delete();
+    ChatSession::withTrashed()->forceDelete();
     Permission::firstOrCreate(['name' => 'chat-page', 'guard_name' => 'web']);
     $this->admin = User::factory()->create();
     $this->admin->givePermissionTo('chat-page');

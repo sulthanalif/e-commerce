@@ -4,7 +4,7 @@
 
 Chat dua arah antara pelanggan (login atau tamu) dan staf (admin & sales). Berbasis **polling**, bukan WebSocket, karena hosting-nya shared hosting (tidak bisa menjalankan Reverb/Node). Lihat bagian Chat tamu di bawah.
 
-Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi terbuka. Staf menutup sesi kalau urusannya selesai; pesan pelanggan berikutnya membuka sesi baru, sesi lama tetap tersimpan sebagai riwayat read-only. **Tidak ada route hapus**, riwayat chat sengaja permanen. Kalau akun pelanggan dihapus, sesinya tetap ada (`user_id` jadi null, nama tersimpan di `customer_name`).
+Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi terbuka. Staf menutup sesi kalau urusannya selesai; pesan pelanggan berikutnya membuka sesi baru, sesi lama tetap tersimpan sebagai riwayat read-only. Sesi ditutup/spam bisa dihapus atasan, tapi hanya **soft delete** (lihat Supervisi atasan); tidak ada hapus permanen. Kalau akun pelanggan dihapus, sesinya tetap ada (`user_id` jadi null, nama tersimpan di `customer_name`).
 
 ---
 
@@ -16,12 +16,12 @@ Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi te
 | Service | `app/Services/ChatService.php` |
 | Controller (pelanggan) | `app/Http/Controllers/ChatController.php` |
 | Controller (staf) | `app/Http/Controllers/Admin/ChatController.php` |
-| Form Request | `app/Http/Requests/SendChatMessageRequest.php` |
+| Form Request | `app/Http/Requests/SendChatMessageRequest.php`, `BulkChatActionRequest.php` |
 | Drawer pelanggan | `resources/js/components/frontend/ChatDrawer.vue` (dipasang di `LandingLayout`) |
 | Inbox staf | `resources/js/pages/chat/Index.vue` |
 | Polling | `resources/js/composables/usePolling.ts` |
 | Tipe & helper bersama | `resources/js/lib/chat.ts` (`openChat()` membuka drawer dari halaman mana pun) |
-| Test | `tests/Feature/ChatTest.php` |
+| Test | `tests/Feature/ChatTest.php`, `ChatSupervisionTest.php` |
 
 ---
 
@@ -61,6 +61,21 @@ Pengunjung tanpa akun cukup mengisi nama dan pesan. Route `/chat/guest/*` ada di
 - **Isi:** maksimal 1000 karakter, tanpa link, nama hanya huruf. Lampiran pesanan dibuang karena tamu tidak bisa membuktikan pemiliknya.
 - **Spam:** tombol Spam di inbox mengubah status jadi `spam` (hilang dari kedua tab) dan memblokir cookie serta IP selama 24 jam lewat cache.
 
+## Supervisi atasan
+
+Untuk role yang dicentang di form Hak Akses → Layanan Pelanggan → **Supervisi Chat** (default hanya superadmin, butuh `chat-page` juga):
+
+| Permission | Yang dibuka |
+|---|---|
+| `chat-manage` | Tab **Spam** dan **Terhapus** di inbox, dan membaca isi sesi spam/terhapus. Tanpa izin ini, sesi spam/terhapus dibalas 404 |
+| `chat-delete` | Tombol **Hapus** untuk sesi ditutup atau spam. Sesi terbuka tidak bisa dihapus (harus ditutup dulu) |
+| `chat-restore` | **Pulihkan** dari tab Terhapus (kembali ke status sebelum dihapus) dan **Bukan spam** (spam → ditutup) |
+
+- **Soft delete** (`chat_sessions.deleted_at`, `deleted_by`). Sesi terhapus otomatis hilang dari inbox staf, riwayat pelanggan, dan lookup tamu lewat global scope `SoftDeletes`.
+- **Bukan spam** mencabut blokir cookie tamu. Blokir IP hanya dicabut kalau tidak ada spam lain dari IP yang sama dalam 24 jam terakhir, karena IP bisa dipakai bersama.
+- **Aksi massal:** di tab Ditutup/Spam/Terhapus ada checkbox per baris dan "Pilih semua". Semua aksi (satu atau banyak) lewat `POST /admin/chat/bulk {action, ids[]}`, maksimal 100 id. Sesi yang tidak memenuhi syarat dilewati dan dihitung di `skipped`.
+- Setiap aksi tercatat di Activity Log (`delete`, `restore`, `unspam`).
+
 ## Saklar
 
 Setelan → Profil Toko → Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
@@ -69,4 +84,4 @@ Saklar kedua `chat_guest_enabled` (default aktif) hanya mematikan chat tamu. Di 
 
 ## Permission
 
-`chat-page` → superadmin, admin, sales. Route staf ada di luar grup `admin.access` karena sales tidak lewat grup itu.
+`chat-page` → superadmin, admin, sales. `chat-manage`, `chat-delete`, `chat-restore` → superadmin (lihat Supervisi atasan). Route staf ada di luar grup `admin.access` karena sales tidak lewat grup itu.

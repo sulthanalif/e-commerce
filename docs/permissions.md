@@ -20,6 +20,9 @@
 | `dashboard` | ✓ | ✓ | ✓ | ✓ | — |
 | **Chat** |
 | `chat-page` | ✓ | ✓ | ✓ | — | — |
+| `chat-manage` (lihat tab Spam & Terhapus) | ✓ | — | — | — | — |
+| `chat-delete` (hapus chat ditutup/spam) | ✓ | — | — | — | — |
+| `chat-restore` (pulihkan, batalkan spam) | ✓ | — | — | — | — |
 | **User Management** |
 | `user-page` | ✓ | ✓ | — | — | — |
 | `user-create` | ✓ | ✓ | — | — | — |

@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * Chat pelanggan ↔ admin berbasis polling.
  *
  * Satu pelanggan punya paling banyak satu sesi terbuka. Pesan pelanggan setelah sesi
- * ditutup membuka sesi baru. Tidak ada operasi hapus: riwayat chat sengaja permanen.
+ * ditutup membuka sesi baru. Sesi ditutup/spam bisa dihapus atasan (soft delete, chat-delete)
+ * dan dipulihkan lagi (chat-restore). Tidak ada hapus permanen.
  */
 class ChatService
 {
@@ -294,6 +295,84 @@ class ChatService
         return true;
     }
 
+    /** Hanya sesi ditutup/spam: pelanggan yang sedang chat tidak boleh kehilangan percakapannya. */
+    public function delete(ChatSession $session, User $admin): bool
+    {
+        if ($session->isOpen() || $session->trashed()) {
+            return false;
+        }
+
+        $session->forceFill(['deleted_by' => $admin->id])->save();
+        $session->delete();
+
+        ActivityLog::record('chat', 'delete', "Menghapus sesi chat {$session->customer_name}", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    /** Pulihkan dari tempat sampah dengan status sebelum dihapus (ditutup atau spam). */
+    public function restore(ChatSession $session, User $admin): bool
+    {
+        if (! $session->trashed()) {
+            return false;
+        }
+
+        $session->deleted_by = null;
+        $session->restore(); // restore() ikut menyimpan deleted_by
+
+        ActivityLog::record('chat', 'restore', "Memulihkan sesi chat {$session->customer_name}", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    /** Spam jadi sesi ditutup biasa, dan blokir 24 jam tamunya dicabut. */
+    public function unmarkSpam(ChatSession $session, User $admin): bool
+    {
+        if ($session->status !== ChatSession::STATUS_SPAM || $session->trashed()) {
+            return false;
+        }
+
+        $session->forceFill(['status' => ChatSession::STATUS_CLOSED])->save();
+
+        Cache::forget('chat:guest:block:token:' . $session->guest_token_hash);
+
+        // IP bisa dipakai bersama (kantor, warnet). Blokir IP hanya dicabut kalau tidak ada
+        // spam lain dari IP yang sama yang blokirnya masih berlaku.
+        $otherSpam = $session->guest_ip && ChatSession::withTrashed()
+            ->whereKeyNot($session->id)
+            ->where('status', ChatSession::STATUS_SPAM)
+            ->where('guest_ip', $session->guest_ip)
+            ->where('closed_at', '>', now()->subHours(self::GUEST_BLOCK_HOURS))
+            ->exists();
+        if ($session->guest_ip && ! $otherSpam) {
+            Cache::forget('chat:guest:block:ip:' . $session->guest_ip);
+        }
+
+        ActivityLog::record('chat', 'unspam', "Membatalkan spam chat tamu {$session->customer_name}", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    /**
+     * Aksi massal dari inbox atasan. Sesi yang tidak memenuhi syarat aksinya dilewati.
+     *
+     * @return int jumlah sesi yang berhasil diproses
+     */
+    public function bulk(string $action, array $ids, User $admin): int
+    {
+        $done = 0;
+        ChatSession::withTrashed()->whereKey($ids)->get()->each(function (ChatSession $s) use ($action, $admin, &$done) {
+            $ok = match ($action) {
+                'delete'  => $this->delete($s, $admin),
+                'restore' => $this->restore($s, $admin),
+                'unspam'  => $this->unmarkSpam($s, $admin),
+            };
+            $done += (int) $ok;
+        });
+
+        return $done;
+    }
+
     public function markReadByUser(ChatSession $session): void
     {
         if ($session->user_unread > 0) {
@@ -324,12 +403,12 @@ class ChatService
      */
     public function version(ChatSession $session): string
     {
-        return $session->status . ':' . ($session->admin_last_read_id ?? '-');
+        return $session->status . ':' . ($session->admin_last_read_id ?? '-') . ($session->trashed() ? ':del' : '');
     }
 
     public function presentSession(ChatSession $session): array
     {
-        $session->loadMissing('closer:id,name');
+        $session->loadMissing('closer:id,name', 'deleter:id,name');
 
         return [
             'id'                 => $session->id,
@@ -340,6 +419,8 @@ class ChatService
             'created_at'         => $session->created_at?->toIso8601String(),
             'closed_at'          => $session->closed_at?->toIso8601String(),
             'closed_by_name'     => $session->closer?->name,
+            'deleted_at'         => $session->deleted_at?->toIso8601String(),
+            'deleted_by_name'    => $session->deleter?->name,
             'version'            => $this->version($session),
         ];
     }
@@ -387,11 +468,14 @@ class ChatService
      */
     public function inbox(string $status, bool $awaitingOnly, ?string $search)
     {
-        return ChatSession::with('latestMessage')
-            ->where('status', $status === ChatSession::STATUS_CLOSED ? ChatSession::STATUS_CLOSED : ChatSession::STATUS_OPEN)
-            ->when($awaitingOnly, fn ($q) => $q->where('awaiting_reply', true))
+        $query = $status === 'trashed'
+            ? ChatSession::onlyTrashed()->with('deleter:id,name')->orderByDesc('deleted_at')
+            : ChatSession::where('status', in_array($status, [ChatSession::STATUS_CLOSED, ChatSession::STATUS_SPAM], true) ? $status : ChatSession::STATUS_OPEN)
+                ->orderByDesc('last_message_at');
+
+        return $query->with('latestMessage')
+            ->when($awaitingOnly && $status === ChatSession::STATUS_OPEN, fn ($q) => $q->where('awaiting_reply', true))
             ->when($search, fn ($q) => $q->where('customer_name', 'like', '%' . $search . '%'))
-            ->orderByDesc('last_message_at')
             ->simplePaginate(30)
             ->through(fn (ChatSession $s) => [
                 'id'              => $s->id,
@@ -401,6 +485,8 @@ class ChatService
                 'awaiting_reply'  => $s->awaiting_reply,
                 'admin_unread'    => $s->admin_unread,
                 'last_message_at' => $s->last_message_at?->toIso8601String(),
+                'deleted_at'      => $s->deleted_at?->toIso8601String(),
+                'deleted_by_name' => $s->deleter?->name,
                 'last_message'    => $s->latestMessage ? [
                     'body'     => Str::limit($s->latestMessage->body, 80),
                     'is_admin' => $s->latestMessage->is_admin,

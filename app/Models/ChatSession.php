@@ -31,12 +31,14 @@ class ChatSession extends Model
     ];
 
     protected $fillable = [
-        'user_id', 'guest_token_hash', 'guest_ip', 'customer_name', 'status', 'last_message_at', 'awaiting_reply',
-        'user_unread', 'admin_unread', 'admin_last_read_id', 'closed_by', 'closed_at', 'close_reason', 'deleted_by',
+        'user_id', 'guest_token_hash', 'guest_ip', 'customer_name', 'status', 'assigned_to', 'assigned_at',
+        'last_message_at', 'awaiting_reply', 'user_unread', 'admin_unread', 'admin_last_read_id',
+        'closed_by', 'closed_at', 'close_reason', 'deleted_by',
     ];
 
     protected $casts = [
         'last_message_at'    => 'datetime',
+        'assigned_at'        => 'datetime',
         'closed_at'          => 'datetime',
         'awaiting_reply'     => 'boolean',
     ];
@@ -44,6 +46,11 @@ class ChatSession extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignedStaff()
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function closer()
@@ -69,6 +76,16 @@ class ChatSession extends Model
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;
+    }
+
+    public function isAssigned(): bool
+    {
+        return $this->assigned_to !== null;
+    }
+
+    public function isAssignedTo(?string $userId): bool
+    {
+        return $userId !== null && $this->assigned_to === $userId;
     }
 
     public function closeReasonLabel(): ?string

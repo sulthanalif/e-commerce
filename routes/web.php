@@ -190,6 +190,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::get('inbox', [\App\Http\Controllers\Admin\ChatController::class, 'inbox'])->name('inbox');
             Route::get('awaiting', [\App\Http\Controllers\Admin\ChatController::class, 'awaiting'])->name('awaiting');
             Route::get('products', [\App\Http\Controllers\Admin\ChatController::class, 'products'])->name('products');
+            Route::get('staff', [\App\Http\Controllers\Admin\ChatController::class, 'staff'])->name('staff');
             Route::get('{session}', [\App\Http\Controllers\Admin\ChatController::class, 'show'])->name('show')->withTrashed();
             Route::get('{session}/poll', [\App\Http\Controllers\Admin\ChatController::class, 'poll'])->name('poll');
         });
@@ -197,6 +198,9 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::post('{session}/messages', [\App\Http\Controllers\Admin\ChatController::class, 'send'])->name('send');
             Route::post('{session}/close', [\App\Http\Controllers\Admin\ChatController::class, 'close'])->name('close');
             Route::post('{session}/spam', [\App\Http\Controllers\Admin\ChatController::class, 'spam'])->name('spam');
+            Route::post('{session}/claim', [\App\Http\Controllers\Admin\ChatController::class, 'claim'])->name('claim');
+            Route::post('{session}/release', [\App\Http\Controllers\Admin\ChatController::class, 'release'])->name('release');
+            Route::post('{session}/assign', [\App\Http\Controllers\Admin\ChatController::class, 'assign'])->name('assign');
 
             // Supervisi atasan (hapus/pulihkan/bukan spam, satu atau banyak). Permission dicek di BulkChatActionRequest.
             Route::post('bulk', [\App\Http\Controllers\Admin\ChatController::class, 'bulk'])->name('bulk');

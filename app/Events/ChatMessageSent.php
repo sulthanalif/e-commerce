@@ -20,6 +20,8 @@ class ChatMessageSent implements ShouldBroadcast
     public bool $isAdmin;
     public int $adminUnread;
     public bool $awaitingReply;
+    public ?string $assignedTo;
+    public ?string $assignedName;
 
     public function __construct(ChatSession $session, array $presentedMessage)
     {
@@ -29,6 +31,8 @@ class ChatMessageSent implements ShouldBroadcast
         $this->message = $presentedMessage;
         $this->adminUnread = (int) $session->admin_unread;
         $this->awaitingReply = (bool) $session->awaiting_reply;
+        $this->assignedTo = $session->assigned_to;
+        $this->assignedName = $session->assignedStaff?->name;
 
         $this->applyDynamicPusherConfig();
     }

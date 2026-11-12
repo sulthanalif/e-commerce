@@ -43,6 +43,7 @@ import {
     AlertCircle,
     AlertTriangle,
     ArrowLeft,
+    ArrowRightLeft,
     Ban,
     Bell,
     BellOff,
@@ -51,6 +52,7 @@ import {
     HelpCircle,
     Loader2,
     Lock,
+    LogOut,
     Package,
     Receipt,
     RotateCcw,
@@ -59,7 +61,10 @@ import {
     Settings,
     ShieldCheck,
     Trash2,
+    UserCheck,
+    UserPlus,
     UserRound,
+    Users,
     X,
 } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -70,6 +75,8 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Chat Pelanggan', href: '/admin/
 const props = defineProps<{
     pusher?: { enabled: boolean; key: string; cluster?: string };
     vapidPublicKey?: string;
+    staffList?: { id: string; name: string; email: string }[];
+    canManage?: boolean;
 }>();
 
 const { isPusherActive, listenInbox, listenSession, leaveSession } = useChatRealtime(props.pusher);
@@ -79,6 +86,10 @@ type InboxItem = {
     customer_name: string;
     is_guest: boolean;
     status: 'open' | 'closed' | 'spam';
+    assigned_to?: string | null;
+    assigned_to_name?: string | null;
+    assigned_at?: string | null;
+    is_mine?: boolean;
     close_reason?: string | null;
     close_reason_label?: string | null;
     awaiting_reply: boolean;
@@ -100,6 +111,7 @@ type Customer = {
 
 const page = usePage();
 const isSales = computed(() => (page.props as any).auth?.roleName === 'sales');
+const currentUserId = computed(() => (page.props as any).auth?.user?.id as string | undefined);
 const orderHref = (id: string) =>
     isSales.value ? route('sales-dashboard.orders.show', id) : route('transactions.orders.show', id);
 const rupiah = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
@@ -109,13 +121,21 @@ const perms = computed(() => ((page.props as any).auth?.permissions ?? {}) as Re
 const canManage = computed(() => !!perms.value['chat-manage']);
 const canDelete = computed(() => !!perms.value['chat-delete']);
 const canRestore = computed(() => !!perms.value['chat-restore']);
+const canBlock = computed(() => !!perms.value['chat-block']);
+const canForceDelete = computed(() => !!perms.value['chat-force-delete']);
 
-// ─── Inbox ───────────────────────────────────────────────────
+// ─── Inbox & Potting ──────────────────────────────────────────
 
 type Tab = 'open' | 'closed' | 'spam' | 'trashed';
 const tab = ref<Tab>('open');
 const tabLabel: Record<Tab, string> = { open: 'Terbuka', closed: 'Ditutup', spam: 'Spam', trashed: 'Terhapus' };
 const tabs = computed<Tab[]>(() => (canManage.value ? ['open', 'closed', 'spam', 'trashed'] : ['open', 'closed']));
+
+type Scope = 'mine' | 'unassigned' | 'all' | 'staff';
+const scope = ref<Scope>(canManage.value ? 'all' : 'mine');
+const selectedFilterStaff = ref<string>('');
+const counts = ref({ total: 0, unassigned: 0, mine: 0 });
+
 const awaitingOnly = ref(false);
 const search = ref('');
 const sessions = ref<InboxItem[]>([]);
@@ -127,9 +147,19 @@ const loadingMore = ref(false);
 
 const fetchInbox = async (pageNo = 1) => {
     const { data } = await axios.get('/admin/chat/inbox', {
-        params: { status: tab.value, awaiting: awaitingOnly.value ? 1 : 0, q: search.value || undefined, page: pageNo },
+        params: {
+            status: tab.value,
+            awaiting: awaitingOnly.value ? 1 : 0,
+            q: search.value || undefined,
+            scope: tab.value === 'open' ? scope.value : undefined,
+            staff_id: tab.value === 'open' && scope.value === 'staff' ? selectedFilterStaff.value || undefined : undefined,
+            page: pageNo,
+        },
     });
     awaitingTotal.value = data.awaiting;
+    if (data.counts) {
+        counts.value = data.counts;
+    }
     nextPage.value = data.sessions.next_page_url ? pageNo + 1 : null;
     return data.sessions.data as InboxItem[];
 };
@@ -150,21 +180,29 @@ onMounted(() => {
             s.last_message_at = payload.message.created_at;
             s.admin_unread = payload.adminUnread;
             s.awaiting_reply = payload.awaitingReply;
+            if (payload.assignedTo !== undefined) {
+                s.assigned_to = payload.assignedTo;
+                s.assigned_to_name = payload.assignedName;
+                s.is_mine = currentUserId.value ? payload.assignedTo === currentUserId.value : false;
+            }
         } else {
             reloadInbox();
         }
 
         const isViewing = selectedId.value === payload.sessionId && !document.hidden && document.hasFocus();
         if (!payload.isAdmin) {
-            if (isViewing) {
-                playNotificationChime();
-            } else {
-                notifyIncomingChat({
-                    customerName: payload.customerName,
-                    body: payload.message.body,
-                    sessionId: payload.sessionId,
-                    onClick: () => open(payload.sessionId),
-                });
+            const isAssignedToOther = payload.assignedTo && payload.assignedTo !== currentUserId.value && !canManage.value;
+            if (!isAssignedToOther) {
+                if (isViewing) {
+                    playNotificationChime();
+                } else {
+                    notifyIncomingChat({
+                        customerName: payload.customerName,
+                        body: payload.message.body,
+                        sessionId: payload.sessionId,
+                        onClick: () => open(payload.sessionId),
+                    });
+                }
             }
         }
     });
@@ -259,20 +297,23 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(reloadInbox, 300);
 });
-watch([tab, awaitingOnly], () => {
+watch([tab, awaitingOnly, scope, selectedFilterStaff], () => {
     selected.value = [];
     reloadInbox();
 });
 
 // ─── Pilih banyak & aksi atasan ──────────────────────────────
 
-type BulkAction = 'delete' | 'restore' | 'unspam';
+type BulkAction = 'delete' | 'restore' | 'unspam' | 'forceDelete';
 
 /** Aksi yang tersedia per tab, sesuai permission. Tab Terbuka tidak punya aksi massal. */
 const tabActions = computed<BulkAction[]>(() => {
     const list: BulkAction[] = [];
     if (tab.value === 'spam' && canRestore.value) list.push('unspam');
-    if (tab.value === 'trashed' && canRestore.value) list.push('restore');
+    if (tab.value === 'trashed') {
+        if (canRestore.value) list.push('restore');
+        if (canForceDelete.value) list.push('forceDelete');
+    }
     if ((tab.value === 'closed' || tab.value === 'spam') && canDelete.value) list.push('delete');
     return list;
 });
@@ -290,6 +331,7 @@ const actionMeta: Record<BulkAction, { label: string; done: string }> = {
     delete: { label: 'Hapus', done: 'dihapus' },
     restore: { label: 'Pulihkan', done: 'dipulihkan' },
     unspam: { label: 'Bukan spam', done: 'dikembalikan ke Ditutup' },
+    forceDelete: { label: 'Hapus Permanen', done: 'dihapus permanen' },
 };
 
 const pending = ref<{ action: BulkAction; ids: string[] } | null>(null);
@@ -306,7 +348,12 @@ const pendingTitle = computed(() => {
     const n = pending.value.ids.length;
     const who = n === 1 ? (sessions.value.find((s) => s.id === pending.value!.ids[0])?.customer_name ?? session.value?.customer_name) : null;
     const target = who ? `chat ${who}` : `${n} chat`;
-    return { delete: `Hapus ${target}?`, restore: `Pulihkan ${target}?`, unspam: `Tandai ${target} bukan spam?` }[pending.value.action];
+    return {
+        delete: `Hapus ${target}?`,
+        restore: `Pulihkan ${target}?`,
+        unspam: `Tandai ${target} bukan spam?`,
+        forceDelete: `Hapus permanen ${target}?`,
+    }[pending.value.action];
 });
 const pendingDescription = computed(() => {
     switch (pending.value?.action) {
@@ -316,6 +363,8 @@ const pendingDescription = computed(() => {
             return 'Chat kembali ke tab asalnya (Ditutup atau Spam) dan muncul lagi di riwayat pelanggan.';
         case 'unspam':
             return 'Chat pindah ke tab Ditutup. Blokir 24 jam untuk browser tamu ini dicabut, jadi tamu bisa chat lagi.';
+        case 'forceDelete':
+            return 'Chat beserta seluruh riwayat pesan akan dihapus permanen dari basis data dan tidak dapat dipulihkan kembali.';
         default:
             return '';
     }
@@ -427,7 +476,7 @@ const reasonBadgeClass = (reason?: string | null) => {
 };
 
 watch(closeReason, (val) => {
-    if (val === 'spam' || val === 'trolling') {
+    if (canBlock.value && (val === 'spam' || val === 'trolling')) {
         blockSender.value = true;
     } else {
         blockSender.value = false;
@@ -436,8 +485,77 @@ watch(closeReason, (val) => {
 
 const openCloseModal = (reason: CloseReason = 'resolved') => {
     closeReason.value = reason;
-    blockSender.value = reason === 'spam' || reason === 'trolling';
+    blockSender.value = canBlock.value && (reason === 'spam' || reason === 'trolling');
     closeOpen.value = true;
+};
+
+// ─── Sistem Potting (Klaim, Lepas, Alihkan) ────────────────────
+
+const claiming = ref(false);
+const releasing = ref(false);
+const reassigning = ref(false);
+const assignOpen = ref(false);
+const targetStaffId = ref('');
+
+const isLockedByOther = computed(() => {
+    if (!session.value || session.value.status !== 'open') return false;
+    if (!session.value.assigned_to) return false;
+    if (session.value.is_mine) return false;
+    if (canManage.value) return false;
+    return true;
+});
+
+const claimChat = async () => {
+    if (!session.value || claiming.value) return;
+    claiming.value = true;
+    try {
+        const { data } = await axios.post(`/admin/chat/${session.value.id}/claim`);
+        session.value = data.session;
+        toast.success('Chat berhasil diambil.');
+        reloadInbox();
+    } catch (e: any) {
+        toast.error(e?.response?.data?.message ?? 'Gagal mengambil chat.');
+    } finally {
+        claiming.value = false;
+    }
+};
+
+const releaseChat = async () => {
+    if (!session.value || releasing.value) return;
+    releasing.value = true;
+    try {
+        const { data } = await axios.post(`/admin/chat/${session.value.id}/release`);
+        session.value = data.session;
+        toast.success('Chat dikembalikan ke antrean.');
+        reloadInbox();
+    } catch (e: any) {
+        toast.error(e?.response?.data?.message ?? 'Gagal melepas chat.');
+    } finally {
+        releasing.value = false;
+    }
+};
+
+const openAssignDialog = () => {
+    targetStaffId.value = session.value?.assigned_to || '';
+    assignOpen.value = true;
+};
+
+const assignChat = async () => {
+    if (!session.value || !targetStaffId.value || reassigning.value) return;
+    reassigning.value = true;
+    try {
+        const { data } = await axios.post(`/admin/chat/${session.value.id}/assign`, {
+            staff_id: targetStaffId.value,
+        });
+        session.value = data.session;
+        assignOpen.value = false;
+        toast.success('Chat berhasil dialihkan.');
+        reloadInbox();
+    } catch (e: any) {
+        toast.error(e?.response?.data?.message ?? 'Gagal mengalihkan chat.');
+    } finally {
+        reassigning.value = false;
+    }
 };
 
 // ─── Rekomendasi Produk ──────────────────────────────────────
@@ -702,13 +820,14 @@ const threadActions = computed<BulkAction[]>(() => {
     const list: BulkAction[] = [];
     if (isTrashed.value) {
         if (canRestore.value) list.push('restore');
+        if (canForceDelete.value) list.push('forceDelete');
         return list;
     }
     if (s.status === 'spam' && canRestore.value) list.push('unspam');
     if (canDelete.value) list.push('delete');
     return list;
 });
-const actionIcon = { delete: Trash2, restore: RotateCcw, unspam: ShieldCheck };
+const actionIcon = { delete: Trash2, restore: RotateCcw, unspam: ShieldCheck, forceDelete: Trash2 };
 
 onMounted(async () => {
     await reloadInbox();
@@ -789,6 +908,59 @@ onMounted(async () => {
                                 >
                             </button>
                         </div>
+
+                        <!-- Scope filter sistem potting (khusus tab Terbuka) -->
+                        <div v-if="tab === 'open'" class="flex items-center gap-1 rounded-md border p-1 bg-muted/40">
+                            <button
+                                v-if="canManage"
+                                type="button"
+                                class="flex-1 rounded py-1 px-1.5 text-xs font-medium transition-colors text-center"
+                                :class="scope === 'all' && !selectedFilterStaff ? 'bg-background shadow-xs text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                                @click="scope = 'all'; selectedFilterStaff = ''"
+                            >
+                                Semua
+                                <span v-if="counts.total > 0" class="ml-1 rounded-full bg-primary/10 text-primary px-1.5 py-0.2 text-[10px]">
+                                    {{ counts.total }}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                class="flex-1 rounded py-1 px-1.5 text-xs font-medium transition-colors text-center"
+                                :class="scope === 'mine' ? 'bg-background shadow-xs text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                                @click="scope = 'mine'; selectedFilterStaff = ''"
+                            >
+                                Chat Saya
+                                <span v-if="counts.mine > 0" class="ml-1 rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[10px]">
+                                    {{ counts.mine }}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                class="flex-1 rounded py-1 px-1.5 text-xs font-medium transition-colors text-center"
+                                :class="scope === 'unassigned' ? 'bg-background shadow-xs text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                                @click="scope = 'unassigned'; selectedFilterStaff = ''"
+                            >
+                                Antrean
+                                <span v-if="counts.unassigned > 0" class="ml-1 rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.2 text-[10px]">
+                                    {{ counts.unassigned }}
+                                </span>
+                            </button>
+                        </div>
+
+                        <!-- Filter staf khusus supervisor -->
+                        <div v-if="canManage && tab === 'open' && props.staffList && props.staffList.length > 0" class="pt-0.5">
+                            <select
+                                v-model="selectedFilterStaff"
+                                class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                @change="scope = selectedFilterStaff ? 'staff' : 'all'"
+                            >
+                                <option value="">Semua Staf Penangan</option>
+                                <option v-for="st in props.staffList" :key="st.id" :value="st.id">
+                                    {{ st.name }}
+                                </option>
+                            </select>
+                        </div>
+
                         <Input v-model="search" type="search" placeholder="Cari nama pelanggan" aria-label="Cari nama pelanggan" />
                         <label v-if="tab === 'open'" class="flex min-h-9 cursor-pointer items-center justify-between text-sm">
                             <span>Hanya yang belum dibalas</span>
@@ -806,7 +978,7 @@ onMounted(async () => {
                                     size="sm"
                                     variant="outline"
                                     class="max-md:min-h-11"
-                                    :class="{ 'text-destructive': a === 'delete' }"
+                                    :class="{ 'text-destructive': a === 'delete' || a === 'forceDelete' }"
                                     @click="ask(a, selected)"
                                 >
                                     <component :is="actionIcon[a]" class="size-4" /> {{ actionMeta[a].label }}
@@ -869,13 +1041,36 @@ onMounted(async () => {
                                             >
                                             <span v-else-if="s.awaiting_reply" class="shrink-0 text-xs font-medium text-primary">Belum dibalas</span>
                                         </span>
-                                        <span
-                                            v-if="s.close_reason_label"
-                                            class="mt-1 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium"
-                                            :class="reasonBadgeClass(s.close_reason)"
-                                        >
-                                            {{ s.close_reason_label }}
-                                        </span>
+                                        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                            <!-- Badge Penanganan Potting -->
+                                            <template v-if="s.status === 'open'">
+                                                <span
+                                                    v-if="s.assigned_to && s.is_mine"
+                                                    class="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700"
+                                                >
+                                                    <UserCheck class="size-2.5" /> Chat Saya
+                                                </span>
+                                                <span
+                                                    v-else-if="s.assigned_to"
+                                                    class="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700"
+                                                >
+                                                    <Users class="size-2.5" /> {{ s.assigned_to_name || 'Staf lain' }}
+                                                </span>
+                                                <span
+                                                    v-else
+                                                    class="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700"
+                                                >
+                                                    <UserPlus class="size-2.5" /> Antrean
+                                                </span>
+                                            </template>
+                                            <span
+                                                v-if="s.close_reason_label"
+                                                class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                                                :class="reasonBadgeClass(s.close_reason)"
+                                            >
+                                                {{ s.close_reason_label }}
+                                            </span>
+                                        </div>
                                         <span v-if="s.deleted_at" class="mt-0.5 block text-xs text-muted-foreground">
                                             Dihapus{{ s.deleted_by_name ? ` oleh ${s.deleted_by_name}` : '' }} · {{ dateTimeLabel(s.deleted_at) }}
                                         </span>
@@ -898,13 +1093,35 @@ onMounted(async () => {
                     </div>
 
                     <template v-else>
-                        <header class="flex items-center gap-2 border-b px-3 py-2">
+                        <header class="flex flex-wrap items-center gap-2 border-b px-3 py-2">
                             <Button variant="ghost" size="icon" class="size-11 md:hidden" aria-label="Kembali ke daftar" @click="back">
                                 <ArrowLeft class="size-4" />
                             </Button>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-semibold">{{ session?.customer_name ?? 'Memuat…' }}</p>
-                                <p v-if="session" class="text-xs text-muted-foreground">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="truncate text-sm font-semibold">{{ session?.customer_name ?? 'Memuat…' }}</p>
+                                    <template v-if="session && !isClosed">
+                                        <span
+                                            v-if="session.assigned_to && session.is_mine"
+                                            class="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                                        >
+                                            <UserCheck class="size-3" /> Sedang Anda tangani
+                                        </span>
+                                        <span
+                                            v-else-if="session.assigned_to"
+                                            class="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                        >
+                                            <Users class="size-3" /> Dipegang: {{ session.assigned_to_name || 'Staf' }}
+                                        </span>
+                                        <span
+                                            v-else
+                                            class="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+                                        >
+                                            <UserPlus class="size-3" /> Antrean Bebas
+                                        </span>
+                                    </template>
+                                </div>
+                                <p v-if="session" class="text-xs text-muted-foreground mt-0.5">
                                     <template v-if="isTrashed">
                                         Dihapus{{ session.deleted_by_name ? ` oleh ${session.deleted_by_name}` : '' }}
                                         {{ session.deleted_at ? `· ${dateTimeLabel(session.deleted_at)}` : '' }}
@@ -921,9 +1138,65 @@ onMounted(async () => {
                                         {{ session.closed_by_name ? `oleh ${session.closed_by_name}` : '' }}
                                         {{ session.closed_at ? `· ${dateTimeLabel(session.closed_at)}` : '' }}
                                     </template>
-                                    <template v-else>Sesi dimulai {{ session.created_at ? dateTimeLabel(session.created_at) : '' }}</template>
+                                    <template v-else>
+                                        Sesi dimulai {{ session.created_at ? dateTimeLabel(session.created_at) : '' }}
+                                        <span v-if="session.assigned_at"> · Diambil {{ dateTimeLabel(session.assigned_at) }}</span>
+                                    </template>
                                 </p>
                             </div>
+
+                            <!-- Tombol Aksi Potting (Klaim / Lepas / Alihkan) -->
+                            <template v-if="session && !isClosed">
+                                <Button
+                                    v-if="!session.assigned_to"
+                                    size="sm"
+                                    class="max-md:min-h-11"
+                                    :disabled="claiming"
+                                    @click="claimChat"
+                                >
+                                    <Loader2 v-if="claiming" class="mr-1.5 size-4 animate-spin" />
+                                    <UserCheck v-else class="mr-1.5 size-4" />
+                                    <span>Ambil Chat</span>
+                                </Button>
+                                <Button
+                                    v-else-if="session.is_mine"
+                                    variant="outline"
+                                    size="sm"
+                                    class="max-md:min-h-11"
+                                    title="Lepas chat kembali ke antrean bebas"
+                                    :disabled="releasing"
+                                    @click="releaseChat"
+                                >
+                                    <Loader2 v-if="releasing" class="mr-1.5 size-4 animate-spin" />
+                                    <LogOut v-else class="mr-1.5 size-4" />
+                                    <span class="max-sm:sr-only">Lepas Chat</span>
+                                </Button>
+                                <template v-else-if="canManage">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        class="max-md:min-h-11"
+                                        title="Alihkan chat ke staf lain"
+                                        @click="openAssignDialog"
+                                    >
+                                        <ArrowRightLeft class="mr-1.5 size-4" />
+                                        <span class="max-sm:sr-only">Alihkan</span>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        class="max-md:min-h-11 text-muted-foreground"
+                                        title="Kembalikan ke antrean bebas"
+                                        :disabled="releasing"
+                                        @click="releaseChat"
+                                    >
+                                        <Loader2 v-if="releasing" class="mr-1.5 size-4 animate-spin" />
+                                        <LogOut v-else class="mr-1.5 size-4" />
+                                        <span class="max-sm:sr-only">Lepas</span>
+                                    </Button>
+                                </template>
+                            </template>
+
                             <Button variant="outline" size="sm" class="max-md:min-h-11 xl:hidden" :aria-expanded="showInfo" @click="showInfo = !showInfo">
                                 <UserRound class="size-4" /> Info
                             </Button>
@@ -946,7 +1219,7 @@ onMounted(async () => {
                                 variant="outline"
                                 size="sm"
                                 class="max-md:min-h-11"
-                                :class="{ 'text-destructive': a === 'delete' }"
+                                :class="{ 'text-destructive': a === 'delete' || a === 'forceDelete' }"
                                 @click="ask(a, [session!.id])"
                             >
                                 <component :is="actionIcon[a]" class="size-4" /> <span class="max-sm:sr-only">{{ actionMeta[a].label }}</span>
@@ -1027,7 +1300,23 @@ onMounted(async () => {
                                     </template>
                                 </div>
 
-                                <form v-if="session && !isClosed" class="border-t p-3" @submit.prevent="send">
+                                <!-- Kunci input jika sedang ditangani staf lain & user bukan supervisor -->
+                                <div v-if="session && !isClosed && isLockedByOther" class="border-t bg-muted/30 p-4 text-center text-xs text-muted-foreground">
+                                    <div class="flex items-center justify-center gap-1.5 font-medium text-foreground">
+                                        <Lock class="size-4 text-muted-foreground" />
+                                        <span>Chat ini sedang ditangani oleh {{ session?.assigned_to_name || 'staf lain' }}</span>
+                                    </div>
+                                    <p class="mt-1 max-w-md mx-auto">
+                                        Hanya staf bersangkutan atau supervisor yang dapat membalas chat ini untuk mencegah balasan ganda yang membingungkan pelanggan.
+                                    </p>
+                                </div>
+                                <form v-else-if="session && !isClosed" class="border-t p-3" @submit.prevent="send">
+                                    <div v-if="!session.assigned_to" class="mb-2 flex items-center justify-between gap-2 rounded bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 border border-amber-200">
+                                        <div class="flex items-center gap-1.5">
+                                            <UserPlus class="size-3.5 shrink-0" />
+                                            <span>Chat ini masih di antrean bebas. Mengirim pesan balasan akan otomatis mengklaimnya untuk Anda.</span>
+                                        </div>
+                                    </div>
                                     <!-- Banner produk yang sedang dilampirkan -->
                                     <div v-if="pendingProduct" class="mb-2.5 flex items-center gap-2.5 rounded-lg border bg-muted/40 p-2 text-xs">
                                         <img v-if="pendingProduct.image" :src="pendingProduct.image" alt="" class="size-10 rounded object-cover shrink-0 border" />
@@ -1172,7 +1461,7 @@ onMounted(async () => {
                         </button>
                     </div>
 
-                    <div class="pt-2 border-t">
+                    <div v-if="canBlock" class="pt-2 border-t">
                         <label class="flex items-start gap-3 rounded-lg border border-dashed p-3 cursor-pointer hover:bg-muted/30">
                             <Checkbox
                                 :model-value="blockSender"
@@ -1269,6 +1558,38 @@ onMounted(async () => {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        <!-- Dialog Alihkan Sesi Chat (Supervisor) -->
+        <Dialog v-model:open="assignOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Alihkan Sesi Chat</DialogTitle>
+                    <DialogDescription>
+                        Pilih staf admin atau sales yang akan menangani percakapan dengan <strong class="text-foreground">{{ session?.customer_name }}</strong>.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div class="space-y-3 py-2">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pilih Staf Penerima</label>
+                    <select
+                        v-model="targetStaffId"
+                        class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    >
+                        <option value="" disabled>-- Pilih Staf --</option>
+                        <option v-for="st in props.staffList || []" :key="st.id" :value="st.id">
+                            {{ st.name }} ({{ st.email }})
+                        </option>
+                    </select>
+                </div>
+
+                <DialogFooter class="gap-2 sm:gap-0">
+                    <Button variant="outline" :disabled="reassigning" @click="assignOpen = false">Batal</Button>
+                    <Button :disabled="!targetStaffId || reassigning" @click="assignChat">
+                        <Loader2 v-if="reassigning" class="mr-1.5 size-4 animate-spin" />
+                        Alihkan Chat
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
         <AlertDialog
             v-model:open="spamOpen"
             title="Tandai chat ini sebagai spam?"
@@ -1282,7 +1603,7 @@ onMounted(async () => {
             :title="pendingTitle"
             :description="pendingDescription"
             :confirm-text="pending ? actionMeta[pending.action].label : ''"
-            :variant="pending?.action === 'delete' ? 'destructive' : 'default'"
+            :variant="pending?.action === 'delete' || pending?.action === 'forceDelete' ? 'destructive' : 'default'"
             :is-loading="acting"
             @confirm="runPending"
         />

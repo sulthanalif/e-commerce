@@ -21,8 +21,10 @@
 | **Chat** |
 | `chat-page` | ✓ | ✓ | ✓ | — | — |
 | `chat-manage` (lihat tab Spam & Terhapus) | ✓ | — | — | — | — |
-| `chat-delete` (hapus chat ditutup/spam) | ✓ | — | — | — | — |
+| `chat-delete` (hapus chat ke tempat sampah) | ✓ | — | — | — | — |
 | `chat-restore` (pulihkan, batalkan spam) | ✓ | — | — | — | — |
+| `chat-block` (blokir pengguna chat 24 jam) | ✓ | — | — | — | — |
+| `chat-force-delete` (hapus permanen dari db) | ✓ | — | — | — | — |
 | **User Management** |
 | `user-page` | ✓ | ✓ | — | — | — |
 | `user-create` | ✓ | ✓ | — | — | — |

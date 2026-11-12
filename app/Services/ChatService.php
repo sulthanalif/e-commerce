@@ -64,6 +64,27 @@ class ChatService
         return ChatSession::where('status', ChatSession::STATUS_OPEN)->where('awaiting_reply', true)->count();
     }
 
+    /** Rincian jumlah antrean & chat aktif menunggu balasan. */
+    public function awaitingCounts(?User $user = null): array
+    {
+        $openAwaiting = ChatSession::where('status', ChatSession::STATUS_OPEN)->where('awaiting_reply', true);
+
+        return [
+            'total'      => (clone $openAwaiting)->count(),
+            'unassigned' => (clone $openAwaiting)->whereNull('assigned_to')->count(),
+            'mine'       => $user ? (clone $openAwaiting)->where('assigned_to', $user->id)->count() : 0,
+        ];
+    }
+
+    /** Staf yang berhak menangani chat (admin, sales, superadmin). */
+    public function eligibleStaff(): Collection
+    {
+        return User::role(['superadmin', 'admin', 'sales'])
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+    }
+
     /**
      * Pesan pelanggan. Sesi terbuka dibuat di sini kalau belum ada.
      *
@@ -286,6 +307,18 @@ class ChatService
                 return null;
             }
 
+            // Sistem potting: jika sesi belum diambil, otomatis diklaim oleh staf pengirim.
+            // Jika sudah dipegang staf lain dan pengirim bukan supervisor, tolak agar tidak bercampur.
+            if (! $session->assigned_to) {
+                $session->assigned_to = $admin->id;
+                $session->assigned_at = now();
+            } elseif ($session->assigned_to !== $admin->id && ! $admin->can('chat-manage')) {
+                $handlerName = $session->assignedStaff?->name ?? 'staf lain';
+                throw ValidationException::withMessages([
+                    'body' => "Sesi chat ini sedang ditangani oleh {$handlerName}.",
+                ]);
+            }
+
             $message = $this->appendMessage($session, $admin, $admin->name, true, $body, $this->resolveRef($admin, $ref));
 
             // Admin membalas berarti semua pesan pelanggan sebelumnya sudah dibaca.
@@ -305,6 +338,67 @@ class ChatService
         }
 
         return $message;
+    }
+
+    /** Klaim sesi chat dari antrean ke staf saat ini. */
+    public function claim(ChatSession $session, User $admin): bool
+    {
+        if (! $session->isOpen()) {
+            return false;
+        }
+
+        // Jika sudah dipegang staf lain dan bukan supervisor, tolak
+        if ($session->assigned_to && $session->assigned_to !== $admin->id && ! $admin->can('chat-manage')) {
+            return false;
+        }
+
+        $session->forceFill([
+            'assigned_to' => $admin->id,
+            'assigned_at' => now(),
+        ])->save();
+
+        ActivityLog::record('chat', 'claim', "Mengambil sesi chat {$session->customer_name}", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    /** Kembalikan sesi chat ke antrean publik (lepas penanganan). */
+    public function release(ChatSession $session, User $admin): bool
+    {
+        if (! $session->isOpen()) {
+            return false;
+        }
+
+        // Hanya staf penangan atau supervisor yang boleh melepas chat ke antrean
+        if ($session->assigned_to !== $admin->id && ! $admin->can('chat-manage')) {
+            return false;
+        }
+
+        $session->forceFill([
+            'assigned_to' => null,
+            'assigned_at' => null,
+        ])->save();
+
+        ActivityLog::record('chat', 'release', "Melepas sesi chat {$session->customer_name} kembali ke antrean", ChatSession::class, $session->id);
+
+        return true;
+    }
+
+    /** Alihkan sesi chat ke staf tertentu (khusus supervisor / chat-manage). */
+    public function assign(ChatSession $session, User $targetStaff, User $admin): bool
+    {
+        if (! $session->isOpen() || ! $admin->can('chat-manage')) {
+            return false;
+        }
+
+        $session->forceFill([
+            'assigned_to' => $targetStaff->id,
+            'assigned_at' => now(),
+        ])->save();
+
+        ActivityLog::record('chat', 'assign', "Mengalihkan sesi chat {$session->customer_name} ke {$targetStaff->name}", ChatSession::class, $session->id);
+
+        return true;
     }
 
     public function close(ChatSession $session, User $admin, string $reason = ChatSession::CLOSE_RESOLVED, bool $block = false): bool
@@ -375,6 +469,26 @@ class ChatService
         return true;
     }
 
+    /** Hapus permanen sesi chat beserta semua pesannya dari database. */
+    public function forceDelete(ChatSession $session, User $admin): bool
+    {
+        if (! $session->trashed()) {
+            return false;
+        }
+
+        $customerName = $session->customer_name;
+        $id = $session->id;
+
+        DB::transaction(function () use ($session) {
+            $session->messages()->delete();
+            $session->forceDelete();
+        });
+
+        ActivityLog::record('chat', 'force-delete', "Menghapus permanen sesi chat {$customerName}", ChatSession::class, $id);
+
+        return true;
+    }
+
     /** Spam jadi sesi ditutup biasa, dan blokir 24 jam tamunya dicabut. */
     public function unmarkSpam(ChatSession $session, User $admin): bool
     {
@@ -421,9 +535,11 @@ class ChatService
         $done = 0;
         ChatSession::withTrashed()->whereKey($ids)->get()->each(function (ChatSession $s) use ($action, $admin, &$done) {
             $ok = match ($action) {
-                'delete'  => $this->delete($s, $admin),
-                'restore' => $this->restore($s, $admin),
-                'unspam'  => $this->unmarkSpam($s, $admin),
+                'delete'      => $this->delete($s, $admin),
+                'restore'     => $this->restore($s, $admin),
+                'unspam'      => $this->unmarkSpam($s, $admin),
+                'forceDelete' => $this->forceDelete($s, $admin),
+                default       => false,
             };
             $done += (int) $ok;
         });
@@ -461,18 +577,24 @@ class ChatService
      */
     public function version(ChatSession $session): string
     {
-        return $session->status . ':' . ($session->admin_last_read_id ?? '-') . ($session->trashed() ? ':del' : '');
+        return $session->status . ':' . ($session->admin_last_read_id ?? '-') . ($session->trashed() ? ':del' : '') . ':' . ($session->assigned_to ?? 'unassigned');
     }
 
-    public function presentSession(ChatSession $session): array
+    public function presentSession(ChatSession $session, ?User $viewer = null): array
     {
-        $session->loadMissing('closer:id,name', 'deleter:id,name');
+        $session->loadMissing('closer:id,name', 'deleter:id,name', 'assignedStaff:id,name');
 
         return [
             'id'                 => $session->id,
             'status'             => $session->status,
             'customer_name'      => $session->customer_name,
             'is_guest'           => $session->guest_token_hash !== null,
+            'assigned_to'        => $session->assigned_to,
+            'assigned_to_name'   => $session->assignedStaff?->name,
+            'assigned_at'        => $session->assigned_at?->toIso8601String(),
+            'is_mine'            => $viewer ? $session->assigned_to === $viewer->id : false,
+            'can_claim'          => $session->isOpen() && $session->assigned_to !== ($viewer?->id),
+            'can_release'        => $session->isOpen() && ($session->assigned_to === ($viewer?->id) || ($viewer?->can('chat-manage') ?? false)),
             'admin_last_read_id' => $session->admin_last_read_id,
             'created_at'         => $session->created_at?->toIso8601String(),
             'closed_at'          => $session->closed_at?->toIso8601String(),
@@ -525,17 +647,40 @@ class ChatService
 
     /**
      * Daftar sesi untuk inbox admin.
-     * ponytail: inbox selalu mengembalikan halaman pertama penuh tanpa 204, karena yang membuka
-     * hanya segelintir staf. Tambah penanda versi kalau jumlah staf yang online puluhan.
+     * Mendukung sistem potting: antrean baru, chat saya, dan pantauan supervisor (semua / per staf).
      */
-    public function inbox(string $status, bool $awaitingOnly, ?string $search)
+    public function inbox(string $status, bool $awaitingOnly, ?string $search, string $scope = 'mine', ?string $staffId = null, ?User $user = null)
     {
         $query = $status === 'trashed'
             ? ChatSession::onlyTrashed()->with('deleter:id,name')->orderByDesc('deleted_at')
             : ChatSession::where('status', in_array($status, [ChatSession::STATUS_CLOSED, ChatSession::STATUS_SPAM], true) ? $status : ChatSession::STATUS_OPEN)
                 ->orderByDesc('last_message_at');
 
-        return $query->with('latestMessage')
+        // Scoping potting untuk sesi terbuka:
+        if ($status === ChatSession::STATUS_OPEN) {
+            $isSupervisor = $user?->can('chat-manage') ?? false;
+
+            if (! $isSupervisor) {
+                // Staf biasa: hanya melihat antrean (unassigned) atau chat miliknya (mine)
+                if ($scope === 'unassigned') {
+                    $query->whereNull('assigned_to');
+                } else {
+                    $query->where('assigned_to', $user?->id ?? '');
+                }
+            } else {
+                // Supervisor: bisa melihat 'all' (semua), 'unassigned' (antrean), 'mine' (milik sendiri), atau 'staff' (milik staf tertentu)
+                if ($scope === 'unassigned') {
+                    $query->whereNull('assigned_to');
+                } elseif ($scope === 'mine' && $user) {
+                    $query->where('assigned_to', $user->id);
+                } elseif ($scope === 'staff' && $staffId) {
+                    $query->where('assigned_to', $staffId);
+                }
+                // Jika scope 'all' (atau lainnya), tampilkan semua sesi terbuka
+            }
+        }
+
+        return $query->with(['latestMessage', 'assignedStaff:id,name'])
             ->when($awaitingOnly && $status === ChatSession::STATUS_OPEN, fn ($q) => $q->where('awaiting_reply', true))
             ->when($search, fn ($q) => $q->where('customer_name', 'like', '%' . $search . '%'))
             ->simplePaginate(30)
@@ -544,6 +689,10 @@ class ChatService
                 'customer_name'      => $s->customer_name,
                 'is_guest'           => $s->guest_token_hash !== null,
                 'status'             => $s->status,
+                'assigned_to'        => $s->assigned_to,
+                'assigned_to_name'   => $s->assignedStaff?->name,
+                'assigned_at'        => $s->assigned_at?->toIso8601String(),
+                'is_mine'            => $user ? $s->assigned_to === $user->id : false,
                 'close_reason'       => $s->close_reason,
                 'close_reason_label' => $s->closeReasonLabel(),
                 'awaiting_reply'     => $s->awaiting_reply,
@@ -722,10 +871,19 @@ class ChatService
             $target = StoreSetting::get('chat_notif_target', 'staff_only');
 
             if (! $message->is_admin) {
-                // Pesan dari pelanggan/tamu: kirim ke staf admin/sales yang memiliki subscription
-                $staffUsers = User::role(['superadmin', 'admin', 'sales'])
-                    ->whereHas('pushSubscriptions')
-                    ->get();
+                // Pesan dari pelanggan/tamu:
+                // Sistem potting: jika chat sudah di-claim staf tertentu, kirim push ke staf tersebut
+                // dan superadmin. Jika belum di-claim (antrean baru), kirim ke seluruh staf.
+                if ($session->assigned_to) {
+                    $staffUsers = User::where(function ($q) use ($session) {
+                        $q->whereKey($session->assigned_to)
+                            ->orWhereHas('roles', fn ($r) => $r->where('name', 'superadmin'));
+                    })->whereHas('pushSubscriptions')->get();
+                } else {
+                    $staffUsers = User::role(['superadmin', 'admin', 'sales'])
+                        ->whereHas('pushSubscriptions')
+                        ->get();
+                }
 
                 if ($staffUsers->isNotEmpty()) {
                     Notification::send($staffUsers, new ChatMessageWebPushNotification($session, $message));

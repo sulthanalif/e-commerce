@@ -9,7 +9,17 @@ class BulkChatActionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $permission = $this->input('action') === 'delete' ? 'chat-delete' : 'chat-restore';
+        $permission = match ($this->input('action')) {
+            'delete'      => 'chat-delete',
+            'restore'     => 'chat-restore',
+            'unspam'      => 'chat-restore',
+            'forceDelete' => 'chat-force-delete',
+            default       => null,
+        };
+
+        if ($permission === null) {
+            return true; // Biarkan rules() menangani validasi string action yang tidak valid
+        }
 
         return (bool) $this->user()?->can($permission);
     }
@@ -17,7 +27,7 @@ class BulkChatActionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'action' => ['required', 'in:delete,restore,unspam'],
+            'action' => ['required', 'in:delete,restore,unspam,forceDelete'],
             'ids'    => ['required', 'array', 'min:1', 'max:100'],
             'ids.*'  => ['string', 'size:26'],
         ];

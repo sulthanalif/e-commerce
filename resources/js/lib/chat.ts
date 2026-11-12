@@ -25,6 +25,12 @@ export type ChatSession = {
     status: 'open' | 'closed' | 'spam';
     customer_name: string;
     is_guest: boolean;
+    assigned_to?: string | null;
+    assigned_to_name?: string | null;
+    assigned_at?: string | null;
+    is_mine?: boolean;
+    can_claim?: boolean;
+    can_release?: boolean;
     admin_last_read_id: string | null;
     created_at: string | null;
     closed_at: string | null;

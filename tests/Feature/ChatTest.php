@@ -85,15 +85,21 @@ test('customers cannot send while live chat is off, and it is on by default', fu
     expect(ChatSession::where('user_id', $this->customer->id)->first()->messages()->count())->toBe(1);
 });
 
-test('store profile saves the live chat toggle', function () {
-    Permission::firstOrCreate(['name' => 'setting-store', 'guard_name' => 'web']);
-    $this->admin->givePermissionTo('setting-store');
+test('notification settings saves the live chat toggle', function () {
+    Permission::firstOrCreate(['name' => 'setting-notification', 'guard_name' => 'web']);
+    $this->admin->givePermissionTo('setting-notification');
 
     $this->actingAs($this->admin)
-        ->put(route('admin-settings.profile.update'), ['store_name' => 'Toko', 'chat_enabled' => false]);
+        ->put(route('admin-settings.notification.update'), [
+            'chat_enabled'      => false,
+            'chat_notif_target' => 'staff_only',
+        ]);
     expect(StoreSetting::get('chat_enabled'))->toBe('0');
 
-    $this->put(route('admin-settings.profile.update'), ['store_name' => 'Toko', 'chat_enabled' => true]);
+    $this->put(route('admin-settings.notification.update'), [
+        'chat_enabled'      => true,
+        'chat_notif_target' => 'staff_only',
+    ]);
     expect(StoreSetting::get('chat_enabled'))->toBe('1');
 });
 
@@ -102,6 +108,9 @@ test('empty messages are rejected', function () {
 });
 
 test('closing a session with reason tags it properly', function () {
+    Permission::firstOrCreate(['name' => 'chat-block', 'guard_name' => 'web']);
+    $this->admin->givePermissionTo('chat-block');
+
     $first = sendAsCustomer($this->customer)->json('session.id');
 
     $this->actingAs($this->admin)->postJson(route('admin-chat.close', $first), [

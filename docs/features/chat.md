@@ -68,20 +68,49 @@ Untuk role yang dicentang di form Hak Akses → Layanan Pelanggan → **Supervis
 | Permission | Yang dibuka |
 |---|---|
 | `chat-manage` | Tab **Spam** dan **Terhapus** di inbox, dan membaca isi sesi spam/terhapus. Tanpa izin ini, sesi spam/terhapus dibalas 404 |
-| `chat-delete` | Tombol **Hapus** untuk sesi ditutup atau spam. Sesi terbuka tidak bisa dihapus (harus ditutup dulu) |
+| `chat-delete` | Tombol **Hapus** untuk memindahkan sesi ditutup atau spam ke tempat sampah (soft delete) |
 | `chat-restore` | **Pulihkan** dari tab Terhapus (kembali ke status sebelum dihapus) dan **Bukan spam** (spam → ditutup) |
+| `chat-block` | Checkbox **Blokir pengguna** selama 24 jam saat menutup chat atau menandai spam |
+| `chat-force-delete` | Tombol **Hapus Permanen** di tab Terhapus untuk menghapus sesi dan riwayat pesan secara permanen dari basis data |
 
 - **Soft delete** (`chat_sessions.deleted_at`, `deleted_by`). Sesi terhapus otomatis hilang dari inbox staf, riwayat pelanggan, dan lookup tamu lewat global scope `SoftDeletes`.
 - **Bukan spam** mencabut blokir cookie tamu. Blokir IP hanya dicabut kalau tidak ada spam lain dari IP yang sama dalam 24 jam terakhir, karena IP bisa dipakai bersama.
 - **Aksi massal:** di tab Ditutup/Spam/Terhapus ada checkbox per baris dan "Pilih semua". Semua aksi (satu atau banyak) lewat `POST /admin/chat/bulk {action, ids[]}`, maksimal 100 id. Sesi yang tidak memenuhi syarat dilewati dan dihitung di `skipped`.
 - Setiap aksi tercatat di Activity Log (`delete`, `restore`, `unspam`).
 
+## Sistem Potting (Routing & Claiming Chat)
+
+Mencegah staf admin/sales saling berebut atau bercampur saat membalas pesan pelanggan:
+
+1. **Antrean Bebas (`assigned_to IS NULL`)**:
+   - Chat baru dari pelanggan/tamu berstatus belum diambil siapa pun.
+   - Muncul di filter **Antrean** bagi semua staf.
+   - Pesan baru di antrean bebas memicu Web Push ke seluruh staf admin/sales yang aktif berlangganan.
+
+2. **Klaim / Ambil Chat**:
+   - Staf mengambil chat lewat tombol **Ambil Chat** (`POST /admin/chat/{session}/claim`), atau otomatis diklaim saat staf mengirim balasan pertama.
+   - Kolom `assigned_to` terisi ID staf, `assigned_at` terisi timestamp.
+   - Sesi berpindah ke **Chat Saya** milik staf tersebut, dan hilang dari daftar staf lain.
+
+3. **Pemisahan Hak & Isolasi (Non-Supervisor)**:
+   - Staf biasa hanya bisa mengakses sesi miliknya atau sesi antrean bebas.
+   - Jika staf mencoba membuka sesi milik staf lain via URL atau ID, sistem membalas `403 Forbidden`.
+   - Di tampilan thread, input balasan terkunci dengan keterangan nama staf yang sedang menangani jika dipegang orang lain.
+   - Notifikasi pesan baru untuk chat yang sudah diklaim hanya dikirimkan ke staf penangan (+ superadmin).
+
+4. **Supervisi Atasan (`chat-manage`)**:
+   - Superadmin atau supervisor dapat memilih filter **Semua** atau menyaring per staf penangan.
+   - Dapat memindahkan chat ke staf lain lewat dialog **Alihkan** (`POST /admin/chat/{session}/assign`).
+   - Dapat mengembalikan chat ke antrean bebas via **Lepas** (`POST /admin/chat/{session}/release`).
+
+---
+
 ## Saklar
 
-Setelan → Profil Toko → Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
+Setelan → Notifikasi & Chat → Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
 
 Saklar kedua `chat_guest_enabled` (default aktif) hanya mematikan chat tamu. Di `APP_ENV=production`, chat tamu juga tidak muncul selama `TURNSTILE_SECRET_KEY` kosong.
 
 ## Permission
 
-`chat-page` → superadmin, admin, sales. `chat-manage`, `chat-delete`, `chat-restore` → superadmin (lihat Supervisi atasan). Route staf ada di luar grup `admin.access` karena sales tidak lewat grup itu.
+`chat-page` → superadmin, admin, sales. `chat-manage`, `chat-delete`, `chat-restore`, `chat-block`, `chat-force-delete` → superadmin (lihat Supervisi atasan). Route staf ada di luar grup `admin.access` karena sales tidak lewat grup itu.

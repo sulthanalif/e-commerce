@@ -83,6 +83,9 @@ class RolePermissionSeeder extends Seeder
             'voucher-page', 'voucher-create', 'voucher-edit', 'voucher-delete',
             'point-reward-page',
 
+            // Layanan Pelanggan & Chat
+            'chat-page', 'chat-manage', 'chat-delete', 'chat-restore', 'chat-block', 'chat-force-delete',
+
             // Laporan
             'laporan-page',
             'laporan-orders', 'laporan-products', 'laporan-vouchers', 'laporan-points',
@@ -148,6 +151,9 @@ class RolePermissionSeeder extends Seeder
             'voucher-page', 'voucher-create', 'voucher-edit',
             'point-reward-page',
 
+            // Layanan Pelanggan & Chat
+            'chat-page',
+
             // Laporan
             'laporan-orders', 'laporan-products', 'laporan-vouchers', 'laporan-points',
             'laporan-sales', 'laporan-stock', 'laporan-applications', 'laporan-reviews',
@@ -166,6 +172,7 @@ class RolePermissionSeeder extends Seeder
         $sPermissions = [
             'dashboard',
             'order-page', 'order-create', 'order-update-status', 'order-update-shipping',
+            'chat-page',
             'laporan-orders', 'laporan-sales',
         ];
 

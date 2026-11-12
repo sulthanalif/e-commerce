@@ -422,8 +422,14 @@ const permissionSections = [
                 label: 'Supervisi Chat',
                 icon: MessagesSquare,
                 description:
-                    'Untuk atasan: cek chat spam dan terhapus, hapus chat yang ditutup atau spam, lalu pulihkan lagi. Butuh izin Balas Chat juga.',
-                permissions: ['chat-manage', 'chat-delete', 'chat-restore'],
+                    'Untuk atasan: cek spam dan terhapus, hapus/pulihkan chat, blokir pengguna, serta hapus permanen chat.',
+                permissions: [
+                    'chat-manage',
+                    'chat-delete',
+                    'chat-restore',
+                    'chat-block',
+                    'chat-force-delete',
+                ],
             },
             {
                 label: 'Hadiah Poin',
@@ -703,8 +709,10 @@ const permissionLabels: Record<string, string> = {
     'page-builder-page': 'Kelola Halaman',
     'chat-page': 'Balas Chat',
     'chat-manage': 'Lihat Spam & Terhapus',
-    'chat-delete': 'Hapus Chat',
+    'chat-delete': 'Hapus Chat (Tempat Sampah)',
     'chat-restore': 'Pulihkan & Batalkan Spam',
+    'chat-block': 'Blokir Pengguna Chat',
+    'chat-force-delete': 'Hapus Permanen Chat',
     'point-reward-page': 'Kelola Hadiah',
     'finance-dashboard': 'Dashboard Keuangan',
     'laporan-keuangan': 'Semua Laporan Keuangan',

@@ -25,13 +25,17 @@ function getAudioContext(): AudioContext | null {
  * Mainkan suara denting 2-nada (587Hz -> 880Hz) murni dengan Web Audio API sintetis.
  * Tidak butuh file mp3 eksternal, 0 byte download, tidak terpengaruh lag jaringan.
  */
-export function playNotificationChime(): void {
+export async function playNotificationChime(): Promise<void> {
     if (typeof window === 'undefined') return;
     if (localStorage.getItem('chat_sound_enabled') === 'false') return;
 
     try {
         const ctx = getAudioContext();
         if (!ctx) return;
+
+        if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+        }
 
         const now = ctx.currentTime;
 
@@ -109,11 +113,45 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
     try {
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
-            playNotificationChime();
+            await playNotificationChime();
         }
         return perm;
     } catch {
         return 'denied';
+    }
+}
+
+/**
+ * Uji coba memunculkan pop-up notifikasi desktop native browser + bunyikan denting.
+ */
+export async function showTestNotification(title = 'Uji Coba Notifikasi — Jaya PC Jakarta', body = 'Notifikasi browser dan desktop Anda berfungsi normal.'): Promise<boolean> {
+    if (!isNotificationSupported()) return false;
+
+    let perm = Notification.permission;
+    if (perm !== 'granted') {
+        perm = await requestNotificationPermission();
+    }
+    if (perm !== 'granted') return false;
+
+    await playNotificationChime();
+
+    try {
+        const notif = new Notification(title, {
+            body,
+            icon: '/images/logo.png',
+            badge: '/favicon.ico',
+            tag: 'test-notification-' + Date.now(),
+        });
+        notif.onclick = () => {
+            try {
+                window.focus();
+            } catch {}
+            notif.close();
+        };
+        return true;
+    } catch (e) {
+        console.warn('Gagal memunculkan Notification pop-up:', e);
+        return false;
     }
 }
 
@@ -163,5 +201,42 @@ export function notifyIncomingChat({ customerName, body, sessionId, onClick }: N
         } catch {
             // Abaikan jika browser sandbox menolak
         }
+    }
+}
+
+export function urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
+export async function registerServiceWorkerAndPush(vapidPublicKey?: string): Promise<boolean> {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        return false;
+    }
+
+    try {
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        if (!vapidPublicKey) return true;
+
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+            });
+        }
+
+        const axios = (await import('axios')).default;
+        await axios.post('/admin/chat/push-subscriptions', sub.toJSON());
+        return true;
+    } catch (e) {
+        console.warn('Gagal mendaftarkan Push Subscription:', e);
+        return false;
     }
 }

@@ -200,6 +200,10 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
 
             // Supervisi atasan (hapus/pulihkan/bukan spam, satu atau banyak). Permission dicek di BulkChatActionRequest.
             Route::post('bulk', [\App\Http\Controllers\Admin\ChatController::class, 'bulk'])->name('bulk');
+
+            // Web Push Subscriptions
+            Route::post('push-subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+            Route::delete('push-subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
         });
     });
 
@@ -453,6 +457,13 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
                 Route::get('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'index'])->name('chat-ai.index');
                 Route::put('/chat-ai', [\App\Http\Controllers\Settings\ChatAiController::class, 'update'])->name('chat-ai.update');
                 Route::post('/chat-ai/test', [\App\Http\Controllers\Settings\ChatAiController::class, 'testConnection'])->name('chat-ai.test');
+            });
+
+            Route::middleware('can:setting-notification')->group(function () {
+                Route::get('/notification', [\App\Http\Controllers\Settings\NotificationSettingController::class, 'index'])->name('notification.index');
+                Route::put('/notification', [\App\Http\Controllers\Settings\NotificationSettingController::class, 'update'])->name('notification.update');
+                Route::post('/notification/test-pusher', [\App\Http\Controllers\Settings\NotificationSettingController::class, 'testPusher'])->name('notification.test-pusher');
+                Route::post('/notification/test-push', [\App\Http\Controllers\Settings\NotificationSettingController::class, 'testWebPush'])->name('notification.test-push');
             });
             // ... route lain ...
         });

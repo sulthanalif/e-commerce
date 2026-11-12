@@ -21,7 +21,14 @@ class ChatController extends Controller
 
     public function index()
     {
-        return Inertia::render('chat/Index');
+        return Inertia::render('chat/Index', [
+            'pusher' => [
+                'enabled' => filter_var(\App\Models\StoreSetting::get('pusher_enabled', false), FILTER_VALIDATE_BOOLEAN),
+                'key'     => \App\Models\StoreSetting::get('pusher_app_key', env('PUSHER_APP_KEY', '')),
+                'cluster' => \App\Models\StoreSetting::get('pusher_app_cluster', env('PUSHER_APP_CLUSTER', 'ap1')),
+            ],
+            'vapidPublicKey' => \App\Models\StoreSetting::get('webpush_vapid_public_key', env('VAPID_PUBLIC_KEY', '')),
+        ]);
     }
 
     public function inbox(Request $request)

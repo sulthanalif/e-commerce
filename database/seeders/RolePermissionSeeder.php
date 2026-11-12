@@ -30,7 +30,7 @@ class RolePermissionSeeder extends Seeder
             // Setelan
             'appearance-edit',
             'setting-store', 'setting-shipping', 'setting-payment',
-            'chat-ai-setting',
+            'chat-ai-setting', 'setting-notification',
             'career-setting-page', 'career-setting-edit',
             'login-schedule-page', 'login-schedule-edit',
 

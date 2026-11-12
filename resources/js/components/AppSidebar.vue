@@ -649,6 +649,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'career-setting-page',
             'chat-ai-setting',
             'affiliate-setting',
+            'setting-notification',
         ],
         items: [
             {
@@ -686,6 +687,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('admin-settings.chat-ai.index'),
                 isActive: route().current('admin-settings.chat-ai.*'),
                 permission: 'chat-ai-setting',
+            },
+            {
+                title: 'Notifikasi & Chat',
+                href: route('admin-settings.notification.index'),
+                isActive: route().current('admin-settings.notification.*'),
+                permission: 'setting-notification',
             },
             {
                 title: 'Setelan Affiliate',

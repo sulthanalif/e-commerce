@@ -166,7 +166,7 @@ class HandleInertiaRequests extends Middleware
                         'ip-blacklist-page','ip-blacklist-create','ip-blacklist-edit',
                         'ip-blacklist-delete','ip-blacklist-toggle',
                         'setting-store','setting-shipping','setting-payment',
-                        'appearance-edit','career-setting-page','career-setting-edit','chat-ai-setting',
+                        'appearance-edit','career-setting-page','career-setting-edit','chat-ai-setting','setting-notification',
                         'login-schedule-page','login-schedule-edit',
                         'finance-dashboard','laporan-keuangan',
                         'laporan-keuangan-diskon','laporan-keuangan-midtrans','laporan-keuangan-shipper',

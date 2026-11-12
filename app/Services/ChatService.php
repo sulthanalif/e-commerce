@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\ChatMessageSent;
 use App\Models\ActivityLog;
 use App\Models\ChatMessage;
 use App\Models\ChatSession;
@@ -9,11 +10,14 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Notifications\ChatMessageWebPushNotification;
 use App\Support\SearchTerms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -95,6 +99,12 @@ class ChatService
 
             return $message;
         });
+
+        if ($message) {
+            $this->dispatchRealtimeAndPush($session, $message);
+        }
+
+        return $message;
     }
 
     /** Produksi wajib Turnstile: tanpa key, chat tamu tidak dibuka sama sekali. */
@@ -177,6 +187,10 @@ class ChatService
             return $message;
         });
 
+        if ($message) {
+            $this->dispatchRealtimeAndPush(null, $message);
+        }
+
         return [$message, $token];
     }
 
@@ -211,6 +225,12 @@ class ChatService
 
             return $message;
         });
+
+        if ($message) {
+            $this->dispatchRealtimeAndPush(null, $message);
+        }
+
+        return $message;
     }
 
     /** Sembunyikan sesi dari kedua tab inbox, lalu blokir cookie dan IP tamunya. */
@@ -279,6 +299,12 @@ class ChatService
 
             return $message;
         });
+
+        if ($message) {
+            $this->dispatchRealtimeAndPush($session, $message);
+        }
+
+        return $message;
     }
 
     public function close(ChatSession $session, User $admin, string $reason = ChatSession::CLOSE_RESOLVED, bool $block = false): bool
@@ -667,5 +693,55 @@ class ChatService
             'subtitle' => $order->status_label,
             'url'      => '/order/' . $order->order_number,
         ] : null;
+    }
+
+    private function dispatchRealtimeAndPush(?ChatSession $session, ChatMessage $message): void
+    {
+        if (! $session) {
+            $session = $message->session ?: ChatSession::find($message->chat_session_id);
+        }
+        if (! $session) {
+            return;
+        }
+
+        // 1. Broadcast Pusher Event (ChatMessageSent)
+        try {
+            $presented = $this->presentMessage($message);
+            event(new ChatMessageSent($session, $presented));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal broadcast ChatMessageSent: ' . $e->getMessage());
+        }
+
+        // 2. Dispatch Web Push Notification (Service Worker)
+        try {
+            $webpushEnabled = filter_var(StoreSetting::get('webpush_enabled', true), FILTER_VALIDATE_BOOLEAN);
+            if (! $webpushEnabled) {
+                return;
+            }
+
+            $target = StoreSetting::get('chat_notif_target', 'staff_only');
+
+            if (! $message->is_admin) {
+                // Pesan dari pelanggan/tamu: kirim ke staf admin/sales yang memiliki subscription
+                $staffUsers = User::role(['superadmin', 'admin', 'sales'])
+                    ->whereHas('pushSubscriptions')
+                    ->get();
+
+                if ($staffUsers->isNotEmpty()) {
+                    Notification::send($staffUsers, new ChatMessageWebPushNotification($session, $message));
+                }
+            } elseif ($target === 'staff_and_customer' && $session->user_id) {
+                // Pesan dari staf ke pelanggan: kirim ke akun pelanggan jika target mengizinkan
+                $customer = User::whereKey($session->user_id)
+                    ->whereHas('pushSubscriptions')
+                    ->first();
+
+                if ($customer) {
+                    $customer->notify(new ChatMessageWebPushNotification($session, $message));
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal kirim Web Push Notification: ' . $e->getMessage());
+        }
     }
 }

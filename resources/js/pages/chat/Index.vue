@@ -31,8 +31,11 @@ import {
     getNotificationPermission,
     notifyIncomingChat,
     playNotificationChime,
+    registerServiceWorkerAndPush,
     requestNotificationPermission,
+    showTestNotification,
 } from '@/lib/chatNotification';
+import { useChatRealtime } from '@/composables/useChatRealtime';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -53,6 +56,7 @@ import {
     RotateCcw,
     Search,
     Send,
+    Settings,
     ShieldCheck,
     Trash2,
     UserRound,
@@ -62,6 +66,13 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Chat Pelanggan', href: '/admin/chat' }];
+
+const props = defineProps<{
+    pusher?: { enabled: boolean; key: string; cluster?: string };
+    vapidPublicKey?: string;
+}>();
+
+const { isPusherActive, listenInbox, listenSession, leaveSession } = useChatRealtime(props.pusher);
 
 type InboxItem = {
     id: string;
@@ -127,6 +138,36 @@ const notifPermission = ref<NotificationPermission | 'unsupported'>('default');
 
 onMounted(() => {
     notifPermission.value = getNotificationPermission();
+
+    if (notifPermission.value === 'granted' && props.vapidPublicKey) {
+        registerServiceWorkerAndPush(props.vapidPublicKey);
+    }
+
+    listenInbox((payload: any) => {
+        const s = sessions.value.find((x) => x.id === payload.sessionId);
+        if (s) {
+            s.last_message = payload.message;
+            s.last_message_at = payload.message.created_at;
+            s.admin_unread = payload.adminUnread;
+            s.awaiting_reply = payload.awaitingReply;
+        } else {
+            reloadInbox();
+        }
+
+        const isViewing = selectedId.value === payload.sessionId && !document.hidden && document.hasFocus();
+        if (!payload.isAdmin) {
+            if (isViewing) {
+                playNotificationChime();
+            } else {
+                notifyIncomingChat({
+                    customerName: payload.customerName,
+                    body: payload.message.body,
+                    sessionId: payload.sessionId,
+                    onClick: () => open(payload.sessionId),
+                });
+            }
+        }
+    });
 });
 
 const handleNotifToggle = async () => {
@@ -134,13 +175,26 @@ const handleNotifToggle = async () => {
         const res = await requestNotificationPermission();
         notifPermission.value = res;
         if (res === 'granted') {
+            if (props.vapidPublicKey) {
+                await registerServiceWorkerAndPush(props.vapidPublicKey);
+            }
+            await showTestNotification(
+                'Notifikasi Chat Jaya PC Aktif',
+                'Anda akan menerima notifikasi suara dan pop-up saat ada pesan baru dari pelanggan.',
+            );
             toast.success('Notifikasi desktop & suara berhasil diaktifkan!');
         } else if (res === 'denied') {
             toast.error('Notifikasi diblokir browser. Izinkan notifikasi di pengaturan browser Anda.');
         }
     } else {
-        playNotificationChime();
-        toast.info('Notifikasi desktop aktif. Denting suara telah diuji.');
+        await showTestNotification(
+            'Uji Coba Notifikasi — Jaya PC Jakarta',
+            'Notifikasi pop-up desktop dan denting suara Anda berfungsi normal.',
+        );
+        if (props.vapidPublicKey) {
+            registerServiceWorkerAndPush(props.vapidPublicKey);
+        }
+        toast.info('Notifikasi desktop aktif. Pop-up & denting suara telah diuji.');
     }
 };
 
@@ -325,7 +379,7 @@ const closeReasons = [
         label: 'Selesai / Terjawab',
         description: 'Pertanyaan atau kendala pelanggan sudah terselesaikan dengan baik.',
         icon: CheckCircle2,
-        iconClass: 'text-emerald-600 dark:text-emerald-400',
+        iconClass: 'text-emerald-600',
     },
     {
         value: 'unresponsive' as const,
@@ -339,7 +393,7 @@ const closeReasons = [
         label: 'Iseng / Trolling',
         description: 'Pesan main-main, tidak serius, atau mengganggu operasional staf.',
         icon: AlertTriangle,
-        iconClass: 'text-amber-600 dark:text-amber-400',
+        iconClass: 'text-amber-600',
     },
     {
         value: 'spam' as const,
@@ -360,15 +414,15 @@ const closeReasons = [
 const reasonBadgeClass = (reason?: string | null) => {
     switch (reason) {
         case 'trolling':
-            return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800';
+            return 'bg-amber-50 text-amber-700 border-amber-200';
         case 'spam':
-            return 'bg-destructive/15 text-destructive border-destructive/30';
+            return 'bg-red-50 text-red-700 border-red-200';
         case 'unresponsive':
-            return 'bg-muted text-muted-foreground border-border';
+            return 'bg-slate-50 text-slate-600 border-slate-200';
         case 'resolved':
-            return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+            return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         default:
-            return 'bg-muted text-muted-foreground border-border';
+            return 'bg-slate-50 text-slate-600 border-slate-200';
     }
 };
 
@@ -458,7 +512,7 @@ const open = async (id: string) => {
         // Membuka thread menandai pesan dibaca: titik unread di daftar ikut hilang.
         sessions.value = sessions.value.map((s) => (s.id === id ? { ...s, admin_unread: 0 } : s));
         await scrollToBottom();
-        if (data.session.status === 'open') threadPoll.start();
+        if (data.session.status === 'open' && !isPusherActive.value) threadPoll.start();
     } catch {
         threadError.value = true;
     } finally {
@@ -500,6 +554,44 @@ const threadPoll = usePolling(
     undefined,
     10_000,
 );
+
+watch(
+    isPusherActive,
+    (active) => {
+        if (active) {
+            inboxPoll.stop();
+            threadPoll.stop();
+        } else {
+            inboxPoll.start();
+            if (session.value?.status === 'open') {
+                threadPoll.start();
+            }
+        }
+    },
+    { immediate: true },
+);
+
+watch(selectedId, (newId, oldId) => {
+    if (oldId) leaveSession(oldId);
+    if (newId) {
+        listenSession(newId, (payload: any) => {
+            messages.value = mergeMessages(messages.value, [payload.message]);
+            nextTick(scrollToBottom);
+
+            if (!payload.isAdmin) {
+                if (document.hidden || !document.hasFocus()) {
+                    notifyIncomingChat({
+                        customerName: payload.customerName,
+                        body: payload.message.body,
+                        sessionId: payload.sessionId,
+                    });
+                } else {
+                    playNotificationChime();
+                }
+            }
+        });
+    }
+});
 
 const send = async () => {
     const text = draft.value.trim();
@@ -620,8 +712,8 @@ const actionIcon = { delete: Trash2, restore: RotateCcw, unspam: ShieldCheck };
 
 onMounted(async () => {
     await reloadInbox();
-    inboxPoll.start();
-    const fromUrl = new URLSearchParams(window.location.search).get('s');
+    if (!isPusherActive.value) inboxPoll.start();
+    const fromUrl = new URLSearchParams(window.location.search).get('s') || new URLSearchParams(window.location.search).get('session');
     if (fromUrl) open(fromUrl);
 });
 </script>
@@ -639,17 +731,44 @@ onMounted(async () => {
                 >
                     <div class="space-y-3 border-b p-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Kotak Masuk</span>
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                :class="notifPermission === 'granted' ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'"
-                                :title="notifPermission === 'granted' ? 'Notifikasi Desktop & Suara Aktif (Klik untuk test nada)' : 'Aktifkan Notifikasi Desktop & Suara'"
-                                @click="handleNotifToggle"
-                            >
-                                <component :is="notifPermission === 'granted' ? Bell : BellOff" class="size-3" />
-                                <span>{{ notifPermission === 'granted' ? 'Notif Aktif' : 'Aktifkan Notif' }}</span>
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Kotak Masuk</span>
+                                <span
+                                    v-if="isPusherActive"
+                                    class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700"
+                                    title="Pusher WebSocket Terhubung (Real-time)"
+                                >
+                                    <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    Live
+                                </span>
+                                <span
+                                    v-else
+                                    class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                                    title="Mode Polling Standar Aktif"
+                                >
+                                    Polling
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    :class="notifPermission === 'granted' ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'"
+                                    :title="notifPermission === 'granted' ? 'Notifikasi Desktop & Suara Aktif (Klik untuk test nada)' : 'Aktifkan Notifikasi Desktop & Suara'"
+                                    @click="handleNotifToggle"
+                                >
+                                    <component :is="notifPermission === 'granted' ? Bell : BellOff" class="size-3" />
+                                    <span>{{ notifPermission === 'granted' ? 'Notif Aktif' : 'Aktifkan Notif' }}</span>
+                                </button>
+                                <Link
+                                    v-if="perms['setting-notification']"
+                                    :href="route('admin-settings.notification.index')"
+                                    class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                    title="Setelan Notifikasi & Pusher"
+                                >
+                                    <Settings class="size-3.5" />
+                                </Link>
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 gap-1 rounded-md bg-muted p-1" role="tablist">
                             <button
@@ -843,7 +962,7 @@ onMounted(async () => {
                                         <div v-if="customer.chat_blocked" class="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
                                             <AlertTriangle class="size-3.5" /> Chat diblokir sementara (24 jam)
                                         </div>
-                                        <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                                        <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-1 flex items-center gap-1 text-xs text-amber-700">
                                             <AlertCircle class="size-3.5" /> Riwayat spam/iseng: {{ customer.spam_count }}x
                                         </div>
                                         <ul class="mt-2 space-y-1">
@@ -978,7 +1097,7 @@ onMounted(async () => {
                                         <AlertTriangle class="size-4 shrink-0" />
                                         Chat diblokir sementara (24 jam)
                                     </div>
-                                    <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-2 flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
+                                    <div v-else-if="customer.spam_count && customer.spam_count > 0" class="mt-2 flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
                                         <AlertCircle class="size-4 shrink-0" />
                                         Riwayat penandaan: {{ customer.spam_count }}x spam/iseng
                                     </div>
@@ -1135,8 +1254,8 @@ onMounted(async () => {
                         </div>
                         <div class="shrink-0 text-right">
                             <span
-                                class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium"
-                                :class="p.stock > 0 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-destructive/15 text-destructive'"
+                                class="inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                                :class="p.stock > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'"
                             >
                                 {{ p.stock > 0 ? `Stok ${p.stock}` : 'Habis' }}
                             </span>

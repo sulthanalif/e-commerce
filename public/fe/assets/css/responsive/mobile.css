@@ -79,15 +79,7 @@ body {
 }
 
 
-/* Di bawah 768px baris navbar tidak muat memuat 5 ikon + Rakit PC + hamburger.
- * Lacak Pesanan & Bantuan dilepas dari navbar karena keduanya sudah ada di
- * dalam drawer hamburger, yang selalu tampil di lebar ini. */
 @media (max-width: 767px) {
-
-  .jp-nav-icon-btn:has(.fa-truck-fast),
-  .jp-nav-icon-btn:has(.fa-circle-question) {
-    display : none;
-  }
 
   /* Dua tombol melayang bertumpuk di pojok kanan bawah dan menutupi tombol BELI
    * kartu produk kolom kanan. Di layar sentuh scroll ke atas sudah gampang
@@ -231,10 +223,9 @@ body {
     height : 44px;
   }
 
-  /* Wishlist & Akun pindah ke drawer (sudah ada di sana) supaya search dapat
+  /* Akun pindah ke drawer hamburger (sudah ada di sana) supaya search dapat
    * ruang. Keranjang tetap di navbar — itu satu-satunya yang TIDAK ada di drawer
    * dan merupakan jalur checkout. */
-  .jp-nav-icon-btn:has(.fa-heart),
   .jp-nav-icon-btn:has(.fa-user) {
     display : none;
   }

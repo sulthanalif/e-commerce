@@ -131,7 +131,10 @@
 /* Tanpa ini container cuma setinggi isinya dan menempel di atas navbar 64px,
  * jadi logo, menu, dan ikon terlihat naik ~9px. */
 .jp-navbar > .jp-container {
-  height : 100%;
+  height    : 100%;
+  /* Navbar tidak ikut menyempit ke 1140/960px di layar 992-1399px seperti isi
+   * halaman. Tanpa ini laptop 1366px kehilangan ~180px dan menu masuk "Lainnya". */
+  max-width : var(--jp-container-xxl);
 }
 
 .jp-navbar.scrolled {

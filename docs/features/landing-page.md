@@ -79,6 +79,10 @@ GET /portfolio/{package}   → portfolio.build (kustomisasi komponen)       → 
 
 Tiap menu punya tombol Highlight (`navbar.*.is_highlight`). Gaya menu aktif dan highlight dipilih di bagian atas kartu Menu Navigasi, tersimpan di `headers.navbar_style` (`variant` a-d, `active_color`, `highlight_color`). Null berarti gaya bawaan C. CSS-nya di `resources/css/nav-styles.css`, dipakai navbar toko dan preview admin. `lib/navStyle.ts` menurunkan warna teks dari warna pilihan supaya tetap lolos 4,5:1.
 
+### Ikon aksi navbar
+
+Navbar hanya memuat **Cari, Akun, Keranjang**, ditambah tombol Rakit PC (dan hamburger di bawah 1200px). Lacak Pesanan, Wishlist (dengan jumlahnya), dan Pusat Bantuan ada di drawer Akun, baik untuk tamu (`.jp-drawer-quick` di bawah form login) maupun member, serta di drawer hamburger. Chat lewat tombol melayang `.jp-chat-float`. Ikon-ikon itu dilepas karena dobel dan memakan ruang menu, sehingga menu sering masuk "Lainnya" di layar 1366px. Container navbar juga dikunci di 1320px (`components.css`), tidak ikut menyempit ke 1140/960px seperti isi halaman, jadi 7 menu (2 di-highlight) muat tanpa "Lainnya" dari 1200px ke atas. Jangan menambah ikon ke navbar tanpa mengecek lagi apakah semua menu masih muat.
+
 ## Header/Hero — Banner Jumbotron
 
 Slider hero di `frontend/Home.vue` bersifat **full-bleed** (`.jp-hero-slide` = `width: 100%`

@@ -1059,61 +1059,9 @@ onUnmounted(() => {
                             aria-hidden="true"
                         ></i>
                     </button>
-                    <Link
-                        href="/track-order"
-                        class="jp-nav-icon-btn"
-                        title="Lacak Pesanan"
-                        aria-label="Lacak pesanan"
-                    >
-                        <i
-                            class="fa-solid fa-truck-fast"
-                            aria-hidden="true"
-                        ></i>
-                    </Link>
-                    <Link
-                        href="/wishlist"
-                        class="jp-nav-icon-btn"
-                        title="Wishlist"
-                        aria-label="Wishlist saya"
-                    >
-                        <i class="fa-regular fa-heart" aria-hidden="true"></i>
-                        <span v-if="wishlistCount > 0" class="jp-nav-badge">{{
-                            wishlistCount
-                        }}</span>
-                    </Link>
-                    <button
-                        v-if="showChat && (authUser || (page.props as any).guestChatEnabled)"
-                        class="jp-nav-icon-btn"
-                        type="button"
-                        data-bs-toggle="offcanvas"
-                        data-bs-target="#jpChatDrawer"
-                        aria-controls="jpChatDrawer"
-                        title="Chat dengan Admin"
-                        :aria-label="
-                            chatUnread > 0
-                                ? `Chat dengan admin, ${chatUnread} balasan belum dibaca`
-                                : 'Chat dengan admin'
-                        "
-                    >
-                        <i class="fa-regular fa-comments" aria-hidden="true"></i>
-                        <span v-if="chatUnread > 0" class="jp-nav-badge"
-                            >{{ chatUnread > 9 ? '9+' : chatUnread }}</span
-                        >
-                    </button>
-                    <button
-                        class="jp-nav-icon-btn"
-                        type="button"
-                        data-bs-toggle="offcanvas"
-                        data-bs-target="#jpHelpDrawer"
-                        aria-controls="jpHelpDrawer"
-                        title="Pusat Bantuan"
-                        aria-label="Pusat bantuan"
-                    >
-                        <i
-                            class="fa-regular fa-circle-question"
-                            aria-hidden="true"
-                        ></i>
-                    </button>
+                    <!-- Cari, Akun, Keranjang saja. Lacak Pesanan, Wishlist, dan
+                         Pusat Bantuan ada di drawer Akun (dan drawer hamburger di
+                         bawah 1200px); chat lewat tombol melayang. -->
                     <button
                         class="jp-nav-icon-btn"
                         type="button"
@@ -2602,6 +2550,31 @@ onUnmounted(() => {
                     </p>
                 </form>
 
+                <nav class="jp-drawer-quick" aria-label="Tanpa login">
+                    <button
+                        type="button"
+                        @click="navigateFromDrawer(route('track-order'), 'jpLoginDrawer')"
+                    >
+                        <i class="fa-solid fa-truck-fast" aria-hidden="true"></i>
+                        Lacak Pesanan
+                    </button>
+                    <button
+                        type="button"
+                        @click="navigateFromDrawer(route('wishlist'), 'jpLoginDrawer')"
+                    >
+                        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                        Wishlist
+                        <span v-if="wishlistCount > 0" class="jp-drawer-quick-count">{{ wishlistCount }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="switchDrawer('jpLoginDrawer', 'jpHelpDrawer')"
+                    >
+                        <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+                        Pusat Bantuan
+                    </button>
+                </nav>
+
                 <!-- Affiliate promo -->
                 <div
                     style="
@@ -3115,6 +3088,21 @@ onUnmounted(() => {
                         <i
                             class="fa-solid fa-chevron-right ms-auto"
                             style="font-size: 0.7rem; color: #d1d5db"
+                        ></i>
+                    </button>
+                    <button
+                        type="button"
+                        class="jp-drawer-row"
+                        @click="switchDrawer('jpLoginDrawer', 'jpHelpDrawer')"
+                    >
+                        <span class="jp-drawer-row-icon">
+                            <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+                        </span>
+                        <span style="font-size: 0.875rem; font-weight: 500">Pusat Bantuan</span>
+                        <i
+                            class="fa-solid fa-chevron-right ms-auto"
+                            style="font-size: 0.7rem; color: #d1d5db"
+                            aria-hidden="true"
                         ></i>
                     </button>
                     <button
@@ -3872,6 +3860,69 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Jalan pintas di drawer Akun, pengganti ikon navbar yang dilepas. */
+.jp-drawer-quick {
+    display: flex;
+    flex-direction: column;
+    margin: 0 1.25rem 1rem;
+    border-top: 1px solid #f3f4f6;
+}
+.jp-drawer-quick button,
+.jp-drawer-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid #f3f4f6;
+    color: #374151;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+.jp-drawer-row {
+    gap: 0.875rem;
+    padding: 0.875rem 1.25rem;
+}
+.jp-drawer-quick button:hover,
+.jp-drawer-row:hover {
+    background: #f9fafb;
+}
+.jp-drawer-quick button:focus-visible,
+.jp-drawer-row:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: -2px;
+}
+.jp-drawer-quick i {
+    width: 1.25rem;
+    color: var(--jp-primary);
+    text-align: center;
+}
+.jp-drawer-row-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #eff6ff;
+    color: #3b82f6;
+    font-size: 0.85rem;
+}
+.jp-drawer-quick-count {
+    margin-left: auto;
+    padding: 0 0.45rem;
+    border-radius: 9999px;
+    background: var(--jp-accent);
+    color: var(--jp-gray-900);
+    font-size: 0.7rem;
+    font-weight: 700;
+}
 /* Tombol chat di panel bantuan: bentuk sama dengan tombol WhatsApp di bawahnya
  * supaya terbaca sebagai pilihan sejajar, warnanya navy brand. */
 .jp-help-chat-btn {

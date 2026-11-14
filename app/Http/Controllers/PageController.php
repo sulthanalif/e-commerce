@@ -115,7 +115,14 @@ class PageController extends Controller
     public function products(Request $request)
     {
         if ($request->filled('q')) {
-            $found = $this->cards->query()->searchTerms((string) $request->input('q'))->limit(12)->get();
+            $term = (string) $request->input('q');
+            // Admin juga boleh mengetik kode SKU varian. Pencarian toko sengaja tidak memakai
+            // sku_code (lihat Product::scopeSearchTerms), tapi di sini admin tahu kodenya.
+            $bySku = $this->cards->query()
+                ->whereHas('skus', fn ($s) => $s->where('sku_code', 'like', '%' . addcslashes($term, '%_\\') . '%'))
+                ->limit(12)->get();
+            $found = $bySku->concat($this->cards->query()->searchTerms($term)->limit(12)->get())
+                ->unique('id')->take(12);
 
             return ['products' => $found->map(fn ($p) => $this->cards->card($p))->all()];
         }

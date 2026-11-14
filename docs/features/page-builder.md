@@ -54,9 +54,10 @@ Aturan yang dijaga server:
 Props: `source` (`filter`|`manual`), `category_ids`, `brand_ids`, `exclude_ids`, `product_ids`, `on_sale`, `in_stock`, `sort` (newest|popular|rating|price_asc|price_desc), `limit` (maks 48), `per_row`, `title`, `more_label`, `more_url`.
 
 - **filter**: produk aktif sesuai kategori (induk ikut membawa sub-kategori) dan brand, dikurangi `exclude_ids`. Produk baru yang cocok otomatis ikut tampil.
-- **manual**: `product_ids` sesuai urutan pilihan admin.
+- **manual**: `product_ids` sesuai urutan pilihan admin. Isinya boleh **ID produk** (kartu produk utuh, harga termurah dari semua varian) atau **ID SKU** (kartu satu varian: nama + label varian, harga, diskon, stok, gambar varian, dan tombol Beli hanya untuk SKU itu, lewat `ProductCardService::skuCard()`). Kartu varian membuka `/product/{id}?sku={skuId}`, dan `ProductDetail.vue` memilih varian itu. Di picker, tombol + menambah produk utuh, tombol **Varian** membuka daftar SKU-nya. Kotak cari menerima nama produk maupun **kode SKU** (hanya di picker admin; pencarian toko tetap tidak memakai `sku_code`). Kalau yang diketik cocok dengan kode SKU, daftar varian produk itu langsung terbuka.
 - Yang disimpan hanya props. Data produk (harga, diskon aktif, label event, stok) diisi saat render oleh `PageService::withProducts()`, jadi promo selalu live. Hitungannya sama dengan Shop karena memakai `ProductCardService`.
 - Badge promo: nama event kalau diskonnya bagian dari event, selain itu `-X%` (lihat `docs/features` diskon / `lib/discount.ts`).
+- Urutan panel picker: sumber (filter/manual) → cari → **daftar produk di halaman ini** → "Pengaturan tampilan" (judul, per baris, link lihat semua) yang terlipat kecuali sudah diisi. Item yang sudah dipilih ditandai "Ditambahkan" di hasil cari, dan di daftar pilihan diberi label "Semua varian" atau "Varian: …".
 - Editor memanggil `GET /pages/products` untuk menampilkan hasil filter, daftar yang dikecualikan, dan pencarian di mode manual.
 
 ## Pratinjau

@@ -27,6 +27,10 @@ const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 const badge = (p: ProductCard) =>
     discountBadge(original(p), price(p), p.discount_label);
 
+// Kartu varian membuka halaman produk dengan varian itu sudah terpilih.
+const href = (p: ProductCard) =>
+    `/product/${p.id}` + (p.variant_sku_id ? `?sku=${p.variant_sku_id}` : '');
+
 const outOfStock = (p: ProductCard) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);
 
@@ -77,12 +81,12 @@ const wish = (p: ProductCard) =>
         >
             <article
                 v-for="p in products"
-                :key="p.id"
+                :key="p.variant_sku_id ?? p.id"
                 class="jp-product-card"
                 role="listitem"
             >
                 <div class="jp-product-card-img">
-                    <Link :href="`/product/${p.id}`">
+                    <Link :href="href(p)">
                         <img
                             :src="p.image"
                             :alt="p.name"
@@ -122,7 +126,7 @@ const wish = (p: ProductCard) =>
                 <div class="jp-product-card-body">
                     <span class="jp-product-card-brand">{{ p.brand }}</span>
                     <h3 class="jp-product-card-name">
-                        <Link :href="`/product/${p.id}`">{{ p.name }}</Link>
+                        <Link :href="href(p)">{{ p.name }}</Link>
                     </h3>
                     <div class="jp-product-card-price">
                         <div

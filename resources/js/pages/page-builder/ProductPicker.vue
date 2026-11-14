@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { discountBadge } from '@/lib/discount';
 import axios from 'axios';
 import { debounce } from 'lodash';
-import { ArrowDown, ArrowUp, Plus, RotateCcw, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, RotateCcw, X } from 'lucide-vue-next';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 type Option = { id: string; name: string };
@@ -85,14 +85,48 @@ const toggle = (key: 'category_ids' | 'brand_ids', id: string) => {
 // ── Mode manual: cari lalu tambah ────────────────────────────────────────────
 const q = ref('');
 const found = ref<ProductCard[]>([]);
+const searching = ref(false);
+const searched = ref('');
 const search = debounce(async () => {
-    if (q.value.trim().length < 2) return (found.value = []);
-    const { data } = await axios.get(route('pages.products'), {
-        params: { q: q.value },
-    });
-    found.value = data.products;
+    const term = q.value.trim();
+    if (term.length < 2) {
+        found.value = [];
+        searched.value = '';
+        return;
+    }
+    searching.value = true;
+    try {
+        const { data } = await axios.get(route('pages.products'), {
+            params: { q: term },
+        });
+        found.value = data.products;
+        searched.value = term;
+    } finally {
+        searching.value = false;
+    }
+    // Kalau yang diketik kode SKU, langsung buka daftar varian produk itu.
+    openVariants.value =
+        found.value.find((c) => c.skus.length > 1 && c.skus.some((s) => matchesSku(s, term.toLowerCase())))?.id ?? null;
 }, 300);
 watch(q, search);
+
+// product_ids menyimpan ID produk (kartu produk utuh) atau ID SKU (kartu satu varian).
+const pickId = (c: ProductCard) => c.variant_sku_id ?? c.id;
+const isPicked = (id: string) => (p.product_ids ?? []).includes(id);
+const openVariants = ref<string | null>(null);
+const variantLabel = (s: ProductCard['skus'][number]) =>
+    s.attributes.map((a) => a.value).join(' / ') || s.sku_code;
+const matchesSku = (s: ProductCard['skus'][number], term: string) =>
+    term.length >= 2 && s.sku_code.toLowerCase().includes(term);
+// Label di daftar pilihan supaya produk utuh dan varian tidak tertukar.
+const pickedKind = (c: ProductCard) =>
+    c.variant_sku_id
+        ? `Varian: ${c.skus[0] ? variantLabel(c.skus[0]) : ''}`
+        : c.skus.length > 1
+          ? 'Semua varian'
+          : null;
+// Pengaturan tampilan dibuka otomatis kalau sudah pernah diisi.
+const displayOpen = !!(p.title || p.more_label || p.more_url || (p.per_row && p.per_row !== 4));
 
 const addManual = (id: string) => {
     if (!(p.product_ids ?? []).includes(id))
@@ -111,15 +145,6 @@ const moveManual = (i: number, dir: -1 | 1) => {
 
 <template>
     <div class="grid grid-cols-1 gap-4">
-        <div class="grid grid-cols-1 gap-1.5">
-            <Label for="pp-title">Judul bagian (opsional)</Label>
-            <Input
-                id="pp-title"
-                v-model="p.title"
-                placeholder="Mis. Promo GPU minggu ini"
-            />
-        </div>
-
         <div
             class="grid grid-cols-2 gap-1 rounded-md border p-1"
             role="radiogroup"
@@ -233,19 +258,38 @@ const moveManual = (i: number, dir: -1 | 1) => {
         </template>
 
         <!-- ── Mode manual ── -->
-        <template v-else>
-            <div class="grid grid-cols-1 gap-1.5">
-                <Label for="pp-q">Cari produk</Label>
-                <Input id="pp-q" v-model="q" placeholder="Ketik nama produk…" />
-                <ul
-                    v-if="found.length"
-                    class="max-h-48 overflow-y-auto rounded-md border"
+        <div v-else class="grid grid-cols-1 gap-1.5">
+            <Label for="pp-q">Cari produk</Label>
+            <Input
+                id="pp-q"
+                v-model="q"
+                placeholder="Nama produk atau kode SKU"
+                autocomplete="off"
+            />
+            <p
+                v-if="searching"
+                class="text-xs text-muted-foreground"
+                aria-live="polite"
+            >
+                Mencari…
+            </p>
+            <p
+                v-else-if="searched && !found.length"
+                class="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground"
+                aria-live="polite"
+            >
+                Tidak ada produk atau SKU yang cocok dengan "{{ searched }}".
+            </p>
+            <ul
+                v-else-if="found.length"
+                class="max-h-72 overflow-y-auto rounded-md border"
+            >
+                <li
+                    v-for="c in found"
+                    :key="c.id"
+                    class="border-b last:border-0"
                 >
-                    <li
-                        v-for="c in found"
-                        :key="c.id"
-                        class="flex items-center gap-2 border-b p-1.5 last:border-0"
-                    >
+                    <div class="flex items-center gap-2 p-1.5">
                         <img
                             :src="c.image"
                             alt=""
@@ -255,50 +299,77 @@ const moveManual = (i: number, dir: -1 | 1) => {
                             c.name
                         }}</span>
                         <button
+                            v-if="c.skus.length > 1"
                             type="button"
-                            class="rounded p-1 hover:bg-muted disabled:opacity-40"
-                            :disabled="(p.product_ids ?? []).includes(c.id)"
-                            :aria-label="`Tambah ${c.name}`"
+                            class="flex shrink-0 items-center gap-0.5 rounded px-1.5 py-1 text-xs hover:bg-muted"
+                            :aria-expanded="openVariants === c.id"
+                            @click="openVariants = openVariants === c.id ? null : c.id"
+                        >
+                            {{ c.skus.length }} varian
+                            <ChevronDown
+                                class="h-3 w-3 transition-transform"
+                                :class="{ 'rotate-180': openVariants === c.id }"
+                            />
+                        </button>
+                        <span
+                            v-if="isPicked(c.id)"
+                            class="flex shrink-0 items-center gap-1 px-1.5 text-xs font-medium text-emerald-700"
+                        >
+                            <Check class="h-3.5 w-3.5" /> Ditambahkan
+                        </span>
+                        <button
+                            v-else
+                            type="button"
+                            class="flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:bg-muted"
+                            :aria-label="`Tambah ${c.name}${c.skus.length > 1 ? ' (semua varian)' : ''}`"
                             @click="addManual(c.id)"
                         >
-                            <Plus class="h-4 w-4" />
+                            <Plus class="h-3.5 w-3.5" /> Produk
                         </button>
-                    </li>
-                </ul>
-            </div>
-        </template>
-
-        <div class="grid grid-cols-1 gap-1.5">
-            <Label for="pp-row">Produk per baris (desktop)</Label>
-            <select id="pp-row" v-model.number="p.per_row" :class="fieldCls">
-                <option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">
-                    {{ n }}
-                </option>
-            </select>
+                    </div>
+                    <ul
+                        v-if="openVariants === c.id"
+                        class="border-t bg-muted/30 py-1 pl-11"
+                    >
+                        <li
+                            v-for="sku in c.skus"
+                            :key="sku.id"
+                            class="flex items-center gap-2 py-1 pr-1.5"
+                        >
+                            <span
+                                class="min-w-0 flex-1 text-xs"
+                                :class="{ 'font-semibold': matchesSku(sku, q.trim().toLowerCase()) }"
+                            >
+                                <span class="block truncate">{{ variantLabel(sku) }}</span>
+                                <span class="block truncate text-muted-foreground">
+                                    {{ sku.sku_code }} · {{ fmt(sku.price) }} · stok {{ sku.stock }}
+                                </span>
+                            </span>
+                            <span
+                                v-if="isPicked(sku.id)"
+                                class="flex shrink-0 items-center gap-1 px-1.5 text-xs font-medium text-emerald-700"
+                            >
+                                <Check class="h-3.5 w-3.5" /> Ditambahkan
+                            </span>
+                            <button
+                                v-else
+                                type="button"
+                                class="flex shrink-0 items-center gap-1 rounded border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
+                                :aria-label="`Tambah varian ${variantLabel(sku)}`"
+                                @click="addManual(sku.id)"
+                            >
+                                <Plus class="h-3.5 w-3.5" /> Varian ini
+                            </button>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-            <div class="grid grid-cols-1 gap-1.5">
-                <Label for="pp-more">Teks link "lihat semua"</Label>
-                <Input
-                    id="pp-more"
-                    v-model="p.more_label"
-                    placeholder="Lihat semua"
-                />
-            </div>
-            <div class="grid grid-cols-1 gap-1.5">
-                <Label for="pp-more-url">Link</Label>
-                <Input
-                    id="pp-more-url"
-                    v-model="p.more_url"
-                    placeholder="/shop?filter=sale"
-                />
-            </div>
-        </div>
 
-        <!-- ── Hasil ── -->
+        <!-- ── Yang tampil di halaman (langsung di bawah pencarian) ── -->
         <div class="grid grid-cols-1 gap-1.5">
             <p class="text-sm font-semibold">
-                Yang tampil di halaman
+                {{ isManual ? 'Produk di halaman ini' : 'Yang tampil di halaman' }}
                 <span class="font-normal text-muted-foreground"
                     >({{ loading ? 'memuat…' : results.length }})</span
                 >
@@ -311,11 +382,15 @@ const moveManual = (i: number, dir: -1 | 1) => {
                     v-if="!results.length"
                     class="p-3 text-center text-xs text-muted-foreground"
                 >
-                    Tidak ada produk yang cocok.
+                    {{
+                        isManual
+                            ? 'Belum ada produk. Cari di atas lalu tambahkan.'
+                            : 'Tidak ada produk yang cocok.'
+                    }}
                 </li>
                 <li
                     v-for="(c, i) in results"
-                    :key="c.id"
+                    :key="pickId(c)"
                     class="flex items-center gap-2 border-b p-1.5 last:border-0"
                 >
                     <img
@@ -325,20 +400,25 @@ const moveManual = (i: number, dir: -1 | 1) => {
                     />
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-xs font-medium">{{ c.name }}</p>
-                        <p class="text-xs">
+                        <p class="flex flex-wrap items-center gap-1 text-xs">
                             {{ fmt(priceOf(c)) }}
                             <span
                                 v-if="promoOf(c)"
-                                class="ml-1 rounded bg-red-100 px-1 text-[10px] font-semibold text-red-700"
+                                class="rounded bg-red-100 px-1 text-[10px] font-semibold text-red-700"
                                 >{{ promoOf(c) }}</span
+                            >
+                            <span
+                                v-if="isManual && pickedKind(c)"
+                                class="rounded bg-slate-100 px-1 text-[10px] font-medium text-slate-700"
+                                >{{ pickedKind(c) }}</span
                             >
                         </p>
                     </div>
                     <template v-if="isManual">
                         <button
                             type="button"
-                            class="rounded p-1 hover:bg-muted"
-                            aria-label="Naikkan"
+                            class="rounded p-1 hover:bg-muted disabled:opacity-40"
+                            :aria-label="`Naikkan ${c.name}`"
                             :disabled="i === 0"
                             @click="moveManual(i, -1)"
                         >
@@ -346,8 +426,8 @@ const moveManual = (i: number, dir: -1 | 1) => {
                         </button>
                         <button
                             type="button"
-                            class="rounded p-1 hover:bg-muted"
-                            aria-label="Turunkan"
+                            class="rounded p-1 hover:bg-muted disabled:opacity-40"
+                            :aria-label="`Turunkan ${c.name}`"
                             :disabled="i === results.length - 1"
                             @click="moveManual(i, 1)"
                         >
@@ -357,7 +437,7 @@ const moveManual = (i: number, dir: -1 | 1) => {
                             type="button"
                             class="rounded p-1 text-destructive hover:bg-muted"
                             :aria-label="`Hapus ${c.name}`"
-                            @click="removeManual(c.id)"
+                            @click="removeManual(pickId(c))"
                         >
                             <X class="h-4 w-4" />
                         </button>
@@ -402,5 +482,51 @@ const moveManual = (i: number, dir: -1 | 1) => {
                 </li>
             </ul>
         </div>
+
+        <!-- ── Jarang diubah: disembunyikan supaya alur utama tetap pendek ── -->
+        <details class="group rounded-md border" :open="displayOpen">
+            <summary
+                class="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium"
+            >
+                Pengaturan tampilan
+                <ChevronDown class="h-4 w-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div class="grid grid-cols-1 gap-3 border-t p-3">
+                <div class="grid grid-cols-1 gap-1.5">
+                    <Label for="pp-title">Judul di atas daftar produk</Label>
+                    <Input
+                        id="pp-title"
+                        v-model="p.title"
+                        placeholder="Mis. Promo GPU minggu ini"
+                    />
+                </div>
+                <div class="grid grid-cols-1 gap-1.5">
+                    <Label for="pp-row">Produk per baris (desktop)</Label>
+                    <select id="pp-row" v-model.number="p.per_row" :class="fieldCls">
+                        <option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">
+                            {{ n }}
+                        </option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 gap-1.5">
+                        <Label for="pp-more">Teks link "lihat semua"</Label>
+                        <Input
+                            id="pp-more"
+                            v-model="p.more_label"
+                            placeholder="Lihat semua"
+                        />
+                    </div>
+                    <div class="grid grid-cols-1 gap-1.5">
+                        <Label for="pp-more-url">Link</Label>
+                        <Input
+                            id="pp-more-url"
+                            v-model="p.more_url"
+                            placeholder="/shop?filter=sale"
+                        />
+                    </div>
+                </div>
+            </div>
+        </details>
     </div>
 </template>

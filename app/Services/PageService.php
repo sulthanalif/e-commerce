@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ActivityLog;
 use App\Models\Category;
 use App\Models\Page;
+use App\Models\ProductSku;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
 
@@ -141,13 +142,17 @@ class PageService
         $q = $this->cards->query();
 
         if (($props['source'] ?? 'filter') === 'manual') {
+            // Isinya boleh ID produk (kartu produk utuh) atau ID SKU (kartu satu varian),
+            // dicampur dalam satu daftar supaya urutan pilihan admin tetap terjaga.
             $ids = array_slice($props['product_ids'] ?? [], 0, self::MAX_PRODUCTS);
             if (! $ids) return [];
-            $order = array_flip($ids);
+            $skuOwner = ProductSku::whereIn('id', $ids)->pluck('product_id', 'id');
+            $products = $q->whereIn('products.id', [...$ids, ...$skuOwner->values()])->get()->keyBy('id');
 
-            return $q->whereIn('products.id', $ids)->get()
-                ->sortBy(fn ($p) => $order[$p->id])
-                ->map(fn ($p) => $this->cards->card($p))->values()->all();
+            return collect($ids)->map(function ($id) use ($skuOwner, $products) {
+                if ($owner = $products[$skuOwner[$id] ?? null] ?? null) return $this->cards->skuCard($owner, $id);
+                return ($p = $products[$id] ?? null) ? $this->cards->card($p) : null;
+            })->filter()->values()->all();
         }
 
         if ($cats = $props['category_ids'] ?? []) {

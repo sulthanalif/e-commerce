@@ -119,6 +119,26 @@ class ProductCardService
     }
 
     /**
+     * Kartu untuk satu varian (SKU) saja: harga, diskon, stok, gambar, dan tombol beli
+     * hanya dari SKU itu. Dipakai blok Produk di Page Builder saat admin memilih varian.
+     */
+    public function skuCard(Product $p, string $skuId): ?array
+    {
+        $sku = $p->skus->firstWhere('id', $skuId);
+        if (! $sku) return null;
+
+        $card    = $this->card((clone $p)->setRelation('skus', collect([$sku])));
+        $variant = $sku->attributeValues->pluck('value')->filter()->implode(' / ');
+
+        return [
+            ...$card,
+            'name'           => $variant ? "{$p->name} ({$variant})" : $p->name,
+            'image'          => $sku->image ? '/storage/' . $sku->image->image_path : $card['image'],
+            'variant_sku_id' => $sku->id,
+        ];
+    }
+
+    /**
      * Harga efektif per produk dalam SQL: harga diskon termurah dari SKU yang sedang diskon,
      * kalau tidak ada pakai harga SKU termurah. Sama dengan bestProductDiscount() supaya
      * filter/sort di backend cocok dengan yang tampil.

@@ -30,3 +30,28 @@ export interface CustomPage {
     layout: 'landing' | 'blank';
     status: 'draft' | 'published';
 }
+
+/** Kartu dari ProductCardService::card() / skuCard(). */
+export interface ProductCard {
+    id: string;
+    sku_id: string | null;
+    name: string;
+    brand: string;
+    image: string;
+    min_price: number;
+    best_original_price: number | null;
+    discounted_price: number | null;
+    discount_label: string | null;
+    /** Ada kalau kartu ini satu varian yang dipilih admin, bukan produk utuh. */
+    variant_sku_id?: string;
+    skus: {
+        id: string;
+        sku_code: string;
+        price: number;
+        original_price: number | null;
+        stock: number;
+        discount_label: string | null;
+        image: string | null;
+        attributes: { name: string; value: string }[];
+    }[];
+}

@@ -117,6 +117,26 @@ test('products block: filter by category, exclusions, live discount, manual orde
         ->where('page.blocks.0.columns.0.blocks.0.products.0.id', $a->id));
 });
 
+test('manual products block mixes whole products and single SKUs in the chosen order', function () {
+    $cat = \App\Models\Category::create(['name' => 'PB Cat', 'slug' => 'pb-cat-' . uniqid(), 'is_active' => true]);
+    [$a, $skuA1] = pbProduct($cat->id, 100000);
+    $skuA2 = \App\Models\ProductSku::create(['product_id' => $a->id, 'sku_code' => 'PB-' . uniqid(), 'stock' => 0, 'price' => 150000, 'weight' => 100]);
+    [$b] = pbProduct($cat->id, 200000);
+
+    $cards = app(\App\Services\PageService::class)->resolveProducts(['source' => 'manual', 'product_ids' => [$skuA2->id, $b->id, $a->id, 'MISSING0000000000000000000']]);
+
+    expect(array_column($cards, 'id'))->toBe([$a->id, $b->id, $a->id])
+        ->and($cards[0]['variant_sku_id'])->toBe($skuA2->id)
+        ->and($cards[0]['min_price'])->toEqual(150000)
+        ->and(array_column($cards[0]['skus'], 'id'))->toBe([$skuA2->id])
+        ->and($cards[1])->not->toHaveKey('variant_sku_id')
+        ->and(count($cards[2]['skus']))->toBe(2);
+
+    // Kotak cari di picker juga menerima kode SKU varian.
+    $this->actingAs($this->admin)->getJson(route('pages.products', ['q' => $skuA2->sku_code]))
+        ->assertOk()->assertJsonPath('products.0.id', $a->id);
+});
+
 test('banner + products pages open in the simple form until another block is added', function () {
     $simple = Page::create(pagePayload(['slug' => 'sederhana-uji', 'blocks' => [
         ['id' => 'h', 'type' => 'hero', 'props' => ['title' => 'Promo'], 'style' => []],

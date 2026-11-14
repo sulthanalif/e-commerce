@@ -490,10 +490,15 @@ const displayDiscountLabel = computed(
 
 // Auto-select the first discounted SKU (or first SKU) so variant buttons are highlighted
 // and the correct SKU data is shown immediately
+// `?sku=` datang dari kartu varian di halaman custom (Page Builder).
+const skuFromUrl = new URLSearchParams(page.url.split('?')[1] ?? '').get('sku');
 const initSkuSelection = () => {
     const skus = product.skus ?? [];
     if (!skus.length) return;
-    const target = skus.find((s) => s.original_price !== null) ?? skus[0];
+    const target =
+        skus.find((s) => s.id === skuFromUrl) ??
+        skus.find((s) => s.original_price !== null) ??
+        skus[0];
     if (!target.attributes.length) return;
     const attrs: Record<string, string> = {};
     for (const attr of target.attributes) attrs[attr.name] = attr.value;
@@ -768,8 +773,10 @@ onMounted(() => {
     window.addEventListener('keydown', lightboxKeydown);
     if (product.skus?.length) {
         saveProductSkus(product.id, product.skus);
-        for (const attr of product.skus[0].attributes) {
-            selectedAttrs.value[attr.name] = attr.value;
+        if (!product.skus.some((s) => s.id === skuFromUrl)) {
+            for (const attr of product.skus[0].attributes) {
+                selectedAttrs.value[attr.name] = attr.value;
+            }
         }
     }
 });

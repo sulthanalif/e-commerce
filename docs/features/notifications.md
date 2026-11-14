@@ -1,8 +1,27 @@
-# Fitur: Notifikasi Email
+# Fitur: Notifikasi
 
 ## Deskripsi
 
-Daftar semua email yang dikirim sistem secara otomatis. Semua email menggunakan Laravel Mailable di `app/Mail/`.
+Sistem punya dua jalur notifikasi:
+
+- **Email**: semua email otomatis, memakai Laravel Mailable di `app/Mail/`. Daftarnya di bawah.
+- **Notifikasi browser untuk live chat**: Web Push lewat service worker, plus suara, kedip judul tab, dan pop-up desktop di inbox staf. Detailnya ada di [`chat.md` → Realtime & notifikasi](chat.md#realtime--notifikasi).
+
+---
+
+## Web Push (ringkas)
+
+| Item | Nilai |
+|------|-------|
+| Paket | `laravel-notification-channels/webpush` (`config/webpush.php`) |
+| Notification class | `app/Notifications/ChatMessageWebPushNotification.php` (satu-satunya push saat ini) |
+| Tabel | `push_subscriptions` (ULID, morph `subscribable` ke `User`) |
+| Service worker | `public/sw.js` |
+| Kunci | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, opsional `VAPID_SUBJECT` di `.env`. Buat dengan `php artisan webpush:vapid` |
+| Setelan | Setelan → Notifikasi & Chat (`webpush_enabled`, `webpush_vapid_public_key`, `chat_notif_target`) |
+| Tes | Tombol **Tes Web Push** di halaman setelan, mengirim push ke browser admin yang sedang login |
+
+Web Push hanya jalan di HTTPS (atau `localhost`) dan butuh izin notifikasi dari browser.
 
 ---
 

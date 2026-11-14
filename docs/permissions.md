@@ -46,6 +46,7 @@
 | `setting-shipping` | ✓ | — | — | — | — |
 | `setting-payment` | ✓ | — | — | — | — |
 | `chat-ai-setting` | ✓ | — | — | — | — |
+| `setting-notification` (Notifikasi & Chat: Pusher, Web Push, saklar chat) | ✓ | — | — | — | — |
 | **Produk & Kategori** |
 | `category-page` | ✓ | — | — | — | — |
 | `category-create` | ✓ | — | — | — | — |

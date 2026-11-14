@@ -2,7 +2,7 @@
 
 ## Deskripsi
 
-Chat dua arah antara pelanggan (login atau tamu) dan staf (admin & sales). Berbasis **polling**, bukan WebSocket, karena hosting-nya shared hosting (tidak bisa menjalankan Reverb/Node). Lihat bagian Chat tamu di bawah.
+Chat dua arah antara pelanggan (login atau tamu) dan staf (admin & sales). Dasarnya **polling**, karena hosting-nya shared hosting (tidak bisa menjalankan Reverb/Node). Kalau **Pusher** (layanan WebSocket pihak ketiga) diaktifkan, inbox staf menerima pesan secara realtime dan polling inbox berhenti. Lihat bagian Realtime & notifikasi di bawah.
 
 Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi terbuka. Staf menutup sesi kalau urusannya selesai; pesan pelanggan berikutnya membuka sesi baru, sesi lama tetap tersimpan sebagai riwayat read-only. Sesi ditutup/spam bisa dihapus atasan, tapi hanya **soft delete** (lihat Supervisi atasan); tidak ada hapus permanen. Kalau akun pelanggan dihapus, sesinya tetap ada (`user_id` jadi null, nama tersimpan di `customer_name`).
 
@@ -21,6 +21,11 @@ Chat dikelompokkan per **sesi**. Satu pelanggan punya paling banyak satu sesi te
 | Inbox staf | `resources/js/pages/chat/Index.vue` |
 | Polling | `resources/js/composables/usePolling.ts` |
 | Tipe & helper bersama | `resources/js/lib/chat.ts` (`openChat()` membuka drawer dari halaman mana pun) |
+| Event broadcast | `app/Events/ChatMessageSent.php` (channel di `routes/channels.php`) |
+| Realtime (Echo + Pusher) | `resources/js/composables/useChatRealtime.ts` |
+| Notifikasi browser | `resources/js/lib/chatNotification.ts`, service worker `public/sw.js` |
+| Web Push | `app/Notifications/ChatMessageWebPushNotification.php`, `app/Http/Controllers/PushSubscriptionController.php`, model `PushSubscription` |
+| Setelan | `app/Http/Controllers/Settings/NotificationSettingController.php`, `resources/js/pages/settings/Notification.vue` |
 | Test | `tests/Feature/ChatTest.php`, `ChatSupervisionTest.php` |
 
 ---
@@ -105,9 +110,46 @@ Mencegah staf admin/sales saling berebut atau bercampur saat membalas pesan pela
 
 ---
 
+## Realtime & notifikasi
+
+Setiap pesan baru (pelanggan, tamu, atau staf) melewati `ChatService::dispatchRealtimeAndPush()`, yang melakukan dua hal. Kegagalan keduanya hanya dicatat di log (`Log::warning`), pengiriman pesan tetap berhasil.
+
+### 1. Broadcast Pusher
+
+- Event `ChatMessageSent` (nama `message.sent`) dikirim ke private channel `chat.session.{id}` dan `chat.inbox`. Isinya: pesan, nama pelanggan, `adminUnread`, `awaitingReply`, `assignedTo`, `assignedName`.
+- Kredensial dibaca dari `store_settings` saat event dibuat, dengan fallback ke `PUSHER_*` di `.env`. Kalau `pusher_enabled` mati atau kredensial belum lengkap, driver broadcast diset `null` dan event tidak ke mana-mana.
+- Otorisasi channel (`routes/channels.php`): `chat.inbox` untuk role superadmin/admin/sales; `chat.session.{id}` untuk staf, atau pelanggan login pemilik sesi.
+- **Yang memakai realtime baru inbox staf** (`chat/Index.vue`). Setelah Pusher tersambung, polling inbox dan thread tidak dijalankan. Kalau Pusher tidak aktif atau gagal tersambung, inbox kembali ke polling biasa. Drawer pelanggan masih selalu polling.
+- Di inbox ada indikator saat Pusher tersambung.
+
+### 2. Web Push (notifikasi walau tab ditutup)
+
+Pakai paket `laravel-notification-channels/webpush`. Browser staf mendaftarkan service worker `public/sw.js` lalu menyimpan langganannya ke tabel `push_subscriptions` lewat `POST /admin/chat/push-subscriptions` (hapus: `DELETE` route yang sama). Pendaftaran terjadi otomatis saat inbox dibuka kalau izin notifikasi browser sudah diberikan, atau saat staf menekan tombol notifikasi di inbox.
+
+Siapa yang menerima push (hanya user yang punya langganan):
+
+| Pesan dari | Kondisi | Penerima |
+|---|---|---|
+| Pelanggan/tamu | Sesi belum diambil (antrean) | Semua superadmin, admin, sales |
+| Pelanggan/tamu | Sesi sudah diambil staf | Staf penangan + superadmin |
+| Staf | `chat_notif_target = staff_and_customer` dan pelanggan login | Akun pelanggan |
+| Staf | Target `staff_only` (default) atau pelanggan tamu | Tidak ada |
+
+Klik notifikasi membuka `/admin/chat?session={id}` (fokus ke tab inbox yang sudah terbuka kalau ada). Notifikasi untuk pelanggan membuka `/shop`.
+
+Butuh pasangan kunci VAPID: `VAPID_PUBLIC_KEY` dan `VAPID_PRIVATE_KEY` di `.env` (buat dengan `php artisan webpush:vapid`). Kunci publik juga bisa diisi di setelan (`webpush_vapid_public_key`), tapi **kunci privat hanya dibaca dari `.env`**, jadi tanpa itu push tidak terkirim.
+
+### 3. Notifikasi di tab inbox
+
+Saat event Pusher atau hasil polling membawa pesan pelanggan, inbox membunyikan denting (Web Audio, tanpa file suara), mengedipkan judul tab kalau tab tidak fokus, dan memunculkan notifikasi desktop kalau izin sudah diberikan. Pesan di sesi milik staf lain tidak memicu notifikasi, kecuali untuk pemegang `chat-manage`. Suara dan pop-up bisa dimatikan per browser (`localStorage`: `chat_sound_enabled`, `chat_desktop_notif_enabled`).
+
+---
+
 ## Saklar
 
-Setelan → Notifikasi & Chat → Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
+Setelan → Notifikasi & Chat (`/settings/notification`, permission `setting-notification`). Halaman ini juga berisi kredensial Pusher, target notifikasi, saklar Web Push, tombol **Tes koneksi Pusher**, dan **Tes Web Push** (mengirim push percobaan ke browser yang sedang dipakai). Key lengkapnya ada di [`docs/settings.md`](../settings.md).
+
+Live Chat (`chat_enabled`, default aktif). Saat dimatikan, semua pintu masuk pelanggan hilang (shared prop `chatEnabled`) dan `POST /chat/messages` membalas 422. Inbox staf tetap bisa dibuka.
 
 Saklar kedua `chat_guest_enabled` (default aktif) hanya mematikan chat tamu. Di `APP_ENV=production`, chat tamu juga tidak muncul selama `TURNSTILE_SECRET_KEY` kosong.
 

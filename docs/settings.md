@@ -17,10 +17,29 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `store_city` | string | `Jakarta Pusat` | Kota toko |
 | `store_postal_code` | string | `10110` | Kode pos toko |
 | `bank_accounts` | JSON array | BCA + Mandiri | Daftar rekening bank (array of {bank, account_number, account_name}) |
-| `chat_enabled` | bool | true | Live chat pelanggan. Mati: tombol chat di toko hilang dan pengiriman pesan ditolak |
-| `chat_guest_enabled` | bool | true | Chat tanpa login. Mati: tamu diarahkan ke login atau WhatsApp. Di produksi juga butuh `TURNSTILE_SECRET_KEY` |
 
 **Halaman setelan:** `admin-settings.profile.*` → `Settings/StoreProfileController`
+
+---
+
+## Notifikasi & Chat
+
+| Key | Tipe | Default | Deskripsi |
+|-----|------|---------|-----------|
+| `chat_enabled` | bool | true | Live chat pelanggan. Mati: tombol chat di toko hilang dan pengiriman pesan ditolak |
+| `chat_guest_enabled` | bool | true | Chat tanpa login. Mati: tamu diarahkan ke login atau WhatsApp. Di produksi juga butuh `TURNSTILE_SECRET_KEY` |
+| `pusher_enabled` | bool | false | Broadcast pesan chat ke Pusher. Mati: inbox staf memakai polling |
+| `pusher_app_id` | string | `PUSHER_APP_ID` | App ID Pusher |
+| `pusher_app_key` | string | `PUSHER_APP_KEY` | Key Pusher (juga dikirim ke browser) |
+| `pusher_app_secret` | string | `PUSHER_APP_SECRET` | Secret Pusher. Dikosongkan saat simpan = nilai lama tetap dipakai |
+| `pusher_app_cluster` | string | `ap1` | Cluster Pusher |
+| `webpush_enabled` | bool | true | Kirim Web Push untuk pesan chat baru |
+| `webpush_vapid_public_key` | string | `VAPID_PUBLIC_KEY` | Kunci publik VAPID untuk langganan browser. Kunci privat tetap di `.env` (`VAPID_PRIVATE_KEY`) |
+| `chat_notif_target` | string | `staff_only` | `staff_only` atau `staff_and_customer` (balasan staf juga di-push ke pelanggan login) |
+
+Default berupa nama variabel berarti nilainya diambil dari `.env` kalau key belum diisi.
+
+**Halaman setelan:** `admin-settings.notification.*` → `Settings/NotificationSettingController`. Detail perilaku di [`docs/features/chat.md`](features/chat.md#realtime--notifikasi).
 
 ---
 

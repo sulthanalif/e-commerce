@@ -526,11 +526,15 @@ Halaman kustom dari Page Builder. `id` ULID, `title`, `slug` (unique, boleh beri
 
 ### chat_sessions
 
-Sesi chat pelanggan ↔ staf. `id` ULID, `user_id` (nullable, null on delete), `guest_token_hash` (SHA-256 cookie tamu, null untuk pelanggan login), `guest_ip`, `customer_name`, `status` (open|closed|spam), `last_message_at`, `awaiting_reply` (pesan terakhir dari pelanggan), `user_unread`, `admin_unread` (counter badge), `admin_last_read_id` (ULID pesan terakhir yang dibaca staf), `closed_by`, `closed_at`. Paling banyak satu sesi `open` per user.
+Sesi chat pelanggan ↔ staf. `id` ULID, `user_id` (nullable, null on delete), `guest_token_hash` (SHA-256 cookie tamu, null untuk pelanggan login), `guest_ip`, `customer_name`, `status` (open|closed|spam), `assigned_to` (staf penangan, null = antrean), `assigned_at`, `last_message_at`, `awaiting_reply` (pesan terakhir dari pelanggan), `user_unread`, `admin_unread` (counter badge), `admin_last_read_id` (ULID pesan terakhir yang dibaca staf), `closed_by`, `closed_at`, `close_reason`, `deleted_at` + `deleted_by` (soft delete). Paling banyak satu sesi `open` per user.
 
 ### chat_messages
 
 `id` ULID (terurut, dipakai sebagai cursor polling), `chat_session_id`, `sender_id`, `sender_name`, `is_admin`, `body`, `ref` (json salinan kartu produk/pesanan), `created_at`. Tidak ada `updated_at`, pesan tidak bisa diedit atau dihapus. Lihat [features/chat.md](features/chat.md).
+
+### push_subscriptions
+
+Langganan Web Push dari paket `laravel-notification-channels/webpush`, PK diubah ke ULID. `id`, `subscribable_type` + `subscribable_id` (ULID morph, saat ini selalu `User`), `endpoint` (unique), `public_key`, `auth_token`, `content_encoding`, timestamps. Satu baris per browser. Lihat [features/chat.md](features/chat.md#realtime--notifikasi).
 
 ## Tabel Spatie Permission (bigInt PK)
 

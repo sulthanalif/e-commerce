@@ -5,7 +5,9 @@ import AddToCartModal, {
 } from '@/Components/frontend/AddToCartModal.vue';
 import { useWishlist } from '@/composables/useWishlist';
 import { useWhatsapp } from '@/composables/useWhatsapp';
+import HeroCtaLayer from '@/components/frontend/HeroCtaLayer.vue';
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { heroCtaItems, isPlaced, type HeroCtaPos, type PlacedHeroCta } from '@/lib/heroCta';
 import { Head, Link } from '@inertiajs/vue3';
 import 'swiper/css';
 import 'swiper/css/navigation';
@@ -54,12 +56,13 @@ const props = defineProps<{
             label_icon?: string;
             description: string;
             image: string | null;
-            button: { text: string; link: string; icon?: string };
+            button: { text: string; link: string; icon?: string; pos?: HeroCtaPos | null };
             button2?: {
                 text: string;
                 link: string;
                 icon?: string;
                 is_wa?: boolean;
+                pos?: HeroCtaPos | null;
             };
         }[];
     };
@@ -237,7 +240,10 @@ const defaultSlides = [
 
 const slides = computed(() => {
     if (props.header?.jumbotron?.length) {
-        return props.header.jumbotron.map((j) => ({
+        return props.header.jumbotron.map((j) => {
+            const placed = heroCtaItems(j).filter(isPlaced);
+            return {
+            placed,
             image: j.image
                 ? `/storage/${j.image}`
                 : 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=1400&q=80',
@@ -263,9 +269,10 @@ const slides = computed(() => {
                       outline: !j.button2.is_wa,
                   }
                 : null,
-        }));
+            };
+        });
     }
-    return defaultSlides;
+    return defaultSlides.map((s) => ({ ...s, placed: [] as PlacedHeroCta[] }));
 });
 
 // ─── Hero carousel ────────────────────────────────────────────
@@ -1021,6 +1028,7 @@ const saleBadge = (p: {
                                         slide.cta1.icon?.includes('whatsapp')
                                             ? 'jp-btn-wa'
                                             : 'jp-btn-accent',
+                                        { 'is-placed': slide.placed.some((c) => c.key === 'button') },
                                     ]"
                                 >
                                     <i
@@ -1038,6 +1046,7 @@ const saleBadge = (p: {
                                         slide.cta2.wa
                                             ? 'jp-btn-wa'
                                             : 'jp-btn-outline-primary',
+                                        { 'is-placed': slide.placed.some((c) => c.key === 'button2') },
                                     ]"
                                     :style="
                                         !slide.cta2.wa
@@ -1065,6 +1074,10 @@ const saleBadge = (p: {
                             </div>
                         </div>
                     </div>
+                    <HeroCtaLayer
+                        v-if="slide.placed.length"
+                        :items="slide.placed"
+                    />
                 </div>
                 </div>
 

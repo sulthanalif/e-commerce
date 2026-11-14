@@ -128,6 +128,20 @@ Slide **tidak** ditumpuk dengan `display: none` — semuanya berjajar di dalam `
 > `requestAnimationFrame` tidak ada saat SSR (`resources/js/ssr.ts` aktif). Karena itu watcher
 > `activateSlide` **tidak** boleh `immediate: true` — state awalnya diisi di `onMounted`.
 
+### Posisi tombol bebas
+
+Tiap slide bisa menaruh Tombol Utama dan Tombol Kedua di mana saja di atas gambar. Admin menyeret tombolnya di preview pada form Header (bagian "Posisi tombol di banner"), atau memakai panah keyboard (Shift = langkah 5%).
+
+| Aspek | Nilai |
+|-------|-------|
+| Data | `jumbotron.*.button.pos` dan `button2.pos` = `{x, y}`, persen sudut kiri-atas tombol dari kiri/atas banner. `null` = tombol tetap di blok teks seperti dulu |
+| Komponen | `components/frontend/HeroCtaLayer.vue`, dipakai **sama persis** oleh `Home.vue` dan preview admin. Data tombol diturunkan lewat `lib/heroCta.ts` |
+| Ukuran | Semua dalam `cqw` (layer = `container-type: inline-size`), font `1.25cqw` = 16px di banner 1280px. Tombol membesar dan mengecil bersama gambar, jadi preview yang diperkecil identik dengan banner asli |
+| Batas | Tombol dijepit supaya tidak keluar banner (x ≤ 100 − lebar tombol) |
+| Breakpoint | Hanya ≥992px (`layout.css`). Di bawahnya ukuran berbasis `cqw` terlalu kecil untuk ditekan, jadi tombol kembali ke blok teks |
+
+Preview admin hanya menampilkan gambar dan tombol, tanpa judul/deskripsi (yang ukurannya per breakpoint, bukan `cqw`). Sudut kanan-bawah banner tertutup tombol chat/WA mengambang di layar sempit, jadi hindari menaruh tombol di sana.
+
 > **CSS frontend di `public/fe/` di-cache browser — versinya harus ikut berubah.**
 > File-file itu bukan aset Vite, jadi namanya tidak ber-hash. `app.blade.php` menambahkan
 > `?v=` dari `filemtime()` file-nya; **jangan** kembali ke angka manual. Dulu angkanya ditulis

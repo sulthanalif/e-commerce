@@ -1339,3 +1339,12 @@
   object-fit : contain;
   padding    : var(--jp-space-2);
 }
+
+/* Tombol banner berposisi bebas (HeroCtaLayer) hanya di desktop. Di bawah
+ * 992px ukurannya yang ikut lebar banner jadi terlalu kecil untuk ditekan,
+ * jadi tombol kembali ke blok teks seperti biasa. */
+.jp-hero .jp-hero-cta-layer { display: none; }
+@media (min-width: 992px) {
+  .jp-hero .jp-hero-cta-layer { display: block; }
+  .jp-hero-actions .is-placed { display: none; }
+}

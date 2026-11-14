@@ -66,6 +66,13 @@ class HeaderRequest extends FormRequest
             'jumbotron.*.button2.link'    => 'nullable|string',
             'jumbotron.*.button2.icon'    => 'nullable|string',
             'jumbotron.*.button2.is_wa'   => 'nullable|boolean',
+            // Posisi tombol di banner desktop, persen dari kiri dan atas. null = di blok teks.
+            'jumbotron.*.button.pos'      => 'nullable|array',
+            'jumbotron.*.button.pos.x'    => 'required_with:jumbotron.*.button.pos|numeric|between:0,100',
+            'jumbotron.*.button.pos.y'    => 'required_with:jumbotron.*.button.pos|numeric|between:0,100',
+            'jumbotron.*.button2.pos'     => 'nullable|array',
+            'jumbotron.*.button2.pos.x'   => 'required_with:jumbotron.*.button2.pos|numeric|between:0,100',
+            'jumbotron.*.button2.pos.y'   => 'required_with:jumbotron.*.button2.pos|numeric|between:0,100',
 
             // Validasi Footer (Array of Objects)
             'footer'            => 'required|array',

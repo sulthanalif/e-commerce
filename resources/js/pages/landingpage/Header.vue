@@ -10,7 +10,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NavStylePicker from '@/components/NavStylePicker.vue';
+import HeroCtaLayer from '@/components/frontend/HeroCtaLayer.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { heroCtaItems, isPlaced, type HeroCtaKey, type HeroCtaPos } from '@/lib/heroCta';
 import { NAV_STYLE_DEFAULT, type NavStyle } from '@/lib/navStyle';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
@@ -61,8 +63,8 @@ interface JumbotronItem {
     description: string;
     image: any;
     preview_url?: string | null;
-    button: { text: string; link: string; icon: string };
-    button2: { text: string; link: string; icon: string; is_wa: boolean };
+    button: { text: string; link: string; icon: string; pos: HeroCtaPos | null };
+    button2: { text: string; link: string; icon: string; is_wa: boolean; pos: HeroCtaPos | null };
 }
 
 interface HotSaleItem {
@@ -138,12 +140,14 @@ const form = useForm({
             text: j.button?.text ?? '',
             link: j.button?.link ?? '',
             icon: j.button?.icon ?? '',
+            pos: toPos(j.button?.pos),
         },
         button2: {
             text: j.button2?.text ?? '',
             link: j.button2?.link ?? '',
             icon: j.button2?.icon ?? '',
             is_wa: j.button2?.is_wa ?? false,
+            pos: toPos(j.button2?.pos),
         },
     })) ?? [
         {
@@ -154,8 +158,8 @@ const form = useForm({
             description: '',
             image: null,
             preview_url: null,
-            button: { text: '', link: '', icon: '' },
-            button2: { text: '', link: '', icon: '', is_wa: false },
+            button: { text: '', link: '', icon: '', pos: null },
+            button2: { text: '', link: '', icon: '', is_wa: false, pos: null },
         },
     ],
     footer: props.header?.footer ?? [{ icon: '', title: '', sub_title: '' }],
@@ -205,10 +209,22 @@ const addJumbotron = () =>
         description: '',
         image: null,
         preview_url: null,
-        button: { text: '', link: '', icon: '' },
-        button2: { text: '', link: '', icon: '', is_wa: false },
+        button: { text: '', link: '', icon: '', pos: null },
+        button2: { text: '', link: '', icon: '', is_wa: false, pos: null },
     });
 const removeJumbotron = (index: number) => form.jumbotron.splice(index, 1);
+
+// Posisi tombol di banner. Disimpan sebagai persen dari kiri/atas banner.
+// FormData mengirim angka sebagai string, jadi nilai lama bisa berupa "12.5".
+function toPos(p?: { x: unknown; y: unknown } | null): HeroCtaPos | null {
+    const x = Number(p?.x);
+    const y = Number(p?.y);
+    return p && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+const CTA_START: Record<HeroCtaKey, HeroCtaPos> = { button: { x: 4, y: 72 }, button2: { x: 24, y: 72 } };
+const placeCta = (index: number, key: HeroCtaKey, pos: HeroCtaPos | null) => {
+    form.jumbotron[index][key].pos = pos;
+};
 
 const addStat = () => form.stats.push({ label: '', value: '' });
 const removeStat = (index: number) => form.stats.splice(index, 1);
@@ -1025,6 +1041,81 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+
+                                <!-- Posisi tombol di banner -->
+                                <div class="space-y-3 border-t pt-5">
+                                    <div>
+                                        <Label>Posisi tombol di banner</Label>
+                                        <p class="mt-1 text-xs text-muted-foreground">
+                                            Seret tombol ke tempat yang pas dengan desain banner, atau klik tombolnya lalu geser dengan panah keyboard (tahan Shift untuk langkah besar). Preview ini sama dengan banner di layar desktop, hanya diperkecil. Judul dan deskripsi tidak ikut ditampilkan di sini. Di tablet dan HP, tombol tetap di bawah teks.
+                                        </p>
+                                    </div>
+                                    <p
+                                        v-if="!jum.preview_url"
+                                        class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground"
+                                    >
+                                        Unggah gambar banner dulu untuk mengatur posisi tombol.
+                                    </p>
+                                    <p
+                                        v-else-if="!heroCtaItems(jum).length"
+                                        class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground"
+                                    >
+                                        Isi teks Tombol Utama atau Tombol Kedua dulu.
+                                    </p>
+                                    <template v-else>
+                                        <div
+                                            class="relative aspect-[2/1] overflow-hidden rounded-lg bg-[#060e28]"
+                                        >
+                                            <img
+                                                :src="jum.preview_url"
+                                                alt=""
+                                                class="h-full w-full object-contain select-none"
+                                                draggable="false"
+                                            />
+                                            <HeroCtaLayer
+                                                editable
+                                                :items="heroCtaItems(jum).filter(isPlaced)"
+                                                @move="(key, pos) => placeCta(index, key, pos)"
+                                            />
+                                        </div>
+                                        <ul class="space-y-2">
+                                            <li
+                                                v-for="cta in heroCtaItems(jum)"
+                                                :key="cta.key"
+                                                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+                                            >
+                                                <span>
+                                                    <span class="font-medium">{{ cta.label }}</span>
+                                                    <span class="text-muted-foreground">
+                                                        ·
+                                                        {{
+                                                            cta.pos
+                                                                ? `${cta.pos.x}% dari kiri, ${cta.pos.y}% dari atas`
+                                                                : 'di bawah teks (bawaan)'
+                                                        }}
+                                                    </span>
+                                                </span>
+                                                <Button
+                                                    v-if="cta.pos"
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    @click="placeCta(index, cta.key, null)"
+                                                >
+                                                    Kembalikan ke bawah teks
+                                                </Button>
+                                                <Button
+                                                    v-else
+                                                    type="button"
+                                                    size="sm"
+                                                    @click="placeCta(index, cta.key, { ...CTA_START[cta.key] })"
+                                                >
+                                                    Taruh di banner
+                                                </Button>
+                                            </li>
+                                        </ul>
+                                    </template>
                                 </div>
                             </div>
                         </CardContent>

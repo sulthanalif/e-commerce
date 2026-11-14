@@ -45,3 +45,26 @@ test('navbar style rejects unknown variants and values that are not hex colors',
     [['variant' => 'a', 'active_color' => 'red', 'highlight_color' => '#000000'], 'active_color'],
     [['variant' => 'a', 'active_color' => '#000000', 'highlight_color' => '#000;x'], 'highlight_color'],
 ]);
+
+test('navbar items are active unless switched off', function () {
+    $navbar = headerDto(['navbar' => [
+        ['title' => 'Lama', 'link' => '/lama'],
+        ['title' => 'Mati', 'link' => '/mati', 'is_active' => '0'],
+    ]])->navbar;
+
+    expect($navbar->pluck('is_active')->all())->toBe([true, false]);
+});
+
+test('inactive navbar items are hidden from the storefront', function () {
+    \App\Models\Header::query()->delete();
+    \App\Models\Header::create(headerPayload(['navbar' => [
+        ['title' => 'Lama', 'link' => '/lama'],
+        ['title' => 'Mati', 'link' => '/mati', 'is_active' => false],
+        ['title' => 'Hidup', 'link' => '/hidup', 'is_active' => true],
+    ]]));
+
+    $this->get('/')->assertInertia(fn ($page) => $page
+        ->where('siteHeader.navbar.0.title', 'Lama')
+        ->where('siteHeader.navbar.1.title', 'Hidup')
+        ->missing('siteHeader.navbar.2'));
+})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);

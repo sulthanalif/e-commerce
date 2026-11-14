@@ -27,6 +27,8 @@ readonly class HeaderDto
         $this->navbar = collect($data['navbar'])->map(fn ($nav) => array_merge($nav, [
             'is_sale' => (bool) ($nav['is_sale'] ?? false),
             'is_highlight' => (bool) ($nav['is_highlight'] ?? false),
+            // Menu lama belum punya kunci ini, jadi bawaannya aktif.
+            'is_active' => (bool) ($nav['is_active'] ?? true),
         ]));
         $this->navbar_style = $data['navbar_style'] ?? null;
         $this->jumbotron = collect($data['jumbotron']);

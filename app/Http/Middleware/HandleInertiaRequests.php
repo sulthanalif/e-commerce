@@ -72,7 +72,18 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'siteHeader'    => fn () => \App\Models\Header::first(),
+            'siteHeader'    => function () {
+                $header = \App\Models\Header::first();
+                // Menu nonaktif disimpan di admin tapi tidak tampil di toko.
+                if ($header && is_array($header->navbar)) {
+                    $header->navbar = array_values(array_filter(
+                        $header->navbar,
+                        fn ($nav) => ($nav['is_active'] ?? true) !== false,
+                    ));
+                }
+
+                return $header;
+            },
             'whatsapp'      => fn () => $this->whatsapp(),
             'turnstileSiteKey' => config('services.turnstile.secret_key') ? config('services.turnstile.site_key') : null,
             'helpSupport'   => function () {

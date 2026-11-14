@@ -77,7 +77,7 @@ GET /portfolio/{package}   → portfolio.build (kustomisasi komponen)       → 
 
 ## Header/Hero — Gaya menu navbar
 
-Tiap menu punya tombol Highlight (`navbar.*.is_highlight`). Gaya menu aktif dan highlight dipilih di bagian atas kartu Menu Navigasi, tersimpan di `headers.navbar_style` (`variant` a-d, `active_color`, `highlight_color`). Null berarti gaya bawaan C. CSS-nya di `resources/css/nav-styles.css`, dipakai navbar toko dan preview admin. `lib/navStyle.ts` menurunkan warna teks dari warna pilihan supaya tetap lolos 4,5:1.
+Tiap menu punya tombol **Aktif/Nonaktif** (`navbar.*.is_active`, bawaan aktif untuk data lama). Menu nonaktif tetap tersimpan dan bisa diedit di admin, tapi dibuang dari shared prop `siteHeader` di `HandleInertiaRequests`, jadi tidak tampil di navbar desktop maupun mobile. Tiap menu juga punya tombol Highlight (`navbar.*.is_highlight`). Gaya menu aktif dan highlight dipilih di bagian atas kartu Menu Navigasi, tersimpan di `headers.navbar_style` (`variant` a-d, `active_color`, `highlight_color`). Null berarti gaya bawaan C. CSS-nya di `resources/css/nav-styles.css`, dipakai navbar toko dan preview admin. `lib/navStyle.ts` menurunkan warna teks dari warna pilihan supaya tetap lolos 4,5:1.
 
 ### Ikon aksi navbar
 

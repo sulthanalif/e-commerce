@@ -29,6 +29,7 @@ class HeaderRequest extends FormRequest
             'navbar.*.link'                       => 'required|string',
             'navbar.*.is_sale'                    => 'nullable|boolean',
             'navbar.*.is_highlight'               => 'nullable|boolean',
+            'navbar.*.is_active'                  => 'nullable|boolean',
             'navbar_style'                        => 'nullable|array',
             'navbar_style.variant'                => 'required_with:navbar_style|in:a,b,c,d',
             'navbar_style.active_color'           => ['required_with:navbar_style', 'regex:/^#[0-9a-fA-F]{6}$/'],

@@ -25,6 +25,8 @@ import {
     Info,
     Layout,
     Megaphone,
+    Eye,
+    EyeOff,
     Phone,
     Plus,
     Save,
@@ -52,6 +54,7 @@ interface NavItem {
     link: string;
     is_sale: boolean;
     is_highlight: boolean;
+    is_active: boolean;
     sections: NavSection[];
 }
 
@@ -115,6 +118,7 @@ const form = useForm({
                   link: nav.link ?? '',
                   is_sale: nav.is_sale ?? false,
                   is_highlight: nav.is_highlight ?? false,
+                  is_active: nav.is_active ?? true,
                   sections: (nav.sections ?? []).map((s: any) => ({
                       label: s.label ?? '',
                       cols: s.cols ?? 2,
@@ -126,7 +130,7 @@ const form = useForm({
                       })),
                   })),
               }))
-            : [{ title: '', link: '', is_sale: false, is_highlight: false, sections: [] }],
+            : [{ title: '', link: '', is_sale: false, is_highlight: false, is_active: true, sections: [] }],
     navbar_style: { ...NAV_STYLE_DEFAULT, ...props.header?.navbar_style } as NavStyle,
     jumbotron: props.header?.jumbotron?.map((j) => ({
         title: j.title ?? '',
@@ -169,7 +173,7 @@ const addHotSale = () => form.hot_sale.push({ icon: '', title: '', value: '' });
 const removeHotSale = (i: number) => form.hot_sale.splice(i, 1);
 
 const addNavItem = () =>
-    form.navbar.push({ title: '', link: '', is_sale: false, is_highlight: false, sections: [] });
+    form.navbar.push({ title: '', link: '', is_sale: false, is_highlight: false, is_active: true, sections: [] });
 const removeNavItem = (i: number) => form.navbar.splice(i, 1);
 // Urutan di sini = urutan menu di navbar website.
 const moveNavItem = (i: number, dir: -1 | 1) => {
@@ -432,6 +436,7 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                 v-for="(nav, navIdx) in form.navbar"
                                 :key="navIdx"
                                 class="overflow-hidden rounded-xl border"
+                                :class="{ 'border-dashed bg-muted/40': !nav.is_active }"
                             >
                                 <!-- Nav item header -->
                                 <div
@@ -508,6 +513,18 @@ const breadcrumbs = [{ title: 'Header Settings', href: '#' }];
                                         >
                                             <Megaphone class="h-3 w-3" />
                                             Highlight
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            :variant="nav.is_active ? 'outline' : 'secondary'"
+                                            size="sm"
+                                            class="h-8 gap-1 text-xs"
+                                            :aria-pressed="nav.is_active"
+                                            :title="nav.is_active ? 'Sembunyikan menu ini dari toko tanpa menghapusnya' : 'Tampilkan lagi menu ini di toko'"
+                                            @click="nav.is_active = !nav.is_active"
+                                        >
+                                            <component :is="nav.is_active ? Eye : EyeOff" class="h-3 w-3" />
+                                            {{ nav.is_active ? 'Aktif' : 'Nonaktif' }}
                                         </Button>
                                         <Button
                                             type="button"

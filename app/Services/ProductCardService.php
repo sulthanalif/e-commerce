@@ -135,6 +135,8 @@ class ProductCardService
             'name'           => $variant ? "{$p->name} ({$variant})" : $p->name,
             'image'          => $sku->image ? '/storage/' . $sku->image->image_path : $card['image'],
             'variant_sku_id' => $sku->id,
+            // Ditampilkan terpisah di kartu: nama produk dipotong 2 baris, jadi akhiran varian bisa hilang.
+            'variant'        => $variant ?: $sku->sku_code,
         ];
     }
 

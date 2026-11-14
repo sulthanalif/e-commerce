@@ -128,6 +128,9 @@ const wish = (p: ProductCard) =>
                     <h3 class="jp-product-card-name">
                         <Link :href="href(p)">{{ p.name }}</Link>
                     </h3>
+                    <p v-if="p.variant" class="jp-pb-variant">
+                        Varian: <b>{{ p.variant }}</b>
+                    </p>
                     <div class="jp-product-card-price">
                         <div
                             class="jp-price"
@@ -162,6 +165,11 @@ const wish = (p: ProductCard) =>
 </template>
 
 <style>
+.jp-pb-variant {
+    margin: -0.25rem 0 0.5rem;
+    font-size: 0.8rem;
+    color: var(--jp-gray-600, #475569);
+}
 .jp-pb-grid {
     display: grid;
     gap: 1rem;

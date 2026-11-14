@@ -127,6 +127,7 @@ test('manual products block mixes whole products and single SKUs in the chosen o
 
     expect(array_column($cards, 'id'))->toBe([$a->id, $b->id, $a->id])
         ->and($cards[0]['variant_sku_id'])->toBe($skuA2->id)
+        ->and($cards[0]['variant'])->toBe($skuA2->sku_code)
         ->and($cards[0]['min_price'])->toEqual(150000)
         ->and(array_column($cards[0]['skus'], 'id'))->toBe([$skuA2->id])
         ->and($cards[1])->not->toHaveKey('variant_sku_id')

@@ -44,6 +44,7 @@ export interface ProductCard {
     discount_label: string | null;
     /** Ada kalau kartu ini satu varian yang dipilih admin, bukan produk utuh. */
     variant_sku_id?: string;
+    variant?: string;
     skus: {
         id: string;
         sku_code: string;

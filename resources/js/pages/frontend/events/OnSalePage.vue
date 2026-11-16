@@ -92,6 +92,34 @@ const dateRange = computed(() => {
 
 const isOutOfStock = (p: Product) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);
+
+// Semua produk event dikirim sekaligus (tanpa paginasi), jadi urutkan di browser.
+const sortBy = ref('default');
+const finalPrice = (p: Product) => p.discounted_price ?? p.min_price;
+// Persen diskon terbesar antar SKU, supaya diskon nominal & persen bisa dibandingkan.
+const discountPct = (p: Product) =>
+    Math.max(
+        0,
+        ...(p.skus ?? []).map((s) =>
+            s.original_price
+                ? (s.original_price - s.price) / s.original_price
+                : 0,
+        ),
+    );
+const sortedProducts = computed(() => {
+    const list = [...props.products];
+    if (sortBy.value === 'diskon')
+        list.sort(
+            (a, b) =>
+                discountPct(b) - discountPct(a) ||
+                finalPrice(a) - finalPrice(b),
+        );
+    else if (sortBy.value === 'harga-asc')
+        list.sort((a, b) => finalPrice(a) - finalPrice(b));
+    else if (sortBy.value === 'harga-desc')
+        list.sort((a, b) => finalPrice(b) - finalPrice(a));
+    return list;
+});
 </script>
 
 <template>
@@ -441,11 +469,12 @@ const isOutOfStock = (p: Product) =>
                         </div>
                     </div>
                     <div
-                        v-if="dateRange"
-                        class="jp-section-header-right d-none d-lg-block"
+                        v-if="dateRange || products.length > 1"
+                        class="jp-section-header-right d-flex align-items-center gap-3"
                     >
                         <div
-                            class="d-flex align-items-center fw-bold rounded-pill border-light gap-2 border bg-white px-4 py-2 text-secondary shadow-sm"
+                            v-if="dateRange"
+                            class="d-none d-lg-flex align-items-center fw-bold rounded-pill border-light gap-2 border bg-white px-4 py-2 text-secondary shadow-sm"
                             style="font-size: 0.875rem"
                         >
                             <CalendarDays
@@ -454,6 +483,17 @@ const isOutOfStock = (p: Product) =>
                             />
                             {{ dateRange }}
                         </div>
+                        <select
+                            v-if="products.length > 1"
+                            v-model="sortBy"
+                            class="jp-sort-select"
+                            aria-label="Urutkan produk"
+                        >
+                            <option value="default">Urutan Promo</option>
+                            <option value="diskon">Diskon Tertinggi</option>
+                            <option value="harga-asc">Harga: Terendah</option>
+                            <option value="harga-desc">Harga: Tertinggi</option>
+                        </select>
                     </div>
                 </div>
 
@@ -487,7 +527,7 @@ const isOutOfStock = (p: Product) =>
                 <!-- Grid -->
                 <div v-else class="jp-product-grid-5">
                     <article
-                        v-for="p in products"
+                        v-for="p in sortedProducts"
                         :key="p.id"
                         class="jp-product-card"
                     >
@@ -575,7 +615,7 @@ const isOutOfStock = (p: Product) =>
 
                         <div class="jp-product-card-footer">
                             <button
-                                class="jp-btn-cart w-100 justify-content-center"
+                                class="jp-btn-cart justify-content-center w-100"
                                 style="min-height: 44px"
                                 :style="`background:${btnColor}; color:${btnTextColor}`"
                                 :disabled="isOutOfStock(p)"

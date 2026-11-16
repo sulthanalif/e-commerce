@@ -149,12 +149,38 @@ class ProductCardService
     {
         return "
             COALESCE(
-                (SELECT MIN(LEAST(ps.price, GREATEST(0,
+                (SELECT MIN(" . self::discountedSkuPriceSql() . ")" . self::activeSkuDiscountsFromSql() . "),
+                (SELECT MIN(ps2.price) FROM product_skus ps2 WHERE ps2.product_id = products.id)
+            )
+        ";
+    }
+
+    /** Persen diskon terbesar (0-100) di antara SKU produk; 0 kalau tidak ada diskon aktif. */
+    public static function maxDiscountPercentSql(): string
+    {
+        return "
+            COALESCE(
+                (SELECT MAX((ps.price - " . self::discountedSkuPriceSql() . ") / NULLIF(ps.price, 0) * 100)" . self::activeSkuDiscountsFromSql() . "),
+                0
+            )
+        ";
+    }
+
+    /** Harga satu SKU setelah satu diskon (alias ps/di), dibulatkan seperti DiscountItem. */
+    private static function discountedSkuPriceSql(): string
+    {
+        return "LEAST(ps.price, GREATEST(0,
                     CEIL((CASE di.type
                         WHEN 'percentage' THEN ps.price * (1 - di.value / 100)
                         ELSE ps.price - di.value
                     END) / " . DiscountItem::ROUND_TO . ") * " . DiscountItem::ROUND_TO . "
-                )))
+                ))";
+    }
+
+    /** FROM/WHERE untuk diskon aktif per SKU produk ini. */
+    private static function activeSkuDiscountsFromSql(): string
+    {
+        return "
                 FROM product_skus ps
                 JOIN discount_items di ON di.product_sku_id = ps.id
                 JOIN discounts d ON d.id = di.discount_id
@@ -168,10 +194,7 @@ class ProductCardService
                             AND dp.is_active = 1 AND dp.is_priority = 1
                             AND CURDATE() BETWEEN dp.start_date AND dp.end_date
                         WHERE dip.product_sku_id = ps.id
-                    ))),
-                (SELECT MIN(ps2.price) FROM product_skus ps2 WHERE ps2.product_id = products.id)
-            )
-        ";
+                    ))";
     }
 
     public static function onSaleExistsSql(): string

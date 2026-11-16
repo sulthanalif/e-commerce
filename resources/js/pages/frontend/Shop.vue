@@ -588,6 +588,7 @@ const badgeClass = (type?: string) => {
                                 <option value="harga-desc">
                                     Harga: Tertinggi
                                 </option>
+                                <option value="diskon">Diskon Tertinggi</option>
                                 <option value="rating">Rating Tertinggi</option>
                                 <option value="populer">Terlaris</option>
                             </select>

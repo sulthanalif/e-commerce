@@ -81,6 +81,7 @@ class ShopController extends Controller
         match ($sort) {
             'harga-asc'  => $query->orderBy('effective_price', 'asc'),
             'harga-desc' => $query->orderBy('effective_price', 'desc'),
+            'diskon'     => $query->orderByRaw(ProductCardService::maxDiscountPercentSql() . ' DESC')->orderBy('effective_price'),
             'rating'     => $query->orderByDesc('reviews_avg_rating'),
             'populer'    => $query->orderByDesc('sold_count'),
             default      => $query->latest('products.created_at'),

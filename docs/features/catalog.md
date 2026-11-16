@@ -155,6 +155,46 @@ Variant suffix SKU (bagian setelah `{NNNN}`, mis. `-OCEDITION`) diturunkan dari 
 
 **Route:** `POST master.products.preview-code-change` (`can:product-edit`)
 
+**Jalur lain yang ikut regenerate** (selalu cascade, tanpa dialog): bulk edit tabel (`ProductController::bulkUpdate`) dan "Samakan nilai" (`ProductService::bulkSetUniform`). Keduanya memanggil `applyCodeChange()` sebelum `update`.
+
+**Yang tidak ikut regenerate:** mengganti **nama** brand/kategori di master data. Produk yang sudah ada tetap memakai kode dengan nama lama (mis. `PRD-ARTIC-...` setelah brand diganti jadi Arctic). Ini disengaja untuk saat ini, belum ada aturannya.
+
+### Insiden 16 Nov 2026: bulk edit tidak mengganti kode online
+
+Sebelum commit `e28d348a9`, bulk edit tabel menulis `brand_id`/`category_id` langsung tanpa `applyCodeChange()`, jadi produk yang brand-nya diganti dari kosong ke ASUS dkk. tetap berkode `PRD-NOBRAND-...`.
+
+Perbaikan data di production (16 Nov 2026, lewat script PHP sekali jalan, karena tinker tidak bisa dipakai di hosting: `shell_exec()` dimatikan). Atas keputusan tim, hanya produk berkode `PRD-NOBRAND-...` yang diperbaiki (23 produk). `sku_code` SKU dan referensi affiliate ikut pindah. 170 produk lain yang kodenya juga tidak cocok dengan brand/kategori sekarang (kebanyakan karena pindah kategori atau ganti nama brand/kategori) **sengaja dibiarkan**.
+
+Backup kode lama ada di server, di root project: `backup-online-code-20261116-160615.json` (isinya per produk: `id`, `old`, `new`, dan `sku_code` lama/baru per SKU).
+
+| Produk | Kode lama | Kode baru |
+|---|---|---|
+| Packing Kayu Komponen, Laptop dan PC | PRD-NOBRAND-MONITOR-0001 | PRD-NOBRAND-PACKINGKAYU-0001 |
+| Packing Kayu 21 - 25 Inch Monitor | PRD-NOBRAND-MONITOR-0002 | PRD-NOBRAND-PACKINGKAYU-0002 |
+| Packing Kayu 44 - 49 Inch Monitor | PRD-NOBRAND-MONITOR-0003 | PRD-NOBRAND-PACKINGKAYU-0003 |
+| Packing Kayu 26 - 29 Inch Monitor | PRD-NOBRAND-MONITOR-0004 | PRD-NOBRAND-PACKINGKAYU-0004 |
+| Packing Kayu 14 - 20 Inch Monitor | PRD-NOBRAND-MONITOR-0005 | PRD-NOBRAND-PACKINGKAYU-0005 |
+| Packing Kayu 30 - 32 Inch Monitor | PRD-NOBRAND-MONITOR-0006 | PRD-NOBRAND-PACKINGKAYU-0006 |
+| Packing Kayu 33 - 43 Inch Monitor | PRD-NOBRAND-MONITOR-0007 | PRD-NOBRAND-PACKINGKAYU-0007 |
+| VGA ASUS Geforce GT 710 Silent 2GB | PRD-NOBRAND-GPU-0001 | PRD-ASUS-GPU-0032 |
+| VGA Colorful GeForce RTX 3060 BATTLE-AX Duo 12GB | PRD-NOBRAND-GPU-0002 | PRD-COLORFUL-GPU-0031 |
+| VGA MSI GeForce RTX 5080 Ventus 3X OC 16GB | PRD-NOBRAND-GPU-0003 | PRD-MSI-GPU-0043 |
+| VGA ASUS GeForce GT 1030 SL 2GB | PRD-NOBRAND-GPU-0004 | PRD-ASUS-GPU-0033 |
+| VGA Colorful IGame GeForce RTX 5080 Ultra W OC 16GB | PRD-NOBRAND-GPU-0005 | PRD-COLORFUL-GPU-0032 |
+| VGA Colorful GeForce RTX 5060 Ti NB Duo 8GB | PRD-NOBRAND-GPU-0006 | PRD-COLORFUL-GPU-0033 |
+| VGA Gigabyte GeForce RTX 3050 Windforce OC V2 6GB | PRD-NOBRAND-GPU-0007 | PRD-GIGABYTE-GPU-0021 |
+| VGA Gigabyte GeForce RTX 3050 Windforce OC V2 8GB | PRD-NOBRAND-GPU-0008 | PRD-GIGABYTE-GPU-0022 |
+| VGA Asus Prime GeForce RTX 5070 Ti OC 16GB | PRD-NOBRAND-GPU-0009 | PRD-ASUS-GPU-0034 |
+| VGA Asus ROG Strix GeForce RTX 5070 OC 12GB | PRD-NOBRAND-GPU-0010 | PRD-ASUS-GPU-0035 |
+| VGA Colorful IGame GeForce RTX 5060 Ultra Duo OC 8GB | PRD-NOBRAND-GPU-0011 | PRD-COLORFUL-GPU-0034 |
+| VGA Colorful IGame GeForce RTX 5070 Ultra OC 12GB | PRD-NOBRAND-GPU-0012 | PRD-COLORFUL-GPU-0035 |
+| VGA Colorful IGame GeForce RTX 5080 Ultra OC 16GB | PRD-NOBRAND-GPU-0013 | PRD-COLORFUL-GPU-0036 |
+| VGA Asus Dual GeForce RTX 5060 Ti OC 16GB | PRD-NOBRAND-GPU-0014 | PRD-ASUS-GPU-0036 |
+| VGA Gigabyte GeForce RTX 5070 Windforce OC SFF 12GB | PRD-NOBRAND-GPU-0015 | PRD-GIGABYTE-GPU-0023 |
+| VGA Gigabyte Aorus GeForce RTX 5090 Master Ice 32GB | PRD-NOBRAND-GPU-0016 | PRD-GIGABYTE-GPU-0024 |
+
+Pesanan lama (`order_items.sku_code`) tetap menyimpan kode lama karena memang snapshot riwayat.
+
 ---
 
 ## Kategori

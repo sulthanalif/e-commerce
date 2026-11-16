@@ -575,7 +575,11 @@
   margin-top : 0;
 }
 
+/* Gambar di sel selalu selebar sel. Editor menyimpan width piksel tiap kali gambar
+ * di-resize (sering tak sengaja), dan width itu ikut menarik lebar kolom sehingga
+ * kartu sejajar tampil beda-beda ukuran. */
 .jp-article-body :is(td, th) img {
+  width : 100%;
   margin : 0 auto var(--jp-space-3);
   border-radius : var(--jp-radius-md);
 }

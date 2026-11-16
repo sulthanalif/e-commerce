@@ -1937,10 +1937,13 @@ const breadcrumbs = [
                                                 />
                                             </td>
                                             <td class="p-3">
-                                                <InputCurrency
-                                                    v-model="sku.price"
-                                                    class="w-36 bg-white"
-                                                />
+                                                <!-- Lebar di pembungkus: class InputCurrency cuma kena <input>, jadi label "Rp" ikut lebar sel kalau w-36 dipasang langsung. -->
+                                                <div class="w-36">
+                                                    <InputCurrency
+                                                        v-model="sku.price"
+                                                        class="bg-white"
+                                                    />
+                                                </div>
                                                 <InputError
                                                     :message="
                                                         getError(

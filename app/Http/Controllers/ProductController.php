@@ -541,6 +541,14 @@ class ProductController extends Controller implements HasMiddleware
                 $updates['category_id'] = $row['category_id'];
             }
 
+            // Brand/kategori ganti -> online_code & sku_code ikut di-regenerate, sama seperti edit satuan.
+            $this->service->applyCodeChange(
+                $product,
+                $updates['brand_id'],
+                (string) ($updates['category_id'] ?? $product->category_id),
+                null,
+            );
+
             $product->update($updates);
         }
 

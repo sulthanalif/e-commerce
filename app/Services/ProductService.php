@@ -122,7 +122,7 @@ class ProductService
      * action 'keep'    -> sku_code & referensi affiliate lama dibiarkan apa adanya.
      * action lain/null -> sku_code turunan & referensi affiliate ikut dipindah ke kode baru (default, aman).
      */
-    private function applyCodeChange(Product $product, ?string $newBrandId, string $newCategoryId, ?string $action): void
+    public function applyCodeChange(Product $product, ?string $newBrandId, string $newCategoryId, ?string $action): void
     {
         if ((string) $product->brand_id === (string) $newBrandId && (string) $product->category_id === (string) $newCategoryId) {
             return;

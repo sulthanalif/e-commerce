@@ -39,6 +39,8 @@ class NotificationSettingController extends Controller implements HasMiddleware
             'pusher_app_key'          => $raw['pusher_app_key'] ?? env('PUSHER_APP_KEY', ''),
             'pusher_app_secret'       => $raw['pusher_app_secret'] ?? env('PUSHER_APP_SECRET', ''),
             'pusher_app_cluster'      => $raw['pusher_app_cluster'] ?? env('PUSHER_APP_CLUSTER', 'ap1'),
+            'chat_idle_close_hours'   => (int) ($raw['chat_idle_close_hours'] ?? 24),
+            'chat_guest_cookie_days'  => (int) ($raw['chat_guest_cookie_days'] ?? 30),
             'chat_notif_target'       => $raw['chat_notif_target'] ?? 'staff_only',
             'webpush_enabled'         => filter_var($raw['webpush_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
             'webpush_vapid_public_key' => $raw['webpush_vapid_public_key'] ?? env('VAPID_PUBLIC_KEY', ''),
@@ -59,6 +61,8 @@ class NotificationSettingController extends Controller implements HasMiddleware
             'pusher_app_key'          => ['nullable', 'string', 'max:100'],
             'pusher_app_secret'       => ['nullable', 'string', 'max:100'],
             'pusher_app_cluster'      => ['nullable', 'string', 'max:50'],
+            'chat_idle_close_hours'   => ['required', 'integer', 'min:0', 'max:720'],
+            'chat_guest_cookie_days'  => ['required', 'integer', 'min:1', 'max:365'],
             'chat_notif_target'       => ['required', 'in:staff_only,staff_and_customer'],
             'webpush_enabled'         => ['boolean'],
             'webpush_vapid_public_key' => ['nullable', 'string'],
@@ -73,6 +77,8 @@ class NotificationSettingController extends Controller implements HasMiddleware
             StoreSetting::set('pusher_app_secret', $validated['pusher_app_secret']);
         }
         StoreSetting::set('pusher_app_cluster', $validated['pusher_app_cluster'] ?? 'ap1');
+        StoreSetting::set('chat_idle_close_hours', (string) $validated['chat_idle_close_hours']);
+        StoreSetting::set('chat_guest_cookie_days', (string) $validated['chat_guest_cookie_days']);
         StoreSetting::set('chat_notif_target', $validated['chat_notif_target']);
         StoreSetting::set('webpush_enabled', $validated['webpush_enabled'] ? '1' : '0');
         if (isset($validated['webpush_vapid_public_key'])) {

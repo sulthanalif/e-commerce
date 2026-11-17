@@ -11,6 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('shipper:sync')->hourly();
 Schedule::command('orders:auto-cancel')->hourly();
 Schedule::command('points:reset')->dailyAt('00:05');
+Schedule::command('chat:close-idle')->everyFifteenMinutes();
 
 // Piggybacks on the same cron entry running `schedule:run` — processes queued
 // jobs (product import, image download, etc.) every minute without needing a

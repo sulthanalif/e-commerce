@@ -577,6 +577,7 @@ onUnmounted(() => {
                         </p>
                         <p class="jp-chat-closed-text">
                             <template v-if="session.closed_by_name">Ditutup oleh {{ session.closed_by_name }}. </template>
+                            <template v-else-if="session.close_reason === 'unresponsive'">Ditutup otomatis karena tidak ada balasan. </template>
                             Ada pertanyaan lain? Tulis pesan di bawah untuk memulai sesi baru.
                         </p>
                     </div>

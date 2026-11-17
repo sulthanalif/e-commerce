@@ -36,6 +36,8 @@ Diakses via `StoreSetting::get('key', 'default')` dan `StoreSetting::set('key', 
 | `webpush_enabled` | bool | true | Kirim Web Push untuk pesan chat baru |
 | `webpush_vapid_public_key` | string | `VAPID_PUBLIC_KEY` | Kunci publik VAPID untuk langganan browser. Kunci privat tetap di `.env` (`VAPID_PRIVATE_KEY`) |
 | `chat_notif_target` | string | `staff_only` | `staff_only` atau `staff_and_customer` (balasan staf juga di-push ke pelanggan login) |
+| `chat_idle_close_hours` | int | 24 | Sesi ditutup otomatis (alasan `unresponsive`) kalau pelanggan tidak membalas sekian jam setelah balasan staf. Sesi yang menunggu balasan staf tidak ditutup. 0 = mati. Dijalankan `chat:close-idle` tiap 15 menit |
+| `chat_guest_cookie_days` | int | 30 | Umur cookie `jp_guest_chat`. Lewat dari ini browser tamu kehilangan akses ke sesinya |
 
 Default berupa nama variabel berarti nilainya diambil dari `.env` kalau key belum diisi.
 

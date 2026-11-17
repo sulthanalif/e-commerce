@@ -11,8 +11,6 @@ use Illuminate\Http\Request;
 /** Chat tamu tanpa login. Semua akses lewat cookie tamu, ID sesi dari klien tidak pernah dipercaya. */
 class GuestChatController extends Controller
 {
-    private const COOKIE_MINUTES = 60 * 24 * 30;
-
     public function __construct(private ChatService $chat) {}
 
     public function state(Request $request)
@@ -65,7 +63,7 @@ class GuestChatController extends Controller
             'message' => $this->chat->presentMessage($message),
             'session' => $this->chat->presentSession($message->session),
         ], 201)->withCookie(cookie(
-            ChatService::GUEST_COOKIE, $token, self::COOKIE_MINUTES, '/', null, $request->secure(), true, false, 'lax',
+            ChatService::GUEST_COOKIE, $token, 60 * 24 * max(1, (int) \App\Models\StoreSetting::get('chat_guest_cookie_days', 30)), '/', null, $request->secure(), true, false, 'lax',
         ));
     }
 

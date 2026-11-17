@@ -43,6 +43,8 @@ interface Settings {
     pusher_app_key: string;
     pusher_app_secret: string;
     pusher_app_cluster: string;
+    chat_idle_close_hours: number;
+    chat_guest_cookie_days: number;
     chat_notif_target: 'staff_only' | 'staff_and_customer';
     webpush_enabled: boolean;
     webpush_vapid_public_key: string;
@@ -63,6 +65,8 @@ const form = useForm({
     pusher_app_key: props.settings.pusher_app_key,
     pusher_app_secret: props.settings.pusher_app_secret,
     pusher_app_cluster: props.settings.pusher_app_cluster || 'ap1',
+    chat_idle_close_hours: props.settings.chat_idle_close_hours ?? 24,
+    chat_guest_cookie_days: props.settings.chat_guest_cookie_days ?? 30,
     chat_notif_target: props.settings.chat_notif_target || 'staff_only',
     webpush_enabled: props.settings.webpush_enabled,
     webpush_vapid_public_key: props.settings.webpush_vapid_public_key || '',
@@ -252,6 +256,40 @@ const breadcrumbs = [
                                 :checked="form.chat_guest_enabled"
                                 @update:checked="(val: boolean) => (form.chat_guest_enabled = val)"
                             />
+                        </div>
+                    </div>
+
+                    <!-- Batas Waktu Sesi -->
+                    <div v-if="form.chat_enabled" class="grid gap-4 border-t pt-4 sm:grid-cols-2">
+                        <div class="space-y-1.5">
+                            <Label for="chat_idle_close_hours" class="text-sm font-semibold">Tutup otomatis kalau pelanggan diam (jam)</Label>
+                            <Input
+                                id="chat_idle_close_hours"
+                                v-model.number="form.chat_idle_close_hours"
+                                type="number"
+                                min="0"
+                                max="720"
+                                inputmode="numeric"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Dihitung dari balasan staf terakhir. Sesi yang masih menunggu balasan staf tidak ditutup. Isi 0 untuk mematikan.
+                            </p>
+                            <p v-if="form.errors.chat_idle_close_hours" class="text-xs text-destructive">{{ form.errors.chat_idle_close_hours }}</p>
+                        </div>
+                        <div v-if="form.chat_guest_enabled" class="space-y-1.5">
+                            <Label for="chat_guest_cookie_days" class="text-sm font-semibold">Ingat chat tamu selama (hari)</Label>
+                            <Input
+                                id="chat_guest_cookie_days"
+                                v-model.number="form.chat_guest_cookie_days"
+                                type="number"
+                                min="1"
+                                max="365"
+                                inputmode="numeric"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Lewat dari ini, browser tamu lupa riwayat chatnya. Berlaku untuk sesi tamu yang dimulai setelah disimpan.
+                            </p>
+                            <p v-if="form.errors.chat_guest_cookie_days" class="text-xs text-destructive">{{ form.errors.chat_guest_cookie_days }}</p>
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,1 @@
+import{c as a}from"./utils-DtT8ukFQ.js";import{d as r,a as t,I as l,n,e as c,o as f}from"./app-Dun43GZe.js";const d=r({__name:"DialogFooter",props:{class:{}},setup(e){const s=e;return(o,m)=>(f(),t("div",{"data-slot":"dialog-footer",class:n(c(a)("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",s.class))},[l(o.$slots,"default")],2))}});export{d as _};

@@ -58,6 +58,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
                 ->each(fn ($b) => $b->products_count = $byBrand[$b->id] ?? 0),
             'discounts'  => Discount::withCount('items')->orderByDesc('start_date')->get(['id', 'title', 'start_date', 'end_date', 'is_active']),
             'storeName'  => StoreSetting::get('store_name', config('app.name')),
+            'storeContact' => self::storeContact(),
             // Baru dikirim saat modal pilih produk pertama kali dibuka
             'products'   => Inertia::optional(fn () => Product::query()
                 ->with(['category:id,name', 'brand:id,name', 'images' => fn ($q) => $q->orderBy('order')])
@@ -110,6 +111,17 @@ class ProductCatalogController extends Controller implements HasMiddleware
         return $this->pdf($o, $products)->download($name);
     }
 
+    /** Kontak toko dari setelan, dipakai sebagai isian awal form dan cadangan kalau tidak dikirim. */
+    private static function storeContact(): array
+    {
+        return [
+            'wa'      => (string) (StoreSetting::get('whatsapp_number') ?: config('whatsapp.number')),
+            'phone'   => (string) StoreSetting::get('store_phone'),
+            'email'   => (string) StoreSetting::get('store_email'),
+            'address' => (string) StoreSetting::get('store_address'),
+        ];
+    }
+
     private function maxProducts(array $o): int
     {
         return self::MAX_PRODUCTS[$o['layout'] === 'table' ? 'table' : 'grid'];
@@ -133,7 +145,20 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'sort'           => ['nullable', 'in:name,price_asc,price_desc'],
             'title'          => ['nullable', 'string', 'max:80'],
             'theme'          => ['nullable', 'in:klasik,promo,minimal'],
+            'contact_wa'      => ['nullable', 'string', 'max:30'],
+            'contact_phone'   => ['nullable', 'string', 'max:30'],
+            'contact_email'   => ['nullable', 'email', 'max:100'],
+            'contact_address' => ['nullable', 'string', 'max:200'],
+        ], [], [
+            'contact_wa' => 'WhatsApp kontak', 'contact_phone' => 'telepon kontak',
+            'contact_email' => 'email kontak', 'contact_address' => 'alamat kontak',
         ]);
+
+        // Field terkirim tapi kosong = sengaja tidak dicetak. Tidak terkirim = pakai kontak toko.
+        $contact = [];
+        foreach (self::storeContact() as $key => $default) {
+            $contact[$key] = $request->has("contact_{$key}") ? trim((string) ($v["contact_{$key}"] ?? '')) : $default;
+        }
 
         return [
             'category_ids'     => $v['category_ids'] ?? [],
@@ -156,6 +181,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'show_code'        => $request->boolean('show_code'),
             'show_qr'          => $request->boolean('show_qr', true),
             'cover'            => $request->boolean('cover', true),
+            'contact'          => $contact,
         ];
     }
 
@@ -290,7 +316,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
         $logo       = $logoPath ? storage_path('app/public/' . $logoPath) : null;
 
         $storeName  = StoreSetting::get('store_name', config('app.name'));
-        $storePhone = StoreSetting::get('store_phone') ?: (StoreSetting::get('whatsapp_number') ?: '');
+        $storePhone = $o['contact']['phone'] ?: $o['contact']['wa'];
 
         // dompdf menyimpan metrik font Inter di sini; folder ini tidak ikut di repo.
         File::ensureDirectoryExists(storage_path('fonts'));
@@ -307,10 +333,7 @@ class ProductCatalogController extends Controller implements HasMiddleware
             'promos'   => $o['discount_ids'] ? Discount::whereIn('id', $o['discount_ids'])->orderBy('start_date')->get(['title', 'start_date', 'end_date']) : collect(),
             'store'    => [
                 'name'    => $storeName,
-                'address' => StoreSetting::get('store_address'),
-                'phone'   => StoreSetting::get('store_phone'),
-                'email'   => StoreSetting::get('store_email'),
-                'wa'      => StoreSetting::get('whatsapp_number') ?: config('whatsapp.number'),
+                ...$o['contact'],
                 'logo'    => $logo && is_file($logo) ? $logo : null,
             ],
         ])->setPaper($o['paper'], $o['orientation']);

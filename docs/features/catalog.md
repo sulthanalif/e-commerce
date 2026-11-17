@@ -358,6 +358,7 @@ Opsi (query string, sama untuk `preview` dan `download`):
 | `paper` | `a4` / `folio` (F4) / `letter` / `a5` | `a4` |
 | `orientation` | `portrait` / `landscape` | `portrait` |
 | `layout` | `grid2` / `grid3` / `grid4` / `table` | `grid3` |
+| `contact_wa`, `contact_phone`, `contact_email`, `contact_address` | Kontak yang dicetak di sampul, penutup, dan footer (mis. nomor sales/cabang). Terkirim tapi kosong = baris itu tidak dicetak. Form mengisinya dengan kontak toko | kontak toko (`whatsapp_number`, `store_phone`, `store_email`, `store_address`) |
 | `sort` | `name` / `price_asc` / `price_desc` | `name` |
 | `title` | maks 80 karakter | `Katalog Produk` |
 | `theme` | `klasik` (sampul navy, perkenalan toko) / `promo` (aksen oranye, badge diskon menonjol) / `minimal` (Hemat Tinta, untuk printer kantor) | `klasik` |

@@ -37,6 +37,7 @@ const props = defineProps<{
     brands: { id: string; name: string; products_count: number }[];
     discounts: { id: string; title: string; start_date: string; end_date: string; is_active: boolean; items_count: number }[];
     storeName: string;
+    storeContact: { wa: string; phone: string; email: string; address: string };
     products?: CatalogProduct[];
 }>();
 
@@ -61,7 +62,28 @@ const form = reactive({
     show_code: false,
     show_qr: true,
     cover: true,
+    // Isian awal kontak toko. Dikosongkan = baris itu tidak dicetak.
+    contact_wa: props.storeContact.wa,
+    contact_phone: props.storeContact.phone,
+    contact_email: props.storeContact.email,
+    contact_address: props.storeContact.address,
 });
+
+const contactFields = [
+    { key: 'contact_wa', label: 'WhatsApp', type: 'tel', inputmode: 'tel', max: 30, wide: false },
+    { key: 'contact_phone', label: 'Telepon', type: 'tel', inputmode: 'tel', max: 30, wide: false },
+    { key: 'contact_email', label: 'Email', type: 'email', inputmode: 'email', max: 100, wide: true },
+    { key: 'contact_address', label: 'Alamat', type: 'text', inputmode: 'text', max: 200, wide: true },
+] as const;
+const contactChanged = computed(() =>
+    contactFields.some((f) => form[f.key] !== props.storeContact[f.key.replace('contact_', '') as keyof typeof props.storeContact]),
+);
+const resetContact = () => {
+    form.contact_wa = props.storeContact.wa;
+    form.contact_phone = props.storeContact.phone;
+    form.contact_email = props.storeContact.email;
+    form.contact_address = props.storeContact.address;
+};
 
 // Miniatur sampul tiap tema: warna sama dengan resources/views/product-catalog.blade.php
 const themeOptions = [
@@ -568,6 +590,31 @@ const breadcrumbs = [
                                 />
                                 {{ t.label }}
                             </Label>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader class="pb-3">
+                            <CardTitle class="text-base">Kontak di katalog</CardTitle>
+                            <p class="text-xs text-muted-foreground">
+                                Dicetak di sampul, halaman penutup, dan footer. Ganti dengan kontak sales atau cabang kalau perlu. Kolom yang dikosongkan tidak dicetak.
+                            </p>
+                        </CardHeader>
+                        <CardContent class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div v-for="f in contactFields" :key="f.key" class="min-w-0 space-y-1.5" :class="{ 'sm:col-span-2': f.wide }">
+                                <Label :for="f.key">{{ f.label }}</Label>
+                                <Input
+                                    :id="f.key"
+                                    v-model="form[f.key]"
+                                    :type="f.type"
+                                    :inputmode="f.inputmode"
+                                    :maxlength="f.max"
+                                    class="min-h-11"
+                                />
+                            </div>
+                            <Button v-if="contactChanged" type="button" variant="outline" class="min-h-11 w-full sm:col-span-2" @click="resetContact">
+                                Pakai kontak toko lagi
+                            </Button>
                         </CardContent>
                     </Card>
                 </div>

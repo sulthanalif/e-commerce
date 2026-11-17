@@ -150,4 +150,29 @@ class ProductCatalogTest extends TestCase
 
         Bus::assertDispatchedAfterResponse(WarmCatalogThumbs::class, 1);
     }
+
+    public function test_contact_can_be_overridden_per_catalog(): void
+    {
+        \App\Models\StoreSetting::set('whatsapp_number', '081100000000');
+        \App\Models\StoreSetting::set('store_email', 'toko@contoh.id');
+        $store = null;
+        \Illuminate\Support\Facades\View::composer('product-catalog', function ($view) use (&$store) {
+            $store = $view->getData()['store'];
+        });
+        $admin = $this->admin();
+
+        // Tidak dikirim: kontak toko.
+        $this->actingAs($admin)->get(route('master.products.catalog.preview'))->assertOk();
+        $this->assertSame(['081100000000', 'toko@contoh.id'], [$store['wa'], $store['email']]);
+
+        // Diganti & dikosongkan: kontak sales, email tidak dicetak.
+        $this->actingAs($admin)->get(route('master.products.catalog.preview', [
+            'contact_wa' => '082299999999', 'contact_email' => '',
+        ]))->assertOk();
+        $this->assertSame(['082299999999', ''], [$store['wa'], $store['email']]);
+
+        $this->actingAs($admin)
+            ->getJson(route('master.products.catalog.preview', ['contact_email' => 'bukan-email']))
+            ->assertUnprocessable()->assertJsonValidationErrors('contact_email');
+    }
 }

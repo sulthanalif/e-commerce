@@ -22,5 +22,7 @@ readonly class StoreProductDto
         public bool $is_active = true,
         public ?array $performance_data = null,
         public ?string $code_change_action = null,
+        public array $extra_category_ids = [],
+        public array $extra_brand_ids = [],
     ) {}
 }

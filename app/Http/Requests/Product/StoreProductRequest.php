@@ -24,6 +24,10 @@ class StoreProductRequest extends FormRequest
             'product_code'      => ['nullable', 'string', 'max:30', Rule::unique('products', 'product_code')->ignore($productId)],
             'brand_id'          => ['nullable', 'exists:brands,id'],
             'category_id'       => ['required', 'exists:categories,id'],
+            'extra_category_ids'   => ['nullable', 'array', 'max:20'],
+            'extra_category_ids.*' => ['string', 'distinct', 'exists:categories,id'],
+            'extra_brand_ids'      => ['nullable', 'array', 'max:20'],
+            'extra_brand_ids.*'    => ['string', 'distinct', 'exists:brands,id'],
             'description'       => ['required', 'string'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'warranty'          => ['nullable', 'string', 'max:100'],
@@ -158,6 +162,9 @@ class StoreProductRequest extends FormRequest
             is_active:             $validated['is_active'] ?? true,
             performance_data:      $validated['performance_data'] ?? null,
             code_change_action:    $validated['code_change_action'] ?? null,
+            // Array kosong tidak ikut terkirim di FormData, jadi "tidak ada" berarti dikosongkan.
+            extra_category_ids:    $validated['extra_category_ids'] ?? [],
+            extra_brand_ids:       $validated['extra_brand_ids'] ?? [],
         );
     }
 }

@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 
 class ProductCombinedImport
 {
+    use Concerns\SyncsExtraTaxonomy;
     use GeneratesSkuCode;
 
     public array $errors       = [];
@@ -217,6 +218,7 @@ class ProductCombinedImport
         // Avoid a lazy-load query per SKU row later (createSku reads brand/category name).
         $product->setRelation('category', $category);
         $product->setRelation('brand', $brand);
+        $this->syncExtrasFromRow($product, $row, $line);
 
         // Queue image downloads if URLs provided
         $urls = array_values(array_filter(array_map('trim', [

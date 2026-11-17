@@ -158,9 +158,9 @@ class PageService
         if ($cats = $props['category_ids'] ?? []) {
             // Kategori induk ikut membawa produk dari sub-kategorinya.
             $cats = [...$cats, ...Category::whereIn('parent_id', $cats)->pluck('id')->all()];
-            $q->whereIn('products.category_id', $cats);
+            $q->inCategories(fn ($c) => $c->whereIn('categories.id', $cats));
         }
-        if ($brands = $props['brand_ids'] ?? []) $q->whereIn('products.brand_id', $brands);
+        if ($brands = $props['brand_ids'] ?? []) $q->inBrands(fn ($b) => $b->whereIn('brands.id', $brands));
         if ($ex = $props['exclude_ids'] ?? []) $q->whereNotIn('products.id', $ex);
         if (! empty($props['on_sale'])) $q->whereRaw(ProductCardService::onSaleExistsSql());
         if (! empty($props['in_stock'])) $q->whereHas('skus', fn ($s) => $s->where('stock', '>', 0));

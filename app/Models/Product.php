@@ -66,6 +66,45 @@ class Product extends Model
         return $this->belongsTo(Brand::class);
     }
 
+    /** Hanya untuk filter & pencarian toko. Laporan, komisi, diskon tetap pakai category_id. */
+    public function extraCategories()
+    {
+        return $this->belongsToMany(Category::class, 'category_product');
+    }
+
+    /** Hanya untuk filter & pencarian toko. Laporan, komisi, diskon tetap pakai brand_id. */
+    public function extraBrands()
+    {
+        return $this->belongsToMany(Brand::class, 'brand_product');
+    }
+
+    /** Kategori/brand utama dibuang dari daftar tambahan supaya tidak dobel. */
+    public function syncExtras(?array $categoryIds, ?array $brandIds): void
+    {
+        // null = daftar tidak diubah, tapi utama yang baru tetap dibuang dari tambahan.
+        $categoryIds === null
+            ? $this->extraCategories()->detach($this->category_id)
+            : $this->extraCategories()->sync(array_values(array_diff(array_unique($categoryIds), [(string) $this->category_id])));
+
+        if ($brandIds === null) {
+            if ($this->brand_id) $this->extraBrands()->detach($this->brand_id);
+        } else {
+            $this->extraBrands()->sync(array_values(array_diff(array_unique($brandIds), [(string) $this->brand_id])));
+        }
+    }
+
+    /** Produk yang kategori utama ATAU tambahannya cocok. */
+    public function scopeInCategories(Builder $query, \Closure $match): Builder
+    {
+        return $query->where(fn ($q) => $q->whereHas('category', $match)->orWhereHas('extraCategories', $match));
+    }
+
+    /** Produk yang brand utama ATAU tambahannya cocok. */
+    public function scopeInBrands(Builder $query, \Closure $match): Builder
+    {
+        return $query->where(fn ($q) => $q->whereHas('brand', $match)->orWhereHas('extraBrands', $match));
+    }
+
     public function compatibleProducts()
     {
         return $this->belongsToMany(self::class, 'product_compatibilities', 'product_id', 'compatible_product_id')
@@ -150,7 +189,9 @@ class Product extends Model
                 $q->where('products.name', 'like', $like)
                     ->orWhere('products.product_code', 'like', $like)
                     ->orWhereHas('brand', fn ($bq) => $bq->where('name', 'like', $like))
-                    ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', $like));
+                    ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', $like))
+                    ->orWhereHas('extraBrands', fn ($bq) => $bq->where('name', 'like', $like))
+                    ->orWhereHas('extraCategories', fn ($cq) => $cq->where('name', 'like', $like));
 
                 foreach ($extraColumns as $col) {
                     $q->orWhere("products.{$col}", 'like', $like);

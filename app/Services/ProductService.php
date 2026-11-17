@@ -170,8 +170,10 @@ class ProductService
             $attributes = array_map(fn ($name) => ['name' => $name, 'values' => []], $product->attribute_names);
         }
 
-        $productData               = $product->toArray();
-        $productData['attributes'] = $attributes;
+        $productData                       = $product->toArray();
+        $productData['attributes']         = $attributes;
+        $productData['extra_category_ids'] = $product->extraCategories()->pluck('categories.id')->map(fn ($id) => (string) $id)->all();
+        $productData['extra_brand_ids']    = $product->extraBrands()->pluck('brands.id')->map(fn ($id) => (string) $id)->all();
 
         return $productData;
     }
@@ -392,6 +394,8 @@ class ProductService
             }
         }
 
+        $product->syncExtras($dto->extra_category_ids, $dto->extra_brand_ids);
+
         return $product->load(['skus.attributeValues', 'images', 'category']);
     }
 
@@ -524,6 +528,8 @@ class ProductService
                 }
             }
         }
+
+        $product->syncExtras($dto->extra_category_ids, $dto->extra_brand_ids);
 
         return $product->load(['skus.attributeValues', 'images', 'category']);
     }

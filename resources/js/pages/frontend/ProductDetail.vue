@@ -51,6 +51,7 @@ interface ProductData {
     brand: string;
     category: string;
     categorySlug: string;
+    alsoIn?: { label: string; href: string }[];
     sku: string;
     price: number;
     originalPrice?: number | null;
@@ -1005,6 +1006,17 @@ onUnmounted(() => {
                             </div>
 
                             <h1 class="jp-product-title">{{ product.name }}</h1>
+
+                            <p v-if="product.alsoIn?.length" class="jp-product-also-in">
+                                <span>Juga ada di</span>
+                                <Link
+                                    v-for="t in product.alsoIn"
+                                    :key="t.href"
+                                    :href="t.href"
+                                    class="jp-product-also-in-chip"
+                                    >{{ t.label }}</Link
+                                >
+                            </p>
 
                             <div class="jp-product-rating-row">
                                 <div class="jp-rating">
@@ -3386,6 +3398,35 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.jp-product-also-in {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jp-space-2);
+    margin: var(--jp-space-2) 0 0;
+    font-size: var(--jp-text-xs);
+    color: var(--jp-gray-500);
+}
+.jp-product-also-in-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: var(--jp-radius-full);
+    background: var(--jp-primary-subtle);
+    color: var(--jp-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+.jp-product-also-in-chip:hover {
+    background: var(--jp-primary);
+    color: #fff;
+}
+.jp-product-also-in-chip:focus-visible {
+    outline: 2px solid var(--jp-primary);
+    outline-offset: 2px;
+}
+
 /* ── Variant selector ────────────────────────────────── */
 .jp-variant-selector {
     display: flex;

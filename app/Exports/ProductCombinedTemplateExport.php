@@ -91,6 +91,9 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
             'AA' => 'attribute_3_value',
             'AB' => 'attribute_4_name',
             'AC' => 'attribute_4_value',
+            // tambahan (khusus filter toko), di ujung supaya kolom lama tidak bergeser
+            'AD' => 'extra_categories',
+            'AE' => 'extra_brands',
         ];
 
         foreach ($headers as $col => $label) $sheet->setCellValue("{$col}1", $label);
@@ -130,14 +133,21 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
             'S'  => 10, 'T'  => 10, 'U'  => 10,
             'V'  => 18, 'W'  => 18, 'X'  => 18, 'Y'  => 18,
             'Z'  => 18, 'AA' => 18, 'AB' => 18, 'AC' => 18,
+            'AD' => 30, 'AE' => 30,
         ];
         foreach ($widths as $col => $width) $sheet->getColumnDimension($col)->setWidth($width);
 
         // Number format for price
         $sheet->getStyle('P2:P501')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER);
 
+        $sheet->getStyle('AD1:AE1')->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
         // Border for header row only
-        $sheet->getStyle('A1:AC1')->applyFromArray([
+        $sheet->getStyle('A1:AE1')->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
         ]);
 
@@ -148,6 +158,11 @@ class ProductCombinedTemplateExport implements WithEvents, WithTitle
             "Baris dengan product_code/name yang sama = produk yang sama, setiap baris = satu varian SKU.\n" .
             "image_url_1–5: URL gambar produk (urutan kiri→kanan). Kosongkan yang tidak dipakai.\n" .
             "online_code dan sku_code di-generate otomatis oleh sistem."
+        );
+
+        $sheet->getComment('AD1')->getText()->createTextRun(
+            "extra_categories / extra_brands (opsional, diisi di baris pertama produk): nama dipisah koma.\n" .
+            "Hanya untuk filter dan pencarian toko. Nama harus sudah terdaftar, yang tidak dikenal dilewati."
         );
     }
 

@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class ProductParentImport
 {
-    use GeneratesSkuCode;
+    use GeneratesSkuCode, Concerns\SyncsExtraTaxonomy;
 
     public array $errors  = [];
     public int   $created = 0;
@@ -100,6 +100,8 @@ class ProductParentImport
                 'tags'              => $tags,
                 'is_active'         => isset($row['is_active']) ? (bool) $row['is_active'] : true,
             ]);
+
+            $this->syncExtrasFromRow($product, $row, $line);
 
             if ($imageUrls) {
                 $imageIds = [];

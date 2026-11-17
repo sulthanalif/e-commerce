@@ -263,6 +263,8 @@ class ProductController extends Controller implements HasMiddleware
             ->with([
                 'images'                              => fn ($q) => $q->orderBy('order'),
                 'skus.attributeValues.attribute',
+                'extraCategories:categories.id',
+                'extraBrands:brands.id',
             ])
             ->get()
             ->map(function ($p) {
@@ -284,6 +286,8 @@ class ProductController extends Controller implements HasMiddleware
                     'name'              => $p->name,
                     'category_id'       => (string) $p->category_id,
                     'brand_id'          => $p->brand_id ? (string) $p->brand_id : null,
+                    'extra_category_ids' => $p->extraCategories->map(fn ($c) => (string) $c->id)->all(),
+                    'extra_brand_ids'    => $p->extraBrands->map(fn ($b) => (string) $b->id)->all(),
                     'short_description' => $p->short_description ?? '',
                     'description'       => $p->description ?? '',
                     'warranty'          => $p->warranty ?? '',
@@ -464,6 +468,10 @@ class ProductController extends Controller implements HasMiddleware
             'products.*.name'                              => ['required', 'string', 'max:255'],
             'products.*.brand_id'                          => ['nullable', 'string', 'exists:brands,id'],
             'products.*.category_id'                       => ['nullable', 'string', 'exists:categories,id'],
+            'products.*.extra_category_ids'                => ['nullable', 'array', 'max:20'],
+            'products.*.extra_category_ids.*'              => ['string', 'exists:categories,id'],
+            'products.*.extra_brand_ids'                   => ['nullable', 'array', 'max:20'],
+            'products.*.extra_brand_ids.*'                 => ['string', 'exists:brands,id'],
             'products.*.warranty'                          => ['nullable', 'string', 'max:100'],
             'products.*.tags'                              => ['nullable', 'string'],
             'products.*.short_description'                 => ['nullable', 'string'],
@@ -550,6 +558,8 @@ class ProductController extends Controller implements HasMiddleware
             );
 
             $product->update($updates);
+            // Key tidak terkirim = kolomnya tidak sedang diedit, daftar tambahan dibiarkan.
+            $product->syncExtras($row['extra_category_ids'] ?? null, $row['extra_brand_ids'] ?? null);
         }
 
         $items = $this->diffMany($before);
@@ -600,6 +610,10 @@ class ProductController extends Controller implements HasMiddleware
             // Kategori wajib terisi kalau dipilih — kolomnya not-null di DB.
             'values.category_id'                     => [$required('category_id'), 'nullable', 'string', 'exists:categories,id'],
             'values.brand_id'                        => ['nullable', 'string', 'exists:brands,id'],
+            'values.extra_category_ids'              => ['nullable', 'array', 'max:20'],
+            'values.extra_category_ids.*'            => ['string', 'exists:categories,id'],
+            'values.extra_brand_ids'                 => ['nullable', 'array', 'max:20'],
+            'values.extra_brand_ids.*'               => ['string', 'exists:brands,id'],
             'values.warranty'                        => ['nullable', 'string', 'max:100'],
             'values.tags'                            => ['nullable', 'array'],
             'values.tags.*'                          => ['string', 'max:100'],
@@ -630,6 +644,13 @@ class ProductController extends Controller implements HasMiddleware
         $before = $this->snapshotMany($data['ids']);
 
         $this->service->bulkSetUniform($data['ids'], $updates);
+
+        // Tambahan ikut kolom utamanya: menyamakan Kategori berarti menyamakan kategori tambahan juga.
+        $extraCats   = in_array('category_id', $fields, true) ? ($data['values']['extra_category_ids'] ?? []) : null;
+        $extraBrands = in_array('brand_id', $fields, true) ? ($data['values']['extra_brand_ids'] ?? []) : null;
+        foreach (Product::whereIn('id', $data['ids'])->get() as $product) {
+            $product->syncExtras($extraCats, $extraBrands);
+        }
 
         $items  = $this->diffMany($before);
         $labels = implode(', ', array_map(fn ($f) => self::BULK_FIELD_LABELS[$f] ?? $f, $fields));

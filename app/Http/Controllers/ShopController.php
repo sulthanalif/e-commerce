@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductSku;
 use App\Services\ProductCardService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class ShopController extends Controller
@@ -28,6 +29,21 @@ class ShopController extends Controller
     private function bestProductDiscount($skus): array
     {
         return $this->cards->bestProductDiscount($skus);
+    }
+
+    /** Jumlah produk aktif per kategori/brand, utama + tambahan. UNION membuang pasangan dobel. */
+    private function activeCountsBy(string $column, string $pivot)
+    {
+        $primary = DB::table('products')->where('is_active', true)->whereNotNull($column)
+            ->select('id as product_id', "{$column} as ref_id");
+        $extra = DB::table($pivot)->join('products', 'products.id', '=', "{$pivot}.product_id")
+            ->where('products.is_active', true)
+            ->select("{$pivot}.product_id", "{$pivot}.{$column} as ref_id");
+
+        return DB::query()->fromSub($primary->union($extra), 't')
+            ->selectRaw('ref_id, count(*) as cnt')
+            ->groupBy('ref_id')
+            ->pluck('cnt', 'ref_id');
     }
 
     public function index(Request $request)
@@ -52,11 +68,11 @@ class ShopController extends Controller
         if ($onSale) {
             $query->whereRaw(ProductCardService::onSaleExistsSql());
         } elseif (! empty($categories)) {
-            $query->whereHas('category', fn ($q) => $q->whereIn('slug', $categories));
+            $query->inCategories(fn ($q) => $q->whereIn('slug', $categories));
         }
 
         if (! empty($brands)) {
-            $query->whereHas('brand', fn ($q) => $q->whereIn('slug', $brands));
+            $query->inBrands(fn ($q) => $q->whereIn('slug', $brands));
         }
 
         // Logika pencarian dipegang scope di model Product supaya katalog publik
@@ -89,14 +105,8 @@ class ShopController extends Controller
 
         $products = $query->paginate(16)->withQueryString()->through(fn ($p) => $this->cards->card($p));
 
-        $categoryCounts = Product::where('is_active', true)
-            ->selectRaw('category_id, count(*) as cnt')
-            ->groupBy('category_id')
-            ->pluck('cnt', 'category_id');
-        $brandCounts = Product::where('is_active', true)
-            ->selectRaw('brand_id, count(*) as cnt')
-            ->groupBy('brand_id')
-            ->pluck('cnt', 'brand_id');
+        $categoryCounts = $this->activeCountsBy('category_id', 'category_product');
+        $brandCounts    = $this->activeCountsBy('brand_id', 'brand_product');
 
         $categoryTree = Category::whereNull('parent_id')
             ->where('is_active', true)
@@ -138,6 +148,8 @@ class ShopController extends Controller
                 'images',
                 'category',
                 'brand',
+                'extraCategories' => fn ($q) => $q->where('is_active', true)->select('categories.id', 'name', 'slug'),
+                'extraBrands'     => fn ($q) => $q->where('is_active', true)->select('brands.id', 'name', 'slug'),
                 'reviews.orderItem.productSku.attributeValues.attribute',
                 'skus' => fn ($q) => $q->with([
                     'attributeValues.attribute',
@@ -240,6 +252,10 @@ class ShopController extends Controller
             'brand'           => $p->brand?->name ?? '',
             'category'        => $p->category?->name ?? '',
             'categorySlug'    => $p->category?->slug ?? '',
+            'alsoIn'          => [
+                ...$p->extraCategories->map(fn ($c) => ['label' => $c->name, 'href' => '/shop?cat=' . $c->slug]),
+                ...$p->extraBrands->map(fn ($b) => ['label' => $b->name, 'href' => '/shop?brand=' . $b->slug]),
+            ],
             'sku'             => $firstSku?->sku_code ?? '',
             'price'           => $discounted ?? $minPrice,
             'originalPrice'   => $discounted ? $bestOriginal : null,

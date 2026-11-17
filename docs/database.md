@@ -77,6 +77,9 @@ Relasi: `hasOne(Affiliate)`, roles/permissions via Spatie pivot
 | online_code | string nullable | Kode penjualan online |
 | performance_data | JSON nullable | Untuk PC builder scoring |
 
+### category_product / brand_product
+Kategori/brand tambahan, khusus filter & pencarian toko. PK gabungan (`product_id`, `category_id` / `brand_id`), cascade delete dua arah. Lihat `docs/features/catalog.md` → Kategori & brand tambahan.
+
 ---
 
 ### product_skus

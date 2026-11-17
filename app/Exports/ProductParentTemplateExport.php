@@ -38,12 +38,12 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
     private function buildSheet(Worksheet $sheet): void
     {
         // ── Hidden reference columns ─────────────────────────────────────
-        // P = category list, Q = brand list
-        $sheet->setCellValue('P1', '_kategori');
-        $sheet->setCellValue('Q1', '_brand');
+        // Y = category list, Z = brand list
+        $sheet->setCellValue('Y1', '_kategori');
+        $sheet->setCellValue('Z1', '_brand');
 
-        foreach ($this->categories as $i => $cat)   $sheet->setCellValue('P' . ($i + 2), $cat);
-        foreach ($this->brands     as $i => $brand)  $sheet->setCellValue('Q' . ($i + 2), $brand);
+        foreach ($this->categories as $i => $cat)   $sheet->setCellValue('Y' . ($i + 2), $cat);
+        foreach ($this->brands     as $i => $brand)  $sheet->setCellValue('Z' . ($i + 2), $brand);
 
         $lastCatRow   = max(2, count($this->categories) + 1);
         $lastBrandRow = max(2, count($this->brands) + 1);
@@ -64,6 +64,8 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
             'L' => 'image_url_3',
             'M' => 'image_url_4',
             'N' => 'image_url_5',
+            'O' => 'extra_categories',
+            'P' => 'extra_brands',
         ];
 
         foreach ($headers as $col => $header) $sheet->setCellValue("{$col}1", $header);
@@ -82,21 +84,23 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
             'https://example.com/img1.jpg',
             'https://example.com/img2.jpg',
             '', '', '',
+            '',
+            '',
         ], null, 'A2');
 
         // ── Dropdowns ────────────────────────────────────────────────────
-        $this->applyListValidation($sheet, 'C2:C201', "\$P\$2:\$P\${$lastCatRow}");
-        $this->applyListValidation($sheet, 'D2:D201', "\$Q\$2:\$Q\${$lastBrandRow}");
+        $this->applyListValidation($sheet, 'C2:C201', "\$Y\$2:\$Y\${$lastCatRow}");
+        $this->applyListValidation($sheet, 'D2:D201', "\$Z\$2:\$Z\${$lastBrandRow}");
         $this->applyListValidation($sheet, 'I2:I201', '"1,0"');
 
         // ── Styles ───────────────────────────────────────────────────────
-        $sheet->getStyle('A1:N1')->applyFromArray([
+        $sheet->getStyle('A1:P1')->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '1E40AF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        $sheet->getStyle('A2:N2')->applyFromArray([
+        $sheet->getStyle('A2:P2')->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => 'EFF6FF']],
         ]);
 
@@ -118,11 +122,17 @@ class ProductParentTemplateExport implements WithEvents, WithTitle
             'E' => 40, 'F' => 50, 'G' => 22, 'H' => 25,
             'I' => 12,
             'J' => 35, 'K' => 35, 'L' => 35, 'M' => 35, 'N' => 35,
+            'O' => 30, 'P' => 30,
         ];
         foreach ($widths as $col => $width) $sheet->getColumnDimension($col)->setWidth($width);
 
-        $sheet->getColumnDimension('P')->setVisible(false);
-        $sheet->getColumnDimension('Q')->setVisible(false);
+        $sheet->getColumnDimension('Y')->setVisible(false);
+        $sheet->getColumnDimension('Z')->setVisible(false);
+
+        $sheet->getComment('O1')->getText()->createTextRun(
+            "extra_categories / extra_brands (opsional): nama dipisah koma, mis. \"Monitor, Gaming Gear\".\n" .
+            "Hanya untuk filter dan pencarian toko. Nama harus sudah terdaftar, yang tidak dikenal dilewati."
+        );
 
         $sheet->freezePane('A2');
     }

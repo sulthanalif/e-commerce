@@ -14,6 +14,7 @@ import Badge from '@/components/ui/badge/Badge.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
+import SelectTags from '@/components/ui/select-tags/SelectTags.vue';
 import { Input } from '@/components/ui/input';
 import InputCurrency from '@/components/ui/input/InputCurrency.vue';
 import { Label } from '@/components/ui/label';
@@ -89,6 +90,8 @@ interface Product {
     name: string;
     brand_id: string | null;
     category_id: string;
+    extra_category_ids?: string[];
+    extra_brand_ids?: string[];
     description: string;
     specifications: SpecSection[] | null;
     performance_data: PerformanceData | null;
@@ -108,6 +111,8 @@ interface ProductForm {
     name: string;
     brand_id: string;
     category_id: string;
+    extra_category_ids: string[];
+    extra_brand_ids: string[];
     description: string;
     specifications: SpecSection[];
     performance_data: PerformanceData;
@@ -150,6 +155,8 @@ const form = useForm<ProductForm>({
     name: props.product?.name ?? '',
     brand_id: props.product?.brand_id?.toString() ?? '',
     category_id: props.product?.category_id?.toString() ?? '',
+    extra_category_ids: props.product?.extra_category_ids ?? [],
+    extra_brand_ids: props.product?.extra_brand_ids ?? [],
     description: props.product?.description ?? '',
     specifications: toSpecSections(props.product?.specifications),
     performance_data: (props.product?.performance_data ?? {
@@ -221,6 +228,8 @@ const saveToDraft = () => {
             name: form.name,
             brand_id: form.brand_id,
             category_id: form.category_id,
+            extra_category_ids: form.extra_category_ids,
+            extra_brand_ids: form.extra_brand_ids,
             description: form.description,
             specifications: form.specifications,
             performance_data: form.performance_data,
@@ -533,6 +542,22 @@ const brandOptions = computed(() =>
     [...props.brands]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((b) => ({ value: b.id.toString(), label: b.name })),
+);
+
+// Kategori/brand utama tidak boleh dipilih lagi sebagai tambahan.
+const extraCategoryOptions = computed(() =>
+    categoryOptions.value.filter((o) => o.value !== form.category_id),
+);
+const extraBrandOptions = computed(() =>
+    brandOptions.value.filter((o) => o.value !== form.brand_id),
+);
+watch(
+    () => form.category_id,
+    (id) => (form.extra_category_ids = form.extra_category_ids.filter((x) => x !== id)),
+);
+watch(
+    () => form.brand_id,
+    (id) => (form.extra_brand_ids = form.extra_brand_ids.filter((x) => x !== id)),
 );
 
 // --- SKU CODE PREVIEW ---
@@ -971,6 +996,45 @@ const breadcrumbs = [
                                 />
                                 <InputError :message="form.errors.brand_id" />
                             </div>
+
+                            <!-- Kategori & Brand tambahan -->
+                            <div class="space-y-2">
+                                <Label
+                                    >Kategori tambahan
+                                    <span
+                                        class="text-xs font-normal text-muted-foreground"
+                                        >(Opsional)</span
+                                    ></Label
+                                >
+                                <SelectTags
+                                    v-model="form.extra_category_ids"
+                                    :options="extraCategoryOptions"
+                                    placeholder="Cari kategori..."
+                                    empty-text="Kategori tidak ditemukan."
+                                />
+                                <InputError
+                                    :message="form.errors.extra_category_ids"
+                                />
+                            </div>
+                            <div class="space-y-2">
+                                <Label
+                                    >Brand tambahan
+                                    <span
+                                        class="text-xs font-normal text-muted-foreground"
+                                        >(Opsional)</span
+                                    ></Label
+                                >
+                                <SelectTags
+                                    v-model="form.extra_brand_ids"
+                                    :options="extraBrandOptions"
+                                    placeholder="Cari brand..."
+                                    empty-text="Brand tidak ditemukan."
+                                />
+                                <InputError :message="form.errors.extra_brand_ids" />
+                            </div>
+                            <p class="col-span-2 -mt-2 text-xs text-muted-foreground">
+                                Tambahan cuma dipakai untuk filter dan pencarian di toko. Kode produk, laporan, komisi affiliate, dan diskon tetap memakai kategori dan brand utama.
+                            </p>
 
                             <!-- Status Produk -->
                             <div class="col-span-2 mt-2 border-t py-2">

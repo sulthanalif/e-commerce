@@ -37,6 +37,7 @@ Product (parent)
 ├── name, slug, description, specifications
 ├── category_id → Category
 ├── brand_id → Brand
+├── extraCategories / extraBrands (pivot category_product, brand_product, khusus filter toko)
 ├── product_code (kode internal)
 ├── online_code (kode untuk penjualan online)
 ├── performance_data (JSON — untuk PC builder scoring)
@@ -200,7 +201,15 @@ Pesanan lama (`order_items.sku_code`) tetap menyimpan kode lama karena memang sn
 ## Kategori
 
 - Nested: `parent_id` untuk sub-kategori
-- Satu produk hanya punya satu kategori
+- Satu kategori **utama** (`category_id`) per produk, ditambah kategori **tambahan** opsional (pivot `category_product`)
+
+### Kategori & brand tambahan
+
+Tambahan hanya dibaca di sisi toko: filter dan jumlah produk di `/shop`, pencarian (`scopeSearchTerms`), grid produk page builder (`PageService`), dan chip "Juga ada di" di halaman produk. Pakai scope `Product::inCategories()` / `inBrands()` supaya utama dan tambahan ikut tercakup.
+
+Yang **sengaja tetap** pakai utama saja: `online_code`/`sku_code`, laporan & analitik, komisi affiliate, diskon, PC builder, featured section, katalog PDF, breadcrumb & SEO, produk terkait. Kalau tambahan ikut dibaca di sana, satu produk bisa terhitung dua kali atau kena dua aturan komisi.
+
+`Product::syncExtras()` selalu membuang kategori/brand utama dari daftar tambahan. Diisi lewat form produk, bulk edit (ikut kolom Kategori/Brand; mode "samakan" mengganti daftar lama), dan import Excel (kolom `extra_categories` / `extra_brands`, nama dipisah koma; nama yang belum terdaftar **tidak** dibuat otomatis, dicatat sebagai peringatan). Import hanya mengisi tambahan untuk produk baru, sama seperti kolom lainnya.
 - `slug` unik untuk URL
 - Seluruh daftar dan filter kategori di frontend maupun backend diurutkan secara alfabetis (`name` ASC)
 
@@ -218,7 +227,7 @@ Pesanan lama (`order_items.sku_code`) tetap menyimpan kode lama karena memang sn
 
 Tersedia via Excel:
 - **Import Combined** — produk + SKU sekaligus dalam satu file (`ProductCombinedImport`)
-- **Import Parent** — tambah produk parent. Kolom: `product_code`, `name`, `category`, `brand`, `short_description`, `description`, `warranty`, `tags`, `is_active`, `attribute_names`, `image_urls`
+- **Import Parent** — tambah produk parent. Kolom: `product_code`, `name`, `category`, `brand`, `short_description`, `description`, `warranty`, `tags`, `is_active`, `attribute_names`, `image_urls`, `extra_categories`, `extra_brands`
 - **Import SKU** — tambah SKU/varian
 - **Import Prices** — update harga massal
 - **Export Prices** — download harga saat ini ke Excel

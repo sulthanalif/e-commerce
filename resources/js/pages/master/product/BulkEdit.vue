@@ -2,6 +2,7 @@
 import TagInput from '@/components/forms/TagInput.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import SelectTags from '@/components/ui/select-tags/SelectTags.vue';
 import ComboBox from '@/components/ui/combo-box/ComboBox.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,6 +67,8 @@ interface BulkProduct {
     name: string;
     category_id: string;
     brand_id: string | null;
+    extra_category_ids: string[];
+    extra_brand_ids: string[];
     short_description: string;
     description: string;
     warranty: string;
@@ -119,6 +122,8 @@ const rows = ref<BulkProduct[]>(
         ...p,
         images: [...p.images],
         tags: [...(p.tags ?? [])],
+        extra_category_ids: [...(p.extra_category_ids ?? [])],
+        extra_brand_ids: [...(p.extra_brand_ids ?? [])],
         specifications: deepClone(p.specifications ?? []),
         performance_data: deepClone(
             p.performance_data ?? { gaming: [], office: [], editing: [] },
@@ -138,6 +143,8 @@ const uniformRow = ref<BulkProduct>({
     name: '',
     category_id: '',
     brand_id: null,
+    extra_category_ids: [],
+    extra_brand_ids: [],
     short_description: '',
     description: '',
     warranty: '',
@@ -174,6 +181,8 @@ const brandOptions = computed(() =>
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((b) => ({ value: b.id, label: b.name })),
 );
+const without = (opts: { value: string; label: string }[], id: string | null) =>
+    opts.filter((o) => o.value !== id);
 const categoryName = (id: string) =>
     props.categories.find((c) => c.id === id)?.name ?? '—';
 const brandName = (id: string | null) =>
@@ -196,6 +205,8 @@ const saveAll = async () => {
                 values: {
                     category_id: u.category_id,
                     brand_id: u.brand_id || null,
+                    extra_category_ids: u.extra_category_ids,
+                    extra_brand_ids: u.extra_brand_ids,
                     warranty: u.warranty,
                     tags: u.tags,
                     is_active: u.is_active,
@@ -215,6 +226,9 @@ const saveAll = async () => {
                 name: p.name,
                 category_id: p.category_id,
                 brand_id: p.brand_id || null,
+                // Hanya dikirim kalau kolomnya diedit, supaya daftar lama tidak tertimpa.
+                ...(hasField('category_id') ? { extra_category_ids: p.extra_category_ids } : {}),
+                ...(hasField('brand_id') ? { extra_brand_ids: p.extra_brand_ids } : {}),
                 short_description: p.short_description,
                 description: p.description,
                 warranty: p.warranty,
@@ -546,6 +560,31 @@ const breadcrumbs = [
                                     placeholder="Contoh: 12 Bulan Resmi"
                                 />
                             </div>
+                        </div>
+
+                        <!-- Kategori + Brand tambahan (khusus filter toko) -->
+                        <div v-if="hasField('category_id') || hasField('brand_id')" class="grid grid-cols-1 gap-4" :class="gridColsClass([hasField('category_id'), hasField('brand_id')])">
+                            <div v-if="hasField('category_id')" class="space-y-1.5">
+                                <Label class="text-xs font-semibold">Kategori tambahan</Label>
+                                <SelectTags
+                                    v-model="row.extra_category_ids"
+                                    :options="without(categoryOptions, row.category_id)"
+                                    placeholder="Cari kategori..."
+                                    empty-text="Kategori tidak ditemukan."
+                                />
+                            </div>
+                            <div v-if="hasField('brand_id')" class="space-y-1.5">
+                                <Label class="text-xs font-semibold">Brand tambahan</Label>
+                                <SelectTags
+                                    v-model="row.extra_brand_ids"
+                                    :options="without(brandOptions, row.brand_id)"
+                                    placeholder="Cari brand..."
+                                    empty-text="Brand tidak ditemukan."
+                                />
+                            </div>
+                            <p class="text-[11px] text-muted-foreground col-span-full">
+                                Tambahan cuma dipakai untuk filter dan pencarian di toko.<template v-if="uniform"> Daftar ini menggantikan tambahan lama di semua produk terpilih.</template>
+                            </p>
                         </div>
 
                         <!-- Tags -->

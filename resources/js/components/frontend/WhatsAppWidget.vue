@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
     position: fixed;
     right: var(--jp-space-6, 1.5rem);
     bottom: calc(var(--jp-space-6, 1.5rem) + 44px + 12px);
-    width: 360px;
+    width: 380px;
     max-width: calc(100vw - 2rem);
     background: #ffffff;
     border-radius: 1rem;
@@ -329,9 +329,9 @@ onBeforeUnmount(() => {
 
 .jp-wa-item {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.75rem;
-    padding: 0.75rem 0.875rem;
+    padding: 0.875rem 0.95rem;
     background: #ffffff;
     border-radius: 0.75rem;
     border: 1px solid #e2e8f0;
@@ -365,6 +365,7 @@ onBeforeUnmount(() => {
     font-size: 1.25rem;
     flex-shrink: 0;
     box-shadow: 0 2px 6px rgba(37, 211, 102, 0.3);
+    margin-top: 2px;
 }
 
 .jp-wa-item-info {
@@ -379,23 +380,19 @@ onBeforeUnmount(() => {
 }
 
 .jp-wa-item-name {
-    font-size: 0.8125rem;
+    font-size: 0.84rem;
     font-weight: 700;
     color: #0f172a;
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.35;
+    word-break: break-word;
 }
 
 .jp-wa-item-desc {
-    font-size: 0.7188rem;
+    font-size: 0.75rem;
     color: #64748b;
-    margin: 0.15rem 0 0;
-    line-height: 1.35;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin: 0.25rem 0 0;
+    line-height: 1.4;
+    word-break: break-word;
 }
 
 .jp-wa-item-meta {
@@ -403,7 +400,7 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
-    margin-top: 0.35rem;
+    margin-top: 0.45rem;
 }
 
 .jp-wa-item-phone {
@@ -430,6 +427,7 @@ onBeforeUnmount(() => {
 
 .jp-wa-item-action {
     flex-shrink: 0;
+    margin-top: 3px;
 }
 
 .jp-wa-chat-badge {

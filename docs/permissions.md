@@ -120,6 +120,7 @@
 | `landingpage-pc-builder-page` / `-edit` | ✓ | ✓ | — | — | — |
 | `landingpage-event-page` / `-create` / `-edit` / `-delete` | ✓ | ✓ | — | — | — |
 | `landingpage-portfolio-page` / `-edit` | ✓ | ✓ | — | — | — |
+| `landingpage-legal-page` / `-edit` | ✓ | ✓ | — | — | — |
 | **Clipper** |
 | `clipper-page` | ✓ | ✓ | — | — | — |
 | `clipper-approve` | ✓ | ✓ | — | — | — |

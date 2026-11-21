@@ -2958,21 +2958,27 @@ const submitOrder = async () => {
                                             >
                                                 Saya menyetujui
                                                 <a
-                                                    href="#"
+                                                    href="/kebijakan/syarat-ketentuan"
+                                                    target="_blank"
+                                                    rel="noopener"
                                                     style="
                                                         color: var(
                                                             --jp-primary
                                                         );
+                                                        text-decoration: underline;
                                                     "
                                                     >Syarat &amp; Ketentuan</a
                                                 >
                                                 dan
                                                 <a
-                                                    href="#"
+                                                    href="/kebijakan/kebijakan-privasi"
+                                                    target="_blank"
+                                                    rel="noopener"
                                                     style="
                                                         color: var(
                                                             --jp-primary
                                                         );
+                                                        text-decoration: underline;
                                                     "
                                                     >Kebijakan Privasi</a
                                                 >

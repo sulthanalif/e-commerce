@@ -1420,9 +1420,15 @@ onUnmounted(() => {
                                     <span class="jp-product-meta-label"
                                         >Garansi</span
                                     >
-                                    <span class="jp-product-meta-value">{{
+                                    <a
+                                        href="/kebijakan/kebijakan-garansi"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="jp-product-meta-value hover:underline"
+                                        title="Pelajari rincian Kebijakan Garansi resmi"
+                                    >{{
                                         garansiText
-                                    }}</span>
+                                    }}</a>
                                 </div>
                                 <div class="jp-product-meta-row">
                                     <i

@@ -7,13 +7,27 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import {
     CheckCircle,
+    Clock,
     Image as ImageIcon,
     MessageCircle,
     Monitor,
+    Phone,
+    Plus,
     ShoppingCart,
     Store,
+    Trash2,
+    Users,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+
+interface WhatsappContactItem {
+    id: string;
+    name: string;
+    number: string;
+    role_desc?: string;
+    hours?: string;
+    is_active?: boolean;
+}
 
 interface Settings {
     store_name: string;
@@ -21,6 +35,9 @@ interface Settings {
     store_phone: string;
     store_email: string;
     whatsapp_number: string;
+    whatsapp_widget_title?: string;
+    whatsapp_widget_subtitle?: string;
+    whatsapp_contacts?: WhatsappContactItem[];
     checkout_enabled: boolean;
     app_name: string;
     app_icon: string | null;
@@ -56,6 +73,14 @@ const form = useForm({
     store_phone: props.settings.store_phone ?? '',
     store_email: props.settings.store_email ?? '',
     whatsapp_number: props.settings.whatsapp_number ?? '',
+    whatsapp_widget_title:
+        props.settings.whatsapp_widget_title ?? 'Ada yang bisa kami bantu?',
+    whatsapp_widget_subtitle:
+        props.settings.whatsapp_widget_subtitle ??
+        'Pilih customer support atau divisi yang ingin Anda hubungi:',
+    whatsapp_contacts: Array.isArray(props.settings.whatsapp_contacts)
+        ? JSON.parse(JSON.stringify(props.settings.whatsapp_contacts))
+        : [],
     checkout_enabled: Boolean(props.settings.checkout_enabled),
     app_name: props.settings.app_name ?? '',
     app_icon: null as File | null,
@@ -65,6 +90,21 @@ const form = useForm({
         props.waFields.map((f) => [f.key, (props.settings[f.key] as string) ?? '']),
     ),
 });
+
+const addContact = () => {
+    form.whatsapp_contacts.push({
+        id: `wa-${Date.now()}`,
+        name: '',
+        number: '',
+        role_desc: '',
+        hours: '',
+        is_active: true,
+    });
+};
+
+const removeContact = (index: number) => {
+    form.whatsapp_contacts.splice(index, 1);
+};
 
 /** Sisipkan {variabel} di posisi kursor kolom yang sedang diedit. */
 const insertVar = (fieldKey: string, varName: string) => {
@@ -305,7 +345,7 @@ const submit = () => {
                     </div>
                 </div>
 
-                <!-- WhatsApp: nomor tujuan + template pesan tiap tombol -->
+                <!-- WhatsApp: nomor tujuan + multi-kontak + template pesan tiap tombol -->
                 <div
                     class="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
                     data-tour="setelan-whatsapp"
@@ -314,25 +354,22 @@ const submit = () => {
                         <h2
                             class="mb-1 flex items-center gap-2 font-bold text-gray-800"
                         >
-                            <MessageCircle class="h-4 w-4" /> WhatsApp
+                            <MessageCircle class="h-4 w-4 text-emerald-600" /> Pengaturan WhatsApp & CS
                         </h2>
                         <p class="text-xs text-gray-500">
-                            Semua tombol WhatsApp di website mengarah ke nomor
-                            ini, dan kalimat pesannya diambil dari kolom di
-                            bawah.
+                            Kelola nomor WhatsApp utama, popup widget multi-kontak CS/divisi, dan template pesan otomatis website.
                         </p>
                     </div>
 
                     <div class="space-y-1.5">
-                        <Label for="whatsapp_number">Nomor tujuan</Label>
+                        <Label for="whatsapp_number">Nomor WhatsApp Utama (Default / Fallback)</Label>
                         <Input
                             id="whatsapp_number"
                             v-model="form.whatsapp_number"
                             placeholder="628xxxxxxxxxx"
                         />
                         <p class="text-xs text-gray-400">
-                            Boleh ditulis <code>08…</code> atau
-                            <code>628…</code>, keduanya otomatis dirapikan.
+                            Digunakan untuk tombol langsung (keranjang/checkout) atau jika kontak aktif kurang dari 2. Boleh ditulis <code>08…</code> atau <code>628…</code>, keduanya otomatis dirapikan.
                         </p>
                         <p
                             v-if="form.errors.whatsapp_number"
@@ -340,6 +377,130 @@ const submit = () => {
                         >
                             {{ form.errors.whatsapp_number }}
                         </p>
+                    </div>
+
+                    <!-- Multi-WhatsApp Popup Widget Settings -->
+                    <div class="border-t border-gray-100 pt-5 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                                    <Users class="h-4 w-4 text-emerald-600" /> Kontak CS / Divisi (Multi-WhatsApp)
+                                </h3>
+                                <p class="text-xs text-gray-500">
+                                    Jika ada 2 atau lebih kontak aktif, tombol floating WA di website akan membuka popup pilihan kontak.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="gap-1.5 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-300 self-start sm:self-auto"
+                                @click="addContact"
+                            >
+                                <Plus class="h-3.5 w-3.5" /> Tambah Kontak CS
+                            </Button>
+                        </div>
+
+                        <!-- Pengaturan Judul & Subjudul Popup -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-gray-50/70 p-3.5 rounded-lg border border-gray-200/80">
+                            <div class="space-y-1.5">
+                                <Label for="wa_widget_title" class="text-xs font-medium text-gray-700">Judul Popup Widget</Label>
+                                <Input
+                                    id="wa_widget_title"
+                                    v-model="form.whatsapp_widget_title"
+                                    placeholder="Ada yang bisa kami bantu?"
+                                    class="text-xs bg-white"
+                                />
+                            </div>
+                            <div class="space-y-1.5">
+                                <Label for="wa_widget_subtitle" class="text-xs font-medium text-gray-700">Subjudul Popup Widget</Label>
+                                <Input
+                                    id="wa_widget_subtitle"
+                                    v-model="form.whatsapp_widget_subtitle"
+                                    placeholder="Pilih customer support atau divisi yang ingin Anda hubungi:"
+                                    class="text-xs bg-white"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Repeater Kontak -->
+                        <div class="space-y-3 pt-1">
+                            <div
+                                v-for="(contact, index) in form.whatsapp_contacts"
+                                :key="contact.id || index"
+                                class="p-4 rounded-xl border transition-colors bg-white shadow-xs"
+                                :class="contact.is_active ? 'border-gray-200 hover:border-emerald-300' : 'border-gray-200 bg-gray-50/70 opacity-75'"
+                            >
+                                <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
+                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-800">
+                                        <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px] font-bold">
+                                            {{ index + 1 }}
+                                        </span>
+                                        {{ contact.name || 'Kontak Baru' }}
+                                    </span>
+                                    <div class="flex items-center gap-3">
+                                        <label class="flex items-center gap-2 cursor-pointer text-xs text-gray-600 select-none">
+                                            <input
+                                                type="checkbox"
+                                                v-model="contact.is_active"
+                                                class="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                            />
+                                            {{ contact.is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </label>
+                                        <button
+                                            type="button"
+                                            class="text-gray-400 hover:text-red-600 p-1 rounded transition-colors"
+                                            title="Hapus Kontak"
+                                            @click="removeContact(index)"
+                                        >
+                                            <Trash2 class="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div class="space-y-1">
+                                        <Label class="text-[11px] font-medium text-gray-600">Nama Divisi / Layanan *</Label>
+                                        <Input
+                                            v-model="contact.name"
+                                            placeholder="Contoh: Customer Care & Layanan Garansi"
+                                            class="text-xs"
+                                        />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <Label class="text-[11px] font-medium text-gray-600">Nomor WhatsApp *</Label>
+                                        <Input
+                                            v-model="contact.number"
+                                            placeholder="Contoh: 081280097479"
+                                            class="text-xs"
+                                        />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <Label class="text-[11px] font-medium text-gray-600">Keterangan / Peran</Label>
+                                        <Input
+                                            v-model="contact.role_desc"
+                                            placeholder="Contoh: Bantuan klaim, retur barang, status pesanan"
+                                            class="text-xs"
+                                        />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <Label class="text-[11px] font-medium text-gray-600">Jam Operasional</Label>
+                                        <Input
+                                            v-model="contact.hours"
+                                            placeholder="Contoh: Senin – Sabtu: 09.00 – 18.00 WIB"
+                                            class="text-xs"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p
+                                v-if="form.whatsapp_contacts.length === 0"
+                                class="text-xs text-amber-700 bg-amber-50 p-3 rounded-lg border border-amber-200"
+                            >
+                                Belum ada kontak CS tambahan. Tombol WhatsApp di website akan langsung mengarah ke Nomor WhatsApp Utama di atas.
+                            </p>
+                        </div>
                     </div>
 
                     <div

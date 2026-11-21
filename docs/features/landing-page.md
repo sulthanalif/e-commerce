@@ -64,6 +64,17 @@ GET/PUT /landingpage/pc-builder-section     → landingpage.pc-builder-section.*
 CRUD    /landingpage/events                 → landingpage.events.*
 GET/PUT /landingpage/portfolio              → landingpage.portfolio.*
 GET/PUT /landingpage/affiliate              → landingpage.affiliate.*
+GET/PUT /landingpage/legal                  → landingpage.legal.*
+```
+
+**Halaman publik Kebijakan & Legal** (di luar prefix `/landingpage/`, tanpa auth):
+
+```
+GET /kebijakan/{slug?}         → legal.show      (pusat kebijakan 4 pilar)    → frontend/Legal.vue
+GET /kebijakan-garansi         → redirect ke /kebijakan/kebijakan-garansi
+GET /kebijakan-retur           → redirect ke /kebijakan/kebijakan-retur
+GET /kebijakan-privasi         → redirect ke /kebijakan/kebijakan-privasi
+GET /syarat-ketentuan          → redirect ke /kebijakan/syarat-ketentuan
 ```
 
 **Halaman publik Portfolio** (di luar prefix `/landingpage/`, tanpa auth):

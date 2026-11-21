@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             PartnerBrandSectionSeeder::class,
             EventSeeder::class,
             PortfolioSeeder::class,
+            LegalPolicySeeder::class,
             BlogSeeder::class,
             VoucherSeeder::class,
             JobCategorySeeder::class,

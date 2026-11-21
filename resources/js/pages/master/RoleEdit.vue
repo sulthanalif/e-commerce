@@ -298,6 +298,15 @@ const permissionSections = [
                 ],
             },
             {
+                label: 'Kebijakan & Legal',
+                icon: FileText,
+                description: 'Pusat 4 pilar kebijakan (garansi, retur, privasi, syarat & ketentuan)',
+                permissions: [
+                    'landingpage-legal-page',
+                    'landingpage-legal-edit',
+                ],
+            },
+            {
                 label: 'Halaman Kustom',
                 icon: FileText,
                 description: 'Halaman buatan sendiri lewat page builder',
@@ -706,6 +715,8 @@ const permissionLabels: Record<string, string> = {
     'landingpage-contact-edit': 'Edit',
     'landingpage-portfolio-page': 'Lihat',
     'landingpage-portfolio-edit': 'Edit',
+    'landingpage-legal-page': 'Lihat',
+    'landingpage-legal-edit': 'Edit',
     'page-builder-page': 'Kelola Halaman',
     'chat-page': 'Balas Chat',
     'chat-manage': 'Lihat Spam & Terhapus',

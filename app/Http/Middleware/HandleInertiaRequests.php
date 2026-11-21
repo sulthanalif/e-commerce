@@ -58,11 +58,60 @@ class HandleInertiaRequests extends Middleware
 
         $raw = trim((string) ($saved['whatsapp_number'] ?? '')) ?: config('whatsapp.number');
         $digits = preg_replace('/\D/', '', $raw);
+        $primaryNumber = str_starts_with($digits, '0') ? '62' . substr($digits, 1) : $digits;
+
+        // Multi contacts
+        $rawContacts = json_decode($saved['whatsapp_contacts'] ?? '[]', true);
+        if (!is_array($rawContacts) || empty($rawContacts)) {
+            $rawContacts = [
+                [
+                    'id' => 'wa-1',
+                    'name' => 'Customer Care & Layanan Garansi',
+                    'number' => $raw,
+                    'role_desc' => 'Bantuan klaim, retur barang, dan status pesanan',
+                    'hours' => 'Senin – Sabtu: 09.00 – 18.00 WIB',
+                    'is_active' => true,
+                ],
+                [
+                    'id' => 'wa-2',
+                    'name' => 'Konsultasi Rakit PC & Gaming',
+                    'number' => '081280097479',
+                    'role_desc' => 'Rekomendasi spesifikasi & simulasi budget rakit',
+                    'hours' => 'Setiap Hari: 09.00 – 21.00 WIB',
+                    'is_active' => true,
+                ],
+            ];
+        }
+
+        $contacts = [];
+        foreach ($rawContacts as $c) {
+            if (($c['is_active'] ?? true) === false) {
+                continue;
+            }
+            $cNum = trim((string) ($c['number'] ?? ''));
+            if (!$cNum) {
+                continue;
+            }
+            $cDigits = preg_replace('/\D/', '', $cNum);
+            $cWaNumber = str_starts_with($cDigits, '0') ? '62' . substr($cDigits, 1) : $cDigits;
+
+            $contacts[] = [
+                'id'         => $c['id'] ?? uniqid('wa_'),
+                'name'       => $c['name'] ?? 'Customer Support',
+                'number'     => $cWaNumber,
+                'raw_number' => $cNum,
+                'role_desc'  => $c['role_desc'] ?? '',
+                'hours'      => $c['hours'] ?? '',
+            ];
+        }
 
         return [
             // 08xx → 628xx, format yang diterima wa.me
-            'number'   => str_starts_with($digits, '0') ? '62' . substr($digits, 1) : $digits,
-            'messages' => $messages,
+            'number'          => $primaryNumber,
+            'widget_title'    => trim((string) ($saved['whatsapp_widget_title'] ?? '')) ?: 'Ada yang bisa kami bantu?',
+            'widget_subtitle' => trim((string) ($saved['whatsapp_widget_subtitle'] ?? '')) ?: 'Pilih customer support atau divisi yang ingin Anda hubungi:',
+            'contacts'        => $contacts,
+            'messages'        => $messages,
         ];
     }
 
@@ -151,6 +200,7 @@ class HandleInertiaRequests extends Middleware
                         'landingpage-pc-builder-page','landingpage-pc-builder-edit',
                         'landingpage-event-page','landingpage-event-create','landingpage-event-edit','landingpage-event-delete',
                         'landingpage-portfolio-page','landingpage-portfolio-edit',
+                        'landingpage-legal-page','landingpage-legal-edit',
                         'page-builder-page', 'chat-page', 'chat-manage', 'chat-delete', 'chat-restore', 'chat-block', 'chat-force-delete',
                         'affiliate-page','affiliate-approve','affiliate-commission-page','affiliate-commission-approve',
                         'affiliate-withdrawal-page','affiliate-withdrawal-approve',

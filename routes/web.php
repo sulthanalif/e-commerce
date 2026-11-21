@@ -21,6 +21,8 @@ use App\Http\Controllers\Landingpage\HeaderController;
 use App\Http\Controllers\Landingpage\SearchingCategoryController;
 use App\Http\Controllers\Landingpage\TestimonialController;
 use App\Http\Controllers\Landingpage\WhyChooseUsController;
+use App\Http\Controllers\Landingpage\LegalPolicyController;
+use App\Http\Controllers\Frontend\LegalController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReportController;
@@ -123,6 +125,13 @@ Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail')
 Route::get('/contact', fn (\App\Services\ContactSectionService $s) => Inertia::render('frontend/Contact', [
     'contact' => $s->getOrCreate(),
 ]))->name('contact');
+
+// Pusat Kebijakan & Legal publik
+Route::get('/kebijakan/{slug?}', [LegalController::class, 'show'])->name('legal.show');
+Route::get('/kebijakan-garansi', fn () => redirect()->route('legal.show', 'kebijakan-garansi'));
+Route::get('/kebijakan-retur', fn () => redirect()->route('legal.show', 'kebijakan-retur'));
+Route::get('/kebijakan-privasi', fn () => redirect()->route('legal.show', 'kebijakan-privasi'));
+Route::get('/syarat-ketentuan', fn () => redirect()->route('legal.show', 'syarat-ketentuan'));
 Route::get('/pc-builder', [PcPackageController::class, 'builderIndex'])->name('pc-builder');
 Route::get('/wishlist', fn() => Inertia::render('frontend/Wishlist'))->name('wishlist');
 Route::post('/products/stock-status', [ShopController::class, 'stockStatus'])->name('products.stock-status');
@@ -517,6 +526,8 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::put('portfolio', [PortfolioSectionController::class, 'update'])->name('portfolio.update');
             Route::get('affiliate', [AffiliateLandingpageController::class, 'index'])->name('affiliate.index');
             Route::put('affiliate', [AffiliateLandingpageController::class, 'update'])->name('affiliate.update');
+            Route::get('legal', [LegalPolicyController::class, 'index'])->name('legal.index');
+            Route::put('legal/{legal}', [LegalPolicyController::class, 'update'])->name('legal.update');
         });
 
         Route::prefix('pages')->name('pages.')->middleware(['can:page-builder-page', 'throttle:60,1'])->group(function () {

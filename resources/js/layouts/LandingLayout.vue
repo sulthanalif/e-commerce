@@ -2,6 +2,7 @@
 import BotGuard from '@/components/BotGuard.vue';
 import ChatDrawer from '@/components/frontend/ChatDrawer.vue';
 import CheckinPopup from '@/components/frontend/CheckinPopup.vue';
+import WhatsAppWidget from '@/components/frontend/WhatsAppWidget.vue';
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
@@ -3592,8 +3593,8 @@ onUnmounted(() => {
                                 <li>
                                     <a href="/track-order">Lacak Pesanan</a>
                                 </li>
-                                <li><a href="#">Info Garansi</a></li>
-                                <li><a href="#">Kebijakan Retur</a></li>
+                                <li><a href="/kebijakan/kebijakan-garansi">Info Garansi</a></li>
+                                <li><a href="/kebijakan/kebijakan-retur">Kebijakan Retur</a></li>
                                 <li><a href="/contact">Kontak Kami</a></li>
                                 <li><a href="#">Tentang Jaya PC</a></li>
                                 <li><a href="/blog">Blog &amp; Tips</a></li>
@@ -3837,16 +3838,8 @@ onUnmounted(() => {
         }}</span>
     </button>
 
-    <!-- WhatsApp Float -->
-    <a
-        :href="waLink()"
-        class="jp-wa-float"
-        target="_blank"
-        rel="noopener"
-        aria-label="Chat via WhatsApp"
-    >
-        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-    </a>
+    <!-- WhatsApp Float / Multi-Contact Widget -->
+    <WhatsAppWidget />
 
     <!-- Back to Top -->
     <button

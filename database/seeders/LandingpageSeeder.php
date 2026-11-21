@@ -386,8 +386,8 @@ class LandingpageSeeder extends Seeder
                     'links' => [
                         ['label' => 'Help & Support',   'url' => '/contact',      'is_highlighted' => false],
                         ['label' => 'Lacak Pesanan',    'url' => '/track-order',  'is_highlighted' => false],
-                        ['label' => 'Info Garansi',     'url' => '#',             'is_highlighted' => false],
-                        ['label' => 'Kebijakan Retur',  'url' => '#',             'is_highlighted' => false],
+                        ['label' => 'Info Garansi',     'url' => '/kebijakan/kebijakan-garansi', 'is_highlighted' => false],
+                        ['label' => 'Kebijakan Retur',  'url' => '/kebijakan/kebijakan-retur',   'is_highlighted' => false],
                         ['label' => 'Kontak Kami',      'url' => '/contact',      'is_highlighted' => false],
                         ['label' => 'Tentang Jaya PC',  'url' => '#',             'is_highlighted' => false],
                         ['label' => 'Blog & Tips',      'url' => '/blog',         'is_highlighted' => false],
@@ -397,8 +397,8 @@ class LandingpageSeeder extends Seeder
             'brand_ids'    => $brandIds,
             'copyright'    => '&copy; 2025 Jaya PC. Semua hak dilindungi. Jakarta, Indonesia.',
             'policy_links' => [
-                ['label' => 'Kebijakan Privasi',  'url' => '#'],
-                ['label' => 'Syarat & Ketentuan', 'url' => '#'],
+                ['label' => 'Kebijakan Privasi',  'url' => '/kebijakan/kebijakan-privasi'],
+                ['label' => 'Syarat & Ketentuan', 'url' => '/kebijakan/syarat-ketentuan'],
             ],
         ]);
     }

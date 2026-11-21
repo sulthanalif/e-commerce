@@ -2458,7 +2458,7 @@ const saleBadge = (p: {
                         </div>
                         <p class="jp-newsletter-note">
                             Dengan subscribe, kamu setuju dengan
-                            <a href="#">Kebijakan Privasi</a> kami. Unsubscribe
+                            <a href="/kebijakan/kebijakan-privasi">Kebijakan Privasi</a> kami. Unsubscribe
                             kapan saja.
                         </p>
                     </div>

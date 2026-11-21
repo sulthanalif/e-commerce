@@ -178,7 +178,7 @@ Format: `METHOD /url` → `route.name` → `Controller@method` [middleware]
 
 ### Landing Page CMS
 Semua di prefix `/landingpage/` dengan `can:landingpage-page`:
-`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `pc-builder-section`, `events`, `affiliate`
+`header`, `gaming-pc`, `searching-category`, `featured-section`, `why-choose-us`, `testimonial`, `footer`, `partner-brand`, `help-support`, `pc-builder-section`, `events`, `affiliate`, `legal`
 
 ### Affiliate (Admin)
 | Method | URL | Route Name |

@@ -189,6 +189,7 @@ const rawMainNavItems: NavItemWithPermission[] = [
             'landingpage-pc-builder-page',
             'landingpage-event-page',
             'landingpage-portfolio-page',
+            'landingpage-legal-page',
             'affiliate-landing-page',
             'page-builder-page',
         ],
@@ -278,6 +279,12 @@ const rawMainNavItems: NavItemWithPermission[] = [
                 href: route('landingpage.affiliate.index'),
                 isActive: route().current('landingpage.affiliate.*'),
                 permission: 'affiliate-landing-page',
+            },
+            {
+                title: 'Kebijakan & Legal',
+                href: route('landingpage.legal.index'),
+                isActive: route().current('landingpage.legal.*'),
+                permission: 'landingpage-legal-page',
             },
             {
                 title: 'Halaman Kustom',

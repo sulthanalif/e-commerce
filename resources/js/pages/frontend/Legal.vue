@@ -646,14 +646,32 @@ const formattedDate = computed(() => {
     margin: 0 0 16px;
 }
 
-.jp-legal-article-body :deep(ul),
-.jp-legal-article-body :deep(ol) {
+.jp-legal-article-body :deep(ul) {
+    list-style-type: disc !important;
     margin: 0 0 20px;
-    padding-left: 24px;
+    padding-left: 28px;
+}
+
+.jp-legal-article-body :deep(ol) {
+    list-style-type: decimal !important;
+    margin: 0 0 20px;
+    padding-left: 28px;
 }
 
 .jp-legal-article-body :deep(li) {
+    display: list-item !important;
     margin-bottom: 8px;
+    line-height: 1.65;
+}
+
+.jp-legal-article-body :deep(ul ul) {
+    list-style-type: circle !important;
+    margin: 6px 0 6px 20px;
+}
+
+.jp-legal-article-body :deep(ol ol) {
+    list-style-type: lower-alpha !important;
+    margin: 6px 0 6px 20px;
 }
 
 .jp-legal-article-body :deep(strong) {

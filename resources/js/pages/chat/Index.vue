@@ -79,7 +79,7 @@ const props = defineProps<{
     canManage?: boolean;
 }>();
 
-const { isPusherActive, listenInbox, listenSession, leaveSession } = useChatRealtime(props.pusher);
+const { isPusherActive, listenInbox } = useChatRealtime(props.pusher);
 
 type InboxItem = {
     id: string;
@@ -174,22 +174,49 @@ onMounted(() => {
     }
 
     listenInbox((payload: any) => {
-        const s = sessions.value.find((x) => x.id === payload.sessionId);
-        if (s) {
+        const isCurrentThread = selectedId.value === payload.sessionId;
+        const isViewing = isCurrentThread && !document.hidden && document.hasFocus();
+
+        // 1. Jika thread sedang dibuka, langsung masukkan pesan ke percakapan.
+        if (isCurrentThread) {
+            const atBottom = listEl.value
+                ? listEl.value.scrollHeight - listEl.value.scrollTop - listEl.value.clientHeight < 80
+                : true;
+            messages.value = mergeMessages(messages.value, [payload.message]);
+            if (session.value && payload.assignedTo !== undefined) {
+                session.value = {
+                    ...session.value,
+                    assigned_to: payload.assignedTo,
+                    assigned_to_name: payload.assignedName,
+                    is_mine: currentUserId.value ? payload.assignedTo === currentUserId.value : false,
+                };
+            }
+            if (atBottom) scrollToBottom();
+        }
+
+        // 2. Update daftar kotak masuk secara instan + geser ke paling atas.
+        const idx = sessions.value.findIndex((x) => x.id === payload.sessionId);
+        if (idx !== -1) {
+            const s = sessions.value[idx];
             s.last_message = payload.message;
             s.last_message_at = payload.message.created_at;
-            s.admin_unread = payload.adminUnread;
+            s.admin_unread = isViewing ? 0 : payload.adminUnread;
             s.awaiting_reply = payload.awaitingReply;
             if (payload.assignedTo !== undefined) {
                 s.assigned_to = payload.assignedTo;
                 s.assigned_to_name = payload.assignedName;
                 s.is_mine = currentUserId.value ? payload.assignedTo === currentUserId.value : false;
             }
-        } else {
-            reloadInbox();
+            if (tab.value === 'open' && idx > 0) {
+                sessions.value.splice(idx, 1);
+                sessions.value.unshift(s);
+            }
         }
 
-        const isViewing = selectedId.value === payload.sessionId && !document.hidden && document.hasFocus();
+        // 3. Sinkronkan badge counter (Terbuka, Semua, Chat Saya, Antrean) & sesi baru tanpa flicker skeleton.
+        refreshInbox();
+
+        // 4. Notifikasi (chime / pop-up) hanya untuk pesan pelanggan yang relevan dengan staf ini.
         if (!payload.isAdmin) {
             const isAssignedToOther = payload.assignedTo && payload.assignedTo !== currentUserId.value && !canManage.value;
             if (!isAssignedToOther) {
@@ -246,6 +273,24 @@ const reloadInbox = async () => {
     } finally {
         listLoading.value = false;
     }
+};
+
+/** Refresh diam-diam tanpa skeleton agar daftar & badge selalu sinkron saat ada event realtime. */
+let inboxRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+const refreshInbox = () => {
+    if (nextPage.value && sessions.value.length > 30) return;
+    clearTimeout(inboxRefreshTimer);
+    inboxRefreshTimer = setTimeout(async () => {
+        try {
+            const fresh = await fetchInbox();
+            const viewingId = !document.hidden && document.hasFocus() ? selectedId.value : null;
+            sessions.value = viewingId
+                ? fresh.map((item) => (item.id === viewingId ? { ...item, admin_unread: 0 } : item))
+                : fresh;
+        } catch {
+            // Biarkan daftar terakhir tetap tampil
+        }
+    }, 150);
 };
 
 const loadMore = async () => {
@@ -689,28 +734,6 @@ watch(
     { immediate: true },
 );
 
-watch(selectedId, (newId, oldId) => {
-    if (oldId) leaveSession(oldId);
-    if (newId) {
-        listenSession(newId, (payload: any) => {
-            messages.value = mergeMessages(messages.value, [payload.message]);
-            nextTick(scrollToBottom);
-
-            if (!payload.isAdmin) {
-                if (document.hidden || !document.hasFocus()) {
-                    notifyIncomingChat({
-                        customerName: payload.customerName,
-                        body: payload.message.body,
-                        sessionId: payload.sessionId,
-                    });
-                } else {
-                    playNotificationChime();
-                }
-            }
-        });
-    }
-});
-
 const send = async () => {
     const text = draft.value.trim();
     const productRef = pendingProduct.value ? { type: 'product', id: pendingProduct.value.id } : null;
@@ -729,11 +752,21 @@ const send = async () => {
         messages.value = mergeMessages(messages.value, [data.message]);
         sessions.value = sessions.value.map((s) =>
             s.id === data.session.id
-                ? { ...s, awaiting_reply: false, last_message: { body, is_admin: true }, last_message_at: data.message.created_at }
+                ? {
+                      ...s,
+                      awaiting_reply: false,
+                      admin_unread: 0,
+                      assigned_to: data.session.assigned_to,
+                      assigned_to_name: data.session.assigned_to_name,
+                      is_mine: data.session.is_mine,
+                      last_message: { body, is_admin: true },
+                      last_message_at: data.message.created_at,
+                  }
                 : s,
         );
         if (awaitingOnly.value) sessions.value = sessions.value.filter((s) => s.id !== data.session.id || s.awaiting_reply);
         await scrollToBottom();
+        refreshInbox();
         threadPoll.bump();
     } catch (e: any) {
         const status = e?.response?.status;

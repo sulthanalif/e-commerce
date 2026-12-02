@@ -221,9 +221,10 @@ export async function registerServiceWorkerAndPush(vapidPublicKey?: string): Pro
     }
 
     try {
-        const reg = await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.register('/sw.js');
         if (!vapidPublicKey) return true;
 
+        const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
         if (!sub) {
             sub = await reg.pushManager.subscribe({
@@ -232,8 +233,9 @@ export async function registerServiceWorkerAndPush(vapidPublicKey?: string): Pro
             });
         }
 
+        const encoding = (PushManager as any).supportedContentEncodings?.[0] ?? 'aes128gcm';
         const axios = (await import('axios')).default;
-        await axios.post('/admin/chat/push-subscriptions', sub.toJSON());
+        await axios.post('/admin/chat/push-subscriptions', { ...sub.toJSON(), encoding });
         return true;
     } catch (e) {
         console.warn('Gagal mendaftarkan Push Subscription:', e);

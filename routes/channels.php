@@ -9,8 +9,8 @@ Broadcast::channel('chat.session.{sessionId}', function ($user, string $sessionI
         return false;
     }
 
-    // Staf admin/sales selalu boleh mendengarkan pesan masuk
-    if ($user instanceof User && $user->hasRole(['superadmin', 'admin', 'sales'])) {
+    // Staf dengan akses chat selalu boleh mendengarkan pesan masuk
+    if ($user instanceof User && ($user->can('chat-page') || $user->hasRole(['superadmin', 'admin', 'sales']))) {
         return true;
     }
 
@@ -27,5 +27,5 @@ Broadcast::channel('chat.inbox', function ($user) {
     if (!$user) {
         return false;
     }
-    return $user instanceof User && $user->hasRole(['superadmin', 'admin', 'sales']);
+    return $user instanceof User && ($user->can('chat-page') || $user->hasRole(['superadmin', 'admin', 'sales']));
 });

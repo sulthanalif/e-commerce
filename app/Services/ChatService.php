@@ -96,7 +96,7 @@ class ChatService
             abort(422, 'Fitur chat untuk akun Anda sedang dibatasi sementara karena indikasi spam atau penyalahgunaan. Silakan hubungi kami lewat WhatsApp.');
         }
 
-        return DB::transaction(function () use ($user, $body, $ref) {
+        $message = DB::transaction(function () use ($user, $body, $ref) {
             // Kunci baris user supaya dua pesan yang datang bersamaan tidak membuat dua sesi terbuka.
             User::whereKey($user->id)->lockForUpdate()->first();
 
@@ -121,9 +121,7 @@ class ChatService
             return $message;
         });
 
-        if ($message) {
-            $this->dispatchRealtimeAndPush($session, $message);
-        }
+        $this->dispatchRealtimeAndPush($message);
 
         return $message;
     }
@@ -208,9 +206,7 @@ class ChatService
             return $message;
         });
 
-        if ($message) {
-            $this->dispatchRealtimeAndPush(null, $message);
-        }
+        $this->dispatchRealtimeAndPush($message);
 
         return [$message, $token];
     }
@@ -220,7 +216,7 @@ class ChatService
     {
         $this->rejectBlockedGuest($token, $ip);
 
-        return DB::transaction(function () use ($token, $body, $ref) {
+        $message = DB::transaction(function () use ($token, $body, $ref) {
             $session = $token
                 ? ChatSession::where('guest_token_hash', $this->guestHash($token))
                     ->where('status', ChatSession::STATUS_OPEN)
@@ -247,9 +243,7 @@ class ChatService
             return $message;
         });
 
-        if ($message) {
-            $this->dispatchRealtimeAndPush(null, $message);
-        }
+        $this->dispatchRealtimeAndPush($message);
 
         return $message;
     }
@@ -301,7 +295,7 @@ class ChatService
 
     public function sendFromAdmin(ChatSession $session, User $admin, string $body, ?array $ref = null): ?ChatMessage
     {
-        return DB::transaction(function () use ($session, $admin, $body, $ref) {
+        $message = DB::transaction(function () use ($session, $admin, $body, $ref) {
             $session = ChatSession::whereKey($session->id)->lockForUpdate()->first();
             if (! $session->isOpen()) {
                 return null;
@@ -334,7 +328,7 @@ class ChatService
         });
 
         if ($message) {
-            $this->dispatchRealtimeAndPush($session, $message);
+            $this->dispatchRealtimeAndPush($message);
         }
 
         return $message;
@@ -844,19 +838,18 @@ class ChatService
         ] : null;
     }
 
-    private function dispatchRealtimeAndPush(?ChatSession $session, ChatMessage $message): void
+    private function dispatchRealtimeAndPush(ChatMessage $message): void
     {
-        if (! $session) {
-            $session = $message->session ?: ChatSession::find($message->chat_session_id);
-        }
+        $session = ChatSession::with('assignedStaff:id,name')->find($message->chat_session_id);
         if (! $session) {
             return;
         }
 
-        // 1. Broadcast Pusher Event (ChatMessageSent)
+        // 1. Broadcast Pusher Event (ChatMessageSent — synchronous agar jalan di shared hosting tanpa queue worker)
         try {
-            $presented = $this->presentMessage($message);
-            event(new ChatMessageSent($session, $presented));
+            if (ChatMessageSent::applyPusherConfig()) {
+                event(new ChatMessageSent($session, $this->presentMessage($message)));
+            }
         } catch (\Throwable $e) {
             Log::warning('Gagal broadcast ChatMessageSent: ' . $e->getMessage());
         }
@@ -866,6 +859,13 @@ class ChatService
             $webpushEnabled = filter_var(StoreSetting::get('webpush_enabled', true), FILTER_VALIDATE_BOOLEAN);
             if (! $webpushEnabled) {
                 return;
+            }
+
+            if (! config('webpush.vapid.public_key')) {
+                $publicKey = StoreSetting::get('webpush_vapid_public_key');
+                if ($publicKey) {
+                    config(['webpush.vapid.public_key' => $publicKey]);
+                }
             }
 
             $target = StoreSetting::get('chat_notif_target', 'staff_only');

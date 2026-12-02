@@ -24,7 +24,7 @@ class PushSubscriptionController extends Controller
         $endpoint = $validated['endpoint'];
         $key = $validated['keys']['p256dh'] ?? null;
         $token = $validated['keys']['auth'] ?? null;
-        $encoding = $validated['encoding'] ?? 'aesgcm';
+        $encoding = $validated['encoding'] ?? 'aes128gcm';
 
         $user->updatePushSubscription($endpoint, $key, $token, $encoding);
 

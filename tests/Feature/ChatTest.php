@@ -191,3 +191,65 @@ test('admin can search active products and reply with product card ref', functio
         ->assertOk()
         ->assertJsonPath('messages.1.ref.title', 'RTX 4070 Super 12GB');
 });
+
+test('chat messages dispatch ChatMessageSent synchronously across customer, guest, and admin paths', function () {
+    \Illuminate\Support\Facades\Event::fake([\App\Events\ChatMessageSent::class]);
+
+    StoreSetting::set('pusher_enabled', '1');
+    StoreSetting::set('pusher_app_id', '123456');
+    StoreSetting::set('pusher_app_key', 'test-key');
+    StoreSetting::set('pusher_app_secret', 'test-secret');
+    StoreSetting::set('pusher_app_cluster', 'ap1');
+
+    expect(is_subclass_of(\App\Events\ChatMessageSent::class, \Illuminate\Contracts\Broadcasting\ShouldBroadcastNow::class))->toBeTrue();
+
+    // 1. Customer message
+    $sessionId = sendAsCustomer($this->customer, 'Halo dari pelanggan')->assertCreated()->json('session.id');
+
+    // 2. Admin reply
+    $this->actingAs($this->admin)->postJson(route('admin-chat.send', $sessionId), ['body' => 'Halo balik'])->assertCreated();
+
+    // 3. Guest start + follow-up message
+    $chatService = app(\App\Services\ChatService::class);
+    [$firstGuestMsg, $guestToken] = $chatService->startGuest('Sulthan', 'Pesan pertama tamu', null, null, '127.0.0.1');
+    $chatService->sendFromGuest($guestToken, 'Pesan kedua tamu', null, '127.0.0.1');
+
+    \Illuminate\Support\Facades\Event::assertDispatchedTimes(\App\Events\ChatMessageSent::class, 4);
+});
+
+test('broadcasting auth signs private chat channels dynamically from store settings even when default driver is log', function () {
+    config(['broadcasting.default' => 'log']);
+
+    StoreSetting::set('pusher_enabled', '1');
+    StoreSetting::set('pusher_app_id', '123456');
+    StoreSetting::set('pusher_app_key', 'test-key');
+    StoreSetting::set('pusher_app_secret', 'test-secret');
+    StoreSetting::set('pusher_app_cluster', 'ap1');
+
+    // Staf dengan permission chat-page diizinkan subscribe ke private-chat.inbox
+    $this->actingAs($this->admin)
+        ->postJson('/broadcasting/auth', [
+            'socket_id'    => '12345.67890',
+            'channel_name' => 'private-chat.inbox',
+        ])
+        ->assertOk()
+        ->assertJsonStructure(['auth'])
+        ->assertJsonPath('auth', 'test-key:' . hash_hmac('sha256', '12345.67890:private-chat.inbox', 'test-secret'));
+
+    // Pelanggan biasa ditolak subscribe ke private-chat.inbox
+    $this->actingAs($this->customer)
+        ->postJson('/broadcasting/auth', [
+            'socket_id'    => '12345.67890',
+            'channel_name' => 'private-chat.inbox',
+        ])
+        ->assertForbidden();
+
+    // Saat Pusher dimatikan, /broadcasting/auth langsung ditolak (bukan 200 kosong dari LogBroadcaster)
+    StoreSetting::set('pusher_enabled', '0');
+    $this->actingAs($this->admin)
+        ->postJson('/broadcasting/auth', [
+            'socket_id'    => '12345.67890',
+            'channel_name' => 'private-chat.inbox',
+        ])
+        ->assertForbidden();
+});

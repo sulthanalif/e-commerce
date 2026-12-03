@@ -83,11 +83,31 @@ const guestStart = computed(
     () => !user.value && guestChatEnabled.value && (!session.value || isClosed.value),
 );
 
-const QUICK_QUESTIONS = [
-    'Saya mau cek status pesanan saya',
-    'Apakah produk yang saya lihat ready stok?',
-    'Minta rekomendasi rakitan PC sesuai budget',
-];
+const quickQuestions = computed(() =>
+    pendingRef.value?.type === 'product'
+        ? [
+              'Apakah produk ini ready stok?',
+              'Minta rekomendasi rakitan PC sesuai budget',
+              'Saya mau cek status pesanan saya',
+          ]
+        : [
+              'Saya mau cek status pesanan saya',
+              'Minta rekomendasi rakitan PC sesuai budget',
+          ],
+);
+
+/** Otomatis lampirkan produk/pesanan halaman aktif saat drawer dibuka dari tombol umum (float, menu, bantuan). */
+const pageContextRef = (): ChatOpenDetail | null => {
+    if (page.component === 'frontend/ProductDetail') {
+        const p = (page.props as any).product as { id?: string; name?: string } | undefined;
+        if (p?.id && p?.name) return { type: 'product', id: String(p.id), title: p.name };
+    }
+    if (user.value && page.component === 'frontend/OrderDetail') {
+        const o = (page.props as any).order as { order_number?: string } | undefined;
+        if (o?.order_number) return { type: 'order', id: o.order_number, title: `Pesanan #${o.order_number}` };
+    }
+    return null;
+};
 
 // ─── Data ────────────────────────────────────────────────────
 
@@ -328,6 +348,10 @@ const visitRef = (url: string) => {
     router.visit(url);
 };
 
+const onShow = () => {
+    pendingRef.value ??= pageContextRef();
+};
+
 const onShown = () => {
     isOpen.value = true;
     badgePoll.stop();
@@ -350,6 +374,7 @@ const onOpenRequest = async (e: Event) => {
 };
 
 onMounted(async () => {
+    root.value?.addEventListener('show.bs.offcanvas', onShow);
     root.value?.addEventListener('shown.bs.offcanvas', onShown);
     root.value?.addEventListener('hidden.bs.offcanvas', onHidden);
     window.addEventListener('jp-chat-open', onOpenRequest);
@@ -515,7 +540,7 @@ onUnmounted(() => {
                         </p>
                         <div class="jp-chat-chips">
                             <button
-                                v-for="q in QUICK_QUESTIONS"
+                                v-for="q in quickQuestions"
                                 :key="q"
                                 type="button"
                                 class="jp-chat-chip"

@@ -152,6 +152,33 @@ test('the hourly cap stops new guest sessions', function () {
     expect(ChatSession::count())->toBe(30);
 });
 
+test('a guest can attach an active product when starting a chat', function () {
+    $category = \App\Models\Category::create(['name' => 'GPU', 'slug' => 'gpu-' . uniqid(), 'is_active' => true]);
+    $product = \App\Models\Product::create([
+        'category_id' => $category->id,
+        'name'        => 'RTX 4070 Super',
+        'slug'        => 'rtx-4070-super-' . uniqid(),
+        'description' => 'GPU gaming',
+        'is_active'   => true,
+    ]);
+    \App\Models\ProductSku::create([
+        'product_id' => $product->id,
+        'sku_code'   => 'SKU-G-' . uniqid(),
+        'price'      => 9500000,
+        'stock'      => 3,
+        'weight'     => 1000,
+    ]);
+
+    $res = startGuest([
+        'body' => 'Apakah produk ini ready stok?',
+        'ref'  => ['type' => 'product', 'id' => $product->id],
+    ])->assertCreated();
+
+    expect($res->json('message.ref.type'))->toBe('product')
+        ->and($res->json('message.ref.title'))->toBe('RTX 4070 Super')
+        ->and($res->json('message.ref.url'))->toBe('/product/' . $product->id);
+});
+
 test('a guest cannot attach an order', function () {
     $owner = User::factory()->create();
     Order::create([

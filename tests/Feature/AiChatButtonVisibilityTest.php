@@ -14,6 +14,8 @@ class AiChatButtonVisibilityTest extends TestCase
 
     public function test_button_hidden_for_roles_blocked_from_admin_routes(): void
     {
+        // setelan di-memo static per proses; kosongkan supaya tidak terbawa dari tes lain
+        (new \ReflectionProperty(\App\Http\Middleware\HandleInertiaRequests::class, 'cachedSettings'))->setValue(null, null);
         StoreSetting::set('chat_ai_enabled', '1');
         StoreSetting::set('chat_ai_role_permissions', json_encode([
             'admin' => ['enabled' => true], 'sales' => ['enabled' => true],

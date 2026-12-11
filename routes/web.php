@@ -229,6 +229,7 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::post('/chat', [\App\Http\Controllers\AiChatController::class, 'chat'])->name('chat');
             Route::post('/chat/execute', [\App\Http\Controllers\AiChatController::class, 'execute'])->name('chat.execute');
             Route::get('/commands', [\App\Http\Controllers\AiChatController::class, 'commands'])->name('commands');
+            Route::post('/feedback', [\App\Http\Controllers\AiChatController::class, 'feedback'])->name('feedback');
         });
 
         Route::middleware(['throttle:30,1'])->group(function () {

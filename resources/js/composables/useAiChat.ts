@@ -9,6 +9,8 @@ export interface ChatMessage {
     timestamp: Date;
     /** Ringkasan hasil tool dari server; tidak ditampilkan, dikirim lagi supaya AI ingat ID/nama */
     context?: string;
+    feedback?: 'up' | 'down';
+    feedbackId?: string;
 }
 
 export interface PendingConfirmation {
@@ -207,6 +209,31 @@ export function useAiChat() {
         }
     }
 
+    /** 👍/👎 untuk satu jawaban AI; pertanyaannya = pesan user tepat sebelum jawaban itu. */
+    async function rateMessage(msg: ChatMessage, rating: 'up' | 'down') {
+        const i = messages.value.indexOf(msg);
+        const question = messages.value
+            .slice(0, i)
+            .reverse()
+            .find((m) => m.role === 'user')?.content;
+        if (!question || msg.feedback === rating) return;
+
+        const previous = msg.feedback;
+        msg.feedback = rating; // langsung terlihat, dibatalkan kalau gagal tersimpan
+        try {
+            const { data } = await axios.post(route('ai.feedback'), {
+                id: msg.feedbackId,
+                rating,
+                question,
+                answer: msg.content,
+            });
+            msg.feedbackId = data.id;
+        } catch {
+            msg.feedback = previous;
+        }
+        saveToSession(messages.value);
+    }
+
     function cancelAction() {
         pendingConfirmation.value = null;
         addMessage('assistant', 'Aksi dibatalkan.');
@@ -231,6 +258,7 @@ export function useAiChat() {
         sendMessage,
         confirmAction,
         cancelAction,
+        rateMessage,
         clearHistory,
         toggle,
     };

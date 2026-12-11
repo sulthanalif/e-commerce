@@ -156,3 +156,12 @@ Penjualan dihitung dari order berstatus paid, processing, shipping, completed.
 - `analyze_funnel`: dilihat → keranjang → terjual per produk (dari `product_events`), plus daftar `viewed_not_sold` (≥ 20 view, 0 terjual) dan `carted_not_sold`.
 
 Tes: `tests/Feature/AiStoreInsightTest.php`.
+
+---
+
+## Penilaian jawaban (👍/👎)
+
+- Tombol suka/tidak suka di bawah setiap jawaban AI (kecuali pesan error). `POST /ai/feedback` menyimpan rating + pertanyaan (pesan user sebelumnya) + jawaban ke tabel `ai_feedback` (model `AiFeedback`). Menilai ulang jawaban yang sama menimpa rating lama milik user itu sendiri.
+- Setelan → Chat AI menampilkan jumlah 👍/👎 dan 20 jawaban 👎 terbaru beserta pertanyaannya, untuk menemukan jenis pertanyaan yang masih gagal.
+
+Tes: `tests/Feature/AiFeedbackTest.php`.

@@ -20,8 +20,11 @@ import {
     EyeOff,
     Key,
     Loader2,
+    MessageSquareWarning,
     ShieldCheck,
     Thermometer,
+    ThumbsDown,
+    ThumbsUp,
     XCircle,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
@@ -45,7 +48,19 @@ interface Settings {
     chat_ai_role_permissions: Record<string, RolePermission>;
 }
 
-const props = defineProps<{ settings: Settings }>();
+interface Feedback {
+    up: number;
+    down: number;
+    recentDown: {
+        id: string;
+        question: string;
+        answer: string;
+        user: string;
+        at: string;
+    }[];
+}
+
+const props = defineProps<{ settings: Settings; feedback: Feedback }>();
 
 const page = usePage();
 const flash = computed(
@@ -623,6 +638,77 @@ const providerLabels: Record<string, string> = {
                 <Button @click="submit" :disabled="form.processing">
                     {{ form.processing ? 'Menyimpan...' : 'Simpan Pengaturan' }}
                 </Button>
+            </div>
+
+            <!-- ── Penilaian jawaban AI (👍/👎 dari admin) ── -->
+            <div class="flex flex-col gap-4 rounded-xl border bg-card p-6">
+                <div class="flex items-center gap-3 border-b pb-2">
+                    <div
+                        class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10"
+                    >
+                        <MessageSquareWarning class="h-5 w-5 text-primary" />
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-sm font-semibold">
+                            Penilaian Jawaban AI
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            Dari tombol suka/tidak suka di bawah jawaban chat.
+                            Pertanyaan yang sering dinilai jelek menunjukkan
+                            bagian AI yang perlu diperbaiki.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-3 text-sm">
+                        <span
+                            class="flex items-center gap-1 text-emerald-600"
+                            :title="`${feedback.up} jawaban dinilai membantu`"
+                        >
+                            <ThumbsUp class="h-4 w-4" />
+                            {{ feedback.up }}
+                        </span>
+                        <span
+                            class="flex items-center gap-1 text-red-600"
+                            :title="`${feedback.down} jawaban dinilai kurang tepat`"
+                        >
+                            <ThumbsDown class="h-4 w-4" />
+                            {{ feedback.down }}
+                        </span>
+                    </div>
+                </div>
+
+                <p
+                    v-if="!feedback.recentDown.length"
+                    class="text-sm text-muted-foreground"
+                >
+                    Belum ada jawaban yang dinilai kurang tepat.
+                </p>
+
+                <ul v-else class="flex flex-col divide-y">
+                    <li
+                        v-for="f in feedback.recentDown"
+                        :key="f.id"
+                        class="py-3 first:pt-0 last:pb-0"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            {{ f.user }} · {{ f.at }}
+                        </p>
+                        <p class="mt-1 text-sm font-medium">
+                            {{ f.question }}
+                        </p>
+                        <details class="mt-1 text-sm">
+                            <summary
+                                class="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+                            >
+                                Lihat jawaban AI
+                            </summary>
+                            <p
+                                class="mt-2 rounded-lg bg-muted px-3 py-2 text-xs whitespace-pre-wrap"
+                            >
+                                {{ f.answer }}
+                            </p>
+                        </details>
+                    </li>
+                </ul>
             </div>
         </div>
     </AppLayout>

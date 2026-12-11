@@ -373,6 +373,24 @@ Jawab "Oke, aku buatkan drafnya" lalu langsung panggil create_blog_post dalam 1 
 PROMPT;
     }
 
+    /** Simpan 👍/👎 untuk satu jawaban AI. Bisa diubah: penilaian ulang untuk jawaban yang sama menimpa yang lama. */
+    public function feedback(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'id'       => ['nullable', 'ulid'],
+            'rating'   => ['required', 'in:up,down'],
+            'question' => ['required', 'string', 'max:4000'],
+            'answer'   => ['required', 'string', 'max:12000'],
+        ]);
+
+        $feedback = \App\Models\AiFeedback::updateOrCreate(
+            ['id' => $v['id'] ?? null, 'user_id' => $request->user()->id],
+            ['rating' => $v['rating'], 'question' => $v['question'], 'answer' => $v['answer']],
+        );
+
+        return response()->json(['id' => $feedback->id]);
+    }
+
     /** Daftar slash command untuk menu "/" di widget, sudah disaring sesuai izin user. */
     public function commands(Request $request): JsonResponse
     {

@@ -7,6 +7,8 @@ import {
     Loader2,
     Send,
     Sparkles,
+    ThumbsDown,
+    ThumbsUp,
     Trash2,
     X,
     XCircle,
@@ -28,6 +30,7 @@ const {
     sendMessage,
     confirmAction,
     cancelAction,
+    rateMessage,
     clearHistory,
     toggle,
 } = useAiChat();
@@ -277,16 +280,63 @@ function renderMarkdown(text: string): string {
                                     class="ai-md leading-relaxed"
                                     v-html="renderMarkdown(msg.content)"
                                 />
-                                <p
-                                    class="mt-1 text-[10px]"
+                                <div
+                                    class="mt-1 flex items-center gap-1 text-[10px]"
                                     :class="
                                         msg.role === 'user'
-                                            ? 'text-right text-white/60'
+                                            ? 'justify-end text-white/60'
                                             : 'text-muted-foreground'
                                     "
                                 >
-                                    {{ formatTime(msg.timestamp) }}
-                                </p>
+                                    <span>{{ formatTime(msg.timestamp) }}</span>
+                                    <!-- Penilaian jawaban; pesan error tidak dinilai -->
+                                    <template
+                                        v-if="
+                                            msg.role === 'assistant' &&
+                                            !msg.content.startsWith('⚠️')
+                                        "
+                                    >
+                                        <button
+                                            v-for="r in (['up', 'down'] as const)"
+                                            :key="r"
+                                            type="button"
+                                            class="ml-1 flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-background/70 hover:text-foreground"
+                                            :class="
+                                                msg.feedback === r
+                                                    ? r === 'up'
+                                                        ? 'text-emerald-600'
+                                                        : 'text-red-600'
+                                                    : ''
+                                            "
+                                            :aria-label="
+                                                r === 'up'
+                                                    ? 'Jawaban membantu'
+                                                    : 'Jawaban kurang tepat'
+                                            "
+                                            :aria-pressed="msg.feedback === r"
+                                            @click="rateMessage(msg, r)"
+                                        >
+                                            <ThumbsUp
+                                                v-if="r === 'up'"
+                                                class="h-3.5 w-3.5"
+                                                :fill="
+                                                    msg.feedback === 'up'
+                                                        ? 'currentColor'
+                                                        : 'none'
+                                                "
+                                            />
+                                            <ThumbsDown
+                                                v-else
+                                                class="h-3.5 w-3.5"
+                                                :fill="
+                                                    msg.feedback === 'down'
+                                                        ? 'currentColor'
+                                                        : 'none'
+                                                "
+                                            />
+                                        </button>
+                                    </template>
+                                </div>
                             </div>
                         </div>
 

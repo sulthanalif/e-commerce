@@ -44,7 +44,23 @@ class ChatAiController extends Controller implements HasMiddleware
             'chat_ai_role_permissions' => json_decode($raw['chat_ai_role_permissions'] ?? '{}', true) ?: $defaultRolePerms,
         ];
 
-        return Inertia::render('settings/ChatAi', ['settings' => $settings]);
+        $counts = \App\Models\AiFeedback::selectRaw('rating, COUNT(*) as n')->groupBy('rating')->pluck('n', 'rating');
+
+        return Inertia::render('settings/ChatAi', [
+            'settings' => $settings,
+            'feedback' => [
+                'up'   => (int) ($counts['up'] ?? 0),
+                'down' => (int) ($counts['down'] ?? 0),
+                'recentDown' => \App\Models\AiFeedback::with('user:id,name')->where('rating', 'down')->latest()->limit(20)->get()
+                    ->map(fn ($f) => [
+                        'id'       => $f->id,
+                        'question' => $f->question,
+                        'answer'   => $f->answer,
+                        'user'     => $f->user?->name ?? 'User dihapus',
+                        'at'       => $f->created_at->locale('id')->translatedFormat('j M Y, H.i'),
+                    ]),
+            ],
+        ]);
     }
 
     public function update(Request $request): RedirectResponse

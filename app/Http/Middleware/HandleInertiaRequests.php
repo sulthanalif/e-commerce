@@ -304,6 +304,8 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         if (!$user) return false;
+        // sama dengan EnsureAdminAccess: role ini tidak bisa memanggil /ai/chat, jadi tombolnya disembunyikan
+        if ($user->hasAnyRole(['sales', 'user', 'affiliate'])) return false;
 
         $s = $this->settings();
         if (!filter_var($s['chat_ai_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN)) return false;

@@ -86,4 +86,20 @@ class AiChatHistoryTest extends TestCase
         preg_match('/^event: done\ndata: (.*)$/m', $body, $done);
         $this->assertSame('Ada 0 order hari ini.', json_decode($done[1], true)['text']);
     }
+
+    public function test_step_limit_ends_with_a_written_answer_not_raw_tool_output(): void
+    {
+        $call = ['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'get_dashboard_stats', 'args' => []]]]]]]];
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
+            ->push($call)->push($call)->push($call)->push($call)->push($call)->push($call)
+            ->push(self::text('Coba buat voucher untuk pelanggan lama.'))]);
+
+        $res = $this->postJson(route('ai.chat'), ['messages' => [['role' => 'user', 'content' => 'gimana naikin orderan?']]]);
+
+        $this->assertSame('Coba buat voucher untuk pelanggan lama.', $res->json('text'));
+        Http::assertSentCount(7);
+        $last = Http::recorded()->last()[0];
+        $this->assertArrayNotHasKey('tools', $last->data());
+        $this->assertStringNotContainsString('functionCall', json_encode($last->data()));
+    }
 }

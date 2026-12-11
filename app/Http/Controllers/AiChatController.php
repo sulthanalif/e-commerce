@@ -25,6 +25,7 @@ class AiChatController extends Controller
         'voucher'   => ['query_vouchers',      '',               'Daftar voucher aktif',              'Tampilkan voucher yang aktif.', ''],
         'log'       => ['query_activity_logs', '[kata kunci]',   'Log aktivitas admin',               'Tampilkan log aktivitas admin %s.', 'terbaru'],
         'seo'       => ['analyze_blog_seo',    '[judul blog]',   'Cek SEO blog post',                 'Cek SEO blog %s.', 'terbaru'],
+        'saran'     => ['analyze_sales',       '[topik]',        'Minta saran naikkan penjualan',     'Lihat data penjualan dan produk terbaru, lalu beri saran konkret untuk %s.', 'meningkatkan order toko'],
         'blog'      => ['create_blog_post',    '<topik>',        'Buat draft blog post',              'Buatkan blog post tentang %s.', null],
     ];
 
@@ -41,6 +42,7 @@ class AiChatController extends Controller
         'analyze_orders'          => ['📈 Analisis', 'Ringkasan order per periode', 'Bagaimana order minggu ini?'],
         'analyze_products'        => ['📈 Analisis', 'Produk terlaris dan kondisi stok', 'Produk apa yang paling laris?'],
         'analyze_stock'           => ['📈 Analisis', 'Stok habis dan menipis', 'Produk mana yang stoknya menipis?'],
+        'analyze_funnel'          => ['📈 Analisis', 'Produk ramai dilihat tapi tidak laku', 'Produk mana yang banyak dilihat tapi jarang dibeli?'],
         'analyze_blog_seo'        => ['📈 Analisis', 'Skor SEO blog post beserta saran perbaikan', 'Cek SEO blog terbaru'],
         'create_blog_post'        => ['✍️ Konten & produk', 'Tulis draft blog post SEO lalu buka form blog', 'Buatkan blog tentang tips merakit PC gaming'],
         'update_blog_post'        => ['✍️ Konten & produk', 'Edit isi atau meta SEO blog post', 'Perbaiki meta description blog terbaru'],
@@ -184,10 +186,25 @@ class AiChatController extends Controller
             $loopMessages[] = ['role' => 'user',  '_fr' => true, '_name' => $toolName, '_result' => $lastToolResult];
         }
 
-        // Habis max step — format hasil tool terakhir
+        // Langkah habis: minta AI merangkum data yang sudah terkumpul tanpa tool lagi.
+        // Pemanggilan tool diubah jadi teks biasa supaya bisa dikirim tanpa deklarasi tools (semua provider).
+        $status('Menyusun jawaban…');
+        $plain = array_map(fn ($m) => match (true) {
+            !empty($m['_fc']) => ['role' => 'model', 'content' => "[memanggil {$m['_name']}]"],
+            !empty($m['_fr']) => ['role' => 'user', 'content' => "[hasil {$m['_name']}] " . mb_strimwidth((string) json_encode($m['_result'], JSON_UNESCAPED_UNICODE), 0, 4000, '…')],
+            default           => $m,
+        }, $loopMessages);
+        $plain[] = ['role' => 'user', 'content' => 'Data sudah cukup. Jawab pertanyaanku sekarang berdasarkan data di atas, tanpa memanggil tool lagi.'];
+
+        try {
+            $text = $this->provider->chat($plain, [], $systemPrompt)['text'] ?? '';
+        } catch (\Exception) {
+            $text = '';
+        }
+
         return [[
             'type'    => 'text',
-            'text'    => $this->formatToolResult($lastToolName, $lastToolResult),
+            'text'    => $text !== '' ? $text : $this->formatToolResult($lastToolName, $lastToolResult),
             'context' => implode("\n", $context),
         ], 200];
     }
@@ -208,6 +225,7 @@ class AiChatController extends Controller
         'analyze_products'        => 'Menganalisis produk…',
         'analyze_sales'           => 'Menganalisis penjualan…',
         'analyze_stock'           => 'Mengecek stok…',
+        'analyze_funnel'          => 'Menganalisis produk dilihat vs terjual…',
         'analyze_blog_seo'        => 'Mengecek SEO blog…',
         'get_blog_metadata'       => 'Mengambil kategori & tag blog…',
         'create_blog_post'        => 'Menyiapkan form blog…',
@@ -291,16 +309,31 @@ class AiChatController extends Controller
     private function buildSystemPrompt($user, string $currentPage): string
     {
         $roleName = $user->getRoleNames()->first() ?? 'user';
+        $today    = now()->locale('id')->translatedFormat('l, j F Y, H.i') . ' WIB';
+        $snapshot = $this->tools->storeSnapshot($user) ?: '- (tidak ada data yang bisa diakses role ini)';
 
         return <<<PROMPT
-Kamu adalah asisten admin untuk toko e-commerce Jaya PC Jakarta.
-Kamu membantu admin mengelola data: produk, order, user, voucher, dan laporan.
-Jawab dalam bahasa Indonesia yang singkat, jelas, dan profesional.
-Gunakan tools yang tersedia untuk membaca dan memodifikasi data.
+Kamu adalah asisten admin untuk toko e-commerce Jaya PC Jakarta (toko komputer, PC rakitan, dan komponen).
+Kamu teman diskusi admin soal toko ini: menjawab pertanyaan data, memberi saran, dan mengelola data lewat tools.
+Jawab dalam bahasa Indonesia yang santai tapi jelas, seperti rekan kerja yang paham toko online.
+
+CAKUPAN:
+- Boleh: semua hal tentang toko dan website ini (produk, order, pelanggan, stok, harga, promo, voucher, blog/SEO, affiliate, katalog, landing page, pengiriman), strategi jualan online, marketing toko, dan cara memakai panel admin.
+- Di luar itu (politik, PR sekolah, coding umum, curhat pribadi, topik yang tidak berhubungan dengan toko), tolak dengan satu kalimat ramah lalu tawarkan bantuan yang terkait toko.
+
+MODE NGOBROL vs MODE DATA:
+- Pertanyaan data atau perintah ("berapa order hari ini", "ubah stok") → pakai tools.
+- Pertanyaan saran atau diskusi ("gimana cara naikin orderan", "promo apa yang cocok", "kenapa penjualan turun") → jawab sebagai konsultan e-commerce. Ambil paling banyak 1-2 data yang benar-benar relevan (misal analyze_sales dan analyze_products), lalu berikan 3-5 saran konkret yang bisa langsung dijalankan di website ini, masing-masing menyebut fiturnya (buat voucher, diskon produk, blog SEO, program affiliate, katalog PDF untuk WhatsApp, landing page event). Hubungkan saran dengan angka dari data, jangan saran generik.
+- Obrolan ringan atau sapaan → balas singkat dan natural tanpa tools.
 Untuk aksi edit atau hapus, SELALU gunakan tool dan biarkan sistem yang meminta konfirmasi.
 Jika diminta melakukan sesuatu yang tidak ada toolnya atau tidak punya izin, beritahu dengan sopan.
 Role user saat ini: {$roleName}.
 Halaman yang sedang dibuka: {$currentPage}.
+Waktu sekarang: {$today}.
+
+KONDISI TOKO SAAT INI (diperbarui tiap 10 menit, pakai untuk konteks dan saran tanpa perlu memanggil tool):
+{$snapshot}
+Untuk detail lebih dalam (periode lain, produk tertentu, corong dilihat→keranjang→terjual) baru pakai tools.
 
 FORMAT JAWABAN (ditampilkan di widget chat selebar ±400px, mendukung markdown):
 - Mulai dengan satu kalimat inti yang menjawab pertanyaan, misalnya "Ada 1 produk dengan stok menipis, tidak ada yang habis."
@@ -532,7 +565,7 @@ PROMPT;
         $lines = ["**Daftar Order ({$count} hasil):**"];
         foreach ($orders as $o) {
             $total = number_format($o['grand_total'] ?? 0, 0, ',', '.');
-            $lines[] = "- [{$o['order_number']}] {$o['user_name']} — **{$o['status']}** — Rp {$total} ({$o['created_at']})";
+            $lines[] = "- [{$o['order_number']}] {$o['user_name']}, **{$o['status']}**, Rp {$total} ({$o['created_at']})";
         }
         return implode("\n", $lines);
     }
@@ -544,7 +577,7 @@ PROMPT;
         $lines = ["**Daftar Produk ({$count} hasil):**"];
         foreach ($products as $p) {
             $price = number_format($p['min_price'] ?? 0, 0, ',', '.');
-            $lines[] = "- {$p['name']} ({$p['brand']}) — stok: **{$p['total_stock']}** — ab Rp {$price}";
+            $lines[] = "- {$p['name']} ({$p['brand']}): stok **{$p['total_stock']}**, mulai Rp {$price}";
         }
         return implode("\n", $lines);
     }
@@ -556,7 +589,7 @@ PROMPT;
         $lines = ["**Daftar User ({$count} hasil):**"];
         foreach ($users as $u) {
             $roles = is_array($u['roles']) ? implode(', ', (array)$u['roles']) : $u['roles'];
-            $lines[] = "- {$u['name']} ({$u['email']}) — {$roles}";
+            $lines[] = "- {$u['name']} ({$u['email']}), {$roles}";
         }
         return implode("\n", $lines);
     }
@@ -568,7 +601,7 @@ PROMPT;
         $lines = ["**Daftar Voucher ({$count} hasil):**"];
         foreach ($vouchers as $v) {
             $status = $v['is_active'] ? 'aktif' : 'nonaktif';
-            $lines[] = "- **{$v['code']}** — {$v['type']} {$v['value']} — {$status}";
+            $lines[] = "- **{$v['code']}**: {$v['type']} {$v['value']}, {$status}";
         }
         return implode("\n", $lines);
     }
@@ -579,7 +612,7 @@ PROMPT;
         $count = count($logs);
         $lines = ["**Log Aktivitas ({$count} hasil):**"];
         foreach ($logs as $log) {
-            $lines[] = "- [{$log['created_at']}] **{$log['actor']}** — {$log['module']}/{$log['action']}: {$log['description']}";
+            $lines[] = "- [{$log['created_at']}] **{$log['actor']}**, {$log['module']}/{$log['action']}: {$log['description']}";
         }
         return implode("\n", $lines);
     }

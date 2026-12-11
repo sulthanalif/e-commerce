@@ -132,3 +132,27 @@ Widget memanggil `POST /ai/chat` dengan `Accept: text/event-stream`. Server meng
 Header `X-Accel-Buffering: no` mencegah nginx menahan event. Kalau server lain (Apache/LiteSpeed/CDN) tetap mem-buffer, status tidak tampil tapi jawaban akhir tetap datang.
 
 Tes: `AiChatHistoryTest::test_stream_sends_step_status_then_final_answer`.
+
+---
+
+## Mode ngobrol
+
+- System prompt membedakan pertanyaan data (pakai tools), pertanyaan saran/diskusi (ambil 1-2 data relevan lalu beri 3-5 saran yang menyebut fitur website), dan obrolan ringan (tanpa tools).
+- Cakupan dibatasi ke toko dan website ini; topik di luar itu ditolak dengan sopan.
+- Kalau 6 langkah tool habis, server meminta AI merangkum data yang sudah terkumpul (tanpa tools) alih-alih menampilkan hasil mentah tool terakhir.
+- Slash command `/saran [topik]`.
+
+---
+
+## Kondisi toko di system prompt
+
+`AiToolsService::storeSnapshot($user)` menambahkan ke system prompt: waktu sekarang, penjualan bulan ini s.d. hari ini vs periode sama bulan lalu, 5 produk terlaris 30 hari, order yang perlu ditindak, diskon & voucher aktif, dan ringkasan stok. Data di-cache 10 menit (`ai_store_snapshot`), lalu tiap baris disaring sesuai permission user (`laporan-sales`, `laporan-products`, `order-page`, `product-page`, `voucher-page`, `laporan-stock`).
+
+Penjualan dihitung dari order berstatus paid, processing, shipping, completed.
+
+## Tool analisis
+
+- `analyze_sales`: periode berjalan vs periode sebelumnya dengan panjang sama, pertumbuhan %, 5 produk dengan revenue tertinggi.
+- `analyze_funnel`: dilihat → keranjang → terjual per produk (dari `product_events`), plus daftar `viewed_not_sold` (≥ 20 view, 0 terjual) dan `carted_not_sold`.
+
+Tes: `tests/Feature/AiStoreInsightTest.php`.

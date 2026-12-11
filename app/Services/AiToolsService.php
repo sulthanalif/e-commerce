@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -40,6 +41,7 @@ class AiToolsService
         'analyze_products'     => ['category' => 'analyze', 'permission' => 'laporan-products'],
         'analyze_sales'        => ['category' => 'analyze', 'permission' => 'laporan-sales'],
         'analyze_stock'        => ['category' => 'analyze', 'permission' => 'laporan-stock'],
+        'analyze_funnel'       => ['category' => 'analyze', 'permission' => 'laporan-products'],
         'create_product'         => ['category' => 'create',  'permission' => 'product-create'],
         'create_voucher'         => ['category' => 'create',  'permission' => 'voucher-create'],
         'query_activity_logs'    => ['category' => 'read',    'permission' => 'activity-log-page'],
@@ -213,6 +215,7 @@ class AiToolsService
             'analyze_products'     => $this->analyzeProducts($args),
             'analyze_sales'        => $this->analyzeSales($args),
             'analyze_stock'        => $this->analyzeStock($args),
+            'analyze_funnel'       => $this->analyzeFunnel($args),
             'create_product'         => $this->createProduct($args),
             'create_voucher'         => $this->createVoucher($args),
             'get_blog_metadata'       => $this->getBlogMetadata(),
@@ -567,18 +570,174 @@ class AiToolsService
         ];
     }
 
+    /** Order yang sudah dibayar dihitung sebagai penjualan (belum bayar & batal tidak). */
+    private const PAID_STATUSES = ['paid', 'processing', 'shipping', 'completed'];
+
+    /**
+     * Periode berjalan vs periode sebelumnya dengan panjang yang sama
+     * (bulan ini s.d. hari ini vs bulan lalu s.d. tanggal yang sama).
+     *
+     * @return array{0: Carbon, 1: Carbon, 2: Carbon, 3: Carbon} [mulai, akhir, mulai sebelumnya, akhir sebelumnya]
+     */
+    private function periodWindows(string $period): array
+    {
+        $now  = now();
+        $unit = in_array($period, ['today', 'week', 'year'], true) ? $period : 'month';
+        $unit = $unit === 'today' ? 'day' : $unit;
+        $from = $now->copy()->startOf($unit);
+
+        return [$from, $now, $from->copy()->sub($unit, 1), $now->copy()->sub($unit, 1)];
+    }
+
+    private function salesBetween(Carbon $from, Carbon $to): array
+    {
+        $q = Order::whereIn('status', self::PAID_STATUSES)->whereBetween('created_at', [$from, $to]);
+        return ['revenue' => (float) (clone $q)->sum('grand_total'), 'orders' => (clone $q)->count()];
+    }
+
+    private function topProducts(Carbon $from, Carbon $to, int $limit = 5): array
+    {
+        return DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('orders.status', self::PAID_STATUSES)
+            ->whereBetween('orders.created_at', [$from, $to])
+            ->groupBy('order_items.product_name')
+            ->orderByDesc('revenue')
+            ->limit($limit)
+            ->get([
+                'order_items.product_name as name',
+                DB::raw('SUM(order_items.quantity) as qty'),
+                DB::raw('SUM(order_items.quantity * order_items.price_at_purchase) as revenue'),
+            ])
+            ->map(fn ($r) => ['name' => $r->name, 'qty' => (int) $r->qty, 'revenue' => (float) $r->revenue])
+            ->all();
+    }
+
+    private static function growth(float $now, float $before): ?float
+    {
+        return $before > 0 ? round(($now - $before) / $before * 100, 1) : null;
+    }
+
     private function analyzeSales(array $args): array
     {
         $period = $args['period'] ?? 'month';
-        $query  = Order::where('status', 'completed');
-        $this->applyPeriodFilter($query, $period);
+        [$from, $to, $prevFrom, $prevTo] = $this->periodWindows($period);
+        $cur  = $this->salesBetween($from, $to);
+        $prev = $this->salesBetween($prevFrom, $prevTo);
 
         return [
-            'period'        => $period,
-            'total_revenue' => (clone $query)->sum('grand_total'),
-            'total_orders'  => (clone $query)->count(),
-            'avg_per_order' => (clone $query)->avg('grand_total'),
+            'period'          => $period,
+            'range'           => $from->format('j M') . ' - ' . $to->format('j M Y'),
+            'total_revenue'   => $cur['revenue'],
+            'total_orders'    => $cur['orders'],
+            'avg_per_order'   => $cur['orders'] ? round($cur['revenue'] / $cur['orders']) : 0,
+            'previous_period' => $prev + ['range' => $prevFrom->format('j M') . ' - ' . $prevTo->format('j M Y')],
+            'revenue_growth_pct' => self::growth($cur['revenue'], $prev['revenue']),
+            'orders_growth_pct'  => self::growth($cur['orders'], $prev['orders']),
+            'top_products'    => $this->topProducts($from, $to),
+            'note'            => 'Penjualan = order berstatus paid, processing, shipping, completed.',
         ];
+    }
+
+    /**
+     * Corong produk: dilihat → masuk keranjang → terjual. Menemukan produk yang ramai dilihat tapi tidak laku.
+     */
+    private function analyzeFunnel(array $args): array
+    {
+        $days = max(1, min(90, (int) ($args['days'] ?? 30)));
+        $from = now()->subDays($days);
+
+        $events = DB::table('product_events')
+            ->join('products', 'products.id', '=', 'product_events.product_id')
+            ->where('product_events.created_at', '>=', $from)
+            ->groupBy('products.id', 'products.name')
+            ->orderByDesc('views')
+            ->limit(30)
+            ->get([
+                'products.id', 'products.name',
+                DB::raw("SUM(product_events.event_type = 'view') as views"),
+                DB::raw("SUM(product_events.event_type = 'cart_add') as carts"),
+            ]);
+
+        $sold = DB::table('order_items')
+            ->join('product_skus', 'product_skus.id', '=', 'order_items.product_sku_id')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('orders.status', self::PAID_STATUSES)
+            ->where('orders.created_at', '>=', $from)
+            ->whereIn('product_skus.product_id', $events->pluck('id'))
+            ->groupBy('product_skus.product_id')
+            ->pluck(DB::raw('SUM(order_items.quantity)'), 'product_skus.product_id');
+
+        $rows = $events->map(fn ($e) => [
+            'name'  => $e->name,
+            'views' => (int) $e->views,
+            'carts' => (int) $e->carts,
+            'sold'  => (int) ($sold[$e->id] ?? 0),
+        ]);
+
+        return [
+            'days'          => $days,
+            'total_views'   => (int) DB::table('product_events')->where('created_at', '>=', $from)->where('event_type', 'view')->count(),
+            'total_carts'   => (int) DB::table('product_events')->where('created_at', '>=', $from)->where('event_type', 'cart_add')->count(),
+            'most_viewed'   => $rows->take(10)->values()->all(),
+            // ramai dilihat (≥ 20) tapi tidak terjual: kandidat cek harga, foto, deskripsi, atau diskon
+            'viewed_not_sold' => $rows->where('views', '>=', 20)->where('sold', 0)->take(5)->values()->all(),
+            // sudah masuk keranjang tapi tidak dibeli: kandidat voucher/ongkir/checkout bermasalah
+            'carted_not_sold' => $rows->where('carts', '>', 0)->where('sold', 0)->sortByDesc('carts')->take(5)->values()->all(),
+        ];
+    }
+
+    /**
+     * Gambaran toko untuk system prompt AI, disaring sesuai permission user.
+     * Data di-cache 10 menit supaya tiap pesan tidak menambah beban query.
+     */
+    public function storeSnapshot(User $user): string
+    {
+        $d = \Illuminate\Support\Facades\Cache::remember('ai_store_snapshot', 600, function () {
+            [$from, $to, $prevFrom, $prevTo] = $this->periodWindows('month');
+            $cur  = $this->salesBetween($from, $to);
+            $prev = $this->salesBetween($prevFrom, $prevTo);
+            $now  = now();
+
+            return [
+                'sales' => [$cur, $prev, self::growth($cur['revenue'], $prev['revenue'])],
+                'top'   => $this->topProducts($now->copy()->subDays(30), $now),
+                'todo'  => Order::whereIn('status', ['pending', 'reviewing', 'paid'])->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status')->all(),
+                'discounts' => \App\Models\Discount::where('is_active', true)->whereDate('start_date', '<=', $now)->whereDate('end_date', '>=', $now)
+                    ->orderBy('end_date')->limit(5)->get(['title', 'end_date'])->map(fn ($x) => "{$x->title} (s.d. {$x->end_date->format('j M')})")->all(),
+                'vouchers' => Voucher::where('is_active', true)
+                    ->where(fn ($q) => $q->whereNull('start_date')->orWhere('start_date', '<=', $now))
+                    ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', $now))
+                    ->limit(5)->pluck('code')->all(),
+                'stock' => $this->analyzeStock([]),
+            ];
+        });
+
+        $rp    = fn ($v) => 'Rp ' . number_format($v, 0, ',', '.');
+        $lines = [];
+
+        if ($user->can('laporan-sales')) {
+            [$cur, $prev, $g] = $d['sales'];
+            $lines[] = "- Penjualan bulan ini s.d. hari ini: {$cur['orders']} order, {$rp($cur['revenue'])}. Periode sama bulan lalu: {$prev['orders']} order, {$rp($prev['revenue'])}" . ($g !== null ? " ({$g}%)." : '.');
+        }
+        if ($user->can('laporan-products') && $d['top']) {
+            $lines[] = '- Terlaris 30 hari: ' . implode('; ', array_map(fn ($p) => "{$p['name']} ({$p['qty']} unit)", $d['top'])) . '.';
+        }
+        if ($user->can('order-page')) {
+            $t = $d['todo'];
+            $lines[] = '- Order perlu tindakan: ' . ($t['pending'] ?? 0) . ' belum bayar, ' . ($t['reviewing'] ?? 0) . ' menunggu verifikasi, ' . ($t['paid'] ?? 0) . ' sudah bayar dan perlu diproses.';
+        }
+        if ($user->can('product-page')) {
+            $lines[] = '- Diskon aktif: ' . ($d['discounts'] ? implode(', ', $d['discounts']) : 'tidak ada') . '.';
+        }
+        if ($user->can('voucher-page')) {
+            $lines[] = '- Voucher aktif: ' . ($d['vouchers'] ? implode(', ', $d['vouchers']) : 'tidak ada') . '.';
+        }
+        if ($user->can('laporan-stock')) {
+            $lines[] = "- Stok: {$d['stock']['products_out_of_stock']} produk habis, {$d['stock']['products_low_stock']} menipis (≤ 5).";
+        }
+
+        return implode("\n", $lines);
     }
 
     private function analyzeStock(array $args): array
@@ -1341,11 +1500,22 @@ class AiToolsService
             ],
             [
                 'name'        => 'analyze_sales',
-                'description' => 'Analisis penjualan dan revenue per periode.',
+                'description' => 'Analisis penjualan per periode dibanding periode sebelumnya (pertumbuhan %), plus 5 produk dengan revenue tertinggi.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
                         'period' => ['type' => 'string', 'description' => 'today, week, month, year'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'analyze_funnel',
+                'description' => 'Corong produk: berapa kali dilihat, masuk keranjang, dan terjual. Pakai untuk pertanyaan kenapa order sepi atau produk mana yang perlu dibenahi (ramai dilihat tapi tidak laku, sudah di keranjang tapi tidak dibeli).',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'days' => ['type' => 'integer', 'description' => 'Jumlah hari ke belakang, 1-90. Default 30.'],
                     ],
                     'required'   => [],
                 ],

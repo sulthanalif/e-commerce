@@ -122,3 +122,13 @@ Tes: `tests/Feature/AiReadonlyUserTest.php` (membuat lalu menghapus user MySQL s
 - Setiap jawaban membawa `context`: ringkasan hasil tool di giliran itu (maks ~1.500 karakter per tool). Widget menyimpannya di pesan AI (tidak ditampilkan) dan mengirimnya lagi sebagai blok `[Data tool sebelumnya]`, sehingga perintah lanjutan seperti "set yang itu jadi 10" memakai ID yang benar tanpa mencari ulang.
 
 Tes: `tests/Feature/AiChatHistoryTest.php`.
+
+---
+
+## Status bertahap (SSE)
+
+Widget memanggil `POST /ai/chat` dengan `Accept: text/event-stream`. Server mengirim `event: status` di setiap langkah ("Memahami permintaan…", teks dari `AiChatController::TOOL_STATUS`, "Menyusun jawaban…") lalu `event: done` berisi jawaban akhir (bentuknya sama dengan respons JSON, plus `http_status`). Tanpa header itu endpoint tetap membalas JSON biasa.
+
+Header `X-Accel-Buffering: no` mencegah nginx menahan event. Kalau server lain (Apache/LiteSpeed/CDN) tetap mem-buffer, status tidak tampil tapi jawaban akhir tetap datang.
+
+Tes: `AiChatHistoryTest::test_stream_sends_step_status_then_final_answer`.

@@ -7,6 +7,7 @@ use App\Services\AiProviderService;
 use App\Services\AiToolsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AiChatController extends Controller
 {
@@ -63,11 +64,39 @@ class AiChatController extends Controller
         private AiToolsService $tools,
     ) {}
 
-    public function chat(Request $request): JsonResponse
+    /** Widget meminta text/event-stream untuk status bertahap; klien lain tetap dapat JSON biasa. */
+    public function chat(Request $request): JsonResponse|StreamedResponse
+    {
+        if (!str_contains((string) $request->header('Accept'), 'text/event-stream')) {
+            [$body, $code] = $this->respond($request, fn (string $status) => null);
+            return response()->json($body, $code);
+        }
+
+        return response()->stream(function () use ($request) {
+            $send = function (string $event, array $data): void {
+                echo "event: {$event}\ndata: " . json_encode($data, JSON_UNESCAPED_UNICODE) . "\n\n";
+                if (ob_get_level() > 0) ob_flush();
+                flush();
+            };
+            [$body, $code] = $this->respond($request, fn (string $status) => $send('status', ['text' => $status]));
+            $send('done', $body + ['http_status' => $code]);
+        }, 200, [
+            'Content-Type'      => 'text/event-stream',
+            'Cache-Control'     => 'no-cache',
+            'X-Accel-Buffering' => 'no', // nginx: jangan tahan event sampai respons selesai
+        ]);
+    }
+
+    /**
+     * Inti chat. $status dipanggil di setiap langkah supaya widget bisa menampilkan progres.
+     *
+     * @return array{0: array, 1: int} [isi respons, kode HTTP]
+     */
+    private function respond(Request $request, callable $status): array
     {
         $enabled = filter_var(StoreSetting::get('chat_ai_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
         if (!$enabled) {
-            return response()->json(['error' => 'Chat AI tidak aktif.'], 403);
+            return [['error' => 'Chat AI tidak aktif.'], 403];
         }
 
         $user        = $request->user();
@@ -77,7 +106,7 @@ class AiChatController extends Controller
         $availableTools = $this->tools->getAvailableTools($user);
 
         if (empty($messages)) {
-            return response()->json(['error' => 'Pesan tidak boleh kosong.'], 422);
+            return [['error' => 'Pesan tidak boleh kosong.'], 422];
         }
 
         $toolNames = array_column($availableTools, 'name');
@@ -85,14 +114,14 @@ class AiChatController extends Controller
         // Bantuan dijawab langsung tanpa AI: instan, gratis, dan sesuai izin user
         $last = mb_strtolower(trim((string) (end($messages)['content'] ?? '')), 'UTF-8');
         if (preg_match('/^\/?(help|bantuan|menu|apa (saja )?yang bisa (kamu|kau) (lakukan|bantu)\??)$/u', $last)) {
-            return response()->json(['type' => 'text', 'text' => $this->helpText($toolNames)]);
+            return [['type' => 'text', 'text' => $this->helpText($toolNames)], 200];
         }
 
         // Slash command dijabarkan jadi kalimat perintah sebelum dikirim ke AI
         if (str_starts_with($last, '/')) {
             $expanded = $this->expandCommand(trim((string) end($messages)['content']), $toolNames);
             if (isset($expanded['reply'])) {
-                return response()->json(['type' => 'text', 'text' => $expanded['reply']]);
+                return [['type' => 'text', 'text' => $expanded['reply']], 200];
             }
             $messages[array_key_last($messages)]['content'] = $expanded['prompt'];
         }
@@ -107,41 +136,43 @@ class AiChatController extends Controller
         $context      = []; // ringkasan hasil tool, dikembalikan ke widget untuk percakapan lanjutan
 
         for ($step = 0; $step < $maxSteps; $step++) {
+            $status($step === 0 ? 'Memahami permintaan…' : 'Menyusun jawaban…');
             try {
                 $result = $this->provider->chat($loopMessages, $availableTools, $systemPrompt);
             } catch (\Exception $e) {
-                return response()->json(['error' => 'Gagal menghubungi AI: ' . $e->getMessage()], 500);
+                return [['error' => 'Gagal menghubungi AI: ' . $e->getMessage()], 500];
             }
 
             // AI memberi jawaban teks akhir — selesai
             if (!$result['tool_call']) {
-                return response()->json(['type' => 'text', 'text' => $result['text'] ?? '', 'context' => implode("\n", $context)]);
+                return [['type' => 'text', 'text' => $result['text'] ?? '', 'context' => implode("\n", $context)], 200];
             }
 
             $toolName = $result['tool_call']['name'];
             $toolArgs = $result['tool_call']['args'];
 
+            $status(self::TOOL_STATUS[$toolName] ?? 'Memproses data…');
             $toolExec = $this->tools->execute($toolName, $toolArgs, $user);
 
             // Butuh konfirmasi user — hentikan loop, minta konfirmasi
             if ($toolExec['requires_confirmation']) {
-                return response()->json([
+                return [[
                     'type'                 => 'confirm',
                     'confirmation_message' => $toolExec['confirmation_message'],
                     'pending_tool'         => $toolName,
                     'pending_args'         => $toolArgs,
                     'context'              => implode("\n", $context),
-                ]);
+                ], 200];
             }
 
             // Redirect ke form dengan prefill data
             if (!empty($toolExec['result']['redirect'])) {
-                return response()->json([
+                return [[
                     'type'         => 'redirect',
                     'redirect'     => $toolExec['result']['redirect'],
                     'field_values' => $toolExec['result']['field_values'] ?? [],
                     'text'         => $toolExec['result']['message'] ?? '',
-                ]);
+                ], 200];
             }
 
             $lastToolName   = $toolName;
@@ -154,14 +185,34 @@ class AiChatController extends Controller
         }
 
         // Habis max step — format hasil tool terakhir
-        return response()->json([
+        return [[
             'type'    => 'text',
             'text'    => $this->formatToolResult($lastToolName, $lastToolResult),
             'context' => implode("\n", $context),
-        ]);
+        ], 200];
     }
 
     private const HISTORY_LIMIT = 12;
+
+    /** Teks status yang tampil di widget saat tool berjalan. */
+    private const TOOL_STATUS = [
+        'get_dashboard_stats'     => 'Mengambil statistik dashboard…',
+        'get_database_schema'     => 'Membaca struktur data…',
+        'run_select_query'        => 'Mengambil data dari database…',
+        'query_orders'            => 'Mencari order…',
+        'query_products'          => 'Mencari produk…',
+        'query_users'             => 'Mencari user…',
+        'query_vouchers'          => 'Mencari voucher…',
+        'query_activity_logs'     => 'Membaca log aktivitas…',
+        'analyze_orders'          => 'Menganalisis order…',
+        'analyze_products'        => 'Menganalisis produk…',
+        'analyze_sales'           => 'Menganalisis penjualan…',
+        'analyze_stock'           => 'Mengecek stok…',
+        'analyze_blog_seo'        => 'Mengecek SEO blog…',
+        'get_blog_metadata'       => 'Mengambil kategori & tag blog…',
+        'create_blog_post'        => 'Menyiapkan form blog…',
+        'create_product'          => 'Menyiapkan form produk…',
+    ];
 
     /**
      * Riwayat dari browser: hanya role + teks (tidak bisa menyisipkan hasil tool palsu),

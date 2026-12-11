@@ -43,6 +43,57 @@ export function useAiChat() {
     const messages = ref<ChatMessage[]>(loadFromSession());
     const isLoading = ref(false);
     const pendingConfirmation = ref<PendingConfirmation | null>(null);
+    /** Langkah yang sedang dikerjakan server, misal "Mencari produk…" */
+    const statusText = ref('');
+
+    /**
+     * POST chat sebagai stream SSE: event "status" untuk progres, "done" berisi jawaban akhir.
+     * Pakai fetch karena axios tidak bisa membaca respons sebagian.
+     */
+    async function postChat(body: object): Promise<any> {
+        const xsrf = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1];
+        const res = await fetch(route('ai.chat'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'text/event-stream',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}),
+            },
+            body: JSON.stringify(body),
+        });
+
+        // Error sebelum stream dimulai (sesi habis, throttle, validasi) datang sebagai JSON biasa
+        if (!res.ok || !res.body) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(
+                res.status === 429
+                    ? 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'
+                    : res.status === 419
+                      ? 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.'
+                      : (err.error ?? err.message ?? `HTTP ${res.status}`),
+            );
+        }
+
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = '';
+        for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += value;
+            let end;
+            while ((end = buffer.indexOf('\n\n')) >= 0) {
+                const chunk = buffer.slice(0, end);
+                buffer = buffer.slice(end + 2);
+                const event = /^event: (.*)$/m.exec(chunk)?.[1];
+                const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] ?? '{}');
+                if (event === 'status') statusText.value = data.text;
+                if (event === 'done') return data;
+            }
+        }
+        throw new Error('Koneksi ke AI terputus sebelum jawaban selesai.');
+    }
 
     // Server tetap memotong ke 12 pesan; dipotong di sini juga supaya request tidak membengkak
     function buildApiMessages(): { role: string; content: string }[] {
@@ -82,12 +133,14 @@ export function useAiChat() {
         pendingConfirmation.value = null;
 
         try {
-            const { data } = await axios.post(route('ai.chat'), {
+            const data = await postChat({
                 messages: buildApiMessages(),
                 current_page: page.url,
             });
 
-            if (data.type === 'confirm') {
+            if (data.error) {
+                addMessage('assistant', `⚠️ ${data.error}`);
+            } else if (data.type === 'confirm') {
                 pendingConfirmation.value = {
                     message: data.confirmation_message,
                     toolName: data.pending_tool,
@@ -123,10 +176,10 @@ export function useAiChat() {
                 );
             }
         } catch (e: any) {
-            const errMsg = e.response?.data?.error ?? 'Gagal menghubungi AI.';
-            addMessage('assistant', `⚠️ ${errMsg}`);
+            addMessage('assistant', `⚠️ ${e?.message || 'Gagal menghubungi AI.'}`);
         } finally {
             isLoading.value = false;
+            statusText.value = '';
         }
     }
 
@@ -173,6 +226,7 @@ export function useAiChat() {
         isOpen,
         messages,
         isLoading,
+        statusText,
         pendingConfirmation,
         sendMessage,
         confirmAction,

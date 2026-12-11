@@ -66,4 +66,24 @@ class AiChatHistoryTest extends TestCase
         $this->assertSame('Ada 0 order hari ini.', $res->json('text'));
         $this->assertStringStartsWith('get_dashboard_stats: {', $res->json('context'));
     }
+
+    public function test_stream_sends_step_status_then_final_answer(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
+            ->push(['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'get_dashboard_stats', 'args' => []]]]]]]])
+            ->push(self::text('Ada 0 order hari ini.'))]);
+
+        $body = $this->post(route('ai.chat'), ['messages' => [['role' => 'user', 'content' => 'statistik?']]], ['Accept' => 'text/event-stream'])
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/event-stream; charset=UTF-8')
+            ->streamedContent();
+
+        preg_match_all('/^event: status\ndata: (.*)$/m', $body, $m);
+        $this->assertSame(
+            ['Memahami permintaan…', 'Mengambil statistik dashboard…', 'Menyusun jawaban…'],
+            array_map(fn ($j) => json_decode($j, true)['text'], $m[1]),
+        );
+        preg_match('/^event: done\ndata: (.*)$/m', $body, $done);
+        $this->assertSame('Ada 0 order hari ini.', json_decode($done[1], true)['text']);
+    }
 }

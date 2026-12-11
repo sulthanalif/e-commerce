@@ -23,6 +23,7 @@ const {
     isOpen,
     messages,
     isLoading,
+    statusText,
     pendingConfirmation,
     sendMessage,
     confirmAction,
@@ -305,6 +306,12 @@ function renderMarkdown(text: string): string {
                                         }"
                                     />
                                 </div>
+                                <span
+                                    v-if="statusText"
+                                    class="text-xs text-muted-foreground"
+                                    aria-live="polite"
+                                    >{{ statusText }}</span
+                                >
                             </div>
                         </div>
                     </template>

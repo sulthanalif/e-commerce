@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { useAiChat } from '@/composables/useAiChat';
+import CompatibilityProductPickerModal from '@/components/pc-builder/CompatibilityProductPickerModal.vue';
+import { useAiChat, type PickedProduct } from '@/composables/useAiChat';
 import { usePage } from '@inertiajs/vue3';
 import {
     CheckCheck,
     ChevronDown,
     Loader2,
+    Package,
     Send,
     Sparkles,
     ThumbsDown,
@@ -36,6 +38,49 @@ const {
 } = useAiChat();
 
 const inputText = ref('');
+
+// ── Pilih produk (modal yang sama dengan halaman Katalog) ──────
+interface ProductOption extends PickedProduct {
+    product_code: string | null;
+    category_name: string;
+    brand_name: string | null;
+    image: string | null;
+}
+const canPickProducts = computed(
+    () => !!(page.props as any).auth?.permissions?.['product-page'],
+);
+const productOptions = ref<ProductOption[] | null>(null);
+const pickerOpen = ref(false);
+const pickerLoading = ref(false);
+const picked = ref<PickedProduct[]>([]);
+
+async function openPicker() {
+    if (!productOptions.value) {
+        pickerLoading.value = true;
+        try {
+            productOptions.value = (await axios.get(route('ai.products'))).data;
+        } catch {
+            pickerLoading.value = false;
+            return;
+        }
+        pickerLoading.value = false;
+    }
+    pickerOpen.value = true;
+}
+
+function onPick(ids: string | string[]) {
+    const set = new Set(Array.isArray(ids) ? ids : [ids]);
+    picked.value = (productOptions.value ?? [])
+        .filter((p) => set.has(p.id))
+        .map(({ id, name }) => ({ id, name }));
+}
+
+// modal meneruskan pilihan di tiap klik, jadi di sini cukup menutup
+function closePicker() {
+    pickerOpen.value = false;
+    nextTick(() => inputRef.value?.focus());
+}
+
 const bodyRef = ref<HTMLElement | null>(null);
 
 function scrollToBottom() {
@@ -100,7 +145,9 @@ async function handleSend() {
         clearHistory();
         return;
     }
-    await sendMessage(text);
+    const products = picked.value;
+    picked.value = [];
+    await sendMessage(text, products);
 }
 
 function handleKeyDown(e: KeyboardEvent) {
@@ -274,6 +321,13 @@ function renderMarkdown(text: string): string {
                                 >
                                     {{ msg.content }}
                                 </p>
+                                <p
+                                    v-if="msg.products?.length"
+                                    class="mt-1 flex items-center gap-1 text-xs text-white/80"
+                                >
+                                    <Package class="h-3 w-3 flex-shrink-0" />
+                                    {{ msg.products.length }} produk dipilih
+                                </p>
                                 <!-- eslint-disable-next-line vue/no-v-html -->
                                 <div
                                     v-else
@@ -394,6 +448,36 @@ function renderMarkdown(text: string): string {
                     </div>
                 </div>
 
+                <!-- Produk terpilih, ikut terkirim bersama pesan berikutnya -->
+                <div
+                    v-if="picked.length"
+                    class="flex flex-wrap gap-1 border-t px-3 pt-2"
+                >
+                    <span
+                        v-for="p in picked.slice(0, 3)"
+                        :key="p.id"
+                        class="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-50 py-0.5 pr-1 pl-2 text-xs text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                    >
+                        <span class="truncate">{{ p.name }}</span>
+                        <button
+                            type="button"
+                            class="rounded-full p-0.5 hover:bg-violet-100 dark:hover:bg-violet-900"
+                            :aria-label="`Hapus ${p.name} dari pilihan`"
+                            @click="picked = picked.filter((x) => x.id !== p.id)"
+                        >
+                            <X class="h-3 w-3" />
+                        </button>
+                    </span>
+                    <button
+                        v-if="picked.length > 3"
+                        type="button"
+                        class="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-300"
+                        @click="openPicker"
+                    >
+                        +{{ picked.length - 3 }} lainnya
+                    </button>
+                </div>
+
                 <!-- Input Footer -->
                 <div class="relative flex items-end gap-2 border-t px-3 py-2">
                     <!-- Menu slash command -->
@@ -429,6 +513,22 @@ function renderMarkdown(text: string): string {
                             >
                         </li>
                     </ul>
+                    <button
+                        v-if="canPickProducts"
+                        type="button"
+                        class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                        :class="picked.length ? 'border-violet-400 text-violet-600' : ''"
+                        :disabled="isLoading || pickerLoading"
+                        aria-label="Pilih produk"
+                        title="Pilih produk"
+                        @click="openPicker"
+                    >
+                        <Loader2
+                            v-if="pickerLoading"
+                            class="h-4 w-4 animate-spin"
+                        />
+                        <Package v-else class="h-4 w-4" />
+                    </button>
                     <textarea
                         ref="inputRef"
                         v-model="inputText"
@@ -462,6 +562,19 @@ function renderMarkdown(text: string): string {
                 </div>
             </div>
         </Transition>
+
+        <CompatibilityProductPickerModal
+            v-if="canPickProducts"
+            :open="pickerOpen"
+            title-label="Chat AI"
+            slot-label="Pilih produk"
+            slot-icon=""
+            :options="productOptions ?? []"
+            multiple
+            :model-value="picked.map((p) => p.id)"
+            @select="onPick"
+            @close="closePicker"
+        />
     </template>
 </template>
 

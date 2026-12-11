@@ -16,6 +16,7 @@ Schedule::command('chat:close-idle')->everyFifteenMinutes();
 // Piggybacks on the same cron entry running `schedule:run` — processes queued
 // jobs (product import, image download, etc.) every minute without needing a
 // separate always-on `queue:work` daemon on shared hosting.
-Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=1')
+// Antrean "ai" (baca spek produk) dikerjakan setelah default, supaya Shipper dan impor tidak ikut menunggu.
+Schedule::command('queue:work --queue=default,ai --stop-when-empty --max-time=50 --tries=1')
     ->everyMinute()
     ->withoutOverlapping();

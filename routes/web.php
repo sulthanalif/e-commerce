@@ -229,6 +229,8 @@ Route::middleware(['auth', 'active', 'login.schedule'])->group(function () {
             Route::post('/chat', [\App\Http\Controllers\AiChatController::class, 'chat'])->name('chat');
             Route::post('/chat/execute', [\App\Http\Controllers\AiChatController::class, 'execute'])->name('chat.execute');
             Route::get('/commands', [\App\Http\Controllers\AiChatController::class, 'commands'])->name('commands');
+            Route::get('/products', [\App\Http\Controllers\AiChatController::class, 'products'])->name('products');
+            Route::get('/spec-batches/{batch}/csv', [\App\Http\Controllers\AiChatController::class, 'specBatchCsv'])->name('spec-batch.csv');
             Route::post('/feedback', [\App\Http\Controllers\AiChatController::class, 'feedback'])->name('feedback');
         });
 

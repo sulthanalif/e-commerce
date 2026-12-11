@@ -169,3 +169,22 @@ Tes: `tests/Feature/AiFeedbackTest.php`.
 ## Tabel rakit PC
 
 `pc_package_types` dan `pc_budget_tiers` (permission `pc-option-page`), `pc_builder_categories` dan `pc_builder_category_components` (`pc-builder-category-page`), serta `product_compatibilities` (`pc-compatibility-page`) bisa dibaca AI lewat `run_select_query`. Tabel yang tidak ada di `tableAccessMap` tetap tidak bisa dibaca sama sekali.
+
+## Pindahkan spek dari deskripsi
+
+Logika ekstraksi ada di `App\Services\ProductSpecExtractor`: deskripsi HTML diubah jadi teks, AI diminta membalas JSON `{"Nama Spek": "nilai"}` hanya dari fakta yang tertulis, dengan nama spek yang sudah dipakai di kategori yang sama sebagai acuan. Spek yang namanya sudah ada di produk (tanpa beda huruf besar kecil) tidak ditimpa. Deskripsi tidak diubah.
+
+**Lewat chat (berapa pun jumlah produknya)**
+- Tombol "Pilih produk" di widget membuka `CompatibilityProductPickerModal` (modal yang sama dengan halaman Katalog). Daftar produk dari `GET /ai/products` (permission `product-page`). ID produk terpilih dikirim terpisah sebagai `product_ids` di request chat, bukan di teks pesan; teks hanya berisi nama+ID kalau ≤10 produk, selebihnya hanya jumlahnya. `AiToolsService::useSelection()` menyimpan pilihan itu untuk tool.
+- Tahapan (prompt mewajibkan AI menunggu jawaban admin di tiap tahap), semua butuh permission `product-edit`:
+  1. `check_spec_selection` membuat `ai_spec_batches` (status `draft`) dan satu `ai_spec_batch_items` per produk. Deskripsi yang kosong atau tanpa tanda spek (cek regex `ProductSpecExtractor::mayHaveSpecs`, tanpa AI) langsung `skipped`. Hasilnya: jumlah produk belum/sudah punya spek, yang dilewati, dan contoh produk yang tidak punya spek di mana pun.
+  2. AI menanyakan perlakuan untuk produk yang sudah punya spek: `skip`, `add` (tambah yang belum ada), atau `replace` (nilai dari deskripsi menggantikan nama spek yang sama, spek lain tetap).
+  3. `start_spec_batch` (konfirmasi berisi rincian jumlah). Maksimal 10 produk dikerjakan langsung; lebih dari itu masuk antrean `ai` lewat `ExtractProductSpecsJob` (3 percobaan, jeda 30 dan 120 detik). Worker di `routes/console.php` memproses `--queue=default,ai`, jadi job Shipper dan impor tetap didahulukan. Kira-kira 10 produk per menit.
+  4. `get_spec_batch` (juga `/spek`) menampilkan progres, contoh hasil, dan link CSV `GET /ai/spec-batches/{batch}/csv` (hanya pemilik proses).
+  5. `apply_spec_batch` menyimpan dengan cadangan `old_specs` per produk; `revert_spec_batch` mengembalikannya; `cancel_spec_batch` membatalkan proses yang belum disimpan (job yang belum jalan berhenti sendiri).
+- `update_product_specs` tetap ada untuk mengubah spek produk tertentu secara manual (maks 10 produk, dengan konfirmasi).
+
+**Massal: `php artisan ai:extract-specs`**
+- Tanpa opsi: pratinjau ke `storage/app/spec-extract/preview.json` dan `preview.csv` (pemisah `;`, untuk Excel setelan Indonesia). Disimpan per produk, jadi kalau proses putus tinggal dijalankan lagi; berhenti sendiri kalau 3 produk berturut-turut gagal.
+- `--apply`: menyimpan isi pratinjau tanpa memanggil AI lagi, dicatat di log aktivitas sebagai `[AI Spek]`.
+- `--product=<slug>` mengulang satu produk, `--limit=N` membatasi jumlah per putaran, `--fresh` memulai pratinjau dari awal.

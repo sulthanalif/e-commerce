@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\AiSpecBatch;
+use App\Models\AiSpecBatchItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\ProductSpecExtractor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,6 +57,13 @@ class AiToolsService
         'update_product'         => ['category' => 'edit',    'permission' => 'product-edit'],
         'update_product_stock'   => ['category' => 'edit',    'permission' => 'product-edit'],
         'update_product_price'   => ['category' => 'edit',    'permission' => 'product-edit'],
+        'check_spec_selection'   => ['category' => 'read',    'permission' => 'product-edit'],
+        'get_spec_batch'         => ['category' => 'read',    'permission' => 'product-edit'],
+        'start_spec_batch'       => ['category' => 'edit',    'permission' => 'product-edit'],
+        'apply_spec_batch'       => ['category' => 'edit',    'permission' => 'product-edit'],
+        'revert_spec_batch'      => ['category' => 'edit',    'permission' => 'product-edit'],
+        'cancel_spec_batch'      => ['category' => 'edit',    'permission' => 'product-edit'],
+        'update_product_specs'   => ['category' => 'edit',    'permission' => 'product-edit'],
         'update_user_role'       => ['category' => 'edit',    'permission' => 'user-edit'],
         'toggle_user_active'     => ['category' => 'edit',    'permission' => 'user-toggle-active'],
         'toggle_voucher_active'  => ['category' => 'edit',    'permission' => 'voucher-edit'],
@@ -185,7 +195,7 @@ class AiToolsService
         $needsConfirm = in_array($meta['category'], ['edit', 'delete', 'create']) && !in_array($toolName, $redirectTools);
 
         if ($needsConfirm && empty($args['_confirmed'])) {
-            $msg = $this->buildConfirmationMessage($toolName, $args);
+            $msg = $this->buildConfirmationMessage($toolName, $args + ['_user' => $user]);
             return ['result' => null, 'requires_confirmation' => true, 'confirmation_message' => $msg];
         }
 
@@ -232,6 +242,13 @@ class AiToolsService
             'update_product'         => $this->updateProduct($args),
             'update_product_stock'   => $this->updateProductStock($args),
             'update_product_price'   => $this->updateProductPrice($args),
+            'check_spec_selection'   => $this->checkSpecSelection($args),
+            'get_spec_batch'         => $this->getSpecBatch($args),
+            'start_spec_batch'       => $this->startSpecBatch($args),
+            'apply_spec_batch'       => $this->applySpecBatch($args),
+            'revert_spec_batch'      => $this->revertSpecBatch($args),
+            'cancel_spec_batch'      => $this->cancelSpecBatch($args),
+            'update_product_specs'   => $this->updateProductSpecs($args),
             'update_user_role'       => $this->updateUserRole($args),
             'toggle_user_active'     => $this->toggleUserActive($args),
             'toggle_voucher_active'  => $this->toggleVoucherActive($args),
@@ -1255,6 +1272,255 @@ class AiToolsService
         ];
     }
 
+    // ─── Pindah spek dari deskripsi (lewat antrean) ──────────────────────────
+
+    /** Produk yang dipilih admin lewat modal di widget; dikirim terpisah supaya ratusan ID tidak masuk prompt. */
+    private array $selection = [];
+
+    public function useSelection(array $ids): void
+    {
+        $this->selection = $ids;
+    }
+
+    private function specBatch(array $args, ?array $status = null): AiSpecBatch|array
+    {
+        $batch = AiSpecBatch::where('user_id', $args['_user']->id)
+            ->when($args['batch_id'] ?? null, fn ($q, $id) => $q->whereKey($id), fn ($q) => $q->latest())
+            ->first();
+        if (!$batch) return ['error' => 'Proses pindah spek tidak ditemukan.'];
+        if ($status && !in_array($batch->status, $status, true)) {
+            return ['error' => "Proses ini berstatus {$batch->status}, aksi ini tidak bisa dilakukan."];
+        }
+        return $batch;
+    }
+
+    private function checkSpecSelection(array $args): array
+    {
+        // pilihan dari modal di pesan ini diutamakan; product_ids dari AI hanya kalau admin tidak memilih lewat modal
+        $ids = $this->selection ?: array_values(array_filter((array) ($args['product_ids'] ?? []), 'is_string'));
+        if (!$ids) return ['error' => 'Belum ada produk yang dipilih. Pilih produk lewat tombol Pilih produk di chat.'];
+
+        $products = Product::whereIn('id', array_slice($ids, 0, 5000))->get(['id', 'name', 'description', 'specifications']);
+        if ($products->isEmpty()) return ['error' => 'Produk yang dipilih tidak ditemukan.'];
+
+        $batch = AiSpecBatch::create(['user_id' => $args['_user']->id]);
+        $noSource = [];
+        foreach ($products as $p) {
+            $hasSpecs = !empty($p->specifications);
+            $source   = ProductSpecExtractor::mayHaveSpecs($p->description);
+            AiSpecBatchItem::create([
+                'batch_id' => $batch->id, 'product_id' => $p->id, 'had_specs' => $hasSpecs,
+                'status'   => $source ? 'pending' : 'skipped',
+                'note'     => $source ? null : 'Deskripsi kosong atau tidak memuat spek.',
+            ]);
+            if (!$source && !$hasSpecs) $noSource[] = $p->name;
+        }
+
+        $items = $batch->items();
+        $count = fn (bool $had, ?string $status = null) => (clone $items)->where('had_specs', $had)->when($status, fn ($q) => $q->where('status', $status))->count();
+
+        return [
+            'batch_id'           => $batch->id,
+            'total'              => $products->count(),
+            'belum_ada_spek'     => ['jumlah' => $count(false), 'bisa_diproses' => $count(false, 'pending')],
+            'sudah_ada_spek'     => ['jumlah' => $count(true), 'bisa_diproses' => $count(true, 'pending')],
+            'deskripsi_tanpa_spek' => [
+                'jumlah'  => $count(false, 'skipped') + $count(true, 'skipped'),
+                'catatan' => 'Dilewati, tidak dikirim ke AI.',
+                'produk_tanpa_spek_sama_sekali' => ['jumlah' => count($noSource), 'contoh' => array_slice($noSource, 0, 10)],
+            ],
+            'catatan' => 'Belum ada yang diproses. Laporkan angka ini ke admin, lalu tanya untuk produk yang sudah ada spek: lewati (skip), tambah yang kurang saja (add), atau perbarui dengan nilai dari deskripsi (replace). Setelah admin menjawab, panggil start_spec_batch.',
+        ];
+    }
+
+    private function startSpecBatch(array $args): array
+    {
+        $batch = $this->specBatch($args, ['draft']);
+        if (is_array($batch)) return $batch;
+
+        $mode = in_array($args['existing_mode'] ?? '', ['skip', 'add', 'replace'], true) ? $args['existing_mode'] : 'add';
+        if ($mode === 'skip') {
+            $batch->items()->where('had_specs', true)->where('status', 'pending')
+                ->update(['status' => 'skipped', 'note' => 'Sudah ada spek, dilewati sesuai pilihan.']);
+        }
+        $pending = $batch->items()->where('status', 'pending')->pluck('id');
+        if ($pending->isEmpty()) {
+            $batch->update(['status' => 'cancelled', 'existing_mode' => $mode]);
+            return ['error' => 'Tidak ada produk yang perlu diproses.'];
+        }
+
+        $batch->update(['status' => 'running', 'existing_mode' => $mode]);
+
+        // sedikit: langsung dikerjakan; banyak: antrean, sekitar 10 produk per menit
+        if ($pending->count() <= 10) {
+            foreach ($pending as $id) {
+                @set_time_limit(120);
+                try {
+                    \App\Jobs\ExtractProductSpecsJob::dispatchSync($id);
+                } catch (\Throwable $e) {
+                    (new \App\Jobs\ExtractProductSpecsJob($id))->failed($e);
+                }
+            }
+            $hasil = $this->getSpecBatch(['batch_id' => $batch->id, '_user' => $args['_user']]);
+            return ['success' => true, 'message' => $this->specSummary($hasil), 'hasil' => $hasil];
+        }
+
+        foreach ($pending as $id) \App\Jobs\ExtractProductSpecsJob::dispatch($id);
+        return [
+            'success'  => true,
+            'batch_id' => $batch->id,
+            'message'  => "{$pending->count()} produk masuk antrean, perkiraan selesai sekitar " . max(1, (int) ceil($pending->count() / 10)) . ' menit. Chat boleh ditutup. Cek progres dengan /spek.',
+        ];
+    }
+
+    /** Ringkasan untuk ditampilkan langsung setelah tombol konfirmasi (tidak lewat AI). */
+    private function specSummary(array $h): string
+    {
+        $j = $h['jumlah'];
+        $lines = ["Selesai dibaca, **belum disimpan**.", '',
+            "- Ada spek baru: **{$j['ada_spek_baru']} produk**",
+            "- Tidak ada spek di deskripsi: **{$j['tidak_ada_spek_di_deskripsi']} produk**",
+            "- Dilewati: **{$j['dilewati']} produk**"];
+        if ($j['gagal']) $lines[] = "- Gagal: **{$j['gagal']} produk**";
+        foreach (collect($h['contoh'])->take(3) as $c) {
+            $lines[] = '';
+            $lines[] = "**{$c['produk']}**: " . collect($c['akan_jadi'])->map(fn ($v, $k) => "{$k} {$v}")->implode(', ');
+        }
+        $lines[] = '';
+        $lines[] = "[Unduh CSV hasil lengkap]({$h['csv']}). Kalau sudah oke, ketik \"simpan spek\".";
+        return implode("\n", $lines);
+    }
+
+    private function getSpecBatch(array $args): array
+    {
+        $batch = $this->specBatch($args);
+        if (is_array($batch)) return $batch;
+
+        $counts = $batch->items()->selectRaw('status, COUNT(*) n')->groupBy('status')->pluck('n', 'status');
+        $mode   = $batch->existing_mode ?? 'add';
+        $sample = $batch->items()->with('product:id,name,specifications')->where('status', 'done')->limit(5)->get()
+            ->map(fn ($i) => [
+                'produk'      => $i->product?->name,
+                'spek_lama'   => count((array) ($i->product?->specifications ?? [])),
+                'akan_jadi'   => ProductSpecExtractor::merge((array) ($i->product?->specifications ?? []), $i->specs ?? [], $mode),
+            ]);
+        $pending = (int) ($counts['pending'] ?? 0);
+
+        return [
+            'batch_id'   => $batch->id,
+            'status'     => $batch->status,
+            'mode_produk_yang_sudah_ada_spek' => $mode,
+            'jumlah'     => [
+                'menunggu'          => $pending,
+                'ada_spek_baru'     => (int) ($counts['done'] ?? 0),
+                'tidak_ada_spek_di_deskripsi' => (int) ($counts['empty'] ?? 0),
+                'dilewati'          => (int) ($counts['skipped'] ?? 0),
+                'gagal'             => (int) ($counts['failed'] ?? 0),
+                'sudah_disimpan'    => (int) ($counts['applied'] ?? 0),
+            ],
+            'perkiraan_menit_lagi' => $pending ? (int) ceil($pending / 10) : 0,
+            'contoh'     => $sample,
+            'csv'        => route('ai.spec-batch.csv', $batch->id),
+            'catatan'    => match ($batch->status) {
+                'ready'   => 'Selesai dibaca, BELUM disimpan. Tampilkan ringkasan dan link CSV (markdown) ke admin, lalu tawarkan apply_spec_batch.',
+                'running' => 'Masih diproses di antrean.',
+                default   => '',
+            },
+        ];
+    }
+
+    private function applySpecBatch(array $args): array
+    {
+        $batch = $this->specBatch($args, ['ready']);
+        if (is_array($batch)) return $batch;
+
+        $changed = 0;
+        $batch->items()->with('product')->where('status', 'done')->chunkById(100, function ($items) use ($batch, &$changed) {
+            foreach ($items as $item) {
+                if (!$item->product) continue;
+                $old = (array) ($item->product->specifications ?? []);
+                $new = ProductSpecExtractor::merge($old, $item->specs ?? [], $batch->existing_mode ?? 'add');
+                if ($new === $old) {
+                    $item->update(['note' => 'Tidak ada perubahan.']);
+                    continue;
+                }
+                $item->product->update(['specifications' => $new]);
+                $item->update(['status' => 'applied', 'old_specs' => $old]);
+                $changed++;
+            }
+        });
+        $batch->update(['status' => 'applied', 'applied_at' => now()]);
+
+        return ['success' => true, 'batch_id' => $batch->id, 'product_id' => null, 'message' => "Spek {$changed} produk disimpan dari deskripsi. Bisa dikembalikan dengan revert_spec_batch."];
+    }
+
+    private function revertSpecBatch(array $args): array
+    {
+        $batch = $this->specBatch($args, ['applied']);
+        if (is_array($batch)) return $batch;
+
+        $restored = 0;
+        $batch->items()->with('product')->where('status', 'applied')->chunkById(100, function ($items) use (&$restored) {
+            foreach ($items as $item) {
+                $item->product?->update(['specifications' => $item->old_specs ?? []]);
+                $item->update(['status' => 'done']);
+                $restored++;
+            }
+        });
+        $batch->update(['status' => 'reverted']);
+
+        return ['success' => true, 'message' => "Spek {$restored} produk dikembalikan seperti sebelum proses ini."];
+    }
+
+    private function cancelSpecBatch(array $args): array
+    {
+        $batch = $this->specBatch($args, ['draft', 'running', 'ready']);
+        if (is_array($batch)) return $batch;
+
+        $batch->update(['status' => 'cancelled']); // job yang belum jalan akan berhenti sendiri
+        return ['success' => true, 'message' => 'Proses pindah spek dibatalkan. Tidak ada spek yang diubah.'];
+    }
+
+    private function specBatchConfirm(string $toolName, array $args): string
+    {
+        $batch = $this->specBatch($args);
+        if (is_array($batch)) return 'Lanjutkan proses pindah spek?';
+        $items = fn (string ...$status) => $batch->items()->whereIn('status', $status);
+
+        return match ($toolName) {
+            'start_spec_batch' => (function () use ($batch, $args) {
+                $mode    = $args['existing_mode'] ?? 'add';
+                $new     = $batch->items()->where('status', 'pending')->where('had_specs', false)->count();
+                $old     = $batch->items()->where('status', 'pending')->where('had_specs', true)->count();
+                $skipped = $batch->items()->where('status', 'skipped')->count();
+                $label   = ['skip' => 'dilewati', 'add' => 'hanya ditambah spek yang belum ada', 'replace' => 'diperbarui, nilai dari deskripsi menggantikan spek dengan nama sama'][$mode] ?? $mode;
+                $total   = $new + ($mode === 'skip' ? 0 : $old);
+                return "Mulai baca spek dari deskripsi?\n\n- Belum ada spek: **{$new} produk** diproses\n- Sudah ada spek: **{$old} produk**, {$label}\n- Deskripsi tanpa spek: **{$skipped} produk** dilewati\n\n"
+                    . "Total **{$total} produk** dibaca AI (satu panggilan per produk). Belum ada yang disimpan; hasilnya ditampilkan dulu.";
+            })(),
+            'apply_spec_batch'  => 'Simpan spek hasil baca AI ke **' . $items('done')->count() . ' produk**? Spek lama dicadangkan dan bisa dikembalikan.',
+            'revert_spec_batch' => 'Kembalikan spek **' . $items('applied')->count() . ' produk** seperti sebelum proses ini? Perubahan manual setelah proses itu ikut tertimpa.',
+            'cancel_spec_batch' => 'Batalkan proses pindah spek ini?',
+        };
+    }
+
+    /** Tambah/ubah spek produk. Spek yang tidak disebut tidak disentuh. */
+    private function updateProductSpecs(array $args): array
+    {
+        $done = [];
+        foreach (array_slice((array) ($args['items'] ?? []), 0, 10) as $item) {
+            $product = Product::find($item['product_id'] ?? '');
+            $specs   = \App\Services\ProductSpecExtractor::clean(collect($item['specs'] ?? [])->pluck('value', 'name')->all());
+            if (!$product || !$specs) continue;
+
+            $product->update(['specifications' => array_merge((array) ($product->specifications ?? []), $specs)]);
+            $done[] = $product->name . ' (' . count($specs) . ' spek)';
+        }
+
+        if (!$done) return ['error' => 'Tidak ada spek yang disimpan. Cek ID produk dan isi speknya.'];
+        return ['success' => true, 'message' => 'Spek disimpan: ' . implode(', ', $done) . '.'];
+    }
+
     private function deleteProduct(array $args): array
     {
         $product = Product::find($args['product_id'] ?? '');
@@ -1353,6 +1619,8 @@ class AiToolsService
         return match ($toolName) {
             'update_order_status'   => "Ubah status order **#{$val('order_id')}** menjadi **{$val('new_status')}**?",
             'update_product'        => "Update data produk ID **{$val('product_id')}**?",
+            'update_product_specs'  => $this->specsConfirmMessage($args),
+            'start_spec_batch', 'apply_spec_batch', 'revert_spec_batch', 'cancel_spec_batch' => $this->specBatchConfirm($toolName, $args),
             'update_product_stock'  => "Ubah stok SKU **{$val('sku_code', $val('sku_id'))}** menjadi **{$val('new_stock')}** unit?",
             'update_product_price'  => "Ubah harga SKU **{$val('sku_code', $val('sku_id'))}** menjadi **{$price('new_price')}**?",
             'update_user_role'      => "Ubah role user ID **{$val('user_id')}** menjadi **{$val('new_role')}**?",
@@ -1368,6 +1636,23 @@ class AiToolsService
             'update_blog_post_status'=> "Ubah status blog post ID **{$val('post_id')}** menjadi **{$val('status')}**?",
             default                 => "Konfirmasi aksi **{$toolName}**?",
         };
+    }
+
+    private function specsConfirmMessage(array $args): string
+    {
+        $lines = [];
+        foreach (array_slice((array) ($args['items'] ?? []), 0, 10) as $item) {
+            $product = Product::find($item['product_id'] ?? '');
+            if (!$product) continue;
+            $old = array_change_key_case((array) ($product->specifications ?? []), CASE_LOWER);
+            $lines[] = "**{$product->name}**";
+            foreach ((array) ($item['specs'] ?? []) as $s) {
+                $name = (string) ($s['name'] ?? '');
+                $prev = $old[mb_strtolower($name)] ?? null;
+                $lines[] = "- {$name}: " . ($prev !== null ? "{$prev} → " : '') . ($s['value'] ?? '') . ($prev !== null ? ' (diubah)' : '');
+            }
+        }
+        return $lines ? "Simpan spek berikut?\n\n" . implode("\n", $lines) : 'Simpan spek produk?';
     }
 
     private function buildBlogCreateConfirmMessage(array $args): string
@@ -1524,6 +1809,77 @@ class AiToolsService
                         'days' => ['type' => 'integer', 'description' => 'Jumlah hari ke belakang, 1-90. Default 30.'],
                     ],
                     'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'check_spec_selection',
+                'description' => 'Langkah 1 memindahkan spek dari deskripsi ke spek produk. Memakai produk yang dipilih admin lewat modal (tidak perlu kirim ID). Menghitung produk yang belum/sudah punya spek dan yang deskripsinya tidak memuat spek. Belum memproses apa pun.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'product_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Opsional, hanya kalau admin menyebut produk tanpa memilih lewat modal.'],
+                    ],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'start_spec_batch',
+                'description' => 'Langkah 2: mulai baca spek (sistem meminta konfirmasi). Panggil hanya setelah admin memilih perlakuan untuk produk yang sudah punya spek.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'batch_id'      => ['type' => 'string'],
+                        'existing_mode' => ['type' => 'string', 'enum' => ['skip', 'add', 'replace'], 'description' => 'skip = lewati, add = tambah yang belum ada saja, replace = nilai dari deskripsi menggantikan spek bernama sama'],
+                    ],
+                    'required'   => ['batch_id', 'existing_mode'],
+                ],
+            ],
+            [
+                'name'        => 'get_spec_batch',
+                'description' => 'Langkah 3: progres dan ringkasan hasil proses pindah spek (tanpa batch_id = proses terakhir admin ini).',
+                'parameters'  => ['type' => 'object', 'properties' => ['batch_id' => ['type' => 'string']], 'required' => []],
+            ],
+            [
+                'name'        => 'apply_spec_batch',
+                'description' => 'Langkah 4: simpan hasil ke produk (sistem meminta konfirmasi). Hanya untuk proses berstatus ready.',
+                'parameters'  => ['type' => 'object', 'properties' => ['batch_id' => ['type' => 'string']], 'required' => []],
+            ],
+            [
+                'name'        => 'revert_spec_batch',
+                'description' => 'Kembalikan spek produk seperti sebelum proses pindah spek yang sudah disimpan.',
+                'parameters'  => ['type' => 'object', 'properties' => ['batch_id' => ['type' => 'string']], 'required' => []],
+            ],
+            [
+                'name'        => 'cancel_spec_batch',
+                'description' => 'Batalkan proses pindah spek yang belum disimpan.',
+                'parameters'  => ['type' => 'object', 'properties' => ['batch_id' => ['type' => 'string']], 'required' => []],
+            ],
+            [
+                'name'        => 'update_product_specs',
+                'description' => 'Simpan spesifikasi ke produk (maks 10 produk). Spek dengan nama yang sudah ada diganti nilainya, spek lain tidak disentuh. Sistem meminta konfirmasi admin.',
+                'parameters'  => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'items' => [
+                            'type'  => 'array',
+                            'items' => [
+                                'type'       => 'object',
+                                'properties' => [
+                                    'product_id' => ['type' => 'string'],
+                                    'specs'      => [
+                                        'type'  => 'array',
+                                        'items' => [
+                                            'type'       => 'object',
+                                            'properties' => ['name' => ['type' => 'string'], 'value' => ['type' => 'string']],
+                                            'required'   => ['name', 'value'],
+                                        ],
+                                    ],
+                                ],
+                                'required'   => ['product_id', 'specs'],
+                            ],
+                        ],
+                    ],
+                    'required'   => ['items'],
                 ],
             ],
             [

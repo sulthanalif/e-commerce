@@ -11,6 +11,13 @@ export interface ChatMessage {
     context?: string;
     feedback?: 'up' | 'down';
     feedbackId?: string;
+    /** Produk yang dipilih lewat modal, ikut dikirim sebagai blok [Produk dipilih] */
+    products?: PickedProduct[];
+}
+
+export interface PickedProduct {
+    id: string;
+    name: string;
 }
 
 export interface PendingConfirmation {
@@ -99,12 +106,19 @@ export function useAiChat() {
 
     // Server tetap memotong ke 12 pesan; dipotong di sini juga supaya request tidak membengkak
     function buildApiMessages(): { role: string; content: string }[] {
-        return messages.value.slice(-12).map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            content: m.context
+        return messages.value.slice(-12).map((m) => {
+            let content = m.context
                 ? `${m.content}\n\n[Data tool sebelumnya]\n${m.context}`
-                : m.content,
-        }));
+                : m.content;
+            if (m.products?.length) {
+                // banyak produk: cukup jumlahnya, ID dikirim terpisah lewat product_ids
+                content +=
+                    m.products.length > 10
+                        ? `\n\n[Produk dipilih]\n${m.products.length} produk dari modal Pilih produk.`
+                        : `\n\n[Produk dipilih]\n${m.products.map((p) => `- ${p.name} (ID: ${p.id})`).join('\n')}`;
+            }
+            return { role: m.role === 'assistant' ? 'model' : 'user', content };
+        });
     }
 
     function uuid(): string {
@@ -115,6 +129,7 @@ export function useAiChat() {
         role: 'user' | 'assistant',
         content: string,
         context?: string,
+        products?: PickedProduct[],
     ) {
         const msg: ChatMessage = {
             id: uuid(),
@@ -122,15 +137,16 @@ export function useAiChat() {
             content,
             timestamp: new Date(),
             ...(context ? { context } : {}),
+            ...(products?.length ? { products } : {}),
         };
         messages.value.push(msg);
         saveToSession(messages.value);
     }
 
-    async function sendMessage(text: string) {
+    async function sendMessage(text: string, products?: PickedProduct[]) {
         if (!text.trim() || isLoading.value) return;
 
-        addMessage('user', text);
+        addMessage('user', text, undefined, products);
         isLoading.value = true;
         pendingConfirmation.value = null;
 
@@ -138,6 +154,7 @@ export function useAiChat() {
             const data = await postChat({
                 messages: buildApiMessages(),
                 current_page: page.url,
+                product_ids: products?.map((p) => p.id) ?? [],
             });
 
             if (data.error) {

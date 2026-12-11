@@ -26,6 +26,7 @@ class AiChatController extends Controller
         'log'       => ['query_activity_logs', '[kata kunci]',   'Log aktivitas admin',               'Tampilkan log aktivitas admin %s.', 'terbaru'],
         'seo'       => ['analyze_blog_seo',    '[judul blog]',   'Cek SEO blog post',                 'Cek SEO blog %s.', 'terbaru'],
         'saran'     => ['analyze_sales',       '[topik]',        'Minta saran naikkan penjualan',     'Lihat data penjualan dan produk terbaru, lalu beri saran konkret untuk %s.', 'meningkatkan order toko'],
+        'spek'      => ['get_spec_batch',      '',               'Progres pindah spek dari deskripsi', 'Bagaimana progres proses pindah spek terakhir?', ''],
         'blog'      => ['create_blog_post',    '<topik>',        'Buat draft blog post',              'Buatkan blog post tentang %s.', null],
     ];
 
@@ -56,6 +57,7 @@ class AiChatController extends Controller
         'toggle_voucher_active'   => ['⚙️ Mengubah data', 'Aktifkan atau nonaktifkan voucher', 'Nonaktifkan voucher HEMAT10'],
         'update_user_role'        => ['⚙️ Mengubah data', 'Ubah role user', 'Jadikan Budi sebagai sales'],
         'toggle_user_active'      => ['⚙️ Mengubah data', 'Aktifkan atau nonaktifkan akun user', 'Nonaktifkan akun budi@mail.com'],
+        'check_spec_selection'    => ['✍️ Konten & produk', 'Pindahkan poin spek di deskripsi ke spek produk (pilih produk lewat tombol Pilih produk, berapa pun jumlahnya)', 'Pindahkan spek dari deskripsi produk yang aku pilih'],
         'delete_product'          => ['🗑️ Menghapus data', 'Hapus produk', 'Hapus produk Mouse X1'],
         'delete_voucher'          => ['🗑️ Menghapus data', 'Hapus voucher', 'Hapus voucher HEMAT10'],
         'delete_user'             => ['🗑️ Menghapus data', 'Hapus user', 'Hapus user budi@mail.com'],
@@ -106,6 +108,11 @@ class AiChatController extends Controller
         $currentPage = (string) $request->input('current_page', '');
 
         $availableTools = $this->tools->getAvailableTools($user);
+        // produk dari modal "Pilih produk"; dikirim terpisah dari pesan supaya ratusan ID tidak masuk prompt
+        $this->tools->useSelection(array_slice(array_values(array_filter(
+            (array) $request->input('product_ids', []),
+            fn ($id) => is_string($id) && \Illuminate\Support\Str::isUlid($id),
+        )), 0, 5000));
 
         if (empty($messages)) {
             return [['error' => 'Pesan tidak boleh kosong.'], 422];
@@ -230,6 +237,8 @@ class AiChatController extends Controller
         'get_blog_metadata'       => 'Mengambil kategori & tag blog…',
         'create_blog_post'        => 'Menyiapkan form blog…',
         'create_product'          => 'Menyiapkan form produk…',
+        'check_spec_selection'    => 'Mengecek produk yang dipilih…',
+        'get_spec_batch'          => 'Mengecek progres pindah spek…',
     ];
 
     /**
@@ -335,6 +344,17 @@ KONDISI TOKO SAAT INI (diperbarui tiap 10 menit, pakai untuk konteks dan saran t
 {$snapshot}
 Untuk detail lebih dalam (periode lain, produk tertentu, corong dilihat→keranjang→terjual) baru pakai tools.
 
+PRODUK DIPILIH:
+- Pesan admin bisa diakhiri blok "[Produk dipilih]" berisi nama dan ID produk dari modal pilih produk. Pakai ID itu langsung, tidak perlu mencari lagi.
+- Kalau jumlahnya banyak, blok itu hanya berisi jumlah produk. Tool pindah spek otomatis memakai pilihan tersebut.
+- Memindahkan spek dari deskripsi ke spek produk, SELALU lewat tahapan ini dan tunggu jawaban admin di tiap tahap:
+  1. check_spec_selection. Laporkan: berapa produk belum ada spek, berapa sudah ada, berapa deskripsinya tidak memuat spek (dilewati), dan sebutkan contoh produk yang belum punya spek dan deskripsinya juga tidak memuat spek (perlu diisi manual).
+  2. Tanya untuk produk yang sudah ada spek: lewati, tambah yang belum ada saja, atau perbarui dengan nilai dari deskripsi. Jangan memilih sendiri.
+  3. start_spec_batch dengan pilihan admin (sistem minta konfirmasi).
+  4. get_spec_batch untuk progres/hasil. Tampilkan jumlah per status, contoh hasil, dan link CSV untuk dicek.
+  5. apply_spec_batch kalau admin setuju (sistem minta konfirmasi). revert_spec_batch untuk mengembalikan, cancel_spec_batch untuk membatalkan.
+- Deskripsi tidak diubah kecuali admin memintanya. update_product_specs hanya untuk mengubah spek produk tertentu secara manual.
+
 FORMAT JAWABAN (ditampilkan di widget chat selebar ±400px, mendukung markdown):
 - Mulai dengan satu kalimat inti yang menjawab pertanyaan, misalnya "Ada 1 produk dengan stok menipis, tidak ada yang habis."
 - Daftar item: pakai list, satu item per baris, info penting di-bold. Contoh: "- **PC Gaming JAYA-G1**: sisa 4 unit, Rp 24.500.000"
@@ -392,6 +412,55 @@ PROMPT;
     }
 
     /** Daftar slash command untuk menu "/" di widget, sudah disaring sesuai izin user. */
+    /** CSV hasil proses pindah spek, untuk dicek sebelum disimpan. */
+    public function specBatchCsv(Request $request, \App\Models\AiSpecBatch $batch)
+    {
+        abort_unless($request->user()->can('product-edit') && $batch->user_id === $request->user()->id, 403);
+
+        $mode = $batch->existing_mode ?? 'add';
+        $fmt  = fn ($specs) => collect((array) $specs)->map(fn ($v, $k) => "{$k}: {$v}")->implode("\n");
+        $label = ['pending' => 'menunggu', 'done' => 'ada spek baru', 'empty' => 'tidak ada spek di deskripsi', 'skipped' => 'dilewati', 'failed' => 'gagal', 'applied' => 'sudah disimpan'];
+
+        return response()->streamDownload(function () use ($batch, $mode, $fmt, $label) {
+            $fh = fopen('php://output', 'w');
+            fwrite($fh, "\xEF\xBB\xBF"); // BOM supaya Excel membaca UTF-8
+            fputcsv($fh, ['Produk', 'Status', 'Spek sekarang', 'Hasil baca AI', 'Spek setelah disimpan', 'Catatan'], ';');
+            $batch->items()->with('product:id,name,specifications')->chunkById(200, function ($items) use ($fh, $mode, $fmt, $label) {
+                foreach ($items as $i) {
+                    $now = $i->status === 'applied' ? ($i->old_specs ?? []) : (array) ($i->product?->specifications ?? []);
+                    fputcsv($fh, [
+                        $i->product?->name ?? '(dihapus)',
+                        $label[$i->status] ?? $i->status,
+                        $fmt($now),
+                        $fmt($i->specs),
+                        in_array($i->status, ['done', 'applied'], true) ? $fmt(\App\Services\ProductSpecExtractor::merge($now, $i->specs ?? [], $mode)) : '',
+                        $i->note,
+                    ], ';');
+                }
+            });
+            fclose($fh);
+        }, 'pindah-spek-' . $batch->created_at->format('Ymd-Hi') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Daftar produk untuk modal "Pilih produk" di widget chat. */
+    public function products(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->can('product-page'), 403);
+
+        return response()->json(\App\Models\Product::query()
+            ->with(['category:id,name', 'brand:id,name', 'images' => fn ($q) => $q->orderBy('order')])
+            ->orderBy('name')
+            ->get(['id', 'name', 'product_code', 'category_id', 'brand_id'])
+            ->map(fn ($p) => [
+                'id'            => $p->id,
+                'name'          => $p->name,
+                'product_code'  => $p->product_code,
+                'category_name' => $p->category?->name ?? '-',
+                'brand_name'    => $p->brand?->name,
+                'image'         => \App\Helpers\ImageHandler::firstImagePath($p->images) ?: null,
+            ]));
+    }
+
     public function commands(Request $request): JsonResponse
     {
         $toolNames = array_column($this->tools->getAvailableTools($request->user()), 'name');

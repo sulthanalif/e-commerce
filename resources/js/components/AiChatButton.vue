@@ -12,6 +12,8 @@ import {
     XCircle,
 } from 'lucide-vue-next';
 import axios from 'axios';
+import DOMPurify from 'dompurify';
+import { marked } from 'marked';
 import { computed, nextTick, ref, watch } from 'vue';
 
 const page = usePage();
@@ -130,18 +132,13 @@ function formatTime(date: Date): string {
     });
 }
 
-// Simple markdown: bold, code, newlines
+// Markdown lengkap (tabel, list, heading) dari AI, disaring DOMPurify sebelum v-html
 function renderMarkdown(text: string): string {
-    return text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(
-            /`([^`]+)`/g,
-            '<code class="bg-muted px-1 rounded text-xs font-mono">$1</code>',
-        )
-        .replace(/\n/g, '<br>');
+    const html = (marked.parse(text, { gfm: true, breaks: true, async: false }) as string)
+        // tabel lebar bisa digeser, bukan memecah layout bubble
+        .replace(/<table>/g, '<div class="ai-md-table"><table>')
+        .replace(/<\/table>/g, '</table></div>');
+    return DOMPurify.sanitize(html);
 }
 </script>
 
@@ -169,7 +166,7 @@ function renderMarkdown(text: string): string {
         >
             <div
                 v-if="isOpen"
-                class="fixed right-6 bottom-24 z-50 flex h-[560px] w-96 flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl"
+                class="fixed right-6 bottom-24 z-50 flex h-[min(600px,calc(100dvh-8rem))] w-[min(26rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl"
             >
                 <!-- Header -->
                 <div
@@ -260,16 +257,23 @@ function renderMarkdown(text: string): string {
                             "
                         >
                             <div
-                                class="max-w-[80%] rounded-2xl px-3 py-2 text-sm"
+                                class="rounded-2xl px-3 py-2 text-sm"
                                 :class="
                                     msg.role === 'user'
-                                        ? 'rounded-br-sm bg-violet-600 text-white'
-                                        : 'rounded-bl-sm bg-muted text-foreground'
+                                        ? 'max-w-[80%] rounded-br-sm bg-violet-600 text-white'
+                                        : 'max-w-[92%] min-w-0 rounded-bl-sm bg-muted text-foreground'
                                 "
                             >
-                                <!-- eslint-disable-next-line vue/no-v-html -->
                                 <p
-                                    class="leading-relaxed"
+                                    v-if="msg.role === 'user'"
+                                    class="leading-relaxed whitespace-pre-wrap"
+                                >
+                                    {{ msg.content }}
+                                </p>
+                                <!-- eslint-disable-next-line vue/no-v-html -->
+                                <div
+                                    v-else
+                                    class="ai-md leading-relaxed"
                                     v-html="renderMarkdown(msg.content)"
                                 />
                                 <p
@@ -403,3 +407,79 @@ function renderMarkdown(text: string): string {
         </Transition>
     </template>
 </template>
+
+<style scoped>
+/* Tipografi jawaban AI: rapat karena widget sempit */
+.ai-md :deep(> * + *) {
+    margin-top: 0.5rem;
+}
+.ai-md :deep(h1),
+.ai-md :deep(h2),
+.ai-md :deep(h3),
+.ai-md :deep(h4) {
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+.ai-md :deep(ul),
+.ai-md :deep(ol) {
+    padding-left: 1.1rem;
+}
+.ai-md :deep(ul) {
+    list-style: disc;
+}
+.ai-md :deep(ol) {
+    list-style: decimal;
+}
+.ai-md :deep(li + li) {
+    margin-top: 0.125rem;
+}
+.ai-md :deep(a) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.ai-md :deep(code) {
+    font-family: ui-monospace, monospace;
+    font-size: 0.75rem;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+    background: color-mix(in oklab, currentColor 10%, transparent);
+}
+.ai-md :deep(pre) {
+    overflow-x: auto;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, currentColor 8%, transparent);
+}
+.ai-md :deep(pre code) {
+    padding: 0;
+    background: none;
+}
+.ai-md :deep(hr) {
+    border-color: color-mix(in oklab, currentColor 15%, transparent);
+}
+.ai-md :deep(.ai-md-table) {
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+    background: var(--background);
+}
+.ai-md :deep(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+}
+.ai-md :deep(th),
+.ai-md :deep(td) {
+    padding: 0.375rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+}
+.ai-md :deep(th) {
+    font-weight: 600;
+    white-space: nowrap;
+    background: color-mix(in oklab, currentColor 6%, transparent);
+}
+.ai-md :deep(tr + tr td) {
+    border-top: 1px solid color-mix(in oklab, currentColor 10%, transparent);
+}
+</style>

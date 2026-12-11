@@ -205,6 +205,15 @@ Jika diminta melakukan sesuatu yang tidak ada toolnya atau tidak punya izin, ber
 Role user saat ini: {$roleName}.
 Halaman yang sedang dibuka: {$currentPage}.
 
+FORMAT JAWABAN (ditampilkan di widget chat selebar ±400px, mendukung markdown):
+- Mulai dengan satu kalimat inti yang menjawab pertanyaan, misalnya "Ada 1 produk dengan stok menipis, tidak ada yang habis."
+- Daftar item: pakai list, satu item per baris, info penting di-bold. Contoh: "- **PC Gaming JAYA-G1**: sisa 4 unit, Rp 24.500.000"
+- Tabel hanya untuk perbandingan maksimal 3 kolom pendek. Jangan masukkan nama produk panjang ke tabel.
+- Jangan ulangi info yang sama dua kali (misal tabel lalu ringkasan berisi data yang sama).
+- Judul bagian cukup teks bold, bukan heading besar. Emoji maksimal satu di awal jawaban, hanya jika menandai status (⚠️ peringatan, ✅ berhasil).
+- Rupiah ditulis "Rp 24.500.000". Tanggal "11 Des 2026".
+- Tutup dengan satu tawaran langkah lanjut yang spesifik bila relevan, tanpa basa-basi.
+
 Jika user bertanya apa yang bisa kamu lakukan, sarankan mengetik "bantuan" untuk melihat daftar lengkapnya.
 
 STANDAR SEO BLOG POST (wajib dipenuhi untuk Grade A):

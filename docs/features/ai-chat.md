@@ -92,3 +92,24 @@ Tes: `tests/Feature/AiToolsGuardTest.php`.
 - `analyze_blog_seo` punya cek `writing_style` dari `SLOP_PATTERNS`. Hanya peringatan, tidak memengaruhi skor SEO.
 
 Tes: `tests/Feature/AiBlogAntislopTest.php`.
+
+---
+
+## Log aktivitas aksi AI
+
+Setiap tool yang mengubah data (kategori create/edit/delete yang butuh konfirmasi) dicatat di `ActivityLog` dari satu titik, `AiToolsService::execute()` → `logAction()`. Deskripsi diawali `[AI Chat]`, actor = admin yang menjalankan, `properties` berisi nama tool dan argumennya (tanpa konten blog). Aksi yang gagal atau ditolak tidak dicatat.
+
+## User MySQL read-only untuk `run_select_query`
+
+Query bebas dari AI dan `get_database_schema` memakai koneksi `ai_readonly`: user MySQL yang hanya punya `SELECT` ke tabel di `tableAccessMap`, dan untuk tabel yang punya kolom rahasia (`SENSITIVE_COLUMNS`) hanya ke kolom yang aman. Jadi kalau guard regex kebobolan, MySQL tetap menolak. Setiap query juga dibatasi 5 detik (`MAX_EXECUTION_TIME`).
+
+Setup (sekali per server, dan ulangi setelah menambah tabel ke `tableAccessMap` atau kolom baru di tabel berkolom rahasia):
+
+```
+php artisan ai:readonly-user          # butuh user DB dengan hak CREATE USER & GRANT
+php artisan ai:readonly-user --print  # kalau tidak punya hak itu: cetak SQL untuk dijalankan root
+```
+
+Salin `DB_AI_READONLY_USERNAME` dan `DB_AI_READONLY_PASSWORD` yang dicetak ke `.env`, lalu `php artisan config:clear`. Selama belum diatur, query AI memakai koneksi utama (hanya dijaga regex) dan menulis peringatan ke log.
+
+Tes: `tests/Feature/AiReadonlyUserTest.php` (membuat lalu menghapus user MySQL sungguhan di DB tes).

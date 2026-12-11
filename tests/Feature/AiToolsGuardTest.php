@@ -19,12 +19,12 @@ class AiToolsGuardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['dashboard', 'order-page', 'user-page', 'user-edit', 'user-delete'] as $p) {
+        foreach (['dashboard', 'order-page', 'user-page', 'user-edit', 'user-delete', 'user-toggle-active'] as $p) {
             Permission::firstOrCreate(['name' => $p, 'guard_name' => 'web']);
         }
         Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web'])
-            ->syncPermissions(['dashboard', 'order-page', 'user-page', 'user-edit', 'user-delete']);
+            ->syncPermissions(['dashboard', 'order-page', 'user-page', 'user-edit', 'user-delete', 'user-toggle-active']);
 
         StoreSetting::set('chat_ai_role_permissions', json_encode([
             'admin' => ['enabled' => true, 'can_read' => true, 'can_edit' => true, 'can_delete' => true],
@@ -66,5 +66,19 @@ class AiToolsGuardTest extends TestCase
         $this->assertArrayHasKey('error', $this->run_('delete_user', ['user_id' => $super->id]));
         $this->assertArrayHasKey('error', $this->run_('delete_user', ['user_id' => $this->admin->id]));
         $this->assertTrue($super->fresh()->hasRole('superadmin'));
+    }
+
+    public function test_ai_mutations_are_activity_logged(): void
+    {
+        $target = User::factory()->create(['is_active' => true]);
+
+        $this->run_('toggle_user_active', ['user_id' => $target->id, 'is_active' => false]);
+        $this->run_('delete_user', ['user_id' => $this->admin->id]); // ditolak, tidak boleh tercatat
+
+        $logs = \App\Models\ActivityLog::where('description', 'like', '[AI Chat]%')->get();
+        $this->assertCount(1, $logs);
+        $this->assertSame('user', $logs[0]->module);
+        $this->assertSame('update', $logs[0]->action);
+        $this->assertSame($this->admin->id, $logs[0]->user_id);
     }
 }

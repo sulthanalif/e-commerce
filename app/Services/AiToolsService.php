@@ -26,7 +26,7 @@ class AiToolsService
         'jujur saja', 'faktanya adalah', 'intinya adalah', 'seamless', 'unlock', 'elevate', 'delve',
     ];
 
-    private const SENSITIVE_COLUMNS = ['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'access_token'];
+    public const SENSITIVE_COLUMNS = ['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'access_token', 'midtrans_snap_token'];
 
     private array $toolRegistry = [
         'get_dashboard_stats'  => ['category' => 'read',    'permission' => 'dashboard'],
@@ -186,7 +186,14 @@ class AiToolsService
         unset($args['_confirmed']);
         $args['_user'] = $user;
 
-        return ['result' => $this->runTool($toolName, $args), 'requires_confirmation' => false, 'confirmation_message' => ''];
+        $result = $this->runTool($toolName, $args);
+
+        // Aksi yang mengubah data dicatat seperti aksi lewat panel biasa
+        if ($needsConfirm && is_array($result) && empty($result['error'])) {
+            $this->logAction($toolName, $meta['category'], $args, $result, $user);
+        }
+
+        return ['result' => $result, 'requires_confirmation' => false, 'confirmation_message' => ''];
     }
 
     // ─── Tool Runners ─────────────────────────────────────────────────────────
@@ -229,6 +236,25 @@ class AiToolsService
 
     // ─── Dynamic Query Tools ──────────────────────────────────────────────────
 
+    /** Semua tabel yang boleh dibaca AI; dipakai juga oleh command ai:readonly-user. */
+    public function readableTables(): array
+    {
+        return array_keys($this->tableAccessMap);
+    }
+
+    /**
+     * Query bebas dari AI jalan lewat user MySQL yang hanya punya SELECT ke tabel/kolom yang diizinkan,
+     * jadi kalau guard regex kebobolan, MySQL yang menolak. Belum dikonfigurasi = koneksi utama.
+     */
+    private function readonlyDb(): \Illuminate\Database\Connection
+    {
+        if (config('database.connections.ai_readonly.username')) {
+            return DB::connection('ai_readonly');
+        }
+        \Illuminate\Support\Facades\Log::warning('AI Chat: koneksi ai_readonly belum diatur, query AI memakai koneksi utama. Jalankan php artisan ai:readonly-user.');
+        return DB::connection();
+    }
+
     private function getAccessibleTables(User $user): array
     {
         $accessible = [];
@@ -247,7 +273,8 @@ class AiToolsService
 
         foreach ($tables as $table) {
             try {
-                $columns = DB::select("SHOW COLUMNS FROM `{$table}`");
+                // lewat koneksi read-only: kolom tanpa izin otomatis tidak muncul
+                $columns = $this->readonlyDb()->select("SHOW COLUMNS FROM `{$table}`");
                 $schema[] = [
                     'table'   => $table,
                     'columns' => array_map(fn($c) => [
@@ -326,7 +353,9 @@ class AiToolsService
         }
 
         try {
-            $results = DB::select($sql);
+            // batas 5 detik per query supaya AI tidak bisa membebani database
+            $sql     = preg_replace('/^select\s/i', 'SELECT /*+ MAX_EXECUTION_TIME(5000) */ ', $sql);
+            $results = $this->readonlyDb()->select($sql);
             // SELECT * tetap memuat kolom rahasia, buang sebelum dikirim ke provider AI
             $rows    = array_map(fn($r) => array_diff_key((array) $r, array_flip(self::SENSITIVE_COLUMNS)), $results);
 
@@ -1034,13 +1063,14 @@ class AiToolsService
         if (!$ok) {
             return ['error' => session()->pull('error', 'Gagal mengubah status order.')];
         }
-        ActivityLog::record('order', 'update', "Mengubah status pesanan #{$order->order_number} menjadi '{$newStatus}' (AI Chat)", Order::class, $order->id, $order->order_number);
+        $message = "Status order #{$order->order_number} diubah dari '{$oldStatus}' ke '{$newStatus}'.";
 
         return [
             'success'    => true,
             'order'      => $order->order_number,
             'old_status' => $oldStatus,
             'new_status' => $newStatus,
+            'message'    => $message,
         ];
     }
 
@@ -1052,7 +1082,12 @@ class AiToolsService
         $updateData = array_intersect_key($args, array_flip(['name', 'description', 'is_active']));
         $product->update($updateData);
 
-        return ['success' => true, 'product' => $product->name, 'updated' => array_keys($updateData)];
+        return [
+            'success' => true,
+            'product' => $product->name,
+            'updated' => array_keys($updateData),
+            'message' => "Produk \"{$product->name}\" diupdate: " . implode(', ', array_keys($updateData)) . '.',
+        ];
     }
 
     private function deleteProduct(array $args): array
@@ -1095,6 +1130,32 @@ class AiToolsService
         $text = preg_replace('/(\d)\s*[—–]\s*(\d)/u', '$1-$2', $text);
         $text = preg_replace('/\s*[—–]\s*/u', ', ', $text);
         return preg_replace('/,\s*([.,;:!?])/u', '$1', $text);
+    }
+
+    private function logAction(string $toolName, string $category, array $args, array $result, User $user): void
+    {
+        // tool → [modul ActivityLog, nama argumen ID subjek]
+        [$module, $idKey] = match (true) {
+            str_contains($toolName, 'order')   => ['order', 'order_id'],
+            str_contains($toolName, 'voucher') => ['voucher', 'voucher_id'],
+            str_contains($toolName, 'user')    => ['user', 'user_id'],
+            str_contains($toolName, 'blog')    => ['blog', 'post_id'],
+            default                            => ['product', isset($args['sku_id']) ? 'sku_id' : 'product_id'],
+        };
+        $action = ['create' => 'create', 'edit' => 'update', 'delete' => 'delete'][$category];
+        $label  = str_replace('**', '', $result['message'] ?? str_replace('_', ' ', $toolName));
+        $props  = array_diff_key($args, ['_user' => 1, 'content' => 1]); // konten blog terlalu panjang untuk log
+
+        ActivityLog::record(
+            $module,
+            $action,
+            "[AI Chat] {$label}",
+            null,
+            isset($args[$idKey]) ? (string) $args[$idKey] : null,
+            $result['product'] ?? $result['order'] ?? $result['sku_code'] ?? null,
+            $user,
+            ['tool' => $toolName, 'args' => $props],
+        );
     }
 
     /** Aturan yang sama dengan UserController: akun sendiri & superadmin dilindungi. */
@@ -1177,7 +1238,7 @@ class AiToolsService
             ],
             [
                 'name'        => 'run_select_query',
-                'description' => 'Jalankan query SQL SELECT kustom ke database. Gunakan setelah get_database_schema. Hanya SELECT yang diizinkan. Hasil maksimal 100 baris.',
+                'description' => 'Jalankan query SQL SELECT kustom ke database. Gunakan setelah get_database_schema. Hanya SELECT yang diizinkan. Hasil maksimal 100 baris. Sebut nama kolom dari get_database_schema, jangan SELECT * (beberapa tabel hanya mengizinkan kolom tertentu).',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [

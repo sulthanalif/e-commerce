@@ -57,6 +57,19 @@ class AiToolsGuardTest extends TestCase
         $this->assertArrayHasKey('email', $rows[0]);
     }
 
+    public function test_pc_builder_tables_follow_their_page_permission(): void
+    {
+        $sql = 'SELECT * FROM pc_builder_categories';
+        $this->assertArrayHasKey('error', $this->run_('run_select_query', ['query' => $sql]));
+
+        Permission::firstOrCreate(['name' => 'pc-builder-category-page', 'guard_name' => 'web']);
+        $this->admin->givePermissionTo('pc-builder-category-page');
+        $this->admin->unsetRelation('permissions');
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->assertArrayHasKey('rows', $this->run_('run_select_query', ['query' => $sql]));
+    }
+
     public function test_admin_cannot_touch_superadmin_or_self(): void
     {
         $super = User::factory()->create();

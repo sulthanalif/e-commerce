@@ -165,3 +165,7 @@ Tes: `tests/Feature/AiStoreInsightTest.php`.
 - Setelan → Chat AI menampilkan jumlah 👍/👎 dan 20 jawaban 👎 terbaru beserta pertanyaannya, untuk menemukan jenis pertanyaan yang masih gagal.
 
 Tes: `tests/Feature/AiFeedbackTest.php`.
+
+## Tabel rakit PC
+
+`pc_package_types` dan `pc_budget_tiers` (permission `pc-option-page`), `pc_builder_categories` dan `pc_builder_category_components` (`pc-builder-category-page`), serta `product_compatibilities` (`pc-compatibility-page`) bisa dibaca AI lewat `run_select_query`. Tabel yang tidak ada di `tableAccessMap` tetap tidak bisa dibaca sama sekali.

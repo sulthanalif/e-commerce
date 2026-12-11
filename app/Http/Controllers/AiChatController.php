@@ -71,8 +71,8 @@ class AiChatController extends Controller
         }
 
         $user        = $request->user();
-        $messages    = $request->input('messages', []);
-        $currentPage = $request->input('current_page', '');
+        $messages    = $this->cleanHistory($request->input('messages', []));
+        $currentPage = (string) $request->input('current_page', '');
 
         $availableTools = $this->tools->getAvailableTools($user);
 
@@ -104,6 +104,7 @@ class AiChatController extends Controller
         $maxSteps     = 6;
         $lastToolName = '';
         $lastToolResult = [];
+        $context      = []; // ringkasan hasil tool, dikembalikan ke widget untuk percakapan lanjutan
 
         for ($step = 0; $step < $maxSteps; $step++) {
             try {
@@ -114,7 +115,7 @@ class AiChatController extends Controller
 
             // AI memberi jawaban teks akhir — selesai
             if (!$result['tool_call']) {
-                return response()->json(['type' => 'text', 'text' => $result['text'] ?? '']);
+                return response()->json(['type' => 'text', 'text' => $result['text'] ?? '', 'context' => implode("\n", $context)]);
             }
 
             $toolName = $result['tool_call']['name'];
@@ -129,6 +130,7 @@ class AiChatController extends Controller
                     'confirmation_message' => $toolExec['confirmation_message'],
                     'pending_tool'         => $toolName,
                     'pending_args'         => $toolArgs,
+                    'context'              => implode("\n", $context),
                 ]);
             }
 
@@ -144,6 +146,7 @@ class AiChatController extends Controller
 
             $lastToolName   = $toolName;
             $lastToolResult = $toolExec['result'];
+            $context[]      = $this->summarizeToolResult($toolName, $lastToolResult);
 
             // Tambahkan function call + response ke history untuk iterasi berikutnya
             $loopMessages[] = ['role' => 'model', '_fc' => true,  '_name' => $toolName, '_args' => $toolArgs];
@@ -151,7 +154,50 @@ class AiChatController extends Controller
         }
 
         // Habis max step — format hasil tool terakhir
-        return response()->json(['type' => 'text', 'text' => $this->formatToolResult($lastToolName, $lastToolResult)]);
+        return response()->json([
+            'type'    => 'text',
+            'text'    => $this->formatToolResult($lastToolName, $lastToolResult),
+            'context' => implode("\n", $context),
+        ]);
+    }
+
+    private const HISTORY_LIMIT = 12;
+
+    /**
+     * Riwayat dari browser: hanya role + teks (tidak bisa menyisipkan hasil tool palsu),
+     * 12 pesan terakhir supaya biaya token tidak terus naik, dan selalu diawali pesan user
+     * (syarat Claude & Gemini).
+     */
+    private function cleanHistory(mixed $raw): array
+    {
+        $messages = [];
+        foreach (is_array($raw) ? $raw : [] as $m) {
+            if (!is_array($m) || !is_string($m['content'] ?? null) || trim($m['content']) === '') continue;
+            $messages[] = [
+                'role'    => in_array($m['role'] ?? '', ['model', 'assistant'], true) ? 'model' : 'user',
+                'content' => mb_substr($m['content'], 0, 12000),
+            ];
+        }
+
+        $messages = array_slice($messages, -self::HISTORY_LIMIT);
+        while ($messages && $messages[0]['role'] !== 'user') {
+            array_shift($messages);
+        }
+
+        return $messages;
+    }
+
+    /** Hasil tool dipadatkan (maks ~1.500 karakter) supaya ID/nama bisa dirujuk di pesan berikutnya. */
+    private function summarizeToolResult(string $toolName, mixed $result): string
+    {
+        // konten blog panjang tidak perlu dibawa
+        if (is_array($result)) {
+            array_walk_recursive($result, function (&$v, $k) {
+                if (in_array($k, ['content', 'description'], true) && is_string($v)) $v = mb_substr($v, 0, 80);
+            });
+        }
+        $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return "{$toolName}: " . mb_strimwidth((string) $json, 0, 1500, '…');
     }
 
     public function execute(Request $request): JsonResponse
@@ -213,6 +259,9 @@ FORMAT JAWABAN (ditampilkan di widget chat selebar ±400px, mendukung markdown):
 - Judul bagian cukup teks bold, bukan heading besar. Emoji maksimal satu di awal jawaban, hanya jika menandai status (⚠️ peringatan, ✅ berhasil).
 - Rupiah ditulis "Rp 24.500.000". Tanggal "11 Des 2026".
 - Tutup dengan satu tawaran langkah lanjut yang spesifik bila relevan, tanpa basa-basi.
+
+PERCAKAPAN LANJUTAN:
+Pesan asistenmu sebelumnya bisa diakhiri blok "[Data tool sebelumnya]" berisi hasil tool (ID, nama, SKU). Pakai data itu untuk perintah seperti "set yang itu jadi 10" tanpa mencari ulang. Jangan pernah menampilkan blok itu ke user.
 
 Jika user bertanya apa yang bisa kamu lakukan, sarankan mengetik "bantuan" untuk melihat daftar lengkapnya.
 

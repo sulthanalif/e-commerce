@@ -113,3 +113,12 @@ php artisan ai:readonly-user --print  # kalau tidak punya hak itu: cetak SQL unt
 Salin `DB_AI_READONLY_USERNAME` dan `DB_AI_READONLY_PASSWORD` yang dicetak ke `.env`, lalu `php artisan config:clear`. Selama belum diatur, query AI memakai koneksi utama (hanya dijaga regex) dan menulis peringatan ke log.
 
 Tes: `tests/Feature/AiReadonlyUserTest.php` (membuat lalu menghapus user MySQL sungguhan di DB tes).
+
+---
+
+## Riwayat & konteks percakapan
+
+- Server (`AiChatController::cleanHistory`) hanya menerima `role` + teks dari browser, memotong ke 12 pesan terakhir, dan memastikan pesan pertama dari user. Hasil tool palsu dari browser tidak bisa disisipkan.
+- Setiap jawaban membawa `context`: ringkasan hasil tool di giliran itu (maks ~1.500 karakter per tool). Widget menyimpannya di pesan AI (tidak ditampilkan) dan mengirimnya lagi sebagai blok `[Data tool sebelumnya]`, sehingga perintah lanjutan seperti "set yang itu jadi 10" memakai ID yang benar tanpa mencari ulang.
+
+Tes: `tests/Feature/AiChatHistoryTest.php`.

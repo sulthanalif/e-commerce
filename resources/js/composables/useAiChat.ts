@@ -7,6 +7,8 @@ export interface ChatMessage {
     role: 'user' | 'assistant';
     content: string;
     timestamp: Date;
+    /** Ringkasan hasil tool dari server; tidak ditampilkan, dikirim lagi supaya AI ingat ID/nama */
+    context?: string;
 }
 
 export interface PendingConfirmation {
@@ -42,10 +44,13 @@ export function useAiChat() {
     const isLoading = ref(false);
     const pendingConfirmation = ref<PendingConfirmation | null>(null);
 
+    // Server tetap memotong ke 12 pesan; dipotong di sini juga supaya request tidak membengkak
     function buildApiMessages(): { role: string; content: string }[] {
-        return messages.value.map((m) => ({
+        return messages.value.slice(-12).map((m) => ({
             role: m.role === 'assistant' ? 'model' : 'user',
-            content: m.content,
+            content: m.context
+                ? `${m.content}\n\n[Data tool sebelumnya]\n${m.context}`
+                : m.content,
         }));
     }
 
@@ -53,12 +58,17 @@ export function useAiChat() {
         return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
 
-    function addMessage(role: 'user' | 'assistant', content: string) {
+    function addMessage(
+        role: 'user' | 'assistant',
+        content: string,
+        context?: string,
+    ) {
         const msg: ChatMessage = {
             id: uuid(),
             role,
             content,
             timestamp: new Date(),
+            ...(context ? { context } : {}),
         };
         messages.value.push(msg);
         saveToSession(messages.value);
@@ -84,7 +94,11 @@ export function useAiChat() {
                     toolArgs: data.pending_args,
                 };
                 // Tampilkan pesan AI yang meminta konfirmasi
-                addMessage('assistant', data.confirmation_message);
+                addMessage(
+                    'assistant',
+                    data.confirmation_message,
+                    data.context,
+                );
             } else if (data.type === 'redirect') {
                 localStorage.setItem(
                     'blog_prefill',
@@ -105,6 +119,7 @@ export function useAiChat() {
                 addMessage(
                     'assistant',
                     data.text ?? 'Maaf, tidak ada respons.',
+                    data.context,
                 );
             }
         } catch (e: any) {

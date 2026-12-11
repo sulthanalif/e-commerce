@@ -224,8 +224,9 @@ export function useAiChat() {
             const { data } = await axios.post(route('ai.feedback'), {
                 id: msg.feedbackId,
                 rating,
-                question,
-                answer: msg.content,
+                // dipotong sesuai batas server, biar bahan panjang yang di-paste tidak bikin gagal simpan
+                question: question.slice(0, 4000),
+                answer: msg.content.slice(0, 12000),
             });
             msg.feedbackId = data.id;
         } catch {

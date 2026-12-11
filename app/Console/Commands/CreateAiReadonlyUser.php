@@ -45,6 +45,9 @@ class CreateAiReadonlyUser extends Command
                 $this->error('Gagal membuat user (butuh hak CREATE USER & GRANT): ' . $e->getMessage());
                 $this->line('Jalankan SQL ini sebagai root, lalu isi .env seperti di bawah:');
                 $this->line(implode(";\n", $sql) . ';');
+                $this->newLine();
+                $this->line("DB_AI_READONLY_USERNAME={$this->option('username')}");
+                $this->line("DB_AI_READONLY_PASSWORD={$password}");
                 return self::FAILURE;
             }
             $this->info('User read-only dibuat dengan ' . (count($sql) - 2) . ' grant tabel.');

@@ -254,7 +254,8 @@ class AiToolsService
         if (config('database.connections.ai_readonly.username')) {
             return DB::connection('ai_readonly');
         }
-        \Illuminate\Support\Facades\Log::warning('AI Chat: koneksi ai_readonly belum diatur, query AI memakai koneksi utama. Jalankan php artisan ai:readonly-user.');
+        // sekali sehari saja, biar log tidak penuh di hosting tanpa akses root
+        if (\Illuminate\Support\Facades\Cache::add('ai_readonly_warned', true, now()->addDay())) \Illuminate\Support\Facades\Log::warning('AI Chat: koneksi ai_readonly belum diatur, query AI memakai koneksi utama. Jalankan php artisan ai:readonly-user.');
         return DB::connection();
     }
 

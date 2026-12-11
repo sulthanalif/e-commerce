@@ -227,7 +227,7 @@ class OrderController extends Controller
         return back()->with('success', "Berhasil me-request pickup untuk {$successCount} pesanan.");
     }
 
-    private function processStatusUpdate(Order $order, string $status, ?string $note = null): bool
+    public function processStatusUpdate(Order $order, string $status, ?string $note = null): bool
     {
         $oldStatus = $order->status;
         if ($oldStatus === $status) return true;

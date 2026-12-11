@@ -4,18 +4,30 @@ namespace App\Services;
 
 use App\Models\ActivityLog;
 use App\Models\Order;
-use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AiToolsService
 {
     /**
      * Semua tool dengan metadata: kategori + required Spatie permission.
      */
+    /** Frasa khas tulisan AI (antislop). Dipakai cek "Gaya tulisan" di analisis SEO blog. */
+    private const SLOP_PATTERNS = [
+        'di era (digital|modern)', 'di zaman sekarang', 'dewasa ini', 'tidak hanya .{1,60}? tetapi juga',
+        'bukan sekadar', 'mari kita', 'dalam artikel ini', 'artikel ini akan membahas', 'tanpa basa-basi',
+        'penting untuk dicatat', 'perlu diingat bahwa', 'kesimpulannya', 'sebagai kesimpulan', 'semoga (bermanfaat|artikel ini)',
+        'masa depan yang cerah', 'menurut para ahli', 'para (ahli|pakar) (mengatakan|menyebut)', 'revolusioner',
+        'kelas dunia', 'tak tertandingi', 'game[ -]?changer', 'ke level berikutnya', 'next[ -]level', 'membuka potensi',
+        'jujur saja', 'faktanya adalah', 'intinya adalah', 'seamless', 'unlock', 'elevate', 'delve',
+    ];
+
+    private const SENSITIVE_COLUMNS = ['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'access_token'];
+
     private array $toolRegistry = [
         'get_dashboard_stats'  => ['category' => 'read',    'permission' => 'dashboard'],
         'get_database_schema'  => ['category' => 'read',    'permission' => 'dashboard'],
@@ -278,12 +290,29 @@ class AiToolsService
             return ['error' => 'Subquery dan komentar SQL tidak diizinkan.'];
         }
 
+        // Kolom rahasia tidak boleh disebut sama sekali (termasuk lewat alias)
+        foreach (self::SENSITIVE_COLUMNS as $col) {
+            if (preg_match('/\b' . $col . '\b/i', $sql)) {
+                return ['error' => "Kolom '{$col}' tidak boleh diakses."];
+            }
+        }
+
         // Cek akses tabel: ekstrak nama tabel dari query dan validasi
         $accessibleTables = $this->getAccessibleTables($user);
         $usedTables = $this->extractTableNames($sql);
         $denied = array_diff($usedTables, $accessibleTables);
+
+        // Parser FROM/JOIN bisa dilewati (FROM a, b / FROM (b)), jadi tolak juga
+        // setiap kata yang sama dengan nama tabel yang tidak boleh diakses.
+        $forbidden = array_diff(Schema::getTableListing(schemaQualified: false), $accessibleTables);
+        foreach ($forbidden as $table) {
+            if (preg_match('/\b' . preg_quote($table, '/') . '\b/i', $sql)) {
+                $denied[] = $table;
+            }
+        }
+
         if (!empty($denied)) {
-            return ['error' => 'Akses ditolak ke tabel: ' . implode(', ', $denied)];
+            return ['error' => 'Akses ditolak ke tabel: ' . implode(', ', array_unique($denied))];
         }
 
         // Paksa LIMIT maksimal 100 jika tidak ada
@@ -298,7 +327,8 @@ class AiToolsService
 
         try {
             $results = DB::select($sql);
-            $rows    = array_map(fn($r) => (array) $r, $results);
+            // SELECT * tetap memuat kolom rahasia, buang sebelum dikirim ke provider AI
+            $rows    = array_map(fn($r) => array_diff_key((array) $r, array_flip(self::SENSITIVE_COLUMNS)), $results);
 
             return [
                 'row_count' => count($rows),
@@ -316,7 +346,8 @@ class AiToolsService
         // FROM table, FROM `table`
         preg_match_all('/\bfrom\s+`?(\w+)`?/i', $sql, $m1);
         // JOIN table, JOIN `table`
-        preg_match_all('/\bjoin\s+`?(\w+)`?/i', $sql, $m2);
+        // tanpa \b di depan supaya STRAIGHT_JOIN ikut tertangkap
+        preg_match_all('/join\s+`?(\w+)`?/i', $sql, $m2);
 
         foreach (array_merge($m1[1] ?? [], $m2[1] ?? []) as $t) {
             $tables[] = strtolower($t);
@@ -639,6 +670,8 @@ class AiToolsService
         $user = User::find($args['user_id'] ?? '');
         if (!$user) return ['error' => 'User tidak ditemukan.'];
 
+        if ($err = $this->guardUserTarget($user, $args['_user'])) return $err;
+
         $validRoles = ['admin', 'sales', 'user'];
         $newRole    = $args['new_role'] ?? '';
         if (!in_array($newRole, $validRoles)) {
@@ -658,6 +691,7 @@ class AiToolsService
     {
         $user = User::find($args['user_id'] ?? '');
         if (!$user) return ['error' => 'User tidak ditemukan.'];
+        if ($err = $this->guardUserTarget($user, $args['_user'])) return $err;
 
         $newStatus = $args['is_active'] ?? !$user->is_active;
         $user->update(['is_active' => (bool) $newStatus]);
@@ -815,6 +849,18 @@ class AiToolsService
             $score += 2;
         }
 
+        // ── 9. Gaya tulisan (antislop) — informasi saja, tidak memengaruhi skor SEO ──
+        $plain = mb_strtolower(html_entity_decode(strip_tags($title . ' ' . $content)), 'UTF-8');
+        $found = [];
+        foreach (self::SLOP_PATTERNS as $pattern) {
+            if (preg_match('/\b' . $pattern . '\b/iu', $plain, $m)) $found[] = '"' . $m[0] . '"';
+        }
+        $dashes = preg_match_all('/[—–]/u', $plain);
+        if ($dashes) $found[] = "{$dashes} em/en dash";
+        $checks['writing_style'] = $found
+            ? ['status' => 'warn', 'score' => 0, 'info' => 'Gaya tulisan terasa seperti AI: ' . implode(', ', array_slice($found, 0, 6)) . '. Tulis ulang bagian itu dengan kalimat yang lebih konkret.']
+            : ['status' => 'ok', 'score' => 0, 'info' => 'Gaya tulisan bersih dari frasa khas AI'];
+
         $percent   = $maxScore > 0 ? round(($score / $maxScore) * 100) : 0;
         $grade     = match (true) {
             $percent >= 90 => 'A',
@@ -852,6 +898,10 @@ class AiToolsService
 
     private function createBlogPost(array $args): array
     {
+        foreach (['title', 'content', 'excerpt', 'meta_title', 'meta_description'] as $f) {
+            if (isset($args[$f]) && is_string($args[$f])) $args[$f] = self::stripDashes($args[$f]);
+        }
+
         $content = $args['content'] ?? '';
         $excerpt = $args['excerpt'] ?? strip_tags(substr($content, 0, 300));
         $metaTitle = $args['meta_title'] ?? $args['title'] ?? '';
@@ -908,7 +958,10 @@ class AiToolsService
         if (!$post) return ['error' => 'Blog post tidak ditemukan.'];
 
         $updatable = ['title', 'content', 'excerpt', 'meta_title', 'meta_description', 'is_featured'];
-        $data = array_intersect_key($args, array_flip($updatable));
+        $data = array_map(
+            fn ($v) => is_string($v) ? self::stripDashes($v) : $v,
+            array_intersect_key($args, array_flip($updatable)),
+        );
 
         if (empty($data)) {
             return ['error' => 'Tidak ada field yang diupdate.'];
@@ -970,20 +1023,24 @@ class AiToolsService
         if (!$order) return ['error' => 'Order tidak ditemukan.'];
 
         $oldStatus = $order->status;
-        $order->update(['status' => $args['new_status']]);
+        $newStatus = (string) ($args['new_status'] ?? '');
+        if (!$order->canTransitionTo($newStatus)) {
+            return ['error' => "Tidak dapat mengubah status dari '{$oldStatus}' ke '{$newStatus}'."];
+        }
 
-        OrderStatusHistory::create([
-            'order_id'    => $order->id,
-            'status'      => $args['new_status'],
-            'description' => 'Diubah oleh AI Chat',
-            'created_by'  => auth()->id(),
-        ]);
+        // ponytail: pakai alur controller supaya Shipper, komisi affiliate & email ikut jalan;
+        // pindahkan processStatusUpdate ke OrderService kalau dipakai di tempat ketiga.
+        $ok = app(\App\Http\Controllers\OrderController::class)->processStatusUpdate($order, $newStatus, 'Diubah oleh AI Chat');
+        if (!$ok) {
+            return ['error' => session()->pull('error', 'Gagal mengubah status order.')];
+        }
+        ActivityLog::record('order', 'update', "Mengubah status pesanan #{$order->order_number} menjadi '{$newStatus}' (AI Chat)", Order::class, $order->id, $order->order_number);
 
         return [
             'success'    => true,
             'order'      => $order->order_number,
             'old_status' => $oldStatus,
-            'new_status' => $args['new_status'],
+            'new_status' => $newStatus,
         ];
     }
 
@@ -1012,6 +1069,8 @@ class AiToolsService
     {
         $user = User::find($args['user_id'] ?? '');
         if (!$user) return ['error' => 'User tidak ditemukan.'];
+        if ($err = $this->guardUserTarget($user, $args['_user'])) return $err;
+        if ($user->hasRole('superadmin')) return ['error' => 'Tidak dapat menghapus akun superadmin.'];
 
         $name = $user->name;
         $user->delete();
@@ -1029,6 +1088,26 @@ class AiToolsService
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    /** Antislop: em/en dash jadi koma, kecuali rentang angka (2020–2024 → 2020-2024). */
+    public static function stripDashes(string $text): string
+    {
+        $text = preg_replace('/(\d)\s*[—–]\s*(\d)/u', '$1-$2', $text);
+        $text = preg_replace('/\s*[—–]\s*/u', ', ', $text);
+        return preg_replace('/,\s*([.,;:!?])/u', '$1', $text);
+    }
+
+    /** Aturan yang sama dengan UserController: akun sendiri & superadmin dilindungi. */
+    private function guardUserTarget(User $target, User $actor): ?array
+    {
+        if ($target->id === $actor->id) {
+            return ['error' => 'Tidak dapat mengubah akun sendiri lewat AI Chat.'];
+        }
+        if ($target->hasRole('superadmin') && !$actor->hasRole('superadmin')) {
+            return ['error' => 'Tidak dapat mengubah data akun superadmin.'];
+        }
+        return null;
+    }
 
     private function applyPeriodFilter($query, string $period): void
     {
@@ -1056,7 +1135,7 @@ class AiToolsService
             'delete_product'        => "⚠️ Hapus produk ID **{$val('product_id')}** secara permanen?",
             'delete_user'           => "⚠️ Hapus user ID **{$val('user_id')}** secara permanen?",
             'delete_voucher'        => "⚠️ Hapus voucher ID **{$val('voucher_id')}** secara permanen?",
-            'create_voucher'         => "Buat voucher **{$val('code')}** ({$val('type')} {$val('value')}" . ($args['type'] ?? '' === 'percentage' ? '%' : ' rupiah') . ")?",
+            'create_voucher'         => "Buat voucher **{$val('code')}** ({$val('type')} {$val('value')}" . (($args['type'] ?? '') === 'percentage' ? '%' : ' rupiah') . ")?",
             'create_product'         => "Buka form tambah produk dengan nama **{$val('name')}**?",
             'create_blog_post'       => $this->buildBlogCreateConfirmMessage(array_merge($args, ['status' => 'draft'])),
             'update_blog_post'       => "Update blog post ID **{$val('post_id')}**?",
@@ -1236,7 +1315,7 @@ class AiToolsService
             ],
             [
                 'name'        => 'create_blog_post',
-                'description' => 'Buat blog post. Generate judul + konten HTML SEO Grade A. Tool ini redirect ke form dengan konten draft.',
+                'description' => 'Buat blog post. Generate judul + konten HTML SEO Grade A, ikuti aturan GAYA TULISAN BLOG (antislop). Tool ini redirect ke form dengan konten draft.',
                 'parameters'  => [
                     'type'       => 'object',
                     'properties' => [
@@ -1321,7 +1400,7 @@ class AiToolsService
                     'type'       => 'object',
                     'properties' => [
                         'order_id'   => ['type' => 'string', 'description' => 'ID order'],
-                        'new_status' => ['type' => 'string', 'description' => 'Status baru: pending, processing, shipped, completed, cancelled'],
+                        'new_status' => ['type' => 'string', 'description' => 'Status baru: reviewing, paid, processing, shipping, completed, cancelled (harus transisi yang valid dari status sekarang)'],
                     ],
                     'required' => ['order_id', 'new_status'],
                 ],

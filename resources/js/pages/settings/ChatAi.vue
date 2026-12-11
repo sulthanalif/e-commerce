@@ -38,7 +38,8 @@ interface RolePermission {
 interface Settings {
     chat_ai_enabled: boolean;
     chat_ai_provider: string;
-    chat_ai_api_key: string;
+    chat_ai_api_key_tail: string;
+    chat_ai_base_url: string;
     chat_ai_model: string;
     chat_ai_temperature: number;
     chat_ai_role_permissions: Record<string, RolePermission>;
@@ -72,6 +73,9 @@ const modelOptions: Record<string, { label: string; value: string }[]> = {
         { label: 'Claude Sonnet 4.6', value: 'claude-sonnet-4-6' },
         { label: 'Claude Haiku 4.5', value: 'claude-haiku-4-5-20251001' },
         { label: 'Claude Opus 4.8', value: 'claude-opus-4-8' },
+    ],
+    deepseek: [
+        { label: 'DeepSeek Chat', value: 'deepseek-chat' },
     ],
 };
 
@@ -148,6 +152,7 @@ const form = useForm({
     chat_ai_provider: props.settings.chat_ai_provider ?? 'gemini',
     chat_ai_api_key: '',
     chat_ai_model: props.settings.chat_ai_model ?? 'gemini-2.5-flash',
+    chat_ai_base_url: props.settings.chat_ai_base_url ?? '',
     chat_ai_temperature: props.settings.chat_ai_temperature ?? 0.7,
     chat_ai_role_permissions: mergeRolePerms(
         props.settings.chat_ai_role_permissions ?? {},
@@ -158,7 +163,7 @@ watch(
     () => form.chat_ai_provider,
     (newProvider) => {
         const models = modelOptions[newProvider] ?? [];
-        if (models.length) form.chat_ai_model = models[0].value;
+        form.chat_ai_model = models[0]?.value ?? '';
     },
 );
 
@@ -168,7 +173,7 @@ const testMsg = ref('');
 
 const currentModels = computed(() => modelOptions[form.chat_ai_provider] ?? []);
 
-const hasStoredKey = computed(() => !!props.settings.chat_ai_api_key);
+const hasStoredKey = computed(() => !!props.settings.chat_ai_api_key_tail);
 
 async function testConnection() {
     testState.value = 'loading';
@@ -178,8 +183,9 @@ async function testConnection() {
             route('admin-settings.chat-ai.test'),
             {
                 provider: form.chat_ai_provider,
-                api_key: form.chat_ai_api_key || props.settings.chat_ai_api_key,
+                api_key: form.chat_ai_api_key,
                 model: form.chat_ai_model,
+                base_url: form.chat_ai_base_url,
             },
         );
         testState.value = data.success ? 'success' : 'error';
@@ -234,6 +240,8 @@ const providerLabels: Record<string, string> = {
     gemini: 'Google Gemini',
     openai: 'OpenAI (ChatGPT)',
     claude: 'Claude (Anthropic)',
+    deepseek: 'DeepSeek',
+    custom: 'Kompatibel OpenAI (custom)',
 };
 </script>
 
@@ -323,6 +331,12 @@ const providerLabels: Record<string, string> = {
                                     <SelectItem value="claude"
                                         >Claude (Anthropic)</SelectItem
                                     >
+                                    <SelectItem value="deepseek"
+                                        >DeepSeek</SelectItem
+                                    >
+                                    <SelectItem value="custom"
+                                        >Kompatibel OpenAI (custom)</SelectItem
+                                    >
                                 </SelectGroup>
                             </SelectContent>
                         </Select>
@@ -330,8 +344,14 @@ const providerLabels: Record<string, string> = {
 
                     <!-- Model -->
                     <div class="flex flex-col gap-1.5">
-                        <Label>Model</Label>
-                        <Select v-model="form.chat_ai_model">
+                        <Label for="chat-ai-model">Model</Label>
+                        <Input
+                            v-if="form.chat_ai_provider === 'custom'"
+                            id="chat-ai-model"
+                            v-model="form.chat_ai_model"
+                            placeholder="contoh: deepseek-v4.1-flash"
+                        />
+                        <Select v-else v-model="form.chat_ai_model">
                             <SelectTrigger>
                                 <SelectValue placeholder="Pilih model" />
                             </SelectTrigger>
@@ -347,6 +367,29 @@ const providerLabels: Record<string, string> = {
                             </SelectContent>
                         </Select>
                     </div>
+
+                    <div
+                        v-if="form.chat_ai_provider === 'custom'"
+                        class="flex flex-col gap-1.5 sm:col-span-2"
+                    >
+                        <Label for="chat-ai-base-url">Base URL</Label>
+                        <Input
+                            id="chat-ai-base-url"
+                            v-model="form.chat_ai_base_url"
+                            type="url"
+                            placeholder="https://ai.helipod.io/v1"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Alamat API yang formatnya sama dengan OpenAI.
+                            Akhiran /chat/completions boleh ditulis atau tidak.
+                        </p>
+                        <p
+                            v-if="form.errors.chat_ai_base_url"
+                            class="text-xs text-destructive"
+                        >
+                            {{ form.errors.chat_ai_base_url }}
+                        </p>
+                    </div>
                 </div>
 
                 <!-- API Key -->
@@ -358,7 +401,8 @@ const providerLabels: Record<string, string> = {
                             v-if="hasStoredKey"
                             class="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-600"
                         >
-                            Key tersimpan — kosongkan untuk mempertahankan
+                            Key tersimpan (…{{ settings.chat_ai_api_key_tail }}),
+                            kosongkan untuk mempertahankan
                         </span>
                     </div>
                     <div class="relative">

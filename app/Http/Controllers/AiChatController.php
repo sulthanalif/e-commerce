@@ -10,6 +10,54 @@ use Illuminate\Http\Request;
 
 class AiChatController extends Controller
 {
+    /**
+     * Slash command: nama => [tool wajib, petunjuk argumen, deskripsi, template prompt, default argumen].
+     * Default null = argumen wajib. help & clear ditangani terpisah (tanpa AI).
+     */
+    private const COMMANDS = [
+        'stats'     => ['get_dashboard_stats', '',               'Statistik dashboard',               'Tampilkan statistik dashboard.', ''],
+        'penjualan' => ['analyze_sales',       '[periode]',      'Analisis penjualan',                'Analisis penjualan %s.', 'bulan ini'],
+        'order'     => ['query_orders',        '[filter]',       'Cari order',                        'Tampilkan order %s.', 'terbaru'],
+        'produk'    => ['query_products',      '<nama>',         'Cari produk',                       'Cari produk %s.', null],
+        'stok'      => ['analyze_stock',       '',               'Produk stok habis & menipis',       'Produk mana yang stoknya habis atau menipis?', ''],
+        'user'      => ['query_users',         '<nama/email>',   'Cari user',                         'Cari user %s.', null],
+        'voucher'   => ['query_vouchers',      '',               'Daftar voucher aktif',              'Tampilkan voucher yang aktif.', ''],
+        'log'       => ['query_activity_logs', '[kata kunci]',   'Log aktivitas admin',               'Tampilkan log aktivitas admin %s.', 'terbaru'],
+        'seo'       => ['analyze_blog_seo',    '[judul blog]',   'Cek SEO blog post',                 'Cek SEO blog %s.', 'terbaru'],
+        'blog'      => ['create_blog_post',    '<topik>',        'Buat draft blog post',              'Buatkan blog post tentang %s.', null],
+    ];
+
+    /** Isi menu bantuan per tool: [grup, deskripsi, contoh perintah]. Urutan = urutan tampil. */
+    private const HELP = [
+        'get_dashboard_stats'     => ['📊 Membaca data', 'Statistik dashboard (order, revenue, produk, user)', 'Berapa total order hari ini?'],
+        'query_orders'            => ['📊 Membaca data', 'Cari dan filter order', 'Tampilkan order pending minggu ini'],
+        'query_products'          => ['📊 Membaca data', 'Cari produk berdasarkan nama, kategori, atau stok', 'Produk dengan stok di bawah 5'],
+        'query_users'             => ['📊 Membaca data', 'Cari user berdasarkan nama, email, atau role', 'Cari user dengan email gmail'],
+        'query_vouchers'          => ['📊 Membaca data', 'Lihat daftar voucher', 'Voucher apa saja yang masih aktif?'],
+        'query_activity_logs'     => ['📊 Membaca data', 'Log aktivitas admin', 'Siapa yang mengubah produk kemarin?'],
+        'run_select_query'        => ['📊 Membaca data', 'Pertanyaan bebas soal data toko (hanya baca, maks 100 baris)', '10 produk dengan review terbanyak'],
+        'analyze_sales'           => ['📈 Analisis', 'Penjualan dan revenue per periode', 'Analisis penjualan bulan ini'],
+        'analyze_orders'          => ['📈 Analisis', 'Ringkasan order per periode', 'Bagaimana order minggu ini?'],
+        'analyze_products'        => ['📈 Analisis', 'Produk terlaris dan kondisi stok', 'Produk apa yang paling laris?'],
+        'analyze_stock'           => ['📈 Analisis', 'Stok habis dan menipis', 'Produk mana yang stoknya menipis?'],
+        'analyze_blog_seo'        => ['📈 Analisis', 'Skor SEO blog post beserta saran perbaikan', 'Cek SEO blog terbaru'],
+        'create_blog_post'        => ['✍️ Konten & produk', 'Tulis draft blog post SEO lalu buka form blog', 'Buatkan blog tentang tips merakit PC gaming'],
+        'update_blog_post'        => ['✍️ Konten & produk', 'Edit isi atau meta SEO blog post', 'Perbaiki meta description blog terbaru'],
+        'update_blog_post_status' => ['✍️ Konten & produk', 'Publish blog post atau kembalikan ke draft', 'Publish blog tentang PC gaming'],
+        'create_product'          => ['✍️ Konten & produk', 'Buka form tambah produk yang sudah terisi', 'Tambah produk Monitor LG 24 inch'],
+        'update_order_status'     => ['⚙️ Mengubah data', 'Ubah status order', 'Ubah order INV-001 jadi diproses'],
+        'update_product_stock'    => ['⚙️ Mengubah data', 'Ubah stok SKU', 'Set stok SKU RTX4060 jadi 10'],
+        'update_product_price'    => ['⚙️ Mengubah data', 'Ubah harga SKU', 'Ubah harga SKU RTX4060 jadi 5.500.000'],
+        'update_product'          => ['⚙️ Mengubah data', 'Ubah nama, deskripsi, atau status aktif produk', 'Nonaktifkan produk Mouse X1'],
+        'create_voucher'          => ['⚙️ Mengubah data', 'Buat voucher diskon', 'Buat voucher HEMAT10 diskon 10%'],
+        'toggle_voucher_active'   => ['⚙️ Mengubah data', 'Aktifkan atau nonaktifkan voucher', 'Nonaktifkan voucher HEMAT10'],
+        'update_user_role'        => ['⚙️ Mengubah data', 'Ubah role user', 'Jadikan Budi sebagai sales'],
+        'toggle_user_active'      => ['⚙️ Mengubah data', 'Aktifkan atau nonaktifkan akun user', 'Nonaktifkan akun budi@mail.com'],
+        'delete_product'          => ['🗑️ Menghapus data', 'Hapus produk', 'Hapus produk Mouse X1'],
+        'delete_voucher'          => ['🗑️ Menghapus data', 'Hapus voucher', 'Hapus voucher HEMAT10'],
+        'delete_user'             => ['🗑️ Menghapus data', 'Hapus user', 'Hapus user budi@mail.com'],
+    ];
+
     public function __construct(
         private AiProviderService $provider,
         private AiToolsService $tools,
@@ -30,6 +78,23 @@ class AiChatController extends Controller
 
         if (empty($messages)) {
             return response()->json(['error' => 'Pesan tidak boleh kosong.'], 422);
+        }
+
+        $toolNames = array_column($availableTools, 'name');
+
+        // Bantuan dijawab langsung tanpa AI: instan, gratis, dan sesuai izin user
+        $last = mb_strtolower(trim((string) (end($messages)['content'] ?? '')), 'UTF-8');
+        if (preg_match('/^\/?(help|bantuan|menu|apa (saja )?yang bisa (kamu|kau) (lakukan|bantu)\??)$/u', $last)) {
+            return response()->json(['type' => 'text', 'text' => $this->helpText($toolNames)]);
+        }
+
+        // Slash command dijabarkan jadi kalimat perintah sebelum dikirim ke AI
+        if (str_starts_with($last, '/')) {
+            $expanded = $this->expandCommand(trim((string) end($messages)['content']), $toolNames);
+            if (isset($expanded['reply'])) {
+                return response()->json(['type' => 'text', 'text' => $expanded['reply']]);
+            }
+            $messages[array_key_last($messages)]['content'] = $expanded['prompt'];
         }
 
         $systemPrompt = $this->buildSystemPrompt($user, $currentPage);
@@ -140,15 +205,7 @@ Jika diminta melakukan sesuatu yang tidak ada toolnya atau tidak punya izin, ber
 Role user saat ini: {$roleName}.
 Halaman yang sedang dibuka: {$currentPage}.
 
-KETIKA USER MENGIRIMKAN "help" ATAU "bantuan" ATAU "apa yang bisa kamu lakukan":
-Tampilkan daftar kemampuanmu secara singkat dan jelas. Pisahkan per kategori:
-- 📊 **Membaca Data**: Mencari produk, order, user, voucher, dan log aktivitas
-- 📈 **Analisis**: Analisis penjualan, produk, stok, dan SEO blog
-- ✍️ **Mengelola Konten**: Membuat & edit blog post (dengan SEO grade A), buka form produk
-- 🏷️ **Voucher**: Buat, aktifkan/nonaktifkan, hapus voucher diskon
-- ⚙️ **Edit Cepat**: Update stok, harga, status order, role user
-- 🗑️ **Hapus Data**: Hapus produk, user, voucher (butuh konfirmasi)
-Gunakan emoji untuk setiap kategori agar mudah dibaca. Akhiri dengan "Ketik perintah untuk memulai!"
+Jika user bertanya apa yang bisa kamu lakukan, sarankan mengetik "bantuan" untuk melihat daftar lengkapnya.
 
 STANDAR SEO BLOG POST (wajib dipenuhi untuk Grade A):
 - Judul/meta_title: 50-60 karakter, kata kunci di awal
@@ -159,9 +216,85 @@ STANDAR SEO BLOG POST (wajib dipenuhi untuk Grade A):
 - Gambar: minimal 1 <img> dengan alt text
 - Paragraf pendek: maks 150 kata per paragraf
 
+GAYA TULISAN BLOG (antislop, wajib untuk create_blog_post dan update_blog_post):
+- Tulis seperti staf toko komputer yang paham produk: lugas, konkret, pakai "kamu". Variasikan panjang kalimat.
+- JANGAN mengarang fakta: harga, stok, spesifikasi, angka penjualan, nama pelanggan, testimoni, kutipan, atau hasil benchmark. Data toko ambil lewat tool (query_products, run_select_query). Kalau datanya tidak ada, tulis tanpa angka.
+- Jangan pakai em dash (—) atau en dash (–). Ganti dengan titik, koma, titik dua, atau kurung.
+- Hindari frasa khas AI: "di era digital", "dewasa ini", "tidak hanya ... tetapi juga", "bukan sekadar", "mari kita", "dalam artikel ini kita akan", "tanpa basa-basi", "penting untuk dicatat", "perlu diingat bahwa", "kesimpulannya", "semoga bermanfaat", "masa depan yang cerah", "menurut para ahli" (tanpa nama sumber), "revolusioner", "terdepan", "kelas dunia", "game changer", "ke level berikutnya", "membuka potensi".
+- Jangan memaksakan daftar bertiga, jangan rangkaian kalimat pendek dramatis, jangan aforisme ("X adalah bahasa Y").
+- Tanpa emoji di judul/heading, tanpa huruf kapital untuk menekankan, bold secukupnya, tanda kutip hanya untuk kutipan asli.
+- Buka artikel langsung dengan isi (bukan mengumumkan apa yang akan dibahas). Tutup dengan fakta atau langkah konkret terakhir, bukan kalimat penutup yang optimis tapi kosong.
+- Sebut pelakunya: "kamu bisa memasang RAM", bukan "RAM dapat dipasang".
+
 SAAT USER MINTA BIKIN BLOG POST:
-Jawab "Oke aku akan membuatkan drafnya" lalu langsung panggil create_blog_post — dalam 1 respons yang sama.
+Jawab "Oke, aku buatkan drafnya" lalu langsung panggil create_blog_post dalam 1 respons yang sama.
 PROMPT;
+    }
+
+    /** Daftar slash command untuk menu "/" di widget, sudah disaring sesuai izin user. */
+    public function commands(Request $request): JsonResponse
+    {
+        $toolNames = array_column($this->tools->getAvailableTools($request->user()), 'name');
+
+        $list = [
+            ['name' => 'help',  'args' => '', 'description' => 'Lihat semua yang bisa dilakukan'],
+            ['name' => 'clear', 'args' => '', 'description' => 'Hapus riwayat percakapan'],
+        ];
+        foreach (self::COMMANDS as $name => [$tool, $args, $desc]) {
+            if (in_array($tool, $toolNames, true)) {
+                $list[] = ['name' => $name, 'args' => $args, 'description' => $desc];
+            }
+        }
+
+        return response()->json($list);
+    }
+
+    /** @return array{prompt: string}|array{reply: string} */
+    private function expandCommand(string $input, array $toolNames): array
+    {
+        [$cmd, $arg] = array_pad(preg_split('/\s+/', ltrim($input, '/'), 2), 2, '');
+        $cmd = mb_strtolower($cmd);
+        $arg = trim($arg);
+
+        if (!isset(self::COMMANDS[$cmd])) {
+            return ['reply' => "Perintah `/{$cmd}` tidak dikenal. Ketik `/help` untuk melihat daftar perintah."];
+        }
+
+        [$tool, $hint, , $template, $default] = self::COMMANDS[$cmd];
+        if (!in_array($tool, $toolNames, true)) {
+            return ['reply' => "Perintah `/{$cmd}` tidak tersedia untuk role kamu."];
+        }
+        if ($arg === '' && $default === null) {
+            return ['reply' => "Perintah ini butuh keterangan, contoh: `/{$cmd} {$hint}`"];
+        }
+
+        return ['prompt' => sprintf($template, $arg !== '' ? $arg : $default)];
+    }
+
+    /** @param string[] $toolNames tool yang boleh dipakai user ini */
+    private function helpText(array $toolNames): string
+    {
+        $groups = [];
+        foreach (self::HELP as $tool => [$group, $desc, $example]) {
+            if (in_array($tool, $toolNames, true)) {
+                $groups[$group][] = "- {$desc}\n  contoh: `{$example}`";
+            }
+        }
+
+        if (!$groups) {
+            return 'Role kamu belum punya akses ke fitur Chat AI. Minta superadmin mengaktifkannya di Setelan → Chat AI.';
+        }
+
+        $lines = ['**Yang bisa saya bantu:**'];
+        foreach ($groups as $group => $items) {
+            $lines[] = '';
+            $lines[] = "**{$group}**";
+            array_push($lines, ...$items);
+        }
+        $lines[] = '';
+        $lines[] = 'Perubahan dan penghapusan data selalu minta konfirmasi dulu. Tulis saja perintahnya dengan bahasa biasa, atau ketik `/` untuk melihat perintah singkat.';
+
+        return implode("\n", $lines);
     }
 
     private function formatToolResult(string $toolName, mixed $data): string

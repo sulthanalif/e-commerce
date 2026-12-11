@@ -11,6 +11,7 @@ class AiProviderService
     private string $apiKey;
     private string $model;
     private float $temperature;
+    private string $baseUrl;
 
     public function __construct()
     {
@@ -19,6 +20,7 @@ class AiProviderService
         $this->apiKey      = $settings['chat_ai_api_key']     ?? '';
         $this->model       = $settings['chat_ai_model']       ?? 'gemini-2.5-flash';
         $this->temperature = (float) ($settings['chat_ai_temperature'] ?? 0.7);
+        $this->baseUrl     = $settings['chat_ai_base_url']    ?? '';
     }
 
     /**
@@ -31,22 +33,23 @@ class AiProviderService
      */
     public function chat(array $messages, array $toolDeclarations, string $systemPrompt): array
     {
+        $send = fn () => match ($this->provider) {
+            'openai'   => $this->chatOpenAi($messages, $toolDeclarations, $systemPrompt),
+            // DeepSeek kompatibel dengan format OpenAI, cuma beda endpoint
+            'deepseek' => $this->chatOpenAi($messages, $toolDeclarations, $systemPrompt, 'https://api.deepseek.com/chat/completions', 'DeepSeek'),
+            // gateway kompatibel OpenAI (Helipod, OpenRouter, dll)
+            'custom'   => $this->chatOpenAi($messages, $toolDeclarations, $systemPrompt, self::completionsUrl($this->baseUrl), parse_url($this->baseUrl, PHP_URL_HOST) ?: 'Custom'),
+            'claude'   => $this->chatClaude($messages, $toolDeclarations, $systemPrompt),
+            default    => $this->chatGemini($messages, $toolDeclarations, $systemPrompt),
+        };
+
         try {
-            return match ($this->provider) {
-                'openai' => $this->chatOpenAi($messages, $toolDeclarations, $systemPrompt),
-                'claude' => $this->chatClaude($messages, $toolDeclarations, $systemPrompt),
-                default  => $this->chatGemini($messages, $toolDeclarations, $systemPrompt),
-            };
+            return $send();
         } catch (\RuntimeException $e) {
             $is503 = str_contains($e->getMessage(), '503') || str_contains($e->getMessage(), 'high demand');
 
             if ($is503) {
-                // 1x retry langsung tanpa sleep
-                return match ($this->provider) {
-                    'openai' => $this->chatOpenAi($messages, $toolDeclarations, $systemPrompt),
-                    'claude' => $this->chatClaude($messages, $toolDeclarations, $systemPrompt),
-                    default  => $this->chatGemini($messages, $toolDeclarations, $systemPrompt),
-                };
+                return $send(); // 1x retry langsung tanpa sleep
             }
 
             throw $e;
@@ -77,12 +80,26 @@ class AiProviderService
     /**
      * Test koneksi dengan credential spesifik (untuk halaman setelan sebelum disimpan).
      */
-    public function testConnectionWith(string $provider, string $apiKey, string $model): array
+    public function testConnectionWith(string $provider, string $apiKey, string $model, string $baseUrl = ''): array
     {
         $this->provider = $provider;
         $this->apiKey   = $apiKey;
         $this->model    = $model;
+        $this->baseUrl  = $baseUrl;
         return $this->testConnection();
+    }
+
+    /** Terima base URL (…/v1) maupun endpoint lengkap (…/v1/chat/completions). */
+    public static function completionsUrl(string $baseUrl): string
+    {
+        $url = rtrim($baseUrl, '/');
+        return str_ends_with($url, '/chat/completions') ? $url : $url . '/chat/completions';
+    }
+
+    /** _fr selalu tepat setelah _fc-nya, jadi keduanya memakai posisi _fc sebagai ID. */
+    private function callIndex(int $i, array $m): int
+    {
+        return empty($m['_fr']) ? $i : $i - 1;
     }
 
     // ─── Gemini ──────────────────────────────────────────────────────────────
@@ -107,7 +124,8 @@ class AiProviderService
                     'role'  => 'user',
                     'parts' => [['functionResponse' => [
                         'name'     => $m['_name'],
-                        'response' => is_array($res) ? $res : ['output' => (string) $res],
+                        // Gemini menolak array list, response wajib object
+                        'response' => is_array($res) && !array_is_list($res) ? $res : ['output' => $res],
                     ]]],
                 ];
             } else {
@@ -136,7 +154,7 @@ class AiProviderService
             )]];
         }
 
-        $response = Http::timeout(20)
+        $response = Http::timeout(90)
             ->withHeaders(['x-goog-api-key' => $this->apiKey])
             ->post($url, $body);
         $data = $response->json();
@@ -177,15 +195,22 @@ class AiProviderService
 
     // ─── OpenAI ──────────────────────────────────────────────────────────────
 
-    private function chatOpenAi(array $messages, array $toolDeclarations, string $systemPrompt): array
+    private function chatOpenAi(
+        array $messages,
+        array $toolDeclarations,
+        string $systemPrompt,
+        string $url = 'https://api.openai.com/v1/chat/completions',
+        string $label = 'OpenAI',
+    ): array
     {
         $openAiMessages = [['role' => 'system', 'content' => $systemPrompt]];
-        foreach ($messages as $m) {
+        foreach ($messages as $i => $m) {
+            $callId = 'call_' . $this->callIndex($i, $m) . '_' . ($m['_name'] ?? '');
             if (!empty($m['_fc'])) {
                 $args = array_filter($m['_args'] ?? [], fn($k) => !str_starts_with($k, '_'), ARRAY_FILTER_USE_KEY);
                 $openAiMessages[] = [
                     'role'       => 'assistant',
-                    'tool_calls' => [['id' => 'call_' . $m['_name'], 'type' => 'function', 'function' => [
+                    'tool_calls' => [['id' => $callId, 'type' => 'function', 'function' => [
                         'name'      => $m['_name'],
                         'arguments' => json_encode(empty($args) ? new \stdClass() : $args),
                     ]]],
@@ -194,7 +219,7 @@ class AiProviderService
                 $res = $m['_result'];
                 $openAiMessages[] = [
                     'role'         => 'tool',
-                    'tool_call_id' => 'call_' . $m['_name'],
+                    'tool_call_id' => $callId,
                     'content'      => json_encode(is_array($res) ? $res : ['output' => (string) $res], JSON_UNESCAPED_UNICODE),
                 ];
             } else {
@@ -223,19 +248,19 @@ class AiProviderService
             $body['tool_choice'] = 'auto';
         }
 
-        $response = Http::timeout(20)
+        $response = Http::timeout(90)
             ->withToken($this->apiKey)
-            ->post('https://api.openai.com/v1/chat/completions', $body);
+            ->post($url, $body);
 
         $data = $response->json();
 
         if (isset($data['error'])) {
             $errMsg  = $data['error']['message'] ?? 'Unknown error';
             $errCode = $data['error']['code'] ?? $data['error']['type'] ?? $response->status();
-            throw new \RuntimeException("OpenAI API error ({$errCode}): {$errMsg}");
+            throw new \RuntimeException("{$label} API error ({$errCode}): {$errMsg}");
         }
         if ($response->failed()) {
-            throw new \RuntimeException("HTTP {$response->status()}: gagal menghubungi OpenAI API.");
+            throw new \RuntimeException("HTTP {$response->status()}: gagal menghubungi {$label} API.");
         }
 
         $message = $data['choices'][0]['message'] ?? null;
@@ -262,18 +287,19 @@ class AiProviderService
     private function chatClaude(array $messages, array $toolDeclarations, string $systemPrompt): array
     {
         $claudeMessages = [];
-        foreach ($messages as $m) {
+        foreach ($messages as $i => $m) {
+            $callId = 'tu_' . $this->callIndex($i, $m) . '_' . ($m['_name'] ?? '');
             if (!empty($m['_fc'])) {
                 $args = array_filter($m['_args'] ?? [], fn($k) => !str_starts_with($k, '_'), ARRAY_FILTER_USE_KEY);
                 $claudeMessages[] = [
                     'role'    => 'assistant',
-                    'content' => [['type' => 'tool_use', 'id' => 'tu_' . $m['_name'], 'name' => $m['_name'], 'input' => empty($args) ? new \stdClass() : $args]],
+                    'content' => [['type' => 'tool_use', 'id' => $callId, 'name' => $m['_name'], 'input' => empty($args) ? new \stdClass() : $args]],
                 ];
             } elseif (!empty($m['_fr'])) {
                 $res = $m['_result'];
                 $claudeMessages[] = [
                     'role'    => 'user',
-                    'content' => [['type' => 'tool_result', 'tool_use_id' => 'tu_' . $m['_name'],
+                    'content' => [['type' => 'tool_result', 'tool_use_id' => $callId,
                         'content' => json_encode(is_array($res) ? $res : ['output' => (string) $res], JSON_UNESCAPED_UNICODE)]],
                 ];
             } else {
@@ -286,8 +312,10 @@ class AiProviderService
 
         $body = [
             'model'      => $this->model,
-            'max_tokens' => 1024,
-            'system'     => $systemPrompt,
+            // blog post 600+ kata dikirim sebagai argumen tool, 1024 terlalu kecil
+            'max_tokens'  => 8192,
+            'temperature' => $this->temperature,
+            'system'      => $systemPrompt,
             'messages'   => $claudeMessages,
         ];
 
@@ -299,7 +327,7 @@ class AiProviderService
             ], $toolDeclarations);
         }
 
-        $response = Http::timeout(20)
+        $response = Http::timeout(90)
             ->withHeaders([
                 'x-api-key'         => $this->apiKey,
                 'anthropic-version' => '2023-06-01',
@@ -318,21 +346,21 @@ class AiProviderService
             throw new \RuntimeException("HTTP {$response->status()}: gagal menghubungi Claude API.");
         }
 
-        $content = $data['content'][0] ?? null;
-
-        if (($content['type'] ?? '') === 'tool_use') {
-            return [
-                'text'      => null,
-                'tool_call' => [
-                    'name' => $content['name'],
-                    'args' => $content['input'] ?? [],
-                ],
-            ];
+        // Claude sering kirim blok teks dulu lalu tool_use, jadi baca semua blok
+        $text     = '';
+        $toolCall = null;
+        foreach ($data['content'] ?? [] as $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $text .= $block['text'];
+            } elseif (($block['type'] ?? '') === 'tool_use' && !$toolCall) {
+                $toolCall = ['name' => $block['name'], 'args' => $block['input'] ?? []];
+            }
         }
 
-        return [
-            'text'      => $content['text'] ?? '',
-            'tool_call' => null,
-        ];
+        if (($data['stop_reason'] ?? '') === 'max_tokens' && $toolCall) {
+            throw new \RuntimeException('Respons AI terpotong (max_tokens). Coba minta konten yang lebih pendek.');
+        }
+
+        return ['text' => $toolCall ? ($text ?: null) : $text, 'tool_call' => $toolCall];
     }
 }

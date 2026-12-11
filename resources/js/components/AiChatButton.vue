@@ -11,6 +11,7 @@ import {
     X,
     XCircle,
 } from 'lucide-vue-next';
+import axios from 'axios';
 import { computed, nextTick, ref, watch } from 'vue';
 
 const page = usePage();
@@ -44,14 +45,78 @@ watch(isOpen, (val) => {
     if (val) scrollToBottom();
 });
 
+// ── Slash command ──────────────────────────────────────────────
+interface SlashCommand {
+    name: string;
+    args: string;
+    description: string;
+}
+
+const commands = ref<SlashCommand[]>([]);
+const activeIndex = ref(0);
+const inputRef = ref<HTMLTextAreaElement | null>(null);
+
+// Daftar perintah disaring server sesuai izin role, cukup diambil sekali saat chat dibuka
+watch(isOpen, async (open) => {
+    if (!open || commands.value.length) return;
+    try {
+        commands.value = (await axios.get(route('ai.commands'))).data;
+    } catch {
+        commands.value = [];
+    }
+});
+
+// Menu tampil selama user masih mengetik nama perintah (belum ada spasi)
+const matchedCommands = computed(() => {
+    const m = inputText.value.match(/^\/(\S*)$/);
+    if (!m) return [];
+    const q = m[1].toLowerCase();
+    return commands.value.filter((c) => c.name.startsWith(q));
+});
+
+watch(matchedCommands, () => (activeIndex.value = 0));
+
+function pickCommand(cmd: SlashCommand) {
+    if (cmd.args) {
+        inputText.value = `/${cmd.name} `;
+        nextTick(() => inputRef.value?.focus());
+        return;
+    }
+    inputText.value = `/${cmd.name}`;
+    handleSend();
+}
+
 async function handleSend() {
     const text = inputText.value.trim();
     if (!text) return;
     inputText.value = '';
+    if (text.toLowerCase() === '/clear') {
+        clearHistory();
+        return;
+    }
     await sendMessage(text);
 }
 
 function handleKeyDown(e: KeyboardEvent) {
+    const list = matchedCommands.value;
+    if (list.length) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            activeIndex.value = (activeIndex.value + step + list.length) % list.length;
+            return;
+        }
+        if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+            e.preventDefault();
+            pickCommand(list[activeIndex.value]);
+            return;
+        }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            inputText.value = '';
+            return;
+        }
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         handleSend();
@@ -167,6 +232,7 @@ function renderMarkdown(text: string): string {
                         <div class="flex w-full max-w-[260px] flex-col gap-1.5">
                             <button
                                 v-for="hint in [
+                                    '/help',
                                     'Berapa total order hari ini?',
                                     'Tampilkan produk stok < 5',
                                     'Analisis penjualan bulan ini',
@@ -268,11 +334,54 @@ function renderMarkdown(text: string): string {
                 </div>
 
                 <!-- Input Footer -->
-                <div class="flex items-end gap-2 border-t px-3 py-2">
+                <div class="relative flex items-end gap-2 border-t px-3 py-2">
+                    <!-- Menu slash command -->
+                    <ul
+                        v-if="matchedCommands.length"
+                        id="ai-command-menu"
+                        role="listbox"
+                        aria-label="Perintah"
+                        class="absolute right-3 bottom-full left-3 mb-1 max-h-60 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg"
+                    >
+                        <li
+                            v-for="(cmd, i) in matchedCommands"
+                            :id="`ai-cmd-${cmd.name}`"
+                            :key="cmd.name"
+                            role="option"
+                            :aria-selected="i === activeIndex"
+                            class="flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm"
+                            :class="i === activeIndex ? 'bg-muted' : ''"
+                            @mouseenter="activeIndex = i"
+                            @mousedown.prevent="pickCommand(cmd)"
+                        >
+                            <span class="font-mono font-medium"
+                                >/{{ cmd.name }}</span
+                            >
+                            <span
+                                v-if="cmd.args"
+                                class="font-mono text-xs text-muted-foreground"
+                                >{{ cmd.args }}</span
+                            >
+                            <span
+                                class="ml-auto truncate text-xs text-muted-foreground"
+                                >{{ cmd.description }}</span
+                            >
+                        </li>
+                    </ul>
                     <textarea
+                        ref="inputRef"
                         v-model="inputText"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-controls="ai-command-menu"
+                        :aria-expanded="matchedCommands.length > 0"
+                        :aria-activedescendant="
+                            matchedCommands[activeIndex]
+                                ? `ai-cmd-${matchedCommands[activeIndex].name}`
+                                : undefined
+                        "
                         rows="1"
-                        placeholder="Ketik pesan... (Enter kirim, Shift+Enter baris baru)"
+                        placeholder="Ketik pesan, atau / untuk perintah"
                         class="max-h-28 flex-1 resize-none overflow-y-auto rounded-xl border bg-muted/50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-400"
                         style="field-sizing: content; min-height: 38px"
                         :disabled="isLoading"

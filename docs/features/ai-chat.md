@@ -2,7 +2,7 @@
 
 ## Deskripsi
 
-Widget AI chat yang bisa diakses dari admin panel. Mendukung multiple provider (OpenAI, Gemini, Anthropic/Claude). Ada fitur "tool use" untuk eksekusi aksi tertentu dari chat.
+Widget AI chat yang bisa diakses dari admin panel. Mendukung multiple provider (OpenAI, Gemini, Claude, DeepSeek, dan gateway kompatibel OpenAI seperti Helipod/OpenRouter). Ada fitur "tool use" untuk eksekusi aksi tertentu dari chat.
 
 ---
 
@@ -32,10 +32,11 @@ Widget AI chat yang bisa diakses dari admin panel. Mendukung multiple provider (
 | Key | Deskripsi |
 |-----|-----------|
 | `chat_ai_enabled` | Master switch |
-| `chat_ai_provider` | `openai` \| `gemini` \| `anthropic` |
+| `chat_ai_provider` | `openai` \| `gemini` \| `claude` \| `deepseek` \| `custom` |
 | `chat_ai_api_key` | API key provider |
 | `chat_ai_model` | Nama model (misal: `gpt-4o`, `gemini-1.5-pro`, `claude-sonnet-4-6`) |
-| `chat_ai_temperature` | Temperature 0.0–2.0 |
+| `chat_ai_base_url` | Base URL gateway kompatibel OpenAI, wajib (https) saat provider `custom`. Contoh `https://ai.helipod.io/v1` |
+| `chat_ai_temperature` | Temperature 0.0–1.0 |
 | `chat_ai_role_permissions` | Array role yang boleh akses (JSON) |
 
 ---
@@ -61,3 +62,33 @@ Service untuk "tool use" / function calling:
 ## Permission
 
 Akses AI chat diatur via `chat_ai_role_permissions` — role yang ada dalam array ini yang bisa akses. Permission spesifik untuk edit setting: `chat-ai-setting` (superadmin only).
+
+---
+
+## Guard keamanan `run_select_query`
+
+- Query yang menyebut tabel di luar `tableAccessMap` (sesuai permission user) ditolak, termasuk lewat `FROM a, b`, `FROM (b)` atau `STRAIGHT_JOIN`.
+- Kolom rahasia (`password`, `two_factor_*`, `remember_token`, `access_token`) ditolak di query dan dibuang dari hasil `SELECT *`.
+- Tool user (`update_user_role`, `toggle_user_active`, `delete_user`) mengikuti aturan `UserController`: akun sendiri dan superadmin dilindungi.
+- `update_order_status` memakai `OrderController::processStatusUpdate` (validasi transisi, Shipper, komisi, email).
+
+Tes: `tests/Feature/AiToolsGuardTest.php`.
+
+---
+
+## Bantuan & slash command
+
+- `bantuan` / `help` / `/help`: dijawab server tanpa memanggil AI, isinya dari `AiChatController::HELP`, disaring sesuai tool yang boleh dipakai user.
+- Ketik `/` di widget untuk menu perintah (`GET /ai/commands`, disaring per izin). Perintah dijabarkan di server (`AiChatController::COMMANDS`) jadi kalimat sebelum dikirim ke AI, misal `/penjualan minggu ini` → "Analisis penjualan minggu ini."
+- `/clear` dijalankan di browser (hapus riwayat).
+- Tambah perintah: satu baris di `COMMANDS`. Tes `AiChatHelpTest` gagal kalau tool-nya tidak ada.
+
+---
+
+## Antislop untuk tulisan blog
+
+- System prompt (`AiChatController::buildSystemPrompt`, bagian GAYA TULISAN BLOG) berisi ringkasan aturan skill antislop-copywriting dalam bahasa Indonesia: tidak mengarang harga/spesifikasi/testimoni, tanpa em dash, tanpa frasa khas AI, tanpa penutup kosong.
+- `AiToolsService::stripDashes` membuang em/en dash dari judul, konten, excerpt dan meta saat `create_blog_post` / `update_blog_post` (rentang angka jadi `-`).
+- `analyze_blog_seo` punya cek `writing_style` dari `SLOP_PATTERNS`. Hanya peringatan, tidak memengaruhi skor SEO.
+
+Tes: `tests/Feature/AiBlogAntislopTest.php`.

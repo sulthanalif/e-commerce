@@ -26,6 +26,9 @@ interface Product {
     discount_value?: number | null;
     discounted_price?: number | null;
     skus?: ProductSku[];
+    created_at?: number;
+    rating?: number;
+    sold?: number;
 }
 interface EventData {
     id: string;
@@ -105,6 +108,30 @@ const discPct = (p: Product) =>
 
 const isOutOfStock = (p: Product) =>
     !p.skus?.length || p.skus.every((s) => (s.stock ?? 0) <= 0);
+
+// Semua produk event dikirim sekaligus (tanpa paginasi), jadi urutkan di browser.
+const sortBy = ref('terbaru');
+const finalPrice = (p: Product) => p.discounted_price ?? p.min_price;
+const sortedProducts = computed(() => {
+    const list = [...props.products];
+    if (sortBy.value === 'terbaru')
+        list.sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
+    else if (sortBy.value === 'diskon')
+        list.sort(
+            (a, b) =>
+                (discPct(b) ?? 0) - (discPct(a) ?? 0) ||
+                finalPrice(a) - finalPrice(b),
+        );
+    else if (sortBy.value === 'harga-asc')
+        list.sort((a, b) => finalPrice(a) - finalPrice(b));
+    else if (sortBy.value === 'harga-desc')
+        list.sort((a, b) => finalPrice(b) - finalPrice(a));
+    else if (sortBy.value === 'rating')
+        list.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    else if (sortBy.value === 'populer')
+        list.sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0));
+    return list;
+});
 </script>
 
 <template>
@@ -408,7 +435,22 @@ const isOutOfStock = (p: Product) =>
                             </div>
                         </div>
                     </div>
-                    <div class="jp-section-header-right">
+                    <div
+                        class="jp-section-header-right d-flex align-items-center gap-3"
+                    >
+                        <select
+                            v-if="products.length > 1"
+                            v-model="sortBy"
+                            class="jp-sort-select"
+                            aria-label="Urutkan produk"
+                        >
+                            <option value="terbaru">Terbaru</option>
+                            <option value="harga-asc">Harga: Terendah</option>
+                            <option value="harga-desc">Harga: Tertinggi</option>
+                            <option value="diskon">Diskon Tertinggi</option>
+                            <option value="rating">Rating Tertinggi</option>
+                            <option value="populer">Terlaris</option>
+                        </select>
                         <Link
                             :href="route('shop')"
                             class="jp-see-all"
@@ -446,7 +488,7 @@ const isOutOfStock = (p: Product) =>
                 <!-- Grid -->
                 <div v-else class="jp-product-grid-5">
                     <article
-                        v-for="p in products"
+                        v-for="p in sortedProducts"
                         :key="p.id"
                         class="jp-product-card"
                     >

@@ -13,9 +13,15 @@ class EventPageController extends Controller
     {
         $event = Event::active()
             ->where('slug', $slug)
-            ->with('discount.items.productSku.product.images',
-                   'discount.items.productSku.attributeValues.attribute',
-                   'discount.items.productSku.image')
+            ->with([
+                // Rating & terjual untuk sort "Rating Tertinggi" / "Terlaris", sama seperti di Shop.
+                'discount.items.productSku.product' => fn ($q) => $q
+                    ->withAvg('reviews', 'rating')
+                    ->withCount(['orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled']))]),
+                'discount.items.productSku.product.images',
+                'discount.items.productSku.attributeValues.attribute',
+                'discount.items.productSku.image',
+            ])
             ->firstOrFail();
 
         $products = [];
@@ -65,6 +71,9 @@ class EventPageController extends Controller
                         'discount_value'   => (float) $discItem->value,
                         'discounted_price' => $mappedSkus->min('price'),
                         'skus'             => $mappedSkus->toArray(),
+                        'created_at'       => $product->created_at?->timestamp ?? 0,
+                        'rating'           => round((float) ($product->reviews_avg_rating ?? 0), 1),
+                        'sold'             => (int) ($product->sold_count ?? 0),
                     ];
                 })
                 ->filter(function ($product) use ($showOutOfStock) {

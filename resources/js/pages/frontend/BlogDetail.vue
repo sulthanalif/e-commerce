@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import DOMPurify from 'dompurify';
+import { articleHtml } from '@/lib/articleHtml';
 import { computed, ref } from 'vue';
-
-const sanitize = (html: string) => DOMPurify.sanitize(html);
 
 interface BlogCategory {
     id: string;
@@ -253,7 +251,7 @@ const copyLink = async () => {
                             <div
                                 class="jp-article-body"
                                 itemprop="articleBody"
-                                v-html="sanitize(post.content)"
+                                v-html="articleHtml(post.content)"
                             />
 
                             <!-- Tags -->

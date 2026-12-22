@@ -5,10 +5,9 @@ import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { openChat } from '@/lib/chat';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import DOMPurify from 'dompurify';
+import { articleHtml } from '@/lib/articleHtml';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
-const sanitize = (html: string) => DOMPurify.sanitize(html);
 
 const { addItem: addToCart, saveProductSkus } = useCart();
 const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
@@ -2045,7 +2044,7 @@ onUnmounted(() => {
                             <div
                                 v-if="product.description"
                                 class="jp-article-body"
-                                v-html="sanitize(product.description)"
+                                v-html="articleHtml(product.description)"
                             ></div>
 
                             <!-- EMPTY STATE -->

@@ -537,6 +537,23 @@
   font-size       : var(--jp-text-sm);
 }
 
+/* Pembungkus dari articleHtml() yang bergeser ke samping; tabelnya mengisi lebar kolom.
+ * !important: editor menulis width piksel inline setelah kolom di-resize. */
+.jp-article-body .jp-table-scroll {
+  overflow-x    : auto;
+  border        : var(--jp-border-width) solid var(--jp-border-color);
+  border-radius : var(--jp-radius-xl);
+  margin        : var(--jp-space-6) 0;
+}
+
+.jp-article-body .jp-table-scroll > table {
+  display       : table;
+  width         : 100% !important;
+  margin        : 0;
+  border        : none;
+  border-radius : 0;
+}
+
 .jp-article-body th {
   background-color: var(--jp-primary);
   color           : var(--jp-white);
@@ -559,11 +576,11 @@
   vertical-align : top;
 }
 
-.jp-article-body table:has(> tbody > tr:only-child) :is(td, th) {
+.jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) :is(td, th) {
   vertical-align : middle;
 }
 
-.jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
+.jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
   vertical-align : bottom;
 }
 
@@ -573,6 +590,11 @@
 
 .jp-article-body :is(td, th) > :first-child {
   margin-top : 0;
+}
+
+/* Editor membungkus isi sel dengan <p>; margin bawahnya membuat sel tampak berat sebelah. */
+.jp-article-body :is(td, th) > :last-child {
+  margin-bottom : 0;
 }
 
 /* Gambar di sel selalu selebar sel. Editor menyimpan width piksel tiap kali gambar
@@ -790,33 +812,42 @@
  * - Lebih dari satu baris = tabel data: kolom dipertahankan (menumpuk akan memisahkan judul
  *   kolom dari isinya), tiap sel diberi lebar terbaca, dan tabel bisa digeser ke samping. */
 @media (max-width: 640px) {
-  .jp-article-body table:has(> tbody > tr:only-child) {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) {
     border : none;
   }
 
-  .jp-article-body table:has(> tbody > tr:only-child) :is(tbody, tr, td, th) {
+  .jp-article-body .jp-table-scroll:has(> table > tbody > tr:only-child):not(:has(> table > thead)) {
+    border        : none;
+    border-radius : 0;
+  }
+
+  .jp-article-body .jp-table-scroll > table:not(:has(> thead)):has(> tbody > tr:only-child) {
+    display : block;
+  }
+
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) :is(tbody, tr, td, th) {
     display : block;
     width   : 100%;
   }
 
-  .jp-article-body table:has(> tbody > tr:only-child) :is(td, th) {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) :is(td, th) {
     padding       : 0 0 var(--jp-space-5);
     border-bottom : none;
     background    : none;
   }
 
-  .jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) {
     display               : grid;
     grid-template-columns : repeat(2, minmax(0, 1fr));
     gap                   : var(--jp-space-4);
     align-items           : end;
   }
 
-  .jp-article-body table:has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) tr:not(:has(p, ul, ol)) > :is(td, th) {
     padding : 0;
   }
 
-  .jp-article-body table:has(> tbody > tr:only-child) img {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) img {
     width      : auto;
     max-width  : min(100%, 280px);
     max-height : 220px;
@@ -824,11 +855,11 @@
   }
 
   /* Judul tepat di bawah gambar (kartu komponen): jaraknya mengikuti gambar, bukan margin judul. */
-  .jp-article-body table:has(> tbody > tr:only-child) img + :is(h2, h3, h4) {
+  .jp-article-body table:not(:has(> thead)):has(> tbody > tr:only-child) img + :is(h2, h3, h4) {
     margin-top : var(--jp-space-2);
   }
 
-  .jp-article-body table:not(:has(> tbody > tr:only-child)) :is(td, th) {
+  .jp-article-body table:is(:has(> thead), :not(:has(> tbody > tr:only-child))) :is(td, th) {
     min-width : 10rem;
   }
 }

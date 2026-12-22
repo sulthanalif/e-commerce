@@ -13,6 +13,16 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
+    # Satu alamat untuk Google: www dan /index.php dialihkan ke https://jayapc.com.
+    # Hanya GET/HEAD, supaya POST webhook (Midtrans, Shipper) tidak ikut teralihkan.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{HTTP_HOST} ^www\.jayapc\.com$ [NC]
+    RewriteRule ^ https://jayapc.com%{REQUEST_URI} [L,R=301]
+
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{THE_REQUEST} \s/index\.php[/?\s]
+    RewriteRule ^index\.php/?(.*)$ /$1 [L,R=301]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$

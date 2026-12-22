@@ -19,7 +19,7 @@ class SitemapController extends Controller
     public function index(): Response
     {
         // Cache XML for 1 hour to optimize performance and prevent database overload
-        $content = Cache::remember('google_sitemap_xml', 3600, function () {
+        $content = Cache::remember('sitemap_xml', 3600, function () {
             $urls = $this->collectSitemapUrls();
 
             return view('sitemap', ['urls' => $urls])->render();

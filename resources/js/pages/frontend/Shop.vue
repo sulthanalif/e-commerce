@@ -126,6 +126,20 @@ const mapDbProduct = (p: ProductProp): Product => {
 };
 
 // ─── Product Data (already filtered/sorted/paginated server-side) ───
+// Sama dengan App\Support\Seo::shop().
+const pageTitle = computed(() => {
+    const { categories = [], brands = [], q, on_sale } = props.filters ?? {};
+    const slugs = [...categories, ...brands];
+    if (slugs.length === 1 && !q && !on_sale) {
+        const options: { name: string; slug: string }[] = categories.length
+            ? (props.categories ?? []).flatMap((c) => [c, ...(c.children ?? [])])
+            : (props.brands ?? []);
+        const name = options.find((o) => o.slug === slugs[0])?.name;
+        if (name) return `Jual ${name} | Jaya PC Jakarta`;
+    }
+    return 'Toko Komponen PC Gaming — GPU, CPU, RAM, SSD | Jaya PC Jakarta';
+});
+
 const paginatedProducts = computed<Product[]>(() =>
     (props.products?.data ?? []).map(mapDbProduct),
 );
@@ -439,9 +453,7 @@ const badgeClass = (type?: string) => {
 <template>
     <LandingLayout>
         <Head>
-            <title>
-                Toko Komponen PC Gaming — GPU, CPU, RAM, SSD | Jaya PC Jakarta
-            </title>
+            <title>{{ pageTitle }}</title>
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">

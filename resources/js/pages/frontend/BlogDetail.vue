@@ -112,12 +112,7 @@ const copyLink = async () => {
 <template>
     <LandingLayout>
         <Head>
-            <title>{{ post.meta_title ?? post.title }}</title>
-            <meta
-                v-if="post.meta_description"
-                name="description"
-                :content="post.meta_description"
-            />
+            <title>{{ post.meta_title || post.title }}</title>
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">

@@ -21,7 +21,11 @@ axios.defaults.withCredentials = true;
 const appName = window.APP_NAME || import.meta.env.VITE_APP_NAME || 'Jaya PC Jakarta';
 
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // Aturan akhiran sama dengan app/Support/Seo.php.
+    title: (title) => {
+        if (!title) return appName;
+        return /jaya pc/i.test(title) ? title : `${title} - ${appName}`;
+    },
     resolve: (name) =>
         resolvePageComponent(
             `./pages/${name}.vue`,

@@ -43,7 +43,14 @@
             $appIcon = $iconPath ? \Illuminate\Support\Facades\Storage::url($iconPath) : '/favicon.ico';
         @endphp
 
-        <title inertia>{{  $appName }}</title>
+        @php $seo = \App\Support\Seo::for($page, $appName); @endphp
+        <title inertia>{{ $seo['title'] ?? $appName }}</title>
+        @if ($seo['description'])
+            <meta name="description" content="{{ $seo['description'] }}">
+        @endif
+        @if ($seo['canonical'])
+            <link rel="canonical" href="{{ $seo['canonical'] }}">
+        @endif
 
         <script>
             window.APP_NAME = "{{ $appName }}";

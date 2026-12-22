@@ -1,0 +1,67 @@
+<?php
+
+use App\Models\BlogPost;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\User;
+use App\Support\Seo;
+
+test('halaman produk mencetak judul, description, dan canonical di HTML awal', function () {
+    $category = Category::create(['name' => 'SEO KATEGORI', 'slug' => 'seo-kategori', 'is_active' => true]);
+    $product = Product::create([
+        'name'        => 'Kipas "SEO" 120mm & Hub',
+        'slug'        => 'kipas-seo-120mm',
+        'category_id' => $category->id,
+        'description' => '<p>Kipas casing 120mm dengan bearing hidrolik.</p><p>Kecepatan sampai 1800 RPM, konektor PWM 4 pin.</p>',
+        'is_active'   => true,
+    ]);
+
+    $this->get("/product/{$product->id}?ref=abc")
+        ->assertOk()
+        ->assertSee('<title inertia>Kipas &quot;SEO&quot; 120mm &amp; Hub | Jaya PC Jakarta</title>', false)
+        ->assertSee('<meta name="description" content="Kipas casing 120mm dengan bearing hidrolik. Kecepatan sampai 1800 RPM, konektor PWM 4 pin.">', false)
+        ->assertSee('<link rel="canonical" href="' . url("/product/{$product->id}") . '">', false);
+});
+
+test('canonical shop mempertahankan satu kategori dan nomor halaman, tapi membuang filter lain', function () {
+    Category::create(['name' => 'SEO KATEGORI', 'slug' => 'seo-kategori', 'is_active' => true]);
+    $canonical = fn (string $href) => '<link rel="canonical" href="' . e(url($href)) . '">';
+
+    $this->get('/shop?cat=seo-kategori&sort=harga-asc')
+        ->assertSee('<title inertia>Jual SEO KATEGORI | Jaya PC Jakarta</title>', false)
+        ->assertSee($canonical('/shop?cat=seo-kategori'), false);
+    $this->get('/shop?cat=seo-kategori&page=2')->assertSee($canonical('/shop?cat=seo-kategori&page=2'), false);
+    $this->get('/shop?cat=tidak-ada')->assertSee($canonical('/shop'), false);
+    $this->get('/shop?q=rtx&cat=seo-kategori')->assertSee($canonical('/shop'), false);
+});
+
+test('artikel blog memakai meta_title dan jatuh ke excerpt bila meta_description kosong', function () {
+    BlogPost::create([
+        'user_id' => User::factory()->create()->id, 'title' => 'Judul Asli', 'slug' => 'seo-artikel', 'meta_title' => 'Judul Meta',
+        'excerpt' => 'Ringkasan artikel SEO.', 'content' => '<p>Isi</p>', 'status' => 'published', 'published_at' => now()->subDay(),
+    ]);
+
+    $this->get('/blog/seo-artikel')
+        ->assertOk()
+        ->assertSee('<title inertia>Judul Meta - ', false)
+        ->assertSee('<meta name="description" content="Ringkasan artikel SEO.">', false);
+});
+
+test('halaman publik statis punya description dan canonical', function (string $path) {
+    $this->get($path)
+        ->assertOk()
+        ->assertSee('<meta name="description" content="', false)
+        ->assertSee('<link rel="canonical" href="' . url($path) . '">', false);
+})->with(['/', '/shop', '/blog', '/careers', '/contact', '/affiliate', '/pc-builder']);
+
+test('halaman pribadi dan 404 tidak mendapat canonical', function () {
+    $this->get('/cart')->assertOk()->assertDontSee('rel="canonical"', false);
+    $this->get('/halaman-ngawur-seo')->assertNotFound()->assertDontSee('rel="canonical"', false);
+});
+
+test('halaman event memakai nama event sebagai judul', function () {
+    $seo = Seo::for(['component' => 'frontend/events/HarbolnasPage', 'props' => ['event' => ['name' => 'Promo 12.12', 'config' => []]]], 'Toko');
+
+    expect($seo['title'])->toBe('Promo 12.12 — Harbolnas 6.6 - Toko')
+        ->and($seo['description'])->toBe('Promo 12.12 di Jaya PC Jakarta.');
+});

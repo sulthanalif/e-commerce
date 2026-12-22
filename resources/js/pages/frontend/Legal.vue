@@ -100,7 +100,6 @@ const formattedDate = computed(() => {
     <LandingLayout>
         <Head>
             <title>{{ pageTitle }}</title>
-            <meta name="description" :content="pageDescription" />
             <meta property="og:title" :content="pageTitle" />
             <meta property="og:description" :content="pageDescription" />
         </Head>

@@ -14,11 +14,6 @@ defineProps<{ page: CustomPage }>();
                 {{ page.meta_title || `${page.title} — Jaya PC Jakarta` }}
             </title>
             <meta
-                v-if="page.meta_description"
-                name="description"
-                :content="page.meta_description"
-            />
-            <meta
                 v-if="page.status !== 'published'"
                 name="robots"
                 content="noindex"

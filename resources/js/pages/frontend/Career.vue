@@ -100,10 +100,6 @@ const isExpiringSoon = (dateStr: string | null) => {
     <LandingLayout>
         <Head>
             <title>Karir — Bergabung Bersama Kami</title>
-            <meta
-                name="description"
-                content="Temukan lowongan kerja terbaru dan bergabunglah dengan tim kami."
-            />
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">

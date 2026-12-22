@@ -99,10 +99,6 @@ const submit = () => {
     <LandingLayout>
         <Head>
             <title>{{ posting.title }} — Karir</title>
-            <meta
-                name="description"
-                :content="`Lowongan ${posting.title} — ${EMPLOYMENT_LABELS[posting.employment_type] ?? ''}`"
-            />
         </Head>
 
         <main id="jp-main-content" class="jp-page-main">

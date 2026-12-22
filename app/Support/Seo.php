@@ -130,12 +130,24 @@ class Seo
 
     private static function product(callable $get): string
     {
-        $text = self::plain($get('product.description'));
+        // Pembuka yang sama di ribuan produk, disalin dari listing marketplace.
+        $text = preg_replace([
+            '~(HARGA SPECIAL UNTUK PEMBELIAN QTTY\? )?YUK CHAT ADMIN SEKARANG?~i',
+            '~Dapatkan product ASLI hanya di Jaya PC\.?~i',
+            '~(https?://|www\.)\S+~i',
+            '~={3,}~',
+            '~BENEFIT RAKIT DI JAYA PC.*?(?=SPESIFIKASI)~is',
+        ], ' ', self::text($get('product.description')));
+        // Nama produk sudah ada di judul.
+        $text = preg_replace('~^' . preg_quote(Str::squish((string) $get('product.name')), '~') . '[\s:.,-]*~iu', '', Str::squish($text));
 
         // Deskripsi yang terlalu pendek tidak berguna sebagai cuplikan hasil pencarian.
-        return mb_strlen($text) >= 50
+        $text = mb_strlen($text) >= 50
             ? $text
             : trim("Jual {$get('product.name')} di Jaya PC Jakarta. {$text}");
+
+        // plain() membaca HTML, jadi "<" dalam teks ("noise < 25dB") harus di-escape agar tidak dianggap tag.
+        return e($text);
     }
 
     private static function event(callable $get, string $label): array
@@ -148,9 +160,12 @@ class Seo
 
     private static function plain(?string $html): string
     {
-        // Spasi sebelum tag mencegah "<p>A</p><p>B</p>" menjadi "AB".
-        $text = html_entity_decode(strip_tags(str_replace('<', ' <', (string) $html)), ENT_QUOTES | ENT_HTML5);
+        return Str::limit(self::text($html), 157, '...', true);
+    }
 
-        return Str::limit(Str::squish($text), 157, '...', true);
+    private static function text(?string $html): string
+    {
+        // Spasi sebelum tag mencegah "<p>A</p><p>B</p>" menjadi "AB".
+        return Str::squish(html_entity_decode(strip_tags(str_replace('<', ' <', (string) $html)), ENT_QUOTES | ENT_HTML5));
     }
 }

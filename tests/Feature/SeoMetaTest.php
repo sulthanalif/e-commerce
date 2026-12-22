@@ -65,3 +65,28 @@ test('halaman event memakai nama event sebagai judul', function () {
     expect($seo['title'])->toBe('Promo 12.12 — Harbolnas 6.6 - Toko')
         ->and($seo['description'])->toBe('Promo 12.12 di Jaya PC Jakarta.');
 });
+
+test('description produk melewati kalimat promo dan pengulangan nama produk', function (string $description, string $expected) {
+    $seo = Seo::for(['component' => 'frontend/ProductDetail', 'props' => ['product' => [
+        'name' => 'Fan (RGB) 12cm + Hub', 'description' => $description,
+    ]]], 'Toko');
+
+    expect($seo['description'])->toBe($expected);
+})->with([
+    'promo lalu nama' => [
+        '<p>HARGA SPECIAL UNTUK PEMBELIAN QTTY? YUK CHAT ADMIN SEKARANG</p><p>Fan (RGB) 12cm + Hub</p><p>Garansi Resmi 1 Tahun</p><p>Noise &lt; 25dB, kecepatan 1800 RPM</p>',
+        'Garansi Resmi 1 Tahun Noise < 25dB, kecepatan 1800 RPM',
+    ],
+    'pembuka tokopedia' => [
+        'Dapatkan product ASLI hanya di Jaya PC.<br>https://www.tokopedia.com/jayapc<br>Fan (RGB) 12cm + Hub<br>Garansi Resmi 1 Tahun, bearing hidrolik, konektor PWM 4 pin',
+        'Garansi Resmi 1 Tahun, bearing hidrolik, konektor PWM 4 pin',
+    ],
+    'paket rakitan' => [
+        '<p>BENEFIT RAKIT DI JAYA PC:</p><p>FREE BIAYA RAKIT</p><p>SPESIFIKASI</p><p>VGA : RTX 3060 12GB, PROCESSOR : INTEL i5-12400F</p>',
+        'SPESIFIKASI VGA : RTX 3060 12GB, PROCESSOR : INTEL i5-12400F',
+    ],
+    'tanpa isi lain' => [
+        '<p>Fan (RGB) 12cm + Hub</p><p>Garansi 1 Tahun</p>',
+        'Jual Fan (RGB) 12cm + Hub di Jaya PC Jakarta. Garansi 1 Tahun',
+    ],
+]);

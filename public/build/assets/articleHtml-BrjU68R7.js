@@ -1,0 +1,1 @@
+import{p as n}from"./purify.es-DdwdxIb1.js";function l(a){const e=document.createElement("div");return e.append(n.sanitize(a,{RETURN_DOM_FRAGMENT:!0})),e.querySelectorAll("table").forEach(r=>{const t=document.createElement("div");t.className="jp-table-scroll",r.replaceWith(t),t.append(r)}),e.innerHTML}export{l as a};

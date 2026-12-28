@@ -208,6 +208,8 @@ const submit = () => {
         preserveScroll: true,
         onSuccess: () =>
             toast.success('Pengaturan Produk Unggulan berhasil diperbarui! 👑'),
+        onError: (errors) =>
+            toast.error(`Gagal menyimpan: ${Object.values(errors)[0]}`),
     });
 };
 
@@ -613,13 +615,19 @@ const breadcrumbs = [{ title: 'Featured Section Settings', href: '#' }];
                                                 @click.stop="
                                                     togglePin(product.id)
                                                 "
-                                                class="flex-shrink-0"
+                                                class="-my-3 -mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg"
+                                                :aria-pressed="
+                                                    form.pinned_product_ids.includes(
+                                                        product.id,
+                                                    )
+                                                "
+                                                :aria-label="`Pin ${product.name}`"
                                                 :class="
                                                     form.pinned_product_ids.includes(
                                                         product.id,
                                                     )
-                                                        ? 'text-amber-500'
-                                                        : 'text-slate-300 hover:text-slate-400'
+                                                        ? 'text-amber-600'
+                                                        : 'text-slate-500 hover:text-slate-700'
                                                 "
                                                 :title="
                                                     form.pinned_product_ids.includes(
@@ -630,7 +638,7 @@ const breadcrumbs = [{ title: 'Featured Section Settings', href: '#' }];
                                                 "
                                             >
                                                 <Pin
-                                                    class="h-3.5 w-3.5"
+                                                    class="h-4 w-4"
                                                     :fill="
                                                         form.pinned_product_ids.includes(
                                                             product.id,

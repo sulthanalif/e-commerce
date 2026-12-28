@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Section\FeaturedSectionRequest;
+use App\Models\Category;
 use App\Models\Product;
 use App\Services\CategoryService;
 use App\Services\FeaturedSectionService;
@@ -34,6 +35,14 @@ class FeaturedSectionController extends Controller implements HasMiddleware
         // Pastikan product_ids selalu sinkron dengan kolom is_featured di tabel products
         if ($featuredSection) {
             $featuredSection->product_ids = Product::where('is_featured', true)->pluck('id')->toArray();
+
+            // Buang ID basi (kategori terhapus, pin yang produknya sudah bukan unggulan).
+            // Tidak terlihat di form, tapi ikut terkirim dan bikin validasi update selalu gagal.
+            $featuredSection->category_ids = Category::whereIn('id', $featuredSection->category_ids ?? [])->pluck('id')->toArray();
+            $featuredSection->pinned_product_ids = array_values(array_intersect(
+                $featuredSection->pinned_product_ids ?? [],
+                $featuredSection->product_ids
+            ));
         }
 
         return Inertia::render('landingpage/FeaturedSection', [

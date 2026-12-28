@@ -7,12 +7,24 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import {
+    ChevronDown,
+    ChevronUp,
     X as CloseIcon,
     Eye,
     EyeOff,
@@ -25,7 +37,7 @@ import {
     Search,
     Settings,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { toast } from 'vue-sonner';
 
 interface Category {
@@ -195,6 +207,11 @@ const toggleProduct = (product: Product) => {
     form.product_ids = currentIds;
 };
 
+// props.products hanya berisi produk aktif, sedangkan pin bisa menunjuk produk nonaktif.
+const pinName = (id: string) =>
+    productById.value.get(id)?.name ??
+    'Produk nonaktif (tidak tampil di halaman depan)';
+
 const togglePin = (id: string) => {
     const currentIds = [...form.pinned_product_ids];
     const index = currentIds.indexOf(id);
@@ -202,6 +219,33 @@ const togglePin = (id: string) => {
     else currentIds.splice(index, 1);
     form.pinned_product_ids = currentIds;
 };
+
+const movePin = async (index: number, step: -1 | 1, event: MouseEvent) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const ids = [...form.pinned_product_ids];
+    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+    form.pinned_product_ids = ids;
+
+    // Baris yang berpindah bisa kehilangan fokus; di ujung daftar tombolnya
+    // nonaktif, jadi fokus dialihkan ke tombol arah sebaliknya.
+    await nextTick();
+    const target = button.disabled
+        ? button.parentElement?.querySelector<HTMLButtonElement>(
+              'button:not(:disabled)',
+          )
+        : button;
+    target?.focus();
+};
+
+// Sama seperti halaman depan: yang di-pin duluan, sesuai urutannya.
+const previewProductIds = computed(() =>
+    [
+        ...form.pinned_product_ids,
+        ...form.product_ids.filter(
+            (id) => !form.pinned_product_ids.includes(id),
+        ),
+    ].slice(0, 4),
+);
 
 const submit = () => {
     form.put(route('landingpage.featured-section.update'), {
@@ -669,7 +713,7 @@ const breadcrumbs = [{ title: 'Featured Section Settings', href: '#' }];
                             </div>
 
                             <div
-                                class="flex items-center justify-between px-1 pt-2"
+                                class="flex flex-wrap items-center justify-between gap-2 px-1 pt-2"
                             >
                                 <div class="flex flex-col gap-0.5">
                                     <p class="text-xs text-muted-foreground">
@@ -689,17 +733,173 @@ const breadcrumbs = [{ title: 'Featured Section Settings', href: '#' }];
                                         >
                                     </p>
                                 </div>
-                                <button
-                                    v-if="form.product_ids.length > 0"
-                                    type="button"
-                                    @click="
-                                        form.product_ids = [];
-                                        form.pinned_product_ids = [];
-                                    "
-                                    class="text-[10px] font-bold text-destructive hover:underline"
-                                >
-                                    Kosongkan Pilihan
-                                </button>
+                                <div class="flex items-center gap-4">
+                                    <Dialog>
+                                        <DialogTrigger
+                                            v-if="
+                                                form.pinned_product_ids.length >
+                                                0
+                                            "
+                                            as-child
+                                        >
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                class="h-11"
+                                            >
+                                                <Pin class="h-4 w-4" />
+                                                Atur urutan pin
+                                            </Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle
+                                                    >Urutan produk
+                                                    di-pin</DialogTitle
+                                                >
+                                                <DialogDescription>
+                                                    Nomor 1 tampil paling depan.
+                                                    Setelah selesai, klik Simpan
+                                                    Perubahan di halaman ini
+                                                    untuk menerapkan urutan.
+                                                    <template
+                                                        v-if="
+                                                            form
+                                                                .pinned_product_ids
+                                                                .length >
+                                                            Number(
+                                                                form.max_display,
+                                                            )
+                                                        "
+                                                    >
+                                                        Limit tampilan
+                                                        {{
+                                                            form.max_display
+                                                        }}
+                                                        produk, jadi pin
+                                                        setelahnya tidak muncul
+                                                        di tab Semua.
+                                                    </template>
+                                                </DialogDescription>
+                                            </DialogHeader>
+                                            <ol
+                                                v-if="
+                                                    form.pinned_product_ids
+                                                        .length > 0
+                                                "
+                                                class="max-h-[55dvh] divide-y overflow-y-auto rounded-lg border bg-white"
+                                            >
+                                                <li
+                                                    v-for="(
+                                                        pid, index
+                                                    ) in form.pinned_product_ids"
+                                                    :key="pid"
+                                                    class="flex items-center gap-2 py-1 pr-1 pl-3"
+                                                >
+                                                    <span
+                                                        class="w-6 flex-shrink-0 text-xs font-bold text-slate-600 tabular-nums"
+                                                        >{{ index + 1 }}</span
+                                                    >
+                                                    <span
+                                                        class="min-w-0 flex-1 py-1 text-xs font-semibold break-words text-slate-700"
+                                                        >{{
+                                                            pinName(pid)
+                                                        }}</span
+                                                    >
+                                                    <div
+                                                        class="flex flex-shrink-0"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            :disabled="
+                                                                index === 0
+                                                            "
+                                                            :aria-label="`Naikkan ${pinName(pid)}, sekarang nomor ${index + 1}`"
+                                                            title="Naikkan"
+                                                            class="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                                                            @click="
+                                                                movePin(
+                                                                    index,
+                                                                    -1,
+                                                                    $event,
+                                                                )
+                                                            "
+                                                        >
+                                                            <ChevronUp
+                                                                class="h-4 w-4"
+                                                            />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            :disabled="
+                                                                index ===
+                                                                form
+                                                                    .pinned_product_ids
+                                                                    .length -
+                                                                    1
+                                                            "
+                                                            :aria-label="`Turunkan ${pinName(pid)}, sekarang nomor ${index + 1}`"
+                                                            title="Turunkan"
+                                                            class="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                                                            @click="
+                                                                movePin(
+                                                                    index,
+                                                                    1,
+                                                                    $event,
+                                                                )
+                                                            "
+                                                        >
+                                                            <ChevronDown
+                                                                class="h-4 w-4"
+                                                            />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            :aria-label="`Lepas pin ${pinName(pid)}`"
+                                                            title="Lepas pin"
+                                                            class="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                                                            @click="
+                                                                togglePin(pid)
+                                                            "
+                                                        >
+                                                            <CloseIcon
+                                                                class="h-4 w-4"
+                                                            />
+                                                        </button>
+                                                    </div>
+                                                </li>
+                                            </ol>
+                                            <p
+                                                v-else
+                                                class="py-6 text-center text-sm text-muted-foreground"
+                                            >
+                                                Belum ada produk di-pin. Klik
+                                                ikon pin di daftar produk untuk
+                                                menambahkan.
+                                            </p>
+                                            <DialogFooter>
+                                                <DialogClose as-child>
+                                                    <Button
+                                                        type="button"
+                                                        class="h-11"
+                                                        >Selesai</Button
+                                                    >
+                                                </DialogClose>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
+                                    <button
+                                        v-if="form.product_ids.length > 0"
+                                        type="button"
+                                        @click="
+                                            form.product_ids = [];
+                                            form.pinned_product_ids = [];
+                                        "
+                                        class="text-[10px] font-bold text-destructive hover:underline"
+                                    >
+                                        Kosongkan Pilihan
+                                    </button>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
@@ -873,7 +1073,7 @@ const breadcrumbs = [{ title: 'Featured Section Settings', href: '#' }];
                                 "
                             >
                                 <div
-                                    v-for="pid in form.product_ids.slice(0, 4)"
+                                    v-for="pid in previewProductIds"
                                     :key="pid"
                                     style="
                                         background: #f8fafc;

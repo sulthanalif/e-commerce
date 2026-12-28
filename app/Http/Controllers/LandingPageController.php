@@ -256,6 +256,9 @@ class LandingPageController extends Controller
                     return collect();
                 }
 
+                // [id => posisi], urutannya diatur admin
+                $pinOrder = array_flip($featured->pinned_product_ids ?? []);
+
                 $query = Product::query();
                 if (! empty($featured->product_ids)) {
                     $query->whereIn('id', $featured->product_ids);
@@ -282,7 +285,9 @@ class LandingPageController extends Controller
                                 'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->whereNotIn('status', ['cancelled'])),
                             ], 'quantity')
                             ->get()
-                            ->map(function ($p) use ($featured) {
+                            ->sortBy(fn ($p) => $pinOrder[$p->id] ?? PHP_INT_MAX)
+                            ->values()
+                            ->map(function ($p) use ($pinOrder) {
                                 $eventLabels = $this->eventLabelMap();
                                 $minPrice      = (float) $p->skus->min('price');
                                 $discItem      = null;
@@ -311,7 +316,7 @@ class LandingPageController extends Controller
                                     'slug'                => $p->slug,
                                     'category'            => $p->category->name ?? 'Uncategorized',
                                     'category_id'         => $p->category?->id,
-                                    'is_pinned'           => in_array($p->id, $featured->pinned_product_ids ?? []),
+                                    'is_pinned'           => isset($pinOrder[$p->id]),
                                     'image'               => ($img2 = ImageHandler::firstImagePath($p->images)) ? '/storage/'.$img2 : '/images/default.jpg',
                                     'min_price'           => $minPrice,
                                     'best_original_price' => $bestOriginal,

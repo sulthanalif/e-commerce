@@ -44,3 +44,25 @@ test('section tetap bisa disimpan walau ada kategori terhapus dan pin basi', fun
 
     expect(FeaturedSection::first()->pinned_product_ids)->toBe([$featured->id]);
 });
+
+test('produk yang di-pin tampil duluan di halaman depan sesuai urutan admin', function () {
+    $cat = Category::create(['name' => 'Uji PC', 'slug' => 'uji-pc', 'is_active' => true]);
+    [$a, $b, $c] = collect(['uji-a', 'uji-b', 'uji-c'])->map(fn ($slug) => Product::create([
+        'name' => $slug, 'slug' => $slug, 'description' => 'Uji.', 'category_id' => $cat->id,
+        'is_active' => true, 'is_featured' => true,
+    ])->id)->all();
+
+    FeaturedSection::query()->delete();
+    FeaturedSection::create([
+        'subtitle' => 'a', 'title' => 'b', 'button_text' => 'c', 'button_link' => '/shop',
+        'category_ids' => [$cat->id], 'product_ids' => [$a, $b, $c],
+        'pinned_product_ids' => [$c, $b], 'max_display' => 8, 'is_active' => true,
+    ]);
+
+    $products = json_decode(json_encode(
+        $this->get('/')->assertOk()->viewData('page')['props']['featured_products']
+    ), true);
+
+    expect(array_column($products, 'id'))->toBe([$c, $b, $a])
+        ->and(array_column($products, 'is_pinned'))->toBe([true, true, false]);
+});

@@ -337,6 +337,7 @@ Halaman showcase rakitan PC — **singleton**, satu halaman publik di `/portfoli
 - Berisi list produk yang di-feature di halaman utama
 - Bisa dipilih produk manual atau kategori
 - `product_ids` disimpan sebagai JSON array
+- `pinned_product_ids` tampil duluan sesuai urutan array (diatur admin dengan tombol naik/turun); sisanya diacak
 
 ---
 

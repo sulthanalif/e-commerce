@@ -42,7 +42,7 @@ export const lpFeaturedSectionTour: TourDefinition = {
             popover: {
                 title: 'Pilih Produk Unggulan',
                 description:
-                    'Di sini tampil produk-produk dari kategori yang sudah Anda centang di Filter Tab. Gunakan kolom pencarian untuk mencari produk, lalu klik baris produk untuk <b>mencentang atau menghapus centang</b>. Produk yang tercentang akan tampil di section unggulan. Klik <b>"Simpan Perubahan"</b> setelah selesai.',
+                    'Di sini tampil produk-produk dari kategori yang sudah Anda centang di Filter Tab. Gunakan kolom pencarian untuk mencari produk, lalu klik baris produk untuk <b>mencentang atau menghapus centang</b>. Produk yang tercentang akan tampil di section unggulan. Klik ikon <b>pin</b> supaya produk selalu tampil duluan, lalu atur urutannya lewat tombol <b>Atur urutan pin</b>. Klik <b>"Simpan Perubahan"</b> setelah selesai.',
                 side: 'top',
             },
         },

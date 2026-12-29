@@ -7,7 +7,9 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from 'ziggy-js';
+import CookieConsent from './components/frontend/CookieConsent.vue';
 import { initializeTheme } from './composables/useAppearance';
+import { initAnalytics } from './lib/analytics';
 
 declare global {
     interface Window {
@@ -19,6 +21,8 @@ axios.defaults.withXSRFToken = true;
 axios.defaults.withCredentials = true;
 
 const appName = window.APP_NAME || import.meta.env.VITE_APP_NAME || 'Jaya PC Jakarta';
+
+initAnalytics();
 
 createInertiaApp({
     // Aturan akhiran sama dengan app/Support/Seo.php.
@@ -36,6 +40,10 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .mount(el);
+        // Di luar App supaya tampil di semua layout, termasuk halaman error.
+        createApp(CookieConsent).mount(
+            document.body.appendChild(document.createElement('div')),
+        );
     },
     progress: {
         color: '#4B5563',

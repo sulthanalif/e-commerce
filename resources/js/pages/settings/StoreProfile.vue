@@ -39,6 +39,7 @@ interface Settings {
     whatsapp_widget_subtitle?: string;
     whatsapp_contacts?: WhatsappContactItem[];
     checkout_enabled: boolean;
+    gtm_container_id: string;
     app_name: string;
     app_icon: string | null;
     app_logo: string | null;
@@ -82,6 +83,7 @@ const form = useForm({
         ? JSON.parse(JSON.stringify(props.settings.whatsapp_contacts))
         : [],
     checkout_enabled: Boolean(props.settings.checkout_enabled),
+    gtm_container_id: props.settings.gtm_container_id ?? '',
     app_name: props.settings.app_name ?? '',
     app_icon: null as File | null,
     app_logo: null as File | null,
@@ -342,6 +344,36 @@ const submit = () => {
                                 }}
                             </p>
                         </div>
+                    </div>
+                </div>
+
+                <div
+                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                >
+                    <h2 class="font-bold text-gray-800">
+                        Google Tag Manager
+                    </h2>
+                    <div class="space-y-1.5">
+                        <Label for="gtm_container_id">ID Container GTM</Label>
+                        <Input
+                            id="gtm_container_id"
+                            v-model="form.gtm_container_id"
+                            placeholder="GTM-XXXXXXX"
+                            aria-describedby="gtm_container_id_hint"
+                        />
+                        <p
+                            id="gtm_container_id_hint"
+                            class="text-xs text-gray-500"
+                        >
+                            Kosongkan untuk mematikan pelacakan dan banner
+                            cookie. ID GA4 diisi di dalam GTM, bukan di sini.
+                        </p>
+                        <p
+                            v-if="form.errors.gtm_container_id"
+                            class="text-xs text-red-600"
+                        >
+                            {{ form.errors.gtm_container_id }}
+                        </p>
                     </div>
                 </div>
 

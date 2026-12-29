@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { trackEcommerce } from '@/lib/analytics';
 import { openChat } from '@/lib/chat';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -20,6 +21,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 interface OrderItem {
     id: string;
+    product_id: string | null;
     product_name: string;
     sku_code: string;
     product_image: string | null;
@@ -49,6 +51,7 @@ interface Order {
     order_number: string;
     status: string;
     status_label: string;
+    paid_at: string | null;
     payment_method: string;
     payment_proof: string | null;
     midtrans_snap_token: string | null;
@@ -633,7 +636,37 @@ const changePaymentMethod = () => {
     openChangeMethodModal();
 };
 
+// Batas 7 hari: order lama yang dibuka lagi tidak tercatat sebagai pembelian baru.
+const PURCHASE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const trackPurchase = () => {
+    const o = props.order;
+    if (
+        !o.paid_at ||
+        ['pending', 'reviewing', 'cancelled'].includes(o.status) ||
+        Date.now() - new Date(o.paid_at).getTime() > PURCHASE_WINDOW_MS
+    )
+        return;
+    trackEcommerce(
+        'purchase',
+        {
+            transaction_id: o.order_number,
+            value: o.total_product_price - o.voucher_discount,
+            shipping: o.shipping_cost - o.shipping_voucher_discount,
+            coupon: o.voucher_code ?? undefined,
+            items: o.items.map((i) => ({
+                item_id: i.product_id ?? i.sku_code,
+                item_name: i.product_name,
+                item_variant: i.variant_label ?? undefined,
+                price: i.price_at_purchase,
+                quantity: i.quantity,
+            })),
+        },
+        `jp_purchase_${o.order_number}`,
+    );
+};
+
 onMounted(async () => {
+    trackPurchase();
     if (
         props.order.payment_deadline &&
         ['pending', 'reviewing'].includes(props.order.status)

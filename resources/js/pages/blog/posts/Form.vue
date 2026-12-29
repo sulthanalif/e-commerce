@@ -36,6 +36,7 @@ interface BlogPost {
     is_featured: boolean;
     meta_title: string | null;
     meta_description: string | null;
+    campaign_name: string | null;
     status: 'draft' | 'published';
     published_at: string | null;
     categories: BlogCategory[];
@@ -59,6 +60,7 @@ const form = useForm({
     is_featured: props.post?.is_featured ?? false,
     meta_title: props.post?.meta_title ?? '',
     meta_description: props.post?.meta_description ?? '',
+    campaign_name: props.post?.campaign_name ?? '',
     status: props.post?.status ?? 'draft',
     published_at: props.post?.published_at
         ? props.post.published_at.slice(0, 16)
@@ -511,6 +513,26 @@ const breadcrumbs = [
                             <p class="text-xs text-muted-foreground">
                                 Ideal: 120–160 karakter. Deskripsi yang jelas
                                 meningkatkan click-through rate.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col gap-1.5">
+                            <Label for="campaign-name">Nama Campaign</Label>
+                            <Input
+                                id="campaign-name"
+                                v-model="form.campaign_name"
+                                maxlength="100"
+                                placeholder="promo-rakit-pc-januari"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Opsional. Dipakai di GA4 untuk mengelompokkan
+                                klik CTA artikel ini.
+                            </p>
+                            <p
+                                v-if="form.errors.campaign_name"
+                                class="text-xs text-destructive"
+                            >
+                                {{ form.errors.campaign_name }}
                             </p>
                         </div>
 

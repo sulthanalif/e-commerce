@@ -3,6 +3,7 @@ import { useCart, type ProductSkuData } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { trackEcommerce } from '@/lib/analytics';
 import { openChat } from '@/lib/chat';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { articleHtml } from '@/lib/articleHtml';
@@ -769,6 +770,18 @@ const lightboxKeydown = (e: KeyboardEvent) => {
 };
 
 onMounted(() => {
+    trackEcommerce('view_item', {
+        value: displayPrice.value,
+        items: [
+            {
+                item_id: String(product.id),
+                item_name: product.name,
+                item_brand: product.brand,
+                price: displayPrice.value,
+                quantity: 1,
+            },
+        ],
+    });
     window.addEventListener('scroll', handleScroll);
     window.addEventListener('keydown', lightboxKeydown);
     if (product.skus?.length) {

@@ -4,10 +4,11 @@ import WilayahSelector, {
 } from '@/components/forms/WilayahSelector.vue';
 import VoucherModal from '@/components/frontend/VoucherModal.vue';
 import { useWhatsapp } from '@/composables/useWhatsapp';
-import { useCart } from '@/composables/useCart';
+import { toAnalyticsItem, useCart } from '@/composables/useCart';
 import { usePhoneInput } from '@/composables/usePhoneInput';
 import { useVoucher } from '@/composables/useVoucher';
 import LandingLayout from '@/layouts/LandingLayout.vue';
+import { trackEcommerce } from '@/lib/analytics';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -230,6 +231,12 @@ const resolveStaleSkus = async () => {
 };
 
 onMounted(async () => {
+    if (items.value.length) {
+        trackEcommerce('begin_checkout', {
+            value: totalPrice.value,
+            items: items.value.map(toAnalyticsItem),
+        });
+    }
     removeVoucher(); // bersihkan sisa voucher dari sesi sebelumnya
     await resolveStaleSkus();
 });

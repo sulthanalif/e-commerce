@@ -53,7 +53,11 @@ interface ContactData {
     topics: Topik[];
 }
 
-const props = defineProps<{ data: ContactData }>();
+const props = defineProps<{
+    data: ContactData;
+    formEmail: string;
+    storeEmail: string;
+}>();
 
 const form = useForm({
     _method: 'PUT',
@@ -74,6 +78,7 @@ const form = useForm({
         : [{ day: '', time: '' }],
     form_title: props.data?.form_title ?? '',
     form_desc: props.data?.form_desc ?? '',
+    contact_form_email: props.formEmail ?? '',
     topics: props.data?.topics?.length
         ? props.data.topics.map((t) => ({ ...t }))
         : [{ icon: '', label: '' }],
@@ -412,6 +417,38 @@ const breadcrumbs = [
                             <div class="space-y-1.5">
                                 <Label>Keterangan</Label>
                                 <Textarea v-model="form.form_desc" :rows="2" />
+                            </div>
+                            <div class="space-y-1.5">
+                                <Label for="contact_form_email"
+                                    >Email Penerima Pesan</Label
+                                >
+                                <Input
+                                    id="contact_form_email"
+                                    v-model="form.contact_form_email"
+                                    type="email"
+                                    :placeholder="storeEmail || 'cs@domain.com'"
+                                    aria-describedby="contact_form_email_hint"
+                                />
+                                <p
+                                    v-if="form.errors.contact_form_email"
+                                    class="text-xs text-red-600"
+                                >
+                                    {{ form.errors.contact_form_email }}
+                                </p>
+                                <p
+                                    id="contact_form_email_hint"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    <template v-if="storeEmail">
+                                        Kalau kosong, pesan masuk ke email toko
+                                        ({{ storeEmail }}).
+                                    </template>
+                                    <template v-else>
+                                        Wajib diisi: email toko di Profil Toko
+                                        juga kosong, jadi form belum bisa
+                                        menerima pesan.
+                                    </template>
+                                </p>
                             </div>
 
                             <div

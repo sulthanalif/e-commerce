@@ -134,6 +134,7 @@ class HandleInertiaRequests extends Middleware
                 return $header;
             },
             'whatsapp'      => fn () => $this->whatsapp(),
+            'gtmId'         => fn () => ($this->settings()['gtm_container_id'] ?? null) ?: null,
             'turnstileSiteKey' => config('services.turnstile.secret_key') ? config('services.turnstile.site_key') : null,
             'helpSupport'   => function () {
                 $data = \App\Models\HelpSupport::first();

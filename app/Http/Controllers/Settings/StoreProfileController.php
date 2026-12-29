@@ -61,6 +61,7 @@ class StoreProfileController extends Controller implements HasMiddleware
                     ],
                 ];
             })(),
+            'gtm_container_id' => $raw['gtm_container_id'] ?? '',
             'checkout_enabled' => filter_var($raw['checkout_enabled'] ?? '0', FILTER_VALIDATE_BOOLEAN),
             'app_name'         => $appearance?->name_app ?? config('app.name'),
             'app_icon'        => $appearance?->icon_app ? \Illuminate\Support\Facades\Storage::url($appearance->icon_app) : null,
@@ -109,13 +110,16 @@ class StoreProfileController extends Controller implements HasMiddleware
             'whatsapp_contacts.*.hours' => ['nullable', 'string', 'max:100'],
             'whatsapp_contacts.*.is_active' => ['nullable', 'boolean'],
             'checkout_enabled'         => ['nullable', 'boolean'],
+            'gtm_container_id'         => ['nullable', 'string', 'regex:/^GTM-[A-Z0-9]{4,12}$/'],
             'app_name'                 => ['nullable', 'string', 'max:255'],
             'app_icon'                 => ['nullable', 'image', 'mimes:jpg,jpeg,png,ico', 'max:2048'],
             'app_logo'                 => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ] + array_fill_keys(
             array_map(fn ($k) => $k, $waKeys),
             ['nullable', 'string', 'max:1000'],
-        ));
+        ), [
+            'gtm_container_id.regex' => 'ID GTM harus berformat GTM-XXXXXXX, huruf besar dan angka. ID GA4 (G-...) diisi di dalam GTM.',
+        ]);
 
         // 1. Save Store Settings
         $storeKeys = array_merge(
@@ -145,6 +149,11 @@ class StoreProfileController extends Controller implements HasMiddleware
                 ];
             }
             StoreSetting::set('whatsapp_contacts', json_encode($cleanContacts, JSON_UNESCAPED_UNICODE));
+        }
+
+        // Form lama yang tidak mengirim kolom ini tidak boleh mematikan pelacakan.
+        if ($request->exists('gtm_container_id')) {
+            StoreSetting::set('gtm_container_id', $request->input('gtm_container_id') ?? '');
         }
 
         StoreSetting::set('checkout_enabled', $request->boolean('checkout_enabled') ? '1' : '0');

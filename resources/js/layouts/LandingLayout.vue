@@ -6,6 +6,7 @@ import WhatsAppWidget from '@/components/frontend/WhatsAppWidget.vue';
 import { useCart } from '@/composables/useCart';
 import { useWhatsapp } from '@/composables/useWhatsapp';
 import { useWishlist } from '@/composables/useWishlist';
+import { consentBannerOpen } from '@/lib/analytics';
 import { NAV_STYLE_DEFAULT, type NavStyle, navStyleVars } from '@/lib/navStyle';
 import { socialIconClass } from '@/lib/utils';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -16,7 +17,9 @@ const { totalItems: wishlistCount, syncFromStorage: syncWishlist } =
     useWishlist();
 
 const page = usePage();
+const gtmId = computed(() => (page.props as any).gtmId as string | null);
 const { waLink } = useWhatsapp();
+const openConsent = () => (consentBannerOpen.value = true);
 
 const siteHeader = computed(
     () =>
@@ -3737,6 +3740,14 @@ onUnmounted(() => {
                         >
                             {{ pl.label }}
                         </a>
+                        <button
+                            v-if="gtmId"
+                            type="button"
+                            class="jp-footer-cookie-btn"
+                            @click="openConsent"
+                        >
+                            Pengaturan cookie
+                        </button>
                     </div>
                 </div>
                 <!-- Baris 2: payment badges tengah -->
@@ -3853,6 +3864,22 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.jp-footer-cookie-btn {
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: var(--jp-text-xs);
+    cursor: pointer;
+}
+.jp-footer-cookie-btn:hover {
+    color: rgba(255, 255, 255, 0.85);
+}
+.jp-footer-cookie-btn:focus-visible {
+    outline: 2px solid var(--jp-white);
+    outline-offset: 2px;
+}
 /* Jalan pintas di drawer Akun, pengganti ikon navbar yang dilepas. */
 .jp-drawer-quick {
     display: flex;

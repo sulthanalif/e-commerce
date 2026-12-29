@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Anti-bot untuk form register dan chat tamu. Pasangannya di server:
-// CreateNewUser::rejectBots() dan StartGuestChatRequest.
+// Anti-bot untuk form register, chat tamu, dan kontak. Pasangannya di server:
+// CreateNewUser::rejectBots() dan trait RejectsBots.
 // Field-nya ikut terkirim dua cara: lewat `name` (form HTML biasa / <Form> Inertia)
 // atau lewat fields() untuk useForm().
 import { usePage } from '@inertiajs/vue3';

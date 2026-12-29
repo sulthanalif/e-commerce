@@ -15,6 +15,7 @@ class BlogPost extends Model
     protected $fillable = [
         'user_id', 'title', 'slug', 'excerpt', 'content',
         'featured_image', 'is_featured', 'views_count', 'meta_title', 'meta_description',
+        'campaign_name',
         'status', 'published_at',
     ];
 

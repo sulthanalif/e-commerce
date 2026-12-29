@@ -1,3 +1,4 @@
+import { type AnalyticsItem, trackEcommerce } from '@/lib/analytics';
 import { computed, ref } from 'vue';
 
 export interface CartItem {
@@ -34,6 +35,33 @@ const items = ref<CartItem[]>(
 const productSkus = ref<Record<string, ProductSkuData[]>>(
     JSON.parse(localStorage.getItem(SKU_DATA_KEY) || '{}'),
 );
+
+// addItem dipanggil sekali per unit; satu aksi pembeli digabung jadi satu event.
+let addedItems = new Map<string, AnalyticsItem>();
+const queueAddToCart = (item: Omit<CartItem, 'qty'>) => {
+    if (!addedItems.size) {
+        queueMicrotask(() => {
+            const items = [...addedItems.values()];
+            addedItems = new Map();
+            trackEcommerce('add_to_cart', { value: itemsValue(items), items });
+        });
+    }
+    const key = `${item.id}:${item.sku_id ?? ''}`;
+    const existing = addedItems.get(key);
+    if (existing) existing.quantity!++;
+    else addedItems.set(key, toAnalyticsItem({ ...item, qty: 1 }));
+};
+
+export const toAnalyticsItem = (item: CartItem): AnalyticsItem => ({
+    item_id: item.id,
+    item_name: item.name,
+    item_brand: item.brand,
+    item_variant: item.sku_id,
+    price: item.price,
+    quantity: item.qty,
+});
+const itemsValue = (items: AnalyticsItem[]) =>
+    items.reduce((sum, i) => sum + (i.price ?? 0) * (i.quantity ?? 1), 0);
 
 const save = () => {
     localStorage.setItem(CART_KEY, JSON.stringify(items.value));
@@ -85,6 +113,7 @@ export function useCart() {
         }
         save();
         trackCartAdd(item.id);
+        queueAddToCart(item);
     };
 
     const removeItem = (id: string, skuId?: string) => {

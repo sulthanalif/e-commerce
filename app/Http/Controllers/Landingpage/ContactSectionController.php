@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Landingpage;
 
 use App\Http\Controllers\Controller;
+use App\Models\StoreSetting;
 use App\Services\ContactSectionService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -26,6 +27,9 @@ class ContactSectionController extends Controller implements HasMiddleware
     {
         return Inertia::render('landingpage/Contact', [
             'data' => $this->service->getOrCreate(),
+            // Terpisah dari data halaman, yang ikut terkirim ke pengunjung.
+            'formEmail'  => StoreSetting::get('contact_form_email', ''),
+            'storeEmail' => StoreSetting::get('store_email', ''),
         ]);
     }
 
@@ -51,12 +55,17 @@ class ContactSectionController extends Controller implements HasMiddleware
             'hours.*.time'   => 'required|string|max:50',
             'form_title'     => 'required|string|max:255',
             'form_desc'      => 'nullable|string|max:500',
+            'contact_form_email' => 'nullable|email|max:100',
             'topics'         => 'nullable|array',
             'topics.*.icon'  => 'nullable|string|max:60',
             'topics.*.label' => 'required|string|max:60',
         ]);
 
         try {
+            if (array_key_exists('contact_form_email', $validated)) {
+                StoreSetting::set('contact_form_email', $validated['contact_form_email'] ?? '');
+                unset($validated['contact_form_email']);
+            }
             $this->service->update($validated);
             return back()->with('success', 'Halaman Kontak berhasil diperbarui.');
         } catch (\Throwable $e) {

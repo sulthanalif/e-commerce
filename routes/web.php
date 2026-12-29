@@ -125,6 +125,7 @@ Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.detail')
 Route::get('/contact', fn (\App\Services\ContactSectionService $s) => Inertia::render('frontend/Contact', [
     'contact' => $s->getOrCreate(),
 ]))->name('contact');
+Route::post('/contact', [\App\Http\Controllers\Frontend\ContactMessageController::class, 'store'])->name('contact.send')->middleware('throttle:5,10');
 
 // Pusat Kebijakan & Legal publik
 Route::get('/kebijakan/{slug?}', [LegalController::class, 'show'])->name('legal.show');

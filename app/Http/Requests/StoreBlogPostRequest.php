@@ -22,6 +22,7 @@ class StoreBlogPostRequest extends FormRequest
             'is_featured'      => ['boolean'],
             'meta_title'       => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
+            'campaign_name'    => ['nullable', 'string', 'max:100'],
             'status'           => ['required', Rule::in(['draft', 'published'])],
             'published_at'     => ['nullable', 'date'],
             'category_ids'     => ['nullable', 'array'],

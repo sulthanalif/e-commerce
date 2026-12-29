@@ -32,6 +32,7 @@ BlogPost
 ├── title, slug (unik, SEO-friendly)
 ├── content (HTML dari Tiptap)
 ├── excerpt
+├── campaign_name (opsional, dipakai event CTA GA4, lihat analytics.md)
 ├── thumbnail / featured_image
 ├── views_count (penghitung total pembaca)
 ├── is_published, published_at

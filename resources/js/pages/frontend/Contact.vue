@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import BotGuard from '@/components/BotGuard.vue';
 import LandingLayout from '@/layouts/LandingLayout.vue';
 import { useWhatsapp } from '@/composables/useWhatsapp';
+import { trackFormSubmit } from '@/lib/analytics';
 import { socialIconClass } from '@/lib/utils';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 const { waLink } = useWhatsapp();
@@ -57,7 +59,7 @@ const topics = computed(() =>
 
 const activeTopic = ref('topik-0');
 
-const form = ref({
+const form = useForm({
     name: '',
     phone: '',
     email: '',
@@ -65,34 +67,26 @@ const form = ref({
     message: '',
     consent: false,
 });
-const formMsg = ref<'success' | 'error' | null>(null);
-const submitting = ref(false);
+const sent = ref(false);
+const botGuard = ref<InstanceType<typeof BotGuard> | null>(null);
+const errorList = computed(() => Object.values(form.errors) as string[]);
 
-const submitForm = (e: Event) => {
-    e.preventDefault();
-    if (
-        !form.value.name ||
-        !form.value.phone ||
-        !form.value.email ||
-        !form.value.message ||
-        !form.value.consent
-    ) {
-        formMsg.value = 'error';
-        return;
-    }
-    submitting.value = true;
-    setTimeout(() => {
-        formMsg.value = 'success';
-        submitting.value = false;
-        form.value = {
-            name: '',
-            phone: '',
-            email: '',
-            subject: '',
-            message: '',
-            consent: false,
-        };
-    }, 1000);
+const submitForm = () => {
+    sent.value = false;
+    form.transform((data) => ({
+        ...data,
+        topic: topics.value.find((t) => t.key === activeTopic.value)?.label,
+        ...botGuard.value?.fields(),
+    })).post(route('contact.send'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            sent.value = true;
+            form.reset();
+            trackFormSubmit('contact');
+        },
+        // Token Turnstile sekali pakai, jadi percobaan berikutnya butuh yang baru.
+        onFinish: () => botGuard.value?.reset(),
+    });
 };
 
 // Diatur di Halaman Depan → Kontak. Fallback ke WhatsApp supaya bagian
@@ -411,7 +405,8 @@ const socialLinks = computed(() => {
 
                             <!-- Success Message -->
                             <div
-                                v-if="formMsg === 'success'"
+                                v-if="sent"
+                                role="status"
                                 style="
                                     background: var(--jp-success-subtle);
                                     border: 1px solid var(--jp-success);
@@ -439,7 +434,8 @@ const socialLinks = computed(() => {
 
                             <!-- Error Message -->
                             <div
-                                v-if="formMsg === 'error'"
+                                v-if="errorList.length"
+                                role="alert"
                                 style="
                                     background: #fef2f2;
                                     border: 1px solid var(--jp-danger);
@@ -450,14 +446,18 @@ const socialLinks = computed(() => {
                                 "
                             >
                                 <i class="fa-solid fa-triangle-exclamation"></i>
-                                Mohon lengkapi semua field yang wajib diisi dan
-                                centang persetujuan privasi.
+                                Pesan belum terkirim.
+                                <ul style="margin: 0.5rem 0 0; padding-left: 1.25rem">
+                                    <li v-for="error in errorList" :key="error">
+                                        {{ error }}
+                                    </li>
+                                </ul>
                             </div>
 
                             <form
                                 novalidate
                                 aria-label="Form kirim pesan"
-                                @submit="submitForm"
+                                @submit.prevent="submitForm"
                             >
                                 <div class="jp-form-grid-2">
                                     <div class="jp-form-group">
@@ -598,6 +598,8 @@ const socialLinks = computed(() => {
                                     </label>
                                 </div>
 
+                                <BotGuard ref="botGuard" />
+
                                 <div
                                     style="
                                         display: flex;
@@ -608,7 +610,7 @@ const socialLinks = computed(() => {
                                     <button
                                         type="submit"
                                         class="jp-btn jp-btn-primary jp-btn-lg"
-                                        :disabled="submitting"
+                                        :disabled="form.processing"
                                         style="flex: 1; min-width: 160px"
                                     >
                                         <i
@@ -616,7 +618,7 @@ const socialLinks = computed(() => {
                                             aria-hidden="true"
                                         ></i>
                                         {{
-                                            submitting
+                                            form.processing
                                                 ? 'Mengirim...'
                                                 : 'Kirim Pesan'
                                         }}

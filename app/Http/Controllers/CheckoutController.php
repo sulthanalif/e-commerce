@@ -891,6 +891,7 @@ class CheckoutController extends Controller
             'order_number'     => $order->order_number,
             'status'           => $order->status,
             'status_label'     => $order->status_label,
+            'paid_at'          => $order->statusHistories->firstWhere('status', 'paid')?->created_at?->toIso8601String(),
             'payment_method'          => $order->payment_method,
             'payment_proof'           => $order->payment_proof ? '/storage/' . $order->payment_proof : null,
             'midtrans_snap_token'       => $order->status === 'pending' ? $order->midtrans_snap_token : null,
@@ -931,6 +932,7 @@ class CheckoutController extends Controller
             'access_token' => $order->user_id === null ? $order->access_token : null,
             'items' => $order->items->map(fn ($item) => [
                 'id'               => $item->id,
+                'product_id'       => $item->productSku?->product_id,
                 'product_name'     => $item->product_name,
                 'sku_code'         => $item->sku_code,
                 'product_image'    => $item->product_image
